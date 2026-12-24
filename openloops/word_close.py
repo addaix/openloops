@@ -51,8 +51,10 @@ from openloops.closer import (
     who,
 )
 from openloops.obligations import (
+    TWO_COMMANDS,
     PredicateOutcome,
     default_run_check,
+    names_two_commands,
     parse_verify,
     says_no_check,
     verify_like_lines,
@@ -211,6 +213,8 @@ def _not_verified(
         fields = verify_like_lines(body)
         if not fields or (len(fields) == 1 and _says_no_check(text)):
             return ""
+        if names_two_commands(command, text):
+            return f"{TWO_COMMANDS}, so nothing was checked"
         return (
             "no command can be read from its Verify field, so nothing was checked "
             "(when no check is possible the field says only that: `none possible - why`)"

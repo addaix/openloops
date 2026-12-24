@@ -41,7 +41,14 @@ from typing import Any
 from openloops.base import record_lines
 from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text, scripts_in
 from openloops.command_risk import combine, interactive_reasons, risk_floor
-from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
+from openloops.obligations import (
+    HAND_STEP,
+    TWO_COMMANDS,
+    command_blocks,
+    done_by_hand,
+    names_two_commands,
+    parse_verify,
+)
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
 from openloops.stakes import no_undo
 
@@ -231,6 +238,13 @@ def trusted_newer_command(issue: Mapping[str, Any], login: str) -> str | None:
     return newer[-1] if newer else None
 
 
+def _asked_check(body: str) -> str:
+    """The check a text asks for: its Verify command, or the whole field when it has two
+    (no reader runs it, but a correction written that way still corrects)."""
+    command, text = parse_verify(body)
+    return command or (text if names_two_commands(command, text) else "")
+
+
 def trusted_newer_verify(issue: Mapping[str, Any], login: str) -> str | None:
     r"""The newest ``**Verify:**`` predicate that a comment of *login* alone gives and the
     body does not, or ``None`` (#276): the same provenance rule as
@@ -243,12 +257,12 @@ def trusted_newer_verify(issue: Mapping[str, Any], login: str) -> str | None:
     ('test -f new', None)
     """
     comments = comments_since_edit("o/r#1", history=issue)
-    known = " ".join(parse_verify(issue.get("body") or "")[0].split())
+    known = " ".join(_asked_check(issue.get("body") or "").split())
     newer = [
         predicate
         for c in comments
         if {c["author"], *c["editors"]} <= {login}
-        if (predicate := parse_verify(c["body"])[0])
+        if (predicate := _asked_check(c["body"]))
         and " ".join(predicate.split()) != known
     ]
     return newer[-1] if newer else None
@@ -521,6 +535,8 @@ def plan_from_issue(
     [('s1', 'touch done', 'test -f done', True)]
     """
     ref = issue["ref"]
+    if names_two_commands(*parse_verify(issue.get("body") or "")):
+        raise ValueError(f"{ref}: {TWO_COMMANDS}, so a run could not check it first")
     blocks = command_blocks(issue.get("body") or "")
     by_hand = not blocks and done_by_hand(issue.get("body") or "")
     if by_hand:

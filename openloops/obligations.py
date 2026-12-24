@@ -794,6 +794,125 @@ def parse_session(body: str) -> str:
     return match.group("text").strip("` ") if match else ""
 
 
+#: Why a field that names two commands is no check (:func:`second_command`).
+TWO_COMMANDS = "the Verify field has more than one command (join them with `&&` in one)"
+
+#: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".
+_JOINS = re.compile(
+    r"(?:\b(?:and|then|also|or|plus|but|next|afterwards|followed by|as well as)\b"
+    r"|[,;.&+/|]|<br\s*/?>)"
+    r"(?:\s+(?:and|then|also|else|that|run|with|by|if|when|so|does|the|next|check))*"
+    r"(?:\s+on\s+(?:the\s+)?\w+)?"
+    r"[\s:,*_]*$",
+    re.IGNORECASE,
+)
+#: As far back from a span as its joining words are looked for: the time stays linear.
+_JOIN_REACH = 80
+#: An aside in brackets, unless it goes on with the check: "(and `b`)".
+_ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
+#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
+_ADVICE = re.compile(
+    r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
+    r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
+    r"to (?:fix|see why|undo))\b[^.;\n]*$",
+    re.IGNORECASE,
+)
+#: Backticks in a row, no code span of a check: reading many of them would be slow.
+_LONG_RUN = re.compile(r"`{9,}")
+
+
+def _is_a_command(code: str, first: str) -> bool:
+    """Whether *code* reads as a command, not as a value, a state or a name: a program
+    known here, the one of the check itself (*first*) or a script by its path, with an
+    argument. Variables set before it are not read."""
+    from openloops.read_allowlist import READ_FORMS, READ_PROGRAMS, SYSTEM_READS
+
+    words = code.split()
+    while words and re.match(r"[A-Za-z_]\w*=", words[0]):
+        words = words[1:]
+    if not words:
+        return False
+    known = READ_PROGRAMS | SYSTEM_READS | SHELL_FIRST_WORDS | set(READ_FORMS)
+    a_script = words[0].startswith(("./", "../", "~/", "/"))
+    return len(words) > 1 and (
+        a_script or words[0] in known or words[0] == first.split()[0]
+    )
+
+
+def second_command(verify_text: str) -> str:
+    """The second command a Verify field asks for (``''``: it has one at most): a code span
+    after a joining word that reads as a command, or that has arguments and is joined to
+    the first one directly. What the first one prints, an aside in brackets, a file's name
+    and what to do when the check fails are none.
+
+    >>> second_command("`npm view x version` prints `1.0`, and `gh repo view o/x` shows it")
+    'gh repo view o/x'
+    >>> second_command("`test -f a`, `test -f b`"), second_command("`a x` or `b y`")
+    ('test -f b', 'b y')
+    >>> second_command("`echo 3` prints `3`"), second_command("`a x` (an agent runs `ls b`)")
+    ('', '')
+    >>> second_command("`gh x y`; `MERGED` means done. If not, run `gh run view 3`")
+    ''
+    """
+    said = _LONG_RUN.sub("", verify_text or "")
+    spans = list(_CODE_SPAN.finditer(said))
+    # an aside is blanked, unless it is inside a span: a command may hold brackets
+    text = list(said)
+    for span in spans:
+        text[span.start() : span.end()] = "x" * (span.end() - span.start())
+    shown = _ASIDE.sub(lambda m: "\0" * len(m[0]), "".join(text))
+    asked = [s for s in spans if shown[s.start()] != "\0"]
+    for n, span in enumerate(asked[1:], 1):
+        before = shown[asked[n - 1].end() : span.start()].replace("\0", "")
+        near = before[-_JOIN_REACH:].rstrip("( ")
+        code, first = span.group("code").strip(), asked[0].group("code").strip()
+        if not (code and first) or _ADVICE.search(near):
+            continue
+        if near.strip() and not _JOINS.search(near):
+            continue
+        joined = near.strip(" \t\n*_")
+        direct = n == 1 and joined != "." and (not joined or _JOINS.match(joined))
+        if _is_a_command(code, first) or (direct and len(code.split()) > 1):
+            return code
+    return ""
+
+
+def names_two_commands(command: str, verify_text: str) -> bool:
+    """Whether what :func:`parse_verify` returned says that its field has two commands: a
+    whole one is there, and none was given.
+
+    >>> names_two_commands(*parse_verify("**Verify:** `ls a` and `ls b`"))
+    True
+    >>> any(names_two_commands(*parse_verify(f"**Verify:** {t}")) for t in ("`a`", "`a", "none"))
+    False
+    """
+    if command or _refuses_execution(verify_text):
+        return False
+    span = _CODE_SPAN.search(verify_text or "")
+    return bool(span and span.group("code").strip())
+
+
+def _rest_of_paragraph(body: str, end: int) -> str:
+    """The lines right under a field that GitHub shows as part of it: up to an empty line,
+    another field, a list item, a heading, a quote, a table, a tag or a fence."""
+    rest = []
+    for line in body[end:].split("\n")[1:]:
+        if not line.strip() or _NEW_BLOCK.match(line):
+            break
+        rest.append(line)
+    return "".join("\n" + line for line in rest)
+
+
+#: A line that opens something of its own: a field ("Default:", "**Blocks #12:**"; not
+#: "Then:" or "**and**"), a list item (a numbered one only at 1, as in Markdown), a
+#: heading, a quote, a table, a tag, a fence.
+_NEW_BLOCK = re.compile(
+    r"[ \t]*(?:(?![*_]{0,2}(?i:and|then|also|next|plus|or)\b)"
+    r"(?:[*_]{1,2}[^\s*_`]|[A-Z][^`:\n]{0,60}:)"
+    r"|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~)"
+)
+
+
 def parse_verify(body: str) -> tuple[str, str]:
     """``(predicate, verify_text)`` for an issue body. Both are ``''`` when absent.
 
@@ -819,17 +938,26 @@ def parse_verify(body: str) -> tuple[str, str]:
     >>> parse_verify(body)[0]
     'real'
 
+    Nor is a field with two commands: running the first alone would answer for both
+    (:func:`second_command`, #496).
+
+    >>> parse_verify('**Verify:** `test -f x` and `test -f y`')[0]
+    ''
+
     An unterminated code span is not a command -- it is a malformed field, and saying so
     is the difference between a row that reads ``?`` and one that silently reads open:
 
     >>> parse_verify('**Verify:** `echo one &&' + chr(10) + 'echo two`')
     ('', '`echo one &&')
     """
-    match = _VERIFY_FIELD.search(_without_quoted_code(body or ""))
+    shown = _without_quoted_code(body or "")
+    match = _VERIFY_FIELD.search(shown)
     if match is None:
         return "", ""
     text = match.group("text").strip()
     if _refuses_execution(text):
+        return "", text
+    if second_command(text + _rest_of_paragraph(shown, match.end())):
         return "", text
     span = _CODE_SPAN.search(text)
     command = span.group("code").strip() if span else ""
@@ -1200,6 +1328,10 @@ def _verdict(
                 "malformed verify field (ambiguous): starts like 'none' but carries a "
                 "code span; not run",
                 verify_text,
+            )
+        if names_two_commands(command, verify_text):
+            return UNKNOWN, _evidence(
+                f"unverified: {TWO_COMMANDS}; not run", verify_text
             )
         # A field with a backtick but no complete code span is a malformed predicate.
         # Saying so is the difference between a `?` and a row that reads open for a
@@ -1894,7 +2026,7 @@ def not_runnable(body: str) -> list[str]:
     The reasons are the ones the run plan gives, so whoever hands the task out fixes
     the issue first, not the owner after typing the line: no fenced shell block (inline
     code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-    that writes (it is every step's check). What
+    that writes (it is every step's check) or has two commands. What
     needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
     to find.
 
@@ -1911,16 +2043,19 @@ def not_runnable(body: str) -> list[str]:
     from openloops.runbook import placeholder_hits
 
     blocks = command_blocks(body)
+    # none of them is run, so a run could not tell a task that is done already
+    unchecked = [TWO_COMMANDS] if names_two_commands(*parse_verify(body)) else []
     if not blocks:
         return (
-            [
+            unchecked
+            or [
                 "no fenced shell block (```bash): ol runbook-issue runs only a block, "
                 "never inline code"
             ]
             if has_run_line(body) and not done_by_hand(body)
             else []
         )
-    problems = []
+    problems = unchecked
     check = parse_verify(body)[0]
     if check and (effect := write_effect(check)):
         # every step's check is the Verify line, and a plan refuses a check that writes

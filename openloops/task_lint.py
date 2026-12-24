@@ -380,7 +380,7 @@ def browser_steps(body: str) -> tuple[BrowserStep, ...]:
 
 
 def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
-    from openloops.obligations import parse_verify
+    from openloops.obligations import TWO_COMMANDS, names_two_commands, parse_verify
     from openloops.predicate_safety import write_effect
     from openloops.vacuous import cannot_fail
 
@@ -388,6 +388,16 @@ def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
     if not text:
         return [Finding("verify-missing", "error", "no **Verify:** field", "author")]
     out = []
+    if names_two_commands(command, text):
+        out.append(
+            Finding(
+                "verify-two-commands",
+                "error",
+                f"{TWO_COMMANDS}: running one would answer for both, so none is run",
+                "author",
+                _ev(text),
+            )
+        )
     if command and (effect := write_effect(command)):
         out.append(
             Finding(
