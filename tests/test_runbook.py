@@ -1084,3 +1084,127 @@ def test_a_plan_with_nothing_held_is_offered_the_plain_command():
     store = {f"plans/{plan.id}.json": json.dumps(plan.to_dict())}
     (row,) = rr.plans(store=store, now=NOW)
     assert row["held"] == [] and "--discussed" not in row["approve"]
+
+
+# --------------------------------------------------------------------------------
+# A report that GitHub did not take.
+
+
+def _flaky(*actions):
+    """A closer that answers with each of *actions* in turn, then ``closed``."""
+    calls, left = [], list(actions)
+
+    def close(ref, **kw):
+        calls.append({"ref": ref, **kw})
+        return {"ref": ref, "action": left.pop(0) if left else "closed"}
+
+    return calls, close
+
+
+def _two_issues():
+    return Plan(
+        "p1",
+        MADE,
+        steps=[Step("s1", "o/r#1", "echo a", check="c1"), Step("s2", "o/r#2", "echo b")],
+    )
+
+
+def _run(plan, store, close, *, minutes=0, **kw):
+    at = NOW + timedelta(minutes=minutes)
+    kw.setdefault("run_check", _checks(set()))
+    return run_plan(plan, store=store, close=close, now=at, **kw)
+
+
+@pytest.mark.parametrize("action", ["error", "refused"])
+def test_a_report_that_failed_is_made_again_by_the_next_run(tmp_path, action):
+    store, plan, runner = _store(tmp_path), _two_issues(), FakeRunner()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky(action)
+    _run(plan, store, close, runner=runner)
+    again = _run(plan, store, close, minutes=5, runner=runner)
+    assert runner.ran == ["echo a", "echo b"]  # no step runs twice
+    first, second, retry = calls
+    assert (first["ref"], second["ref"], retry["ref"]) == ("o/r#1", "o/r#2", "o/r#1")
+    # the same words under the same id: a comment that did get through is not repeated
+    for key in ("attempt", "outcome", "ran", "ran_label", "check", "check_source"):
+        assert retry[key] == first[key], key
+    assert [r["action"] for r in again["issues"]] == ["closed"]
+    _run(plan, store, close, minutes=10, runner=runner)
+    assert len(calls) == 3  # taken now: nothing more to say
+
+
+def test_a_report_can_fail_more_than_once(tmp_path):
+    store, plan = _store(tmp_path), _two_issues()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error", "closed", "error", "error")
+    for n in range(5):
+        _run(plan, store, close, minutes=n, runner=FakeRunner())
+    assert [c["ref"] for c in calls] == ["o/r#1", "o/r#2"] + ["o/r#1"] * 3
+    assert len({c["attempt"] for c in calls if c["ref"] == "o/r#1"}) == 1
+    assert {c["ran"] for c in calls if c["ref"] == "o/r#1"} == {"echo a"}
+
+
+def test_a_report_that_was_taken_is_not_made_again(tmp_path):
+    store, plan = _store(tmp_path), _two_issues()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("attempted", "no-check")
+    _run(plan, store, close, runner=FakeRunner())
+    _run(plan, store, close, minutes=5, runner=FakeRunner())
+    assert len(calls) == 2
+
+
+def test_a_plan_stays_listed_until_github_took_its_reports(tmp_path):
+    from openloops.runbook_run import plans
+
+    store, plan = _store(tmp_path), _two_issues()
+    save_plan(plan, store=store)
+    approve(plan, via="session: yes", store=store, now=NOW)
+    _, close = _flaky("error")
+
+    def listed():
+        rows = plans(store=store, now=NOW + timedelta(minutes=30), include_ran=True)
+        return [r["state"] for r in rows]
+
+    _run(plan, store, close, minutes=1, runner=FakeRunner())
+    assert listed() == ["approved"]
+    _run(plan, store, close, minutes=5, runner=FakeRunner())
+    assert listed() == ["ran"]
+
+
+def test_a_checks_only_plan_stays_listed_until_github_took_its_reports(tmp_path):
+    from openloops.runbook_run import plans
+
+    store = _store(tmp_path)
+    plan = Plan("p-c", MADE, steps=[Step("s1", "o/r#1", "true", check="c1")])
+    save_plan(plan, store=store)
+    _, close = _flaky("error")
+    done = {"run_check": _checks({"c1"}), "only_checks": True}
+    _run(plan, store, close, **done)
+    assert [r["state"] for r in plans(store=store, now=NOW)] == ["waiting"]
+    _run(plan, store, close, minutes=5, **done)
+    assert plans(store=store, now=NOW) == []
+
+
+def test_a_check_in_between_does_not_hide_a_report_that_failed(tmp_path):
+    store, plan = _store(tmp_path), _two_issues()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error", "closed", "open", "no-check")
+    _run(plan, store, close, runner=FakeRunner())
+    _run(plan, store, close, minutes=5, only_checks=True)
+    _run(plan, store, close, minutes=10, runner=FakeRunner())
+    assert (calls[-1]["ref"], calls[-1]["outcome"]) == ("o/r#1", "done")
+    assert calls[-1]["attempt"] == calls[0]["attempt"]
+
+
+def test_a_report_stored_before_the_steps_were_named_on_it_is_made_again(tmp_path):
+    store, plan = _store(tmp_path), _two_issues()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error")
+    _run(plan, store, close, runner=FakeRunner())
+    (key,) = [k for k in store if k.startswith("reports/")]
+    old = json.loads(store[key])
+    for row in old["issues"]:
+        row.pop("outcome"), row.pop("ran")
+    store[key] = json.dumps(old)
+    _run(plan, store, close, minutes=5, runner=FakeRunner())
+    assert calls[-1]["attempt"] == calls[0]["attempt"] and calls[-1]["ran"] == "echo a"
