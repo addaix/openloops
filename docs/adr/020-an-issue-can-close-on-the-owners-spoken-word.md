@@ -19,7 +19,7 @@ A second writing module, `openloops/word_close.py`, behind one surface, `ol clos
 2. the number is an open issue, not a pull request, filed under the person's login;
 3. `--expect-title`, words of the title the assistant read back to the person, is in the title, so a misheard number fails;
 4. at most five such closes a day (UTC), counted in a local ledger;
-5. a `manual-task` closed as `completed` must pass its `**Verify:**` check (`not planned` needs none), so a report alone still never closes an owed task as done;
+5. a `manual-task` closed as `completed` must pass its `**Verify:**` check (`not planned` needs none), so a report alone still never closes an owed task as done. A Verify field that holds no command to run, a check that writes and a check that cannot fail count as not passed; with no field, or one that says no check is possible, the person's word is the evidence;
 6. a comment is required; it is scrubbed (`egress.scrub`), capped, and ends with a fixed line saying the close came on the person's spoken word and through which assistant.
 
 Every close carries the label `closed-by-voice`. `ol voice-log` lists them from GitHub, from any machine, with how to reopen each, so a brief can show them the next morning.

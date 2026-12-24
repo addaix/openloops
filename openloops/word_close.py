@@ -13,9 +13,11 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
 3. ``expect_title`` (a few words of the title the assistant read back) is in the title,
    compared without case, punctuation or extra spaces: a misheard number fails here;
 4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;
-5. a ``manual-task`` whose ``**Verify:**`` check does not pass is not closed as
-   ``completed`` (``not planned`` still is): a report alone never closes an owed task as
-   done, as in :mod:`openloops.closer`.
+5. a ``manual-task`` with a ``**Verify:**`` field is closed as ``completed`` only when the
+   check in it was run and passed (``not planned`` needs none). A field that holds no
+   command to run, a check that writes and a check that cannot fail count as not passed,
+   as in :mod:`openloops.closer`; only a field that says no check is possible, or no
+   field at all, leaves the owner's word as the evidence.
 
 The close carries the owner's comment (scrubbed of home paths and credentials, capped),
 a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so
@@ -46,7 +48,15 @@ from openloops.closer import (
     read_issue,
     who,
 )
-from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
+from openloops.obligations import (
+    PredicateOutcome,
+    default_run_check,
+    has_verify_field,
+    parse_verify,
+    says_no_check,
+)
+from openloops.predicate_safety import write_effect
+from openloops.vacuous import cannot_fail
 
 __all__ = [
     "DFLT_DAILY_CAP",
@@ -135,6 +145,35 @@ def _is_pull_request(owner_repo: str, number: int, gh: Gh) -> bool | None:
     return None if status != 0 else out.strip() == "true"
 
 
+def _not_verified(
+    body: str, *, ref: str, run_check: Callable[[str], PredicateOutcome]
+) -> str:
+    """Why a manual task with this *body* may not close as completed (``''``: it may).
+
+    >>> done = lambda command: PredicateOutcome(0)
+    >>> _not_verified("**Verify:** `test -f x`", ref="o/r#1", run_check=done)
+    ''
+    >>> _not_verified("**Verify:** `test -f x &&\\ntest -f y`", ref="o/r#1", run_check=done)
+    'its Verify field holds no command that can be run, so nothing was checked'
+    >>> _not_verified("**Verify:** none possible", ref="o/r#1", run_check=done)
+    ''
+    """
+    command, text = parse_verify(body)
+    if not command:
+        if says_no_check(text) or not has_verify_field(body):
+            return ""
+        return (
+            "its Verify field holds no command that can be run, so nothing was checked"
+        )
+    if effect := write_effect(command):
+        return f"its Verify check writes ({effect}); a check must only read"
+    if vacuity := cannot_fail(command, ref=ref):
+        return f"its Verify check cannot fail ({vacuity.reason})"
+    if run_check(command).status != 0:
+        return "its Verify check does not pass, so it is not done yet"
+    return ""
+
+
 def _ensure_label(owner_repo: str, gh: Gh) -> None:
     gh(
         ["label", "create", WORD_LABEL, "-R", owner_repo, "--force"]
@@ -217,18 +256,15 @@ def close_on_word(
             "title": title,
         }
     if reason == "completed" and MANUAL_TASK_LABEL in _label_names(issue):
-        check, _ = parse_verify(str(issue.get("body") or ""))
-        if check:
-            outcome = run_check(check)
-            if outcome.status != 0:
-                return {
-                    **_refuse(
-                        ref,
-                        "its Verify check does not pass, so it is not done yet; "
-                        "close it as not planned, or finish it first",
-                    ),
-                    "title": title,
-                }
+        if why := _not_verified(
+            str(issue.get("body") or ""), ref=ref, run_check=run_check
+        ):
+            return {
+                **_refuse(
+                    ref, f"{why}; close it as not planned, or finish or repair it first"
+                ),
+                "title": title,
+            }
     body = _safe(comment.strip())[:DFLT_COMMENT_MAX]
     body += f"\n\nClosed on the owner's spoken word, through {_safe(by)[:40]}."
     say = f'{"Would close" if dry_run else "Closed"} {ref} "{title}" as {reason}.'

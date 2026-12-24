@@ -135,7 +135,7 @@ import signal
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any
 
@@ -224,7 +224,9 @@ class PredicateOutcome:
     """What evaluating one predicate produced.
 
     ``status`` is the shell exit status, or ``None`` for "could not be run" — the
-    difference between an answer and the absence of one.
+    difference between an answer and the absence of one. ``output`` is one short line to
+    show. ``unusable`` is :func:`not_an_answer` over **all** the check printed (``""``: it
+    answered), from an evaluator that saw it; ``None`` when nobody judged it yet.
 
     >>> PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output
     (0, 'timed out')
@@ -232,6 +234,7 @@ class PredicateOutcome:
 
     status: int | None
     output: str = ""
+    unusable: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -836,6 +839,23 @@ def parse_verify(body: str) -> tuple[str, str]:
     return command, text
 
 
+def has_verify_field(body: str) -> bool:
+    """Whether an issue body has a ``**Verify:**`` field at all, even an empty one or one
+    :func:`parse_verify` reads no command from: "no check was asked for" and "the check
+    cannot be read" are different answers.
+
+    >>> has_verify_field('**Verify:**' + chr(10) + '`test -f x`')
+    True
+    >>> has_verify_field('**Ask:** x')
+    False
+    """
+    return _VERIFY_FIELD.search(_without_quoted_code(body or "")) is not None
+
+
+#: Public name: whether a Verify field's text is the documented "none possible" answer.
+says_no_check = _is_no_predicate
+
+
 # --------------------------------------------------------------------------------
 # Evaluating it.
 # --------------------------------------------------------------------------------
@@ -915,7 +935,9 @@ def shell_predicate(
             return PredicateOutcome(None, f"the predicate timed out after {timeout:g}s")
         out = _read_text(out_path)
         err = _read_text(err_path)
-    return PredicateOutcome(status, _evidence(out, err))
+    return PredicateOutcome(
+        status, _evidence(out, err), not_an_answer(status, f"{out}\n{err}")
+    )
 
 
 def default_run_check(command: str) -> PredicateOutcome:
@@ -1122,7 +1144,9 @@ def _verdict(
         return UNKNOWN, _evidence(outcome.output) or "the predicate could not be run"
     if outcome.status == 0:
         return DISCHARGED, _evidence("exit 0", outcome.output)
-    unusable = not_an_answer(outcome.status, outcome.output)
+    unusable = outcome.unusable
+    if unusable is None:
+        unusable = not_an_answer(outcome.status, outcome.output)
     if unusable:
         return UNKNOWN, _evidence(unusable, outcome.output)
     return OPEN, _evidence(f"exit {outcome.status}", outcome.output)

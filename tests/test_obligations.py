@@ -1216,3 +1216,40 @@ def test_with_no_ask_line_the_title_decides_whether_it_is_by_ear():
         ]
     )
     assert row["ask"] == "" and row["by_ear"] is False
+
+
+#: What a check printed, and whether that is an answer: judged on all it printed, not on
+#: the one short line kept for display.
+_TRACEBACK = (
+    "Traceback (most recent call last):\n"
+    '  File "<string>", line 1, in <module>\n'
+    "ModuleNotFoundError: No module named 'pkg'"
+)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cat reads the sample")
+@pytest.mark.parametrize(
+    "printed, state",
+    [
+        (_TRACEBACK, "unknown"),
+        ("a line of the log\n" * 60 + "HTTP 401: Bad credentials", "unknown"),
+        (_TRACEBACK + "\n1 of 3 left to do", "open"),
+        ("a line of the log\n" * 60 + "still 2 to do", "open"),
+    ],
+)
+def test_a_check_is_judged_by_all_it_printed(tmp_path, printed, state):
+    sample = tmp_path / "printed.txt"
+    sample.write_text(printed + "\n")
+    issue = {
+        "repository": {"nameWithOwner": "acme/widget"},
+        "number": 1,
+        "title": "t",
+        "body": f"**Verify:** `cat {sample} >&2; exit 1`",
+        "createdAt": "2026-12-01T00:00:00Z",
+    }
+    report = owed(
+        owners=["acme"], issues_source=[issue], write_guard=lambda command: ""
+    )
+    (row,) = report["rows"]
+    assert row["state"] == state, row["evidence"]
+    assert "\n" not in row["evidence"] and len(row["evidence"]) < 520

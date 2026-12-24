@@ -245,3 +245,55 @@ def test_the_cli_takes_one_ref_and_refuses_a_url(capsys):
         )
     assert exc.value.code == 2
     assert "not OWNER/REPO#NUMBER" in capsys.readouterr().err
+
+
+BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
+
+
+@pytest.mark.parametrize(
+    "verify, why",
+    [
+        (BROKEN_SPAN, "holds no command"),
+        ("**Verify:**\n\n```bash\ntest -f /srv/done\n```\n", "holds no command"),
+        ("**Verify:** ask Ana whether it arrived\n", "holds no command"),
+        ("**Verify:** none of `ls /srv/old` is left\n", "holds no command"),
+        ("**Verify:** `df -h /srv`\n", "cannot fail"),
+        ("**Verify:** `gh issue view 207 -R me/_private | grep -q sent`\n", "cannot fail"),
+        ("**Verify:** `touch /srv/done`\n", "must only read"),
+    ],
+)  # fmt: skip
+def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
+    tmp_path, verify, why
+):
+    ran = []
+
+    def passing(command):
+        ran.append(command)
+        return PredicateOutcome(0)
+
+    kw = dict(labels=("manual-task",), body=f"**Ask:** do it\n\n{verify}")
+    gh = fake_gh(**kw)
+    row = close(gh, tmp_path, reason="completed", run_check=passing)
+    assert row["action"] == "refused" and why in row["reason"], row
+    assert "not planned" in row["reason"]  # what the owner can still say
+    assert ran == [] and _writes(gh) == []
+    assert close(fake_gh(**kw), tmp_path, run_check=passing)["action"] == "closed"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Ask:** do it\n",
+        "**Ask:** do it\n\n**Verify:** none possible - no `gh` query sees a decision.\n",
+        "**Ask:** do it\n\n```\n**Verify:** `quoted`\n```\n",
+    ],
+)
+def test_with_no_check_to_run_the_owners_word_still_closes_a_task(tmp_path, body):
+    gh = fake_gh(labels=("manual-task",), body=body)
+    row = close(
+        gh,
+        tmp_path,
+        reason="completed",
+        run_check=lambda c: pytest.fail(f"ran {c!r}"),
+    )
+    assert row["action"] == "closed", row
