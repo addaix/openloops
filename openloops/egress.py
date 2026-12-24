@@ -152,15 +152,23 @@ _KEY_CHARS = frozenset(
 )
 
 
+#: What may stand before a string literal: one quote or backtick, after a prefix of one
+#: or two letters (`b'...'`, `rb"..."`, `f'...'`). The prefix counts only with its quote.
+_LITERAL_PREFIX = "bruf"
+_QUOTES = "'\"`"
+_LITERAL_OPEN = rf"(?:[{_LITERAL_PREFIX}]{{1,2}}(?=[{_QUOTES}]))?[{_QUOTES}]"
+
+
 def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     """A ``KEY = <long opaque value>`` matcher, quoted or not.
 
     Quotes are optional because the shapes that actually appear are unquoted: a pasted
     ``.env`` line, an ``export`` in a shell transcript, a ``.pypirc``. A quoted name is
-    read too, as in JSON or a Python dict: ``"api_key": "..."``. The value still
-    has to look like a secret — sixteen characters or more, no whitespace, and a mix of
-    letters and digits — so ``password: hunter2`` and ``token: the one we discussed``
-    do not match.
+    read too, as in JSON or a Python dict: ``"api_key": "..."``, and so is a subscript:
+    ``config["api_key"] = "..."``. The value may be a prefixed literal (``b'...'``) or
+    stand between backticks (#433). It still has to look like a secret — sixteen
+    characters or more, no whitespace, and a mix of letters and digits — so
+    ``password: hunter2`` and ``token: the one we discussed`` do not match.
     """
     # A leading `GITHUB_` / `MY-` style prefix is part of the name, not a separator, so
     # `\btoken\b` alone never matches `GITHUB_TOKEN` — the commonest shape of all.
@@ -203,14 +211,18 @@ def _secret_assignment(*, tail: bool = True) -> re.Pattern:
     # value starting with `=`), and spaces after it only before a quote: `token == x`
     # and `token := f(x)` are code, `KEY := 'v'` is a setting. A run of `=` alone, or a
     # `!=`, is a separator before a quote too: `TOKEN=='v'`, `token != "v"` compare with a
-    # literal, and the literal may be the secret (#429).
+    # literal, and the literal may be the secret (#429). The quote may be a backtick, or
+    # follow a literal's prefix (#433). A closing backtick stays: it may close the code
+    # span of the sentence around it.
     sep = (
         r"(?:\s*[:=]\s*"
-        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}(?:(?!\s)|\s*(?=['\"]))"
-        r"|\s*(?:={2,3}|!={1,2})\s*(?=['\"]))"
+        r"|\s*(?=[:=]{0,2}:)(?=[:=]{0,2}=)[:=]{2,3}"
+        rf"(?:(?!\s)|\s*(?={_LITERAL_OPEN}))"
+        rf"|\s*(?:={{2,3}}|!={{1,2}})\s*(?={_LITERAL_OPEN}))"
     )
     return re.compile(
-        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b['\"]?{sep}['\"]?({value})['\"]?"
+        rf"(?i)(?<![A-Za-z0-9_\-]){key}\b(?:['\"]\]?)?{sep}"
+        rf"(?:{_LITERAL_OPEN})?({value})['\"]?"
     )
 
 
@@ -473,7 +485,7 @@ def _is_example(matched: str, examples: Iterable[str], name: str = "") -> bool:
     parts = re.split(r"\s*[:=]+\s*", matched, maxsplit=1)  # `:=`, `==` are one
     if len(parts) != 2:
         return False
-    value = parts[1].strip("'\"")
+    value = re.sub(rf"^(?i:{_LITERAL_OPEN})", "", parts[1]).strip(_QUOTES)
     if value in examples:
         return True
     if name != "secret_assignment":  # the one pattern whose value has a tail
@@ -539,8 +551,10 @@ _FOUND_ALSO: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 #: The assignments whose value can hide another (#429).
 _NESTED = frozenset({"secret_assignment"})
+#: The letters of a literal's prefix, in either case.
+_PREFIX_LETTERS = frozenset(_LITERAL_PREFIX + _LITERAL_PREFIX.upper())
 #: What may close a value just after a hidden key's name: its own separator or quote.
-_KEY_CLOSERS = frozenset("=:'\"")
+_KEY_CLOSERS = frozenset("=:!'\"")
 
 
 def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Match]:
@@ -559,15 +573,24 @@ def _matches(name: str, pattern: re.Pattern[str], source: str) -> Iterator[re.Ma
     >>> [m.group(1)[:3] for m in _matches("secret_assignment", _secret_assignment(), text)]
     ['Ab1', 'Zx9']
     """
+
+    def back_over(chars: frozenset[str], source: str, start: int, floor: int) -> int:
+        while start > floor and source[start - 1] in chars:
+            start -= 1
+        return start
+
     for m in pattern.finditer(source):
         yield m
         if name not in _NESTED:
             continue
         floor, start = m.start(1), m.end()
-        while start > floor and source[start - 1] in _KEY_CLOSERS:
-            start -= 1
-        while start > floor and source[start - 1] in _KEY_CHARS:
-            start -= 1
+        start = back_over(_KEY_CLOSERS, source, start, floor)
+        if start < m.end() and source[start] in "'\"":
+            # the letters of a prefixed literal, `password=b'`, are not the key's (#433)
+            prefix = back_over(_PREFIX_LETTERS, source, start, max(floor, start - 2))
+            if prefix > floor and source[prefix - 1] in _KEY_CLOSERS:
+                start = back_over(_KEY_CLOSERS, source, prefix, floor)
+        start = back_over(_KEY_CHARS, source, start, floor)
         if (inner := pattern.match(source, start)) and inner.end() > m.end():
             yield inner
 
