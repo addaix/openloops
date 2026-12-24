@@ -250,13 +250,61 @@ def test_a_late_snooze_does_not_ring_again_when_the_reminder_came_since(noticed)
     assert _pushes(kit) == ["schedule"]
 
 
-def test_a_push_noticed_late_does_not_swallow_a_later_snooze():
+@pytest.mark.parametrize("armed_again", [False, True])
+def test_a_push_noticed_late_does_not_swallow_a_later_snooze(armed_again):
     kit = _kit(ab12cd={"remind_at": NOW + HOUR})
     R.tick(now=NOW, **kit)
     R.tick(now=NOW + 6 * HOUR, **kit)  # came at 13:00, noticed at 18:00
+    if (
+        armed_again
+    ):  # the channel's copy is gone from the loop: its log still says 13:00
+        [loop] = kit["store"].values()
+        kit["store"][loop.id] = L.mark(loop, NOW + 6 * HOUR, "note", armed=None)
+    kit["deliver"].calls.clear()
     tap = _event("loop_snooze", at=NOW + 1.5 * HOUR, until=L.iso(NOW + 3 * HOUR))
-    E.apply({"e1": tap}, {}, now=NOW + 6.5 * HOUR, **kit)
-    assert _pushes(kit) == ["schedule", "now"]
+    out = E.apply({"e1": tap}, {}, now=NOW + 6.5 * HOUR, **kit)
+    assert _pushes(kit) == ["now"]
+    assert "it is back now" in out["e1"]["result"]["reason"]
+
+
+def test_a_newer_tap_wins_over_an_older_one_even_when_its_time_has_passed():
+    kit = _kit(ab12cd={"remind_at": NOW + 21 * HOUR})
+    R.tick(now=NOW, **kit)
+    events = {
+        "e1": _event(
+            "loop_snooze", at=NOW + 11 * HOUR, until=L.iso(NOW + 29 * 24 * HOUR)
+        ),
+        "e2": _event(
+            "loop_snooze",
+            "loop-20261214-ab12cd",
+            at=NOW + 11.1 * HOUR,
+            until=L.iso(NOW + 20 * HOUR),
+        ),
+    }
+    out = E.apply(events, {}, now=NOW + 21.5 * HOUR, **kit)
+    assert "already came back" in out["e2"]["result"]["reason"]
+    assert "changed after" in out["e1"]["result"]["error"]
+    [loop] = kit["store"].values()
+    assert loop.remind_at == L.iso(NOW + 21 * HOUR) and loop.open
+    # both from a phone a day ahead: the newer one still wins
+    kit = _kit()
+    events = {
+        key: _event(
+            "loop_snooze", at=NOW + hours * HOUR, until=L.iso(NOW + 2 * hours * HOUR)
+        )
+        for key, hours in (("e1", 24), ("e2", 25))
+    }
+    E.apply(events, {}, now=NOW, **kit)
+    [loop] = kit["store"].values()
+    assert loop.remind_at == L.iso(NOW + 50 * HOUR)
+
+
+def test_a_repeating_reminder_snoozed_late_is_said_to_be_back():
+    kit = _kit(ab12cd={"remind_at": NOW - HOUR, "repeat": {"every": "1d"}})
+    tap = _event("loop_snooze", until=L.iso(NOW + HOUR))
+    out = E.apply({"e1": tap}, {}, now=NOW + 3 * HOUR, **kit)
+    assert _pushes(kit)[0] == "now"
+    assert "it is back now" in out["e1"]["result"]["reason"]
 
 
 @pytest.mark.parametrize(
@@ -280,7 +328,7 @@ def test_of_two_taps_that_waited_only_the_last_one_rings(second, pushes, state):
     second = {**second, "task_id": "loop:loop-20261214-ab12cd"}  # the same loop
     kit = _kit()
     out = E.apply({"e1": first, "e2": second}, {}, now=NOW + 7 * HOUR, **kit)
-    assert [r["status"] for r in out.values()] == ["recorded", "recorded"]
+    assert out["e2"]["status"] == "recorded" and out["e1"]["status"] == "failed"
     assert _pushes(kit) == pushes
     assert next(iter(kit["store"].values())).state == state
 

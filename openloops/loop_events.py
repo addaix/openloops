@@ -10,7 +10,7 @@ A reminder on a phone carries the address of its page on the phone board
 
 The loops live on the machine that runs the board's receiver job, so
 :mod:`openloops.receiver_tick` applies them there itself, on its next tick (minutes),
-through :func:`openloops.remind.done` and :func:`~openloops.remind.snooze`, and no session
+through the loop record and :mod:`openloops.remind`, and no session
 is ever started for one (:func:`split`). An event only ever *selects* one of this
 machine's open loops and says one of two things about it: a title, an address or a command
 in it is never read. An ``undo`` counts until its target was applied; the page offers it
@@ -19,7 +19,7 @@ no longer than that.
 A tap may be applied hours after it was made (the machine slept). What it asked for still
 holds: a snooze whose time has passed is a reminder that is due, delivered then and there,
 unless it came back since. But the newest word wins: a loop somebody moved after the tap
-stays where they put it, and of several taps applied together only the last one rings.
+stays where they put it, and of several taps applied together only the last one counts.
 
 :func:`apply` returns the receipts to write; the store itself is the caller's.
 """
@@ -27,7 +27,7 @@ stays where they put it, and of several taps applied together only the last one 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Collection, Mapping, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -101,7 +101,8 @@ def apply(
     deliver: Any = None,
     settings: Any = None,
 ) -> dict[str, dict[str, Any]]:
-    """Apply each loop event not settled yet, oldest first; ``{event id: its receipt}``.
+    """Apply each loop event not settled yet; ``{event id: its receipt}``. The newest tap
+    on a loop is applied, and the older ones that waited with it are answered as overridden.
 
     ``recorded`` when it was applied, or the loop was already so; ``cancelled`` for an
     event undone before it was applied, and its undo; ``failed`` for one that names no
@@ -114,7 +115,9 @@ def apply(
     todo = {
         eid: event
         for eid, event in sorted(
-            events.items(), key=lambda kv: (str(kv[1].get("createdAt") or ""), kv[0])
+            events.items(),
+            key=lambda kv: (str(kv[1].get("createdAt") or ""), kv[0]),
+            reverse=True,
         )
         if not _settled(receipts.get(eid))
     }
@@ -128,6 +131,7 @@ def apply(
         for eid, event in todo.items()
         if event.get("action") == "undo"
     }
+    moved: set[str] = set()  # the loops a tap of this pass was applied to
     for eid, event in todo.items():
         undo = undone.get(eid)
         try:
@@ -144,7 +148,9 @@ def apply(
                     "cancelled", now, reason="taken back before it ran"
                 )
             else:
-                out[eid] = _one(event, eid, kit, now)
+                out[eid] = _one(event, eid, kit, now, moved=moved)
+                if out[eid]["status"] == "recorded":
+                    moved.add(out[eid]["result"]["loop"])
         except Exception as exc:  # one bad document never holds up the others
             out[eid] = _retry(now, exc)
     _settle(out, kit, now)
@@ -206,7 +212,12 @@ def _came_back(loop: _loops.Loop, now: datetime) -> datetime | None:
 
 
 def _one(
-    event: Mapping[str, Any], eid: str, kit: Mapping[str, Any], now: datetime
+    event: Mapping[str, Any],
+    eid: str,
+    kit: Mapping[str, Any],
+    now: datetime,
+    *,
+    moved: Collection[str] = (),
 ) -> dict[str, Any]:
     from openloops import remind as _remind
 
@@ -241,7 +252,7 @@ def _one(
         if not loop.open:
             reason = f"already {loop.state}"
             return _receipt("recorded", now, loop=loop.id, reason=reason)
-        if _moved_since(loop, made):
+        if loop.id in moved or _moved_since(loop, made):
             why = "the reminder was changed after this tap, and stays as it is"
             return _refused(now, why, loop=loop.id)
         if until is not None and loop.proposed_by:
@@ -268,7 +279,8 @@ def _settle(
     out: dict[str, dict[str, Any]], kit: Mapping[str, Any], now: datetime
 ) -> None:
     """Bring the channel in line with each loop the taps changed, **once per loop**, after
-    all of them: a snooze that a later tap overrides never rings. Fills in the receipts."""
+    all of them. Fills in the receipts. A failure here leaves the change in the loop: an
+    undo sent after it is answered as too late."""
     from openloops import remind as _remind
 
     touched: dict[str, list[dict[str, Any]]] = {}
@@ -278,18 +290,18 @@ def _settle(
     for lid, receipts in touched.items():
         try:
             with _remind._lock(kit["store"]):
-                loop = _remind._settle(kit["store"][lid], now=now, **kit)
-        except (
-            Exception
-        ) as exc:  # the change is kept: the next pass, or the tick, ends it
+                before = kit["store"][lid]
+                loop = _remind._settle(before, now=now, **kit)
+        except Exception as exc:  # the next pass, or the tick, ends it
             for receipt in receipts:
                 receipt.update(_retry(now, exc))
             continue
+        since = [entry.get("event") for entry in loop.log[len(before.log) :]]
         for result in (receipt["result"] for receipt in receipts):
             until = _time(result.get("until"))
-            if until is None or until > now or "reason" in result or not loop.open:
+            if until is None or until > now or "reason" in result:
                 continue
-            back = loop.state == "input-required"
-            result["reason"] = "its time had passed: " + (
-                "it is back now" if back else "the next reminder run brings it back"
-            )
+            how = "it is back now"
+            if "woke" not in since:
+                how = "the next reminder run brings it back"
+            result["reason"] = f"its time had passed: {how}"

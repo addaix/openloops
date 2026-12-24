@@ -232,11 +232,14 @@ def _check_kinds(data: Mapping[str, Any]) -> None:
     waiting = data.get("waiting") or {}
     whens = [data.get("remind_at"), data.get("due"), armed.get("at")]
     whens += [waiting.get("chase_at"), waiting.get("since")]
-    whens += [done_when.get("checked"), *(e.get("at") for e in log)]
-    whens += [e.get("for") for e in log if e.get("event") == "rearmed"]
-    for when in (data["created"], *filter(None, whens)):
-        try:  # a time that cannot be counted from is none either
-            _ = to_utc(when) - _MARGIN, to_utc(when) + _MARGIN
+    whens += [done_when.get("checked")]
+    counted = [e.get("at") for e in log]
+    counted += [e.get("for") for e in log if e.get("event") == "rearmed"]
+    for when in (data["created"], *filter(None, whens), *filter(None, counted)):
+        try:
+            at = to_utc(when)
+            if when in counted:  # days are added to it: past the calendar's end is none
+                _ = at - _MARGIN, at + _MARGIN
         except (TypeError, ValueError, AttributeError, OverflowError) as exc:
             raise ValueError(f"not a time: {when!r}") from exc
 

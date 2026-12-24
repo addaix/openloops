@@ -589,3 +589,15 @@ def test_a_channel_problem_is_reported_by_the_tick_that_finds_it_only():
     later = R.tick(now=NOW + timedelta(hours=1), **kit)
     assert first["channel"] == ["todo: no answer: a permission prompt is probably waiting on screen"]
     assert "channel" not in later and "channel" not in R.tick(now=NOW, **_kit())
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Pacific/Auckland", "America/New_York"])
+@pytest.mark.parametrize("due", ["9999-01-01", "9999-12-31", "0001-01-02"])
+def test_what_remind_takes_it_reads_back_and_brings(tmp_path, due, zone):
+    settings, deliver = R.RemindSettings(tz=zone), FakeDelivery()
+    kit = dict(store=R.loops_store(tmp_path), deliver=deliver, settings=settings)
+    row = R.remind("Renew", in_="5d", due=due, now=NOW, **kit)
+    report = R.tick(now=NOW + timedelta(days=4), **kit)
+    assert not report["skipped"] and [c[0] for c in deliver.calls] == ["schedule"]
+    assert [r["id"] for r in R.list_loops(store=kit["store"])] == [row["id"]]
+    assert R.done(row["id"], now=NOW + timedelta(days=4), **kit)
