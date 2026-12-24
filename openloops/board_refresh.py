@@ -15,7 +15,9 @@ install-refresh-job``) or by hand (``ol board-refresh WORK``):
    the earlier record of every id still open is kept, with its title and url
    refreshed from GitHub and nothing re-classified; each new id gets the free
    heuristic record;
-3. if nothing opened, closed or was retitled, stop (``rebuilt: False``);
+3. if nothing opened, closed or was retitled, and the live cards built again with the
+   current code, run specs and settings give the last build (:func:`_outdated`), stop
+   (``rebuilt: False``);
 4. otherwise rebuild into a temporary directory and move each file into place
    (``os.replace``: the receiver job reads ``tasks.json`` at any moment); the new ids
    accumulate in ``WORK/new-items.json`` for a session's classifier brief;
@@ -615,14 +617,14 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-#: The packaged files a board is built from, beside its items: a release that changes
-#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).
+#: The packaged files a board is built from, beside its items (#398).
 PAGE_FILES = (*_board.TEMPLATE_FILES, "runs.json")
 
 
 def packaged_page_hash() -> str:
     """One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in
-    ``refresh.json`` when a board is built from them."""
+    ``refresh.json`` when a board is built from them. It only says why a board was built
+    again; whether it must be is :func:`_outdated`'s answer (#445)."""
     h = hashlib.sha256()
     for name in PAGE_FILES:
         path = _board.board_dir() / name
@@ -820,6 +822,64 @@ def _locked(func):
     return wrapper
 
 
+def _build(
+    records: Sequence[Mapping[str, Any]],
+    out: str | Path,
+    *,
+    candidates: Sequence[Mapping[str, Any]] = (),
+    scope: Mapping[str, Any],
+    config: Mapping[str, Any],
+) -> dict[str, Any]:
+    """:func:`openloops.board.build_board` with a scope's run specs and extras and a
+    board's own settings."""
+    store = config.get("store") or {}
+    return _board.build_board(
+        records,
+        out,
+        candidates=candidates,
+        specs=_board.run_specs(scope["run_specs"]) if scope["run_specs"] else None,
+        extras=_board.run_extras(scope["run_extras"]),
+        title=config.get("title") or _board.DFLT_TITLE,
+        session=config.get("session"),
+        read_only_orgs=config.get("read_only_orgs") or (),
+        machine=config.get("machine"),
+        store=store.get("kind", "artifact"),
+        api=store.get("api"),
+        moved_to=config.get("moved_to"),
+        links=config.get("links"),
+    )
+
+
+def _outdated(
+    work: Path,
+    live: Sequence[Mapping[str, Any]],
+    *,
+    scope: Mapping[str, Any],
+    config: Mapping[str, Any],
+) -> tuple[bool, str]:
+    """Would the *live* cards, built now, give another board than the last build did (its
+    ``built_digest`` in ``refresh.json``)? ``(answer, problem)``.
+
+    A release can change the packaged page (#398) or the code that builds the board (a
+    card's facets, how runs are grouped), the owner can edit their run specs, their extras
+    or the board's settings, and a card's last check grows old (#445). When the board
+    cannot be built (a specs file half saved or moved away) the answer is no and *problem*
+    says why: nothing opened or closed, so the run goes on to the pile and the publish
+    retry.
+    """
+    with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
+        try:
+            _build(live, tmp, scope=scope, config=config)
+        except Exception as exc:  # whatever a specs file or a release breaks: said
+            return False, (
+                "the board was not compared with a new build, which failed "
+                f"(run specs: {scope['run_specs'] or 'the packaged ones'}, extras: "
+                f"{scope['run_extras'] or 'none'}): {type(exc).__name__}: {exc}"
+            )
+        digest = _board_digest(Path(tmp))
+    return digest != load_state(work).get("built_digest"), ""
+
+
 def _rebuild_board(
     work: Path,
     records: Sequence[Mapping[str, Any]],
@@ -831,27 +891,14 @@ def _rebuild_board(
     """Build *records* into a temporary folder and install it over ``WORK/board``, keeping
     an edited ``kit.html``. Returns what the build and the install report."""
     board_dir = work / "board"
-    store = config.get("store") or {}
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
-        built = _board.build_board(
-            records,
-            tmp,
-            candidates=candidates,
-            specs=_board.run_specs(scope["run_specs"]) if scope["run_specs"] else None,
-            extras=_board.run_extras(scope["run_extras"]),
-            title=config.get("title") or _board.DFLT_TITLE,
-            session=config.get("session"),
-            read_only_orgs=config.get("read_only_orgs") or (),
-            machine=config.get("machine"),
-            store=store.get("kind", "artifact"),
-            api=store.get("api"),
-            moved_to=config.get("moved_to"),
-            links=config.get("links"),
-        )
+        built = _build(records, tmp, candidates=candidates, scope=scope, config=config)
+        digest = _board_digest(Path(tmp))
         installed = _install_board(
             Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
         )
+        installed["built_digest"] = digest
     return built, installed
 
 
@@ -968,6 +1015,7 @@ def enrich_board(
         **load_state(work),
         "kit_hash": installed["kit_hash"],
         "page_hash": packaged_page_hash(),  # it installed the packaged page too (#398)
+        "built_digest": installed["built_digest"],
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {
@@ -1008,7 +1056,9 @@ def refresh_board(
     pile: bool | None = None,
     pile_items: Callable[[], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.
+    """Rebuild ``WORK/board`` when the set of open items changed, or when the same items
+    would now be built otherwise (#445). Returns what happened; ``not_compared`` in it says
+    why that second question could not be answered.
 
     ``pile`` (a scope setting, saved like the others, off by default) also writes the
     open captures into ``WORK/board/pile.json`` on every run (#268), so the page's Pile
@@ -1155,10 +1205,16 @@ def refresh_board(
             outcome.update(remedy=remedy)
         _record_refusal(work, refused)
         # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
-        # A packaged page that changed since the last build does (#398): a release ships it.
+        # The same items do when they would now be built otherwise (#398, #445).
+        rebuild = bool(plan.added or plan.closed or plan.updated)
+        outdated = False
+        if not rebuild and not force and tasks_path.exists():
+            outdated, problem = _outdated(work, live, scope=scope, config=config)
+            if problem:
+                outcome["not_compared"] = problem
         page_hash = packaged_page_hash()
         page_changed = load_state(work).get("page_hash") != page_hash
-        rebuild = bool(plan.added or plan.closed or plan.updated or page_changed)
+        rebuild = rebuild or outdated
         if not rebuild and not force and tasks_path.exists():
             seen_now = {c["id"]: c.get("updated") for c in candidates}
             if plan.stale:
@@ -1183,7 +1239,12 @@ def refresh_board(
                 )
             # Recorded on every run that does not rebuild, so a board upgraded to this
             # version starts noticing changes without waiting for a rebuild.
-            _save_state(work, {**load_state(work), "seen_updated": seen_now})
+            state = {**load_state(work), "seen_updated": seen_now}
+            if (
+                "not_compared" not in outcome
+            ):  # these packaged files change no card here
+                state["page_hash"] = page_hash
+            _save_state(work, state)
         else:
             open_ids = {r["id"] for r in records}
             by_id = {c["id"]: c for c in candidates}
@@ -1205,6 +1266,7 @@ def refresh_board(
                     "seen_updated": {c["id"]: c.get("updated") for c in candidates},
                     "kit_hash": installed["kit_hash"],
                     "page_hash": page_hash,
+                    "built_digest": installed["built_digest"],
                 },
             )
             _write_json(work / CANDIDATES_FILE, dict(report))
@@ -1218,9 +1280,12 @@ def refresh_board(
                 kit=installed["kit"],
                 needs_republish=store.get("kind", "artifact") == "artifact",
             )
-            if page_changed and not (plan.added or plan.closed or plan.updated):
+            if outdated:
                 outcome["reason"] = (
                     "the packaged page changed: rebuilt with the same items"
+                    if page_changed
+                    else "the same items would now be built otherwise (the run specs, "
+                    "the settings, the code, or a check that is no longer recent)"
                 )
             if refusal:
                 outcome["reason"] = refusal

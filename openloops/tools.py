@@ -949,7 +949,7 @@ def board_refresh(
     """Rebuild the phone board in ``work_dir/board`` if any item opened or closed.
 
     Gathers every kind of open item, diffs the ids against the live ``tasks.json`` and,
-    only when they changed (or ``force``), rebuilds, keeping the earlier record of every
+    only when they changed or would now be built otherwise (or ``force``), rebuilds, keeping the earlier record of every
     item still open and giving new ones the free heuristic record (accumulated in
     ``new-items.json`` for the classifier brief). An incomplete sweep rebuilds nothing,
     a saturated one closes nothing, and closing over half a large board needs ``force``
