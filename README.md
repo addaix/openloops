@@ -685,11 +685,14 @@ The GTD *In* list, kept as one GitHub issue per capture in a private repo of you
 ol pile                     # what is on it, oldest first (read-only)
 ol pile-show 12             # one item with its comments: who handled it and where it went
 ol pile-propose             # a free first guess per item: loop, idea, issue or ask
+ol pile-names               # misheard names, looked up with a command of yours (below)
 ol pile-plan 12 drop --reading-file r.md --reason "not a capture"  # the signed steps, as JSON
 ol pile-sign --text-file note.md --by my-session --to-repo o/r      # a signed progress note
 ol pile-nudge               # keep one reminder pending while items wait over 3 days
 ol install-pile-nudge-job   # macOS: run the nudge every six hours
 ```
+
+Dictation gets names wrong. If you keep a list of what was written and what was meant, set the command that searches it in the settings file: `{"pile": {"names": "my-names-command --json"}}`. `ol pile-names` gives it each item's words on standard input, never on a command line, and shows what it answers. Without that setting, nothing runs.
 
 **The pile commands read and plan; they never write to GitHub** ([ADR-014](docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md)). `ol pile-plan` returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: `gh` in an agent session, the connector's own tools on a voice surface. Every comment in a plan is signed with the agent's name and, on a private repo of the pile's owner, its session link, so an item's development can be traced back to who did it. Anything else (a public, internal or someone else's repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.
 
