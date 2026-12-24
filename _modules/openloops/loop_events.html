@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3b710222"></script>
+    <script src="../../_static/documentation_options.js?v=9f09863b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.290" />
+  <meta name="docsearch:version" content="0.1.291" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -724,11 +724,16 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">The loops live on the machine that runs the board's receiver job, so</span>
 <span class="sd">:mod:`openloops.receiver_tick` applies them there itself, on its next tick (minutes),</span>
-<span class="sd">through :func:`openloops.remind.done` and :func:`~openloops.remind.snooze`, and no session</span>
+<span class="sd">through the loop record and :mod:`openloops.remind`, and no session</span>
 <span class="sd">is ever started for one (:func:`split`). An event only ever *selects* one of this</span>
 <span class="sd">machine's open loops and says one of two things about it: a title, an address or a command</span>
 <span class="sd">in it is never read. An ``undo`` counts until its target was applied; the page offers it</span>
 <span class="sd">no longer than that.</span>
+
+<span class="sd">A tap may be applied hours after it was made (the machine slept). What it asked for still</span>
+<span class="sd">holds: a snooze whose time has passed is a reminder that is due, delivered then and there,</span>
+<span class="sd">unless it came back since. But the newest word wins: a loop somebody moved after the tap</span>
+<span class="sd">stays where they put it, and of several taps applied together only the last one counts.</span>
 
 <span class="sd">:func:`apply` returns the receipts to write; the store itself is the caller's.</span>
 <span class="sd">"""</span>
@@ -736,8 +741,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -819,11 +823,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">settings</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Apply each loop event not settled yet, oldest first; ``{event id: its receipt}``.</span>
+<span class="w">    </span><span class="sd">"""Apply each loop event not settled yet; ``{event id: its receipt}``. The newest tap on</span>
+<span class="sd">    a loop that can be applied is; older ones that waited with it are overridden.</span>
 
 <span class="sd">    ``recorded`` when it was applied, or the loop was already so; ``cancelled`` for an</span>
 <span class="sd">    event undone before it was applied, and its undo; ``failed`` for one that names no</span>
-<span class="sd">    loop, a bad time or an old event, and, marked ``transient``, for a failure</span>
+<span class="sd">    loop, a bad time or an old event, or that something newer overrides, and, marked ``transient``, for a failure</span>
 <span class="sd">    the next tick retries and for a loop this machine does not have (``elsewhere``). Applying one again (its receipt was never written) changes</span>
 <span class="sd">    nothing more. ``store``, ``deliver`` and ``settings`` are :mod:`openloops.remind`'s.</span>
 <span class="sd">    """</span>
@@ -832,7 +837,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">todo</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">eid</span><span class="p">:</span> <span class="n">event</span>
         <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
-            <span class="n">events</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">events</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+            <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">_settled</span><span class="p">(</span><span class="n">receipts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">eid</span><span class="p">))</span>
     <span class="p">}</span>
@@ -846,6 +853,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">todo</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"undo"</span>
     <span class="p">}</span>
+    <span class="n">moved</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># the loops a tap of this pass was applied to</span>
     <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">todo</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">undo</span> <span class="o">=</span> <span class="n">undone</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">eid</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
@@ -862,14 +870,22 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"cancelled"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"taken back before it ran"</span>
                 <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_one</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="n">kit</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_one</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="n">kit</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">moved</span><span class="o">=</span><span class="n">moved</span><span class="p">)</span>
+                <span class="n">done</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">][</span><span class="s2">"result"</span><span class="p">]</span>
+                <span class="c1"># one applied in an earlier pass is compared by the loop's log instead</span>
+                <span class="k">if</span> <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">][</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"recorded"</span> <span class="ow">and</span> <span class="n">done</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_ALREADY</span><span class="p">:</span>
+                    <span class="n">moved</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">][</span><span class="s2">"result"</span><span class="p">][</span><span class="s2">"loop"</span><span class="p">])</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># one bad document never holds up the others</span>
             <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_retry</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+    <span class="n">_settle</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">kit</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">eid</span> <span class="ow">in</span> <span class="n">todo</span><span class="p">:</span>  <span class="c1"># its target ran after all, or belongs to another loop</span>
         <span class="k">if</span> <span class="n">eid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
             <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="s2">"too late: it was already applied"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
+
+
+<span class="n">_ALREADY</span> <span class="o">=</span> <span class="s2">"already applied"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -892,8 +908,44 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tap"</span><span class="p">)</span> <span class="o">==</span> <span class="n">eid</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_moved_since</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">,</span> <span class="n">made</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether somebody gave the loop another time after *made*. An earlier tap counts from</span>
+<span class="sd">    when it was made, not from when it was applied; what was answered on a push has no time</span>
+<span class="sd">    to compare, nor has a tap applied before that time was kept."""</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"tap"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
+            <span class="n">said</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tapped"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="s2">"reply"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">elif</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"snoozed"</span><span class="p">,</span> <span class="s2">"until-done"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"when"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
+            <span class="n">said</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># made, armed, pushed, or filed elsewhere at the same time</span>
+            <span class="k">continue</span>
+        <span class="n">when</span> <span class="o">=</span> <span class="n">_time</span><span class="p">(</span><span class="n">said</span><span class="p">)</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span> <span class="o">&gt;</span> <span class="n">made</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""When the last push went out: a copy the channel held, at the time it held it for</span>
+<span class="sd">    (the tick may have noticed hours later)."""</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="n">_time</span><span class="p">((</span><span class="n">loop</span><span class="o">.</span><span class="n">armed</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">held</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">held</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"woke"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_time</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pushed"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_one</span><span class="p">(</span>
-    <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">eid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kit</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+    <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">eid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">kit</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">moved</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
 
@@ -921,25 +973,66 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># Another machine may hold it: said on the page, and open to its answer.</span>
             <span class="n">why</span> <span class="o">=</span> <span class="s2">"no such reminder on this machine"</span>
             <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">transient</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">elsewhere</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span>
-                <span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"already </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tap"</span><span class="p">)</span> <span class="o">==</span> <span class="n">eid</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"already applied"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">until</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">until</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"already passed"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">_ALREADY</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span> <span class="ow">and</span> <span class="n">until</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"it is already </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
+            <span class="n">reason</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"already </span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">moved</span> <span class="ow">or</span> <span class="n">_moved_since</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">made</span><span class="p">):</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="s2">"the reminder was changed after this tap, and stays as it is"</span>
+            <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">why</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">until</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">proposed_by</span><span class="p">:</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="s2">"it is a proposal nobody accepted yet, so no reminder of it comes"</span>
+            <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">why</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="c1"># Its log says which tap did it, should the receipt be lost.</span>
+        <span class="n">detail</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"tap"</span><span class="p">:</span> <span class="n">eid</span><span class="p">,</span> <span class="s2">"tapped"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">now</span><span class="p">))}</span>
+        <span class="n">said</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"until"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">until</span><span class="p">)}</span> <span class="k">if</span> <span class="n">until</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"done"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
         <span class="k">if</span> <span class="n">until</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">_remind</span><span class="o">.</span><span class="n">done</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"board"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"Done on the board"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="n">kit</span><span class="p">)</span>
+            <span class="n">note</span> <span class="o">=</span> <span class="s2">"Done on the board"</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"board"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">detail</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">until</span> <span class="o">&lt;=</span> <span class="n">now</span> <span class="ow">and</span> <span class="p">(</span><span class="n">came</span> <span class="o">:=</span> <span class="n">_came_back</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">))</span> <span class="ow">and</span> <span class="n">came</span> <span class="o">&gt;=</span> <span class="n">until</span><span class="p">:</span>
+            <span class="n">said</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"it already came back since"</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"snooze-over"</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"board"</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">detail</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">_remind</span><span class="o">.</span><span class="n">snooze</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"board"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="n">kit</span><span class="p">)</span>
-        <span class="n">loop</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span>
-            <span class="n">loop</span><span class="o">.</span><span class="n">id</span>
-        <span class="p">]</span>  <span class="c1"># its log says which tap did it, should the receipt be lost</span>
-        <span class="n">log</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="p">{</span><span class="o">**</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"tap"</span><span class="p">:</span> <span class="n">eid</span><span class="p">})</span>
-        <span class="n">store</span><span class="p">[</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="n">log</span><span class="p">)</span>
-    <span class="n">said</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"until"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">until</span><span class="p">)}</span> <span class="k">if</span> <span class="n">until</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"done"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">snooze</span><span class="p">(</span>
+                <span class="n">loop</span><span class="p">,</span> <span class="n">until</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"board"</span><span class="p">,</span> <span class="n">late</span><span class="o">=</span><span class="n">until</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">detail</span>
+            <span class="p">)</span>
+        <span class="n">store</span><span class="p">[</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">loop</span>
     <span class="k">return</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="o">**</span><span class="n">said</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settle</span><span class="p">(</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">kit</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bring the channel in line with each loop the taps changed, **once per loop**, after</span>
+<span class="sd">    all of them. Fills in the receipts. A failure here leaves the change in the loop: an</span>
+<span class="sd">    undo sent after it is answered as too late."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
+
+    <span class="n">touched</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">receipt</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"recorded"</span> <span class="ow">and</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loop"</span><span class="p">):</span>
+            <span class="n">touched</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">receipt</span><span class="p">[</span><span class="s2">"result"</span><span class="p">][</span><span class="s2">"loop"</span><span class="p">],</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">receipt</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">lid</span><span class="p">,</span> <span class="n">receipts</span> <span class="ow">in</span> <span class="n">touched</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">_remind</span><span class="o">.</span><span class="n">_lock</span><span class="p">(</span><span class="n">kit</span><span class="p">[</span><span class="s2">"store"</span><span class="p">]):</span>
+                <span class="n">before</span> <span class="o">=</span> <span class="n">kit</span><span class="p">[</span><span class="s2">"store"</span><span class="p">][</span><span class="n">lid</span><span class="p">]</span>
+                <span class="n">loop</span> <span class="o">=</span> <span class="n">_remind</span><span class="o">.</span><span class="n">_settle</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="n">kit</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># the next pass, or the tick, ends it</span>
+            <span class="k">for</span> <span class="n">receipt</span> <span class="ow">in</span> <span class="n">receipts</span><span class="p">:</span>
+                <span class="n">receipt</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_retry</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">exc</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">before</span><span class="o">.</span><span class="n">log</span><span class="p">)</span> <span class="p">:]]</span>
+        <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="p">(</span><span class="n">receipt</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="k">for</span> <span class="n">receipt</span> <span class="ow">in</span> <span class="n">receipts</span><span class="p">):</span>
+            <span class="n">until</span> <span class="o">=</span> <span class="n">_time</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"until"</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">until</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">until</span> <span class="o">&gt;</span> <span class="n">now</span> <span class="ow">or</span> <span class="s2">"reason"</span> <span class="ow">in</span> <span class="n">result</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">how</span> <span class="o">=</span> <span class="s2">"it is back now"</span>
+            <span class="k">if</span> <span class="s2">"woke"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">since</span><span class="p">:</span>
+                <span class="n">how</span> <span class="o">=</span> <span class="s2">"the next reminder run brings it back"</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"its time had passed: </span><span class="si">{</span><span class="n">how</span><span class="si">}</span><span class="s2">"</span>
 </pre></div>
 
                 </article>

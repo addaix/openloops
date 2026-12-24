@@ -51,8 +51,8 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 | [`new_loop`](#openloops.loops.new_loop)(title, \*[, remind_at, due, reveal, ...])   | A new loop, logged as created.                                                                                                                                                      |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon, rearm])           | What a runner should do now, as data.                                                                                                                                               |
-| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note])                  | Done.                                                                                                                                                                               |
-| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by])                   | Bring it back at `until`: scheduled again, one more snooze counted.                                                                                                                 |
+| [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note, detail])          | Done.                                                                                                                                                                               |
+| [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by, late, detail])     | Bring it back at `until`: scheduled again, one more snooze counted.                                                                                                                 |
 | [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                                                                                                                        |
 | [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by, detail])             | A copy with `changes` applied and one log entry appended (`detail` adds keys to it).                                                                                                |
 | [`to_utc`](#openloops.loops.to_utc)(when)                                         | A timezone-aware UTC datetime; a naive one is read as the machine's local time.                                                                                                     |
@@ -98,6 +98,8 @@ kept and written back.
 #### *classmethod* from_dict(data)
 
 Read a stored loop; keys this version does not know are kept in `extra`.
+`ValueError` when it is not one, or a value that decides when it comes back is
+of another kind: whoever reads many loops can then leave this one out.
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
@@ -184,7 +186,7 @@ Withdrawn: it will not fire. A reason belongs in `note`.
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)
 
-### openloops.loops.complete(loop, now, `*`, by='owner', note=None)
+### openloops.loops.complete(loop, now, `*`, by='owner', note=None, detail=None)
 
 Done. Refused on a loop already closed, so a second `done` is visible, not silent.
 
@@ -306,9 +308,11 @@ Days until a repeating reminder comes back: `every_days` for its first
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### openloops.loops.snooze(loop, until, now, `*`, by='owner')
+### openloops.loops.snooze(loop, until, now, `*`, by='owner', late=False, detail=None)
 
-Bring it back at `until`: scheduled again, one more snooze counted.
+Bring it back at `until`: scheduled again, one more snooze counted. `late`
+allows a time that has passed (asked for in time, applied after it): the loop is then
+due, and [`evaluate()`](#openloops.loops.evaluate) delivers it late. `detail` adds keys to the log entry.
 
 * **Return type:**
   [`Loop`](#openloops.loops.Loop)

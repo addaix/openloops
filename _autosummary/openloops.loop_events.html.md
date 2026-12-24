@@ -14,11 +14,16 @@ A reminder on a phone carries the address of its page on the phone board
 
 The loops live on the machine that runs the board’s receiver job, so
 [`openloops.receiver_tick`](openloops.receiver_tick.html.md#module-openloops.receiver_tick) applies them there itself, on its next tick (minutes),
-through [`openloops.remind.done()`](openloops.remind.html.md#openloops.remind.done) and [`snooze()`](openloops.remind.html.md#openloops.remind.snooze), and no session
+through the loop record and [`openloops.remind`](openloops.remind.html.md#module-openloops.remind), and no session
 is ever started for one ([`split()`](#openloops.loop_events.split)). An event only ever *selects* one of this
 machine’s open loops and says one of two things about it: a title, an address or a command
 in it is never read. An `undo` counts until its target was applied; the page offers it
 no longer than that.
+
+A tap may be applied hours after it was made (the machine slept). What it asked for still
+holds: a snooze whose time has passed is a reminder that is due, delivered then and there,
+unless it came back since. But the newest word wins: a loop somebody moved after the tap
+stays where they put it, and of several taps applied together only the last one counts.
 
 [`apply()`](#openloops.loop_events.apply) returns the receipts to write; the store itself is the caller’s.
 
@@ -31,10 +36,10 @@ no longer than that.
 
 ### Functions
 
-| [`apply`](#openloops.loop_events.apply)(events, receipts, \*, now[, store, ...])   | Apply each loop event not settled yet, oldest first; `{event id: its receipt}`.   |
-|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`is_loop_event`](#openloops.loop_events.is_loop_event)(event)                             | Whether a store event is about a loop (its `undo` included).                      |
-| [`split`](#openloops.loop_events.split)(outbox)                                    | `(the events about loops, all the others)`.                                       |
+| [`apply`](#openloops.loop_events.apply)(events, receipts, \*, now[, store, ...])   | Apply each loop event not settled yet; `{event id: its receipt}`.   |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| [`is_loop_event`](#openloops.loop_events.is_loop_event)(event)                             | Whether a store event is about a loop (its `undo` included).        |
+| [`split`](#openloops.loop_events.split)(outbox)                                    | `(the events about loops, all the others)`.                         |
 
 ### openloops.loop_events.MAX_AGE *= datetime.timedelta(days=7)*
 
@@ -50,11 +55,12 @@ What an event’s `task_id` starts with when it is about a loop.
 
 ### openloops.loop_events.apply(events, receipts, `*`, now, store=None, deliver=None, settings=None)
 
-Apply each loop event not settled yet, oldest first; `{event id: its receipt}`.
+Apply each loop event not settled yet; `{event id: its receipt}`. The newest tap on
+a loop that can be applied is; older ones that waited with it are overridden.
 
 `recorded` when it was applied, or the loop was already so; `cancelled` for an
 event undone before it was applied, and its undo; `failed` for one that names no
-loop, a bad time or an old event, and, marked `transient`, for a failure
+loop, a bad time or an old event, or that something newer overrides, and, marked `transient`, for a failure
 the next tick retries and for a loop this machine does not have (`elsewhere`). Applying one again (its receipt was never written) changes
 nothing more. `store`, `deliver` and `settings` are [`openloops.remind`](openloops.remind.html.md#module-openloops.remind)’s.
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3b710222"></script>
+    <script src="../_static/documentation_options.js?v=9f09863b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.290" />
+  <meta name="docsearch:version" content="0.1.291" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -467,11 +467,15 @@
 </div>
 <p>The loops live on the machine that runs the board’s receiver job, so
 <a class="reference internal" href="openloops.receiver_tick.html#module-openloops.receiver_tick" title="openloops.receiver_tick"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.receiver_tick</span></code></a> applies them there itself, on its next tick (minutes),
-through <a class="reference internal" href="openloops.remind.html#openloops.remind.done" title="openloops.remind.done"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.remind.done()</span></code></a> and <a class="reference internal" href="openloops.remind.html#openloops.remind.snooze" title="openloops.remind.snooze"><code class="xref py py-func docutils literal notranslate"><span class="pre">snooze()</span></code></a>, and no session
+through the loop record and <a class="reference internal" href="openloops.remind.html#module-openloops.remind" title="openloops.remind"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.remind</span></code></a>, and no session
 is ever started for one (<a class="reference internal" href="#openloops.loop_events.split" title="openloops.loop_events.split"><code class="xref py py-func docutils literal notranslate"><span class="pre">split()</span></code></a>). An event only ever <em>selects</em> one of this
 machine’s open loops and says one of two things about it: a title, an address or a command
 in it is never read. An <code class="docutils literal notranslate"><span class="pre">undo</span></code> counts until its target was applied; the page offers it
 no longer than that.</p>
+<p>A tap may be applied hours after it was made (the machine slept). What it asked for still
+holds: a snooze whose time has passed is a reminder that is due, delivered then and there,
+unless it came back since. But the newest word wins: a loop somebody moved after the tap
+stays where they put it, and of several taps applied together only the last one counts.</p>
 <p><a class="reference internal" href="#openloops.loop_events.apply" title="openloops.loop_events.apply"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply()</span></code></a> returns the receipts to write; the store itself is the caller’s.</p>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
@@ -492,7 +496,7 @@ no longer than that.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loop_events.apply" title="openloops.loop_events.apply"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply</span></code></a>(events, receipts, *, now[, store, ...])</p></td>
-<td><p>Apply each loop event not settled yet, oldest first; <code class="docutils literal notranslate"><span class="pre">{event</span> <span class="pre">id:</span> <span class="pre">its</span> <span class="pre">receipt}</span></code>.</p></td>
+<td><p>Apply each loop event not settled yet; <code class="docutils literal notranslate"><span class="pre">{event</span> <span class="pre">id:</span> <span class="pre">its</span> <span class="pre">receipt}</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.loop_events.is_loop_event" title="openloops.loop_events.is_loop_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_loop_event</span></code></a>(event)</p></td>
 <td><p>Whether a store event is about a loop (its <code class="docutils literal notranslate"><span class="pre">undo</span></code> included).</p></td>
@@ -524,10 +528,11 @@ no longer than that.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.loop_events.apply">
 <span class="sig-prename descclassname"><span class="pre">openloops.loop_events.</span></span><span class="sig-name descname"><span class="pre">apply</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">receipts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deliver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loop_events.html#apply"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loop_events.apply" title="Link to this definition">#</a></dt>
-<dd><p>Apply each loop event not settled yet, oldest first; <code class="docutils literal notranslate"><span class="pre">{event</span> <span class="pre">id:</span> <span class="pre">its</span> <span class="pre">receipt}</span></code>.</p>
+<dd><p>Apply each loop event not settled yet; <code class="docutils literal notranslate"><span class="pre">{event</span> <span class="pre">id:</span> <span class="pre">its</span> <span class="pre">receipt}</span></code>. The newest tap on
+a loop that can be applied is; older ones that waited with it are overridden.</p>
 <p><code class="docutils literal notranslate"><span class="pre">recorded</span></code> when it was applied, or the loop was already so; <code class="docutils literal notranslate"><span class="pre">cancelled</span></code> for an
 event undone before it was applied, and its undo; <code class="docutils literal notranslate"><span class="pre">failed</span></code> for one that names no
-loop, a bad time or an old event, and, marked <code class="docutils literal notranslate"><span class="pre">transient</span></code>, for a failure
+loop, a bad time or an old event, or that something newer overrides, and, marked <code class="docutils literal notranslate"><span class="pre">transient</span></code>, for a failure
 the next tick retries and for a loop this machine does not have (<code class="docutils literal notranslate"><span class="pre">elsewhere</span></code>). Applying one again (its receipt was never written) changes
 nothing more. <code class="docutils literal notranslate"><span class="pre">store</span></code>, <code class="docutils literal notranslate"><span class="pre">deliver</span></code> and <code class="docutils literal notranslate"><span class="pre">settings</span></code> are <a class="reference internal" href="openloops.remind.html#module-openloops.remind" title="openloops.remind"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.remind</span></code></a>’s.</p>
 <dl class="field-list simple">

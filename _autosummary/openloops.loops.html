@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3b710222"></script>
+    <script src="../_static/documentation_options.js?v=9f09863b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.290" />
+  <meta name="docsearch:version" content="0.1.291" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -518,10 +518,10 @@ returns the actions a runner should take (<a class="reference internal" href="op
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.evaluate" title="openloops.loops.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a>(loops, now, *[, horizon, rearm])</p></td>
 <td><p>What a runner should do now, as data.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.complete" title="openloops.loops.complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">complete</span></code></a>(loop, now, *[, by, note])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.complete" title="openloops.loops.complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">complete</span></code></a>(loop, now, *[, by, note, detail])</p></td>
 <td><p>Done.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.snooze" title="openloops.loops.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(loop, until, now, *[, by])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.loops.snooze" title="openloops.loops.snooze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snooze</span></code></a>(loop, until, now, *[, by, late, detail])</p></td>
 <td><p>Bring it back at <code class="docutils literal notranslate"><span class="pre">until</span></code>: scheduled again, one more snooze counted.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.loops.cancel" title="openloops.loops.cancel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cancel</span></code></a>(loop, now, *[, by, note])</p></td>
@@ -596,7 +596,9 @@ the addresses of what it is about, <code class="docutils literal notranslate"><s
 <dl class="py method">
 <dt class="sig sig-object py" id="openloops.loops.Loop.from_dict">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#Loop.from_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.Loop.from_dict" title="Link to this definition">#</a></dt>
-<dd><p>Read a stored loop; keys this version does not know are kept in <code class="docutils literal notranslate"><span class="pre">extra</span></code>.</p>
+<dd><p>Read a stored loop; keys this version does not know are kept in <code class="docutils literal notranslate"><span class="pre">extra</span></code>.
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it is not one, or a value that decides when it comes back is
+of another kind: whoever reads many loops can then leave this one out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-class docutils literal notranslate"><span class="pre">Loop</span></code></a></span></p>
@@ -721,7 +723,7 @@ re-armed.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.loops.complete">
-<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">complete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#complete"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.complete" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">complete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#complete"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.complete" title="Link to this definition">#</a></dt>
 <dd><p>Done. Refused on a loop already closed, so a second <code class="docutils literal notranslate"><span class="pre">done</span></code> is visible, not silent.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -872,8 +874,10 @@ repeating loop, or not fired). The daily budget is not applied here
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.loops.snooze">
-<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">snooze</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#snooze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.snooze" title="Link to this definition">#</a></dt>
-<dd><p>Bring it back at <code class="docutils literal notranslate"><span class="pre">until</span></code>: scheduled again, one more snooze counted.</p>
+<span class="sig-prename descclassname"><span class="pre">openloops.loops.</span></span><span class="sig-name descname"><span class="pre">snooze</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'owner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">late</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/loops.html#snooze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.loops.snooze" title="Link to this definition">#</a></dt>
+<dd><p>Bring it back at <code class="docutils literal notranslate"><span class="pre">until</span></code>: scheduled again, one more snooze counted. <code class="docutils literal notranslate"><span class="pre">late</span></code>
+allows a time that has passed (asked for in time, applied after it): the loop is then
+due, and <a class="reference internal" href="#openloops.loops.evaluate" title="openloops.loops.evaluate"><code class="xref py py-func docutils literal notranslate"><span class="pre">evaluate()</span></code></a> delivers it late. <code class="docutils literal notranslate"><span class="pre">detail</span></code> adds keys to the log entry.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.loops.Loop" title="openloops.loops.Loop"><code class="xref py py-class docutils literal notranslate"><span class="pre">Loop</span></code></a></span></p>

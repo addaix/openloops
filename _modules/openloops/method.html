@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3b710222"></script>
+    <script src="../../_static/documentation_options.js?v=9f09863b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.290" />
+  <meta name="docsearch:version" content="0.1.291" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1018,8 +1018,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">changes</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"submitted"</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">ahead</span><span class="p">:</span>
                 <span class="n">changes</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># it already came back: no second push</span>
+    <span class="n">moved</span> <span class="o">=</span> <span class="n">changes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"remind_at"</span><span class="p">,</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">)</span> <span class="o">!=</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span>
     <span class="k">return</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span>
-        <span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"organised"</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">list</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span>
+        <span class="n">loop</span><span class="p">,</span>
+        <span class="n">now</span><span class="p">,</span>
+        <span class="s2">"organised"</span><span class="p">,</span>
+        <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+        <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">list</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">detail</span><span class="o">=</span><span class="p">{</span><span class="s2">"when"</span><span class="p">:</span> <span class="n">changes</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]}</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">changes</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
