@@ -8,7 +8,9 @@ that is missing, fails or hangs is said once and ends the run; no setting, no ru
 
 from __future__ import annotations
 
+import contextlib
 import json
+import pathlib
 import sys
 
 import pytest
@@ -163,27 +165,78 @@ def test_a_command_that_hangs_ends_and_a_long_or_hostile_answer_is_tamed():
 
 
 def test_a_command_that_never_stops_talking_is_stopped():
-    import time
-
     endless = "import sys\nwhile True: sys.stdout.write('ab ' * 1000)"
-    began = time.monotonic()
-    out = pile_names.look_up("x", command=[sys.executable, "-c", endless], timeout=15)
-    assert out["answer"].endswith("(cut here)") and out["problem"] == ""
-    assert len(out["answer"]) < pile_names.MAX_ANSWER + 20
-    assert time.monotonic() - began < 10
+    out = pile_names.look_up("x", command=[sys.executable, "-c", endless], timeout=1)
+    assert out["problem"].endswith("no answer in 1 s") and out["answer"] == ""
 
 
-def test_what_the_command_started_cannot_hold_it_open():
+@pytest.mark.parametrize("code, ok", [(0, True), (3, False)])
+def test_a_very_long_answer_is_cut_and_a_failure_stays_one(code, ok):
+    says = f"import sys; print('ab ' * 100_000); sys.exit({code})"
+    out = pile_names.look_up("x", command=[sys.executable, "-c", says])
+    if ok:
+        assert out["answer"].endswith("(cut here)") and out["problem"] == ""
+        assert len(out["answer"]) < pile_names.MAX_ANSWER + 20
+    else:
+        assert "exit 3" in out["problem"] and out["answer"] == ""
+
+
+def test_an_answer_that_grows_when_spelled_out_says_it_was_cut():
+    says = "import sys; sys.stdout.buffer.write(b'\\x1b' * 1000 + b'LAST')"
+    answer = pile_names.look_up("x", command=[sys.executable, "-c", says])["answer"]
+    assert "LAST" not in answer and answer.endswith("(cut here)")
+    lines = "import sys; sys.stdout.buffer.write(b'a\\r\\nb\\r\\n')"
+    out = pile_names.look_up("x", command=[sys.executable, "-c", lines])
+    assert out["answer"] == "a\nb"
+
+
+def _gone(pid):
+    import os
     import time
 
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        # a killed child of a killed parent is reaped by init in its own time
+        with contextlib.suppress(OSError):
+            stat = pathlib.Path(f"/proc/{pid}/stat").read_text()  # Linux
+            if stat.split()[2] == "Z":
+                return True
+        time.sleep(0.1)
+    return False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups")
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_what_the_command_started_ends_with_it(tmp_path, monkeypatch, interrupted):
+    note = tmp_path / "pid"
     child = "import time; time.sleep(30)"
     code = (
-        f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {child!r}])"
+        "import pathlib, subprocess, sys, time\n"
+        f"p = subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+        f"pathlib.Path({str(note)!r}).write_text(str(p.pid))\n"
+        + ("time.sleep(30)" if interrupted else "")
     )
-    began = time.monotonic()
-    out = pile_names.look_up("x", command=[sys.executable, "-c", code], timeout=1)
-    assert out["problem"].endswith("no answer in 1 s")
-    assert time.monotonic() - began < 8
+    command = [sys.executable, "-c", code]
+    if interrupted:
+        import threading
+
+        join = threading.Thread.join
+
+        def ctrl_c(self, timeout=None):
+            join(self, 1)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(threading.Thread, "join", ctrl_c)
+        with pytest.raises(KeyboardInterrupt):
+            pile_names.look_up("x", command=command)
+        monkeypatch.undo()
+    else:
+        out = pile_names.look_up("x", command=command, timeout=1)
+        assert out["problem"].endswith("no answer in 1 s")
+    assert _gone(int(note.read_text()))
 
 
 def test_a_command_that_reads_nothing_still_answers():
@@ -197,4 +250,6 @@ def test_a_long_pile_stops_when_its_time_is_up():
     slow = [sys.executable, "-c", "import time; time.sleep(0.4); print('ok')"]
     captures = [{"number": n, "words": "x"} for n in range(50)]
     out = pile_names.look_up_all(captures, command=slow, budget=1.5)
-    assert out["problem"] and len(out["answers"]) < 10
+    assert len(out["answers"]) < 10
+    n = len(out["answers"])
+    assert out["problem"] == f"stopped after 1.5 s with {n} of 50 items looked up"

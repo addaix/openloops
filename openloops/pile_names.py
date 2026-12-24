@@ -33,7 +33,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from openloops.obligations import _kill_group
+from openloops.obligations import _kill_group, _lf
 from openloops.visible_text import visible
 
 __all__ = [
@@ -51,7 +51,7 @@ DFLT_TIMEOUT = 20.0
 DFLT_BUDGET = 90.0
 #: Characters of one answer that are kept.
 MAX_ANSWER = 4000
-#: Bytes of one answer that are read; a command that says more is stopped there.
+#: Bytes of one answer that are kept in memory; the rest is read and dropped.
 MAX_BYTES = 4 * MAX_ANSWER
 
 
@@ -97,8 +97,11 @@ def look_up(
             pipe.write(text.encode("utf-8", "replace"))
 
     def hear() -> None:
-        with contextlib.suppress(OSError, ValueError):
-            heard.append(process.stdout.read(MAX_BYTES + 1))
+        with contextlib.suppress(OSError, ValueError), process.stdout as pipe:
+            heard.append(pipe.read(MAX_BYTES + 1))
+            while pipe.read(1 << 16):  # said for nothing, but its exit status counts
+                pass
+            heard.append(b"")  # it ended
 
     program = shutil.which(command[0])
     if program is None:
@@ -110,31 +113,32 @@ def look_up(
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,  # so that what it started ends with it
+            start_new_session=True,  # one group, to end what it started with it
         )
     except (OSError, ValueError) as exc:  # ValueError: a word no command line can hold
         return failed(getattr(exc, "strerror", None) or str(exc))
     heard: list[bytes] = []
-    # Threads, and none waited for without a limit: a child of the command can keep the
-    # pipe open after the command itself has ended.
-    threading.Thread(target=tell, daemon=True).start()
-    listener = threading.Thread(target=hear, daemon=True)
-    listener.start()
-    listener.join(timeout)
-    said = heard[0] if heard else b""
     code = None
-    if heard and len(said) <= MAX_BYTES:
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            code = process.wait(max(0.0, until - time.monotonic()))
-    _kill_group(process)
-    if not heard or (code is None and len(said) <= MAX_BYTES):
+    try:
+        # Threads, and none waited for without a limit: a child of the command can keep
+        # the pipe open after the command itself has ended.
+        threading.Thread(target=tell, daemon=True).start()
+        listener = threading.Thread(target=hear, daemon=True)
+        listener.start()
+        listener.join(timeout)
+        if len(heard) == 2:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                code = process.wait(max(0.0, until - time.monotonic()))
+    finally:  # out of time, or interrupted: its session does not get the Ctrl-C
+        if code is None:
+            _kill_group(process)
+    if code is None:
         return failed(f"no answer in {timeout:g} s")
     if code:
         return failed(f"exit {code} (run it by hand to see why)")
-    raw = said.decode("utf-8", "replace").strip()
-    answer = visible(raw[:MAX_ANSWER])[:MAX_ANSWER]
-    if len(raw) > MAX_ANSWER or len(said) > MAX_BYTES:
-        answer += "\n(cut here)"
+    said = visible(_lf(heard[0].decode("utf-8", "replace")).strip())
+    cut = len(said) > MAX_ANSWER or len(heard[0]) > MAX_BYTES
+    answer = said[:MAX_ANSWER] + ("\n(cut here)" if cut else "")
     return {"answer": answer, "problem": ""}
 
 
@@ -156,13 +160,12 @@ def look_up_all(
     answers: list[dict[str, Any]] = []
     captures = list(captures)
     for capture in captures:
-        left = until - time.monotonic()
-        if left <= 0:
-            asked = f"{len(answers)} of {len(captures)} items"
-            problem = f"stopped after {budget:g} s with {asked} looked up"
-            return {"answers": answers, "problem": problem}
+        left = max(0.0, until - time.monotonic())
         found = look_up(capture["words"], command=command, timeout=min(timeout, left))
-        if found["problem"]:
-            return {"answers": answers, "problem": found["problem"]}
+        if problem := found["problem"]:
+            if left < timeout and time.monotonic() >= until:  # not the command's fault
+                asked = f"{len(answers)} of {len(captures)} items"
+                problem = f"stopped after {budget:g} s with {asked} looked up"
+            return {"answers": answers, "problem": problem}
         answers.append({"number": capture["number"], "answer": found["answer"]})
     return {"answers": answers, "problem": ""}
