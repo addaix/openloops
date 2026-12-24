@@ -342,9 +342,11 @@ nothing is watching. An agent said it would come back to something and the messa
 scrolled away. An agent got blocked on you and filed an issue you never re-read. An
 agent found the real fix belonged in another repository, filed it there, wrote a
 workaround here, and nobody ever told this repository the blocker was closed.</p>
-<p><code class="docutils literal notranslate"><span class="pre">openloops</span></code> finds those and re-checks them. It answers three questions. It never writes
-to GitHub: it does not close, reopen, relabel or comment on anything, anywhere — the
-transcript, the label and the dependency edge <em>are</em> the records.</p>
+<p><code class="docutils literal notranslate"><span class="pre">openloops</span></code> finds those and re-checks them. It answers three questions, and answering
+them only reads: <code class="docutils literal notranslate"><span class="pre">ol</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> close, reopen, relabel and comment on
+nothing, because the transcript, the label and the dependency edge <em>are</em> the records.
+Closing, comments (verdicts, decisions), the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule (such as <a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/015-a-manual-task-can-close-itself.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code></span></a>).</p>
 <p>The one loop it keeps itself is the one you ask for: <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span> <span class="pre">&quot;Review</span> <span class="pre">the</span> <span class="pre">draft&quot;</span> <span class="pre">--when</span> <span class="pre">3h</span></code> makes a reminder that pushes to your phone at that time even if your laptop is asleep (see <a class="reference internal" href="#ol-remind-a-reminder-that-fires-while-your-laptop-sleeps"><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">remind</span></code></a>).</p>
 <p><strong>The surface most people want is not a command.</strong> If you delegate development to
 agents, what you want is an agent that runs the commands and tells you what matters.
@@ -501,12 +503,14 @@ decision that is yours, a recorded decision that now looks wrong — and files t
 as a labelled issue in the affected repository <em>before</em> writing the hand-back message
 you were never going to re-read.</p>
 <blockquote>
-<div><p><strong>Did openloops file this issue?</strong> No. <strong>openloops never writes to GitHub.</strong> The
-<code class="docutils literal notranslate"><span class="pre">manual-task</span></code> issues it reads are filed by whatever you have told your coding agents to
+<div><p><strong>Did openloops file this issue?</strong> No. <strong>openloops never files a manual task.</strong>
+<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> only read. Closing, comments (verdicts, decisions), the
+icebox, and repairs of a body and its labels are separate commands, each with its own
+rule. The <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> issues it
+reads are filed by whatever you have told your coding agents to
 do when they get blocked on you, running under your own <code class="docutils literal notranslate"><span class="pre">gh</span></code> credentials; the capture
 skill is one such thing and you can point yours at anything else. If an issue appeared
-that you did not write, an agent wrote it, and that is the system working. openloops
-only reads them back.</p>
+that you did not write, an agent wrote it, and that is the system working.</p>
 </div></blockquote>
 <p>The label is the whole storage design. It outlives the session, it is queryable from a
 terminal or a phone with every session stopped, and it needs no database to disagree
@@ -1034,7 +1038,7 @@ ol<span class="w"> </span>pile-nudge<span class="w">               </span><span 
 ol<span class="w"> </span>install-pile-nudge-job<span class="w">   </span><span class="c1"># macOS: run the nudge every six hours</span>
 </pre></div>
 </div>
-<p><strong>openloops reads and plans; it never writes to GitHub</strong> (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md"><span class="xref myst">ADR-014</span></a>). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">pile-plan</span></code> returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: <code class="docutils literal notranslate"><span class="pre">gh</span></code> in an agent session, the connector’s own tools on a voice surface. Every comment in a plan is signed with the agent’s name and, on a private repo of the pile’s owner, its session link, so an item’s development can be traced back to who did it. Anything else (a public, internal or someone else’s repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.</p>
+<p><strong>The pile commands read and plan; they never write to GitHub</strong> (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md"><span class="xref myst">ADR-014</span></a>). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">pile-plan</span></code> returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: <code class="docutils literal notranslate"><span class="pre">gh</span></code> in an agent session, the connector’s own tools on a voice surface. Every comment in a plan is signed with the agent’s name and, on a private repo of the pile’s owner, its session link, so an item’s development can be traced back to who did it. Anything else (a public, internal or someone else’s repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.</p>
 <p>Emptying the pile is on demand. Ask your agent “what’s on my pile”, “go through my pile” or “take care of pile item 12”: the <code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code> skill (installed by <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">install-skills</span></code>) proposes where each item belongs, acts after your one “yes”, and closes each pile item with a signed comment linking where it went. A pile item is never edited and never closed without a comment.</p>
 </section>
 <section id="turning-it-off">
@@ -1054,9 +1058,11 @@ pip<span class="w"> </span>uninstall<span class="w"> </span>openloops<span class
 <p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">uninstall</span></code> leaves your digests where they are — <code class="docutils literal notranslate"><span class="pre">~/.local/share/openloops/</span></code> by
 default, or wherever <code class="docutils literal notranslate"><span class="pre">OPENLOOPS_DATA_DIR</span></code> points — because deleting a record is not part
 of removing a tool. Delete that directory yourself if you want the data gone too.</p>
-<p>Nothing needs undoing on GitHub. openloops never wrote anything there: no issue was
-created, closed, relabelled or commented on, and the <code class="docutils literal notranslate"><span class="pre">**Verify:**</span></code> lines in your issue
-bodies were put there by whoever wrote them, not by this package.</p>
+<p>If you only used the commands that read (<code class="docutils literal notranslate"><span class="pre">ol</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code>…), nothing needs
+undoing on GitHub: nothing was created, closed, relabelled or commented on. What the
+commands that write did there (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">icebox</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">task-lint</span> <span class="pre">--fix</span></code>…) stays:
+closed issues, comments, labels and repaired bodies are GitHub’s now, and removing the
+package changes none of them.</p>
 </section>
 <section id="which-repositories-all-this-is-about">
 <h2>Which repositories all this is about<a class="headerlink" href="#which-repositories-all-this-is-about" title="Link to this heading">#</a></h2>
@@ -1259,7 +1265,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:59 UTC from <a href="https://github.com/addaix/openloops/commit/1f0ec232770d3782c45e29e0a333dd0b2c4ecf25">1f0ec23</a> (main) · openloops 0.1.273 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 17:06 UTC from <a href="https://github.com/addaix/openloops/commit/07ab2c242c9f6dcb919e4fb5a9a8ecba30c536a6">07ab2c2</a> (main) · openloops 0.1.273 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

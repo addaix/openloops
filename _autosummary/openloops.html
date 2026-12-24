@@ -485,10 +485,11 @@ touching anything else.</p>
 <code class="docutils literal notranslate"><span class="pre">openloops.owed()</span></code> lists the open <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> issues your agents filed when they
 got blocked on you, and — this is its whole reason to exist — re-runs the shell
 predicate each issue carries before showing it, so an obligation discharged out of band
-reads <em>discharged</em> rather than sitting open for months. It reads and reports; it never
-closes, relabels or writes anything, and it keeps no copy of anything: the label is the
-record. Its trust boundary (evaluating a predicate executes text from an issue body)
-and its kill criterion are both written out in <a class="reference internal" href="openloops.obligations.html#module-openloops.obligations" title="openloops.obligations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.obligations</span></code></a>.</p>
+reads <em>discharged</em> rather than sitting open for months. <code class="docutils literal notranslate"><span class="pre">owed()</span></code> reads and reports; it
+never closes, relabels or writes anything, and it keeps no copy of anything: the label is
+the record. (Closing a task, comments, the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule: <a class="reference internal" href="openloops.closer.html#module-openloops.closer" title="openloops.closer"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.closer</span></code></a>.) Its trust boundary
+(evaluating a predicate executes text from an issue body) and its kill criterion are both written out in <a class="reference internal" href="openloops.obligations.html#module-openloops.obligations" title="openloops.obligations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.obligations</span></code></a>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">openloops</span><span class="o">.</span><span class="n">owed</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">report</span><span class="p">[</span><span class="s1">'counts'</span><span class="p">]</span>
 <span class="go">{'open': 6, 'discharged': 1, 'unknown': 2, 'with_predicate': 7, 'total': 9}</span>

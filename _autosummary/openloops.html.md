@@ -41,10 +41,11 @@ There is a second thing here, added later and kept deliberately small:
 `openloops.owed()` lists the open `manual-task` issues your agents filed when they
 got blocked on you, and — this is its whole reason to exist — re-runs the shell
 predicate each issue carries before showing it, so an obligation discharged out of band
-reads *discharged* rather than sitting open for months. It reads and reports; it never
-closes, relabels or writes anything, and it keeps no copy of anything: the label is the
-record. Its trust boundary (evaluating a predicate executes text from an issue body)
-and its kill criterion are both written out in [`openloops.obligations`](openloops.obligations.html.md#module-openloops.obligations).
+reads *discharged* rather than sitting open for months. `owed()` reads and reports; it
+never closes, relabels or writes anything, and it keeps no copy of anything: the label is
+the record. (Closing a task, comments, the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule: [`openloops.closer`](openloops.closer.html.md#module-openloops.closer).) Its trust boundary
+(evaluating a predicate executes text from an issue body) and its kill criterion are both written out in [`openloops.obligations`](openloops.obligations.html.md#module-openloops.obligations).
 
 ```pycon
 >>> report = openloops.owed()
