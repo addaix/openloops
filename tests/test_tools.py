@@ -198,7 +198,9 @@ def test_every_row_carries_every_documented_field():
 
 def test_lint_body_flags_a_missing_or_refused_verify_before_the_task_is_posted():
     assert (
-        tools.lint_body("**Verify:** `gh issue view 3 -R o/r --json state`")["problems"]
+        tools.lint_body(
+            "**Verify:** `gh issue view 3 -R o/r --json state -q .state | grep -qx CLOSED`"
+        )["problems"]
         == []
     )
     assert (

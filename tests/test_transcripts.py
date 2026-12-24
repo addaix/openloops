@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from fixtures import (
     ai_title,
     assistant,
@@ -220,3 +222,23 @@ def test_revisioned_supplies_a_total_default_for_a_plain_mapping():
 
     on_disk = Revisioned(ClaudeCodeTranscripts(root="/nonexistent"))
     assert on_disk.revision() == "0"
+
+
+@pytest.mark.parametrize("char", ["\u2028", "\u2029", "\x85"], ids=ascii)
+@pytest.mark.parametrize("end", ["\n", "\r\n"], ids=ascii)
+def test_a_line_separator_inside_a_message_does_not_end_the_record(
+    projects_dir, char, end
+):
+    """JSON may carry these unescaped; only a newline ends a transcript line."""
+    said = f"Done.{char}Which name do you want?"
+    records = [
+        user(f"Name{char}it", at=stamp(1, 1)),
+        assistant(said, at=stamp(1, 2)),
+    ]
+    path = projects_dir / "-w-demo" / "s1.jsonl"
+    path.parent.mkdir()
+    lines = [json.dumps(r, ensure_ascii=False) for r in records]
+    path.write_bytes((end.join(lines) + end).encode("utf-8"))
+    session = ClaudeCodeTranscripts()["s1"]
+    assert "Which name do you want?" in session.last_assistant_text
+    assert session.last_user_prompt.startswith("Name")
