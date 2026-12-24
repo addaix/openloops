@@ -203,6 +203,66 @@ def test_a_write_by_another_worker_invalidates_the_cached_listing(client, tmp_pa
     assert len(client.get("/board-store/outbox", headers=OWNER).json()["docs"]) == 2
 
 
+def test_a_listing_a_write_overtakes_is_read_again(client, tmp_path, monkeypatch):
+    """Reading takes no lock: a listing read while a document lands is never kept."""
+    from openloops import board_server
+
+    PUT, LIST = client.put, board_server.list_docs
+    assert PUT("/board-store/outbox/e1", json={"n": 1}, headers=OWNER).status_code == 200
+
+    def overtaken(store, collection):
+        listing = LIST(store, collection)
+        monkeypatch.setattr(board_server, "list_docs", LIST)
+        assert PUT("/board-store/outbox/e2", json={"n": 2}, headers=OWNER).status_code == 200
+        return listing
+
+    monkeypatch.setattr(board_server, "list_docs", overtaken)
+    first = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+    assert [d["id"] for d in first] == ["e1"]
+    second = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+    assert [d["id"] for d in second] == ["e1", "e2"]
+
+
+def test_workers_that_create_one_event_at_once_create_it_once(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    (tmp_path / "board").mkdir()
+    apps = [
+        TestClient(
+            mk_app(
+                board_dir=tmp_path / "board",
+                store_root=tmp_path / "store",
+                role_of=lambda request: "viewer",
+            )
+        )
+        for _ in range(4)
+    ]
+
+    def put(n):
+        reply = apps[n % 4].put(
+            f"/board-store/outbox/e{n // 8}",
+            json={"n": n},
+            headers={"If-None-Match": "*"},
+        )
+        return n // 8, reply.status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        done = list(pool.map(put, range(80)))
+    assert sorted(e for e, status in done if status == 200) == list(range(10))
+    docs = [app.get("/board-store/outbox").json()["docs"] for app in apps]
+    assert all(len(d) == 10 for d in docs)
+    assert (tmp_path / "store" / ".gen-outbox").read_text() == "10"
+
+
+def test_a_store_that_cannot_be_locked_refuses_a_write(client, monkeypatch):
+    import dol.atomic
+
+    monkeypatch.setattr(dol.atomic.FileLock, "_try_lock", lambda self: False)
+    reply = client.put("/board-store/outbox/e1", json={"n": 1}, headers=OWNER)
+    assert reply.status_code == 503 and "locked" in reply.json()["error"]
+    assert client.get("/board-store/outbox", headers=OWNER).json()["docs"] == []
+
+
 def test_board_responses_refuse_framing_and_sniffing(client):
     for path in ("/board/", "/board/tasks.json", "/board-store/outbox"):
         headers = client.get(path, headers=OWNER).headers

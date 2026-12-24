@@ -29,12 +29,12 @@ for the migration, delete it after. The receiver's credentials cannot open it.
     )
 """
 
-import contextlib
 import hashlib
-import threading
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from dol import FileLock, atomic_write
 
 from openloops.board import BOARD_FILES, OPTIONAL_FILES
 from openloops.board_store import (
@@ -52,7 +52,7 @@ from openloops.store import board_docs_store
 if TYPE_CHECKING:  # the optional [server] extra; imported inside mk_app
     from fastapi import FastAPI
 
-__all__ = ["IMPORT_FLAG", "file_lock", "mk_app"]
+__all__ = ["IMPORT_FLAG", "mk_app"]
 
 #: Private and changing: never cached by a browser or a proxy. Never framed either (a
 #: page on the same site could otherwise trick taps on "done"), never content-sniffed.
@@ -64,30 +64,9 @@ NO_STORE = {
 }
 #: Its presence in the store root allows imports; see the module docstring.
 IMPORT_FLAG = ".import-open"
-_LOCK_NAME = ".lock"
-_PROCESS_LOCK = threading.Lock()
-
-
-@contextlib.contextmanager
-def file_lock(path: str | Path, *, shared: bool = False) -> Iterator[None]:
-    """A lock on ``path`` across processes (POSIX ``flock``): shared to read, else exclusive.
-
-    A web server usually runs several worker processes; without this, two of them can
-    both see an event as absent and both "create" it. Where ``fcntl`` is missing the
-    lock is process-local only, which is right for a single-process server.
-    """
-    try:
-        import fcntl
-    except ImportError:  # pragma: no cover - Windows
-        with _PROCESS_LOCK:
-            yield
-        return
-    with open(path, "a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+#: What a write locks, across threads and processes: :class:`dol.FileLock` keeps its lock
+#: in a file beside this one, with ``.lock`` added.
+_WRITES = ".writes"
 
 
 def _etag(text: str) -> str:
@@ -127,14 +106,18 @@ def mk_app(
         raise ValueError(f"files must be plain names, not paths: {sorted(served)}")
     root = Path(store_root).expanduser()
     store = board_docs_store(root)
-    lock_path = root / _LOCK_NAME
+    # Only writes take it: a web server usually runs several worker processes, and two of
+    # them could both see an event as absent and both "create" it.
+    writes = FileLock(root / _WRITES)
     # Interactive API docs would answer without a role: off.
     app = FastAPI(title=title, docs_url=None, redoc_url=None, openapi_url=None)
     # Every poll lists every collection; re-reading every file each time is the cost
     # that grows. A listing is reused until its collection's generation changes: a
-    # counter in a dotfile that every write raises inside the exclusive lock, so every
-    # worker sees it (a directory mtime would not do: coarse kernel clocks can give two
-    # writes one stamp).
+    # counter in a dotfile that every write raises inside the lock, after its document, so
+    # every worker sees it (a directory mtime would not do: coarse kernel clocks can give
+    # two writes one stamp). Reading takes no lock: a file is replaced whole, and the
+    # counter is read before the documents, so a listing that a write overtakes is kept
+    # under the older count and read again.
     listings: dict[str, tuple[Any, dict, str]] = {}
 
     def require_role(request: Request) -> str:
@@ -155,28 +138,25 @@ def mk_app(
             return "0"
 
     def bump(collection: str) -> None:
-        path = root / f".gen-{collection}"
-        store_tmp = path.with_name(path.name + ".tmp")
-        store_tmp.write_text(
-            str(int(generation(collection) or 0) + 1), encoding="utf-8"
-        )
-        store_tmp.replace(path)
+        count = int(generation(collection) or 0) + 1
+        atomic_write(root / f".gen-{collection}", str(count).encode())
 
     def listing_of(collection: str) -> tuple[dict, str]:
         if collection not in COLLECTIONS:
             raise BoardStoreError(404, f"no collection {collection!r}")
-        with file_lock(lock_path, shared=True):
-            now = generation(collection)
-            cached = listings.get(collection)
-            if cached and cached[0] == now:
-                return cached[1], cached[2]
-            listing = list_docs(store, collection)
+        now = generation(collection)
+        cached = listings.get(collection)
+        if cached and cached[0] == now:
+            return cached[1], cached[2]
+        listing = list_docs(store, collection)
         tag = _etag("".join(d["id"] + d["version"] for d in listing["docs"]))
         listings[collection] = (now, listing, tag)
         return listing, tag
 
     def write(collection, doc_id, data, role, if_match, if_none_match):
-        with file_lock(lock_path):
+        with writes:
+            if not writes.held:  # a folder or a filesystem that cannot be locked
+                raise BoardStoreError(503, "the store cannot be locked for a write")
             result = put_doc(
                 store,
                 collection,
@@ -246,8 +226,7 @@ def mk_app(
     def store_get(collection: str, doc_id: str, request: Request):
         require_role(request)
         try:
-            with file_lock(lock_path, shared=True):
-                doc = get_doc(store, collection, doc_id)
+            doc = get_doc(store, collection, doc_id)
         except BoardStoreError as exc:
             return refused(exc)
         return JSONResponse(doc, headers={**NO_STORE, "ETag": f'"{doc["version"]}"'})
