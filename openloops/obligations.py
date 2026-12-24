@@ -799,50 +799,82 @@ TWO_COMMANDS = "the Verify field has more than one command (join them with `&&` 
 
 #: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".
 _JOINS = re.compile(
-    r"(?:\b(?:and|then|also|or|plus|but|next)\b|[,;.&+]|<br\s*/?>)"
-    r"(?:\s+(?:and|then|also|that|run|with|by|if|when|so|does|the|next|check))*[\s:,*_]*$",
+    r"(?:\b(?:and|then|also|or|plus|but|next|afterwards|followed by|as well as)\b"
+    r"|[,;.&+/|:\u2013\u2014]|<br\s*/?>)"
+    r"(?:\s+(?:and|then|also|that|run|with|by|if|when|so|does|the|next|check))*"
+    r"(?:\s+on\s+(?:the\s+)?\w+)?"
+    r"[\s:,*_]*$",
     re.IGNORECASE,
 )
-_ASIDE = re.compile(r"\([^()]*\)")
+#: The joining words that need no known program after them. A colon or a dash is none:
+#: "`gh pr checks 3`: `all pass`".
+_DIRECT = re.compile(r"(?![.:\u2013\u2014])")
+#: As far back from a span as its joining words are looked for: the time stays linear.
+_JOIN_REACH = 80
+#: An aside in brackets, unless it goes on with the check: "(and `b`)".
+_ASIDE = re.compile(r"\((?!\s*(?:and|then|also|or|plus)\b)[^()]*\)", re.IGNORECASE)
+#: What to do when the check fails is no part of it: "If not, run `gh run view 3`".
+_ADVICE = re.compile(
+    r"\b(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|else|"
+    r"to (?:fix|see why|undo))\b[^.;]*$",
+    re.IGNORECASE,
+)
 
 
-def _is_a_command(code: str, like: str) -> bool:
-    """Whether *code* reads as a command, not as a value, a path or a name: a program known
-    here, or the first command's own (*like*), with something to work on."""
+def _is_a_command(code: str, first: str) -> bool:
+    """Whether *code* reads as a command, not as a value, a state or a name: a program
+    known here, the one of the check itself (*first*) or a script by its path, with an
+    argument. Variables set before it are not read."""
     from openloops.read_allowlist import READ_FORMS, READ_PROGRAMS, SYSTEM_READS
 
-    first, *more = code.split()[:2] or [""]
+    words = code.split()
+    while words and re.match(r"[A-Za-z_]\w*=", words[0]):
+        words = words[1:]
+    if not words:
+        return False
     known = READ_PROGRAMS | SYSTEM_READS | SHELL_FIRST_WORDS | set(READ_FORMS)
-    return bool(more) and (first in known or first == like.split()[0])
+    a_script = words[0].startswith(("./", "../", "~/", "/"))
+    return len(words) > 1 and (
+        a_script or words[0] in known or words[0] == first.split()[0]
+    )
 
 
 def second_command(verify_text: str) -> str:
     """The second command a Verify field asks for (``''``: it has one at most): a code span
-    joined to the first ("`a` and `b`"), or a later one that reads as a command after a
-    joining word. What the first one prints, an aside in brackets and a file's name are none.
+    after a joining word that reads as a command, or that has arguments and is joined to
+    the first one directly. What the first one prints, an aside in brackets, a file's name
+    and what to do when the check fails are none.
 
     >>> second_command("`npm view x version` prints `1.0`, and `gh repo view o/x` shows it")
     'gh repo view o/x'
-    >>> second_command("`test -f a`, `test -f b`"), second_command("`a` or `b`")
-    ('test -f b', 'b')
+    >>> second_command("`test -f a`, `test -f b`"), second_command("`a x` or `b y`")
+    ('test -f b', 'b y')
     >>> second_command("`echo 3` prints `3`"), second_command("`a x` (an agent runs `ls b`)")
     ('', '')
+    >>> second_command("`gh x y`; `MERGED` means done. If not, run `gh run view 3`")
+    ''
     """
-    spans = list(_CODE_SPAN.finditer(verify_text or ""))
+    said = verify_text or ""
+    spans = list(_CODE_SPAN.finditer(said))
     # an aside is blanked, unless it is inside a span: a command may hold brackets
-    text = list(verify_text or "")
+    text = list(said)
     for span in spans:
         text[span.start() : span.end()] = "x" * (span.end() - span.start())
     shown = _ASIDE.sub(lambda m: "\0" * len(m[0]), "".join(text))
     asked = [s for s in spans if shown[s.start()] != "\0"]
     for n, span in enumerate(asked[1:], 1):
         before = shown[asked[n - 1].end() : span.start()].replace("\0", "")
+        near = before[-_JOIN_REACH:].rstrip("( ")
         code, first = span.group("code").strip(), asked[0].group("code").strip()
-        if not (_JOINS.search(before) or not before.strip()):
+        if not (code and first) or _ADVICE.search(near):
             continue
-        joined = before.strip(" \t\n*_")
-        direct = n == 1 and joined != "." and _JOINS.match(joined)
-        if code and first and (direct or _is_a_command(code, first)):
+        if near.strip() and not _JOINS.search(near):
+            continue
+        joined = near.strip(" \t\n*_")
+        direct = n == 1 and (
+            not joined or bool(_DIRECT.match(joined) and _JOINS.match(joined))
+        )
+        if _is_a_command(code, first) or (direct and len(code.split()) > 1):
             return code
     return ""
 
@@ -873,8 +905,11 @@ def _rest_of_paragraph(body: str, end: int) -> str:
     return "".join("\n" + line for line in rest)
 
 
+#: A line that opens something of its own: a field (its name may be bold), a list item (a
+#: numbered one only at 1, as in Markdown), a heading, a quote, a table, a tag, a fence.
 _NEW_BLOCK = re.compile(
-    r"[ \t]*(?:\*\*|__|[-*+][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~|[A-Z][A-Za-z ]{0,23}:)"
+    r"[ \t]*(?:(?:\*\*|__)?(?!(?:And|Then|Also|Next|Plus|Or)\b)[A-Z][A-Za-z ]{0,23}:"
+    r"|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~)"
 )
 
 
@@ -1991,7 +2026,7 @@ def not_runnable(body: str) -> list[str]:
     The reasons are the ones the run plan gives, so whoever hands the task out fixes
     the issue first, not the owner after typing the line: no fenced shell block (inline
     code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-    that writes (it is every step's check). What
+    that writes (it is every step's check) or has two commands. What
     needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
     to find.
 
@@ -2008,16 +2043,19 @@ def not_runnable(body: str) -> list[str]:
     from openloops.runbook import placeholder_hits
 
     blocks = command_blocks(body)
+    # none of them is run, so a run could not tell a task that is done already
+    unchecked = [TWO_COMMANDS] if names_two_commands(*parse_verify(body)) else []
     if not blocks:
         return (
-            [
+            unchecked
+            or [
                 "no fenced shell block (```bash): ol runbook-issue runs only a block, "
                 "never inline code"
             ]
             if has_run_line(body) and not done_by_hand(body)
             else []
         )
-    problems = []
+    problems = unchecked
     check = parse_verify(body)[0]
     if check and (effect := write_effect(check)):
         # every step's check is the Verify line, and a plan refuses a check that writes

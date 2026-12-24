@@ -516,6 +516,7 @@ def _comment(
     note: str = "",
     shown_note: bool = True,
     vacuous: str = "",
+    two_commands: bool = False,
 ) -> str:
     """The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task
     stays open instead of an exit status. ``code`` (the text is the real command, shown on a private
@@ -546,6 +547,11 @@ def _comment(
         lines.append(
             f"The check cannot fail{f' ({vacuous})' if code else ''}, "
             "so it stays open until you close it."
+        )
+    elif two_commands:
+        lines.append(
+            "Its Verify field has more than one command, so none was run. "
+            "It stays open until you close it."
         )
     elif not check:
         lines.append("This task has no check, so it stays open until you close it.")
@@ -736,6 +742,7 @@ def report(
         attempt=attempt,
         code=private,
         vacuous=vacuous,
+        two_commands=bool(result.get("two_commands")),
     )
     if dry_run:
         result["comment"] = body

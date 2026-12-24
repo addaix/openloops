@@ -570,7 +570,7 @@ const ACCEPT = "Accept the recommendation";
 const SNOOZE_LIMIT = 3;                      // after this many snoozes the next Snooze tap offers do, drop or decide
 const NEVER_BULK = ["irreversible", "needs/money"];   // task labels that keep a card out of "accept several at once", whatever its words say
 const DO_CHIPS = { "do/decide": ["decide", "tap"], "do/run": ["runs", "session"], "do/hands": ["your hands", "mac-only"], "do/browse": ["browser", "browser"] };
-const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check, so only you can close it", refused: "Not done", failed: "Failed" };
+const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check that can be run, so only you can close it", refused: "Not done", failed: "Failed" };
 const undoneIds = evs => new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
 const snoozeCount = evs => { const u = undoneIds(evs); return evs.filter(e => e.action === "snooze" && !u.has(e.id)).length };
 /* What the receiver said the check decided for the newest live Done: {task, reason}, or null (no Done, or no receipt yet). */
