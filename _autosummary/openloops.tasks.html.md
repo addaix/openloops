@@ -345,8 +345,8 @@ when the later record has no `review` key and the same `decision`; a later
 record with the key (even `null`) replaces it, and a changed decision drops it.
 
 `briefs` are the positions (in `sources`) of classifier-brief sources. What the
-body says (`manual_task`, `confidence`, `impact`, `task_labels`) is read only
-by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+labels and body say (`manual_task`, `need`, `confidence`… `_BODY_FIELDS`) is
+read only by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
 there is none), whereas any other source’s newer reading wins, as for every field.
 
 ```pycon

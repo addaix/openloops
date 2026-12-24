@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=add7dc4f"></script>
+    <script src="../../_static/documentation_options.js?v=5fbed266"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.279" />
+  <meta name="docsearch:version" content="0.1.280" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -765,7 +765,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">fields</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NamedTuple</span>
 
@@ -1270,6 +1270,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">EXCLUDE_ENV_VAR</span> <span class="o">=</span> <span class="s2">"OPENLOOPS_EXCLUDE_REPOS"</span>
 <span class="c1">#: How much of an item's body a candidate keeps: enough for the heuristic patterns.</span>
 <span class="n">DFLT_BODY_CHARS</span> <span class="o">=</span> <span class="mi">4000</span>
+<span class="c1">#: How much shell text of one issue (its blocks and its Verify) is judged for a card. The</span>
+<span class="c1">#: checks take quadratic time on some texts, and anyone can file an issue in a public repo.</span>
+<span class="n">MAX_JUDGED_CHARS</span> <span class="o">=</span> <span class="mi">4000</span>
 
 <span class="n">_ISSUE_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"number"</span><span class="p">,</span>
@@ -1495,6 +1498,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatchcase</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">globs</span>
             <span class="p">):</span>
                 <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"issue"</span><span class="p">:</span>  <span class="c1"># only for what is kept: it takes time</span>
+                <span class="n">candidate</span><span class="p">[</span><span class="s2">"facts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">body_facts</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">candidate</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
             <span class="n">seen</span><span class="p">[</span><span class="n">candidate</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">candidate</span>
     <span class="n">_tag_visibility</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">run</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_envelope</span><span class="p">(</span>
@@ -1580,22 +1585,24 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lab</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
     <span class="p">]</span>
-    <span class="k">return</span> <span class="p">{</span>
+    <span class="n">whole</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"id"</span><span class="p">:</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">),</span>
         <span class="s2">"url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
         <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"pr"</span> <span class="k">if</span> <span class="s2">"/pull/"</span> <span class="ow">in</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">"issue"</span><span class="p">,</span>
         <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">,</span>
         <span class="s2">"number"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">),</span>
         <span class="s2">"title"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-        <span class="s2">"body"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">DFLT_BODY_CHARS</span><span class="p">],</span>
+        <span class="s2">"body"</span><span class="p">:</span> <span class="n">whole</span><span class="p">[:</span><span class="n">DFLT_BODY_CHARS</span><span class="p">],</span>
         <span class="c1"># read from the whole body: it is the last line, which a long body loses</span>
-        <span class="s2">"needs_human_marker"</span><span class="p">:</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+        <span class="s2">"needs_human_marker"</span><span class="p">:</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">,</span>
         <span class="s2">"labels"</span><span class="p">:</span> <span class="n">labels</span><span class="p">,</span>
         <span class="s2">"src"</span><span class="p">:</span> <span class="n">src</span><span class="p">,</span>
         <span class="s2">"created"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"updated"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="s2">"visibility"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">}</span>
+    <span class="k">return</span> <span class="n">found</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_envelope</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owners</span><span class="p">,</span> <span class="n">errors</span><span class="p">,</span> <span class="n">saturated</span><span class="p">,</span> <span class="n">queries</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -1779,8 +1786,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_AGENT_DECIDED_VETO_BY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\*\*Veto by:\*\*[ \t]*([^.\n]+)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_agent_decided_note</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_agent_decided_note</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">whole</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The card line that tells the owner what a Veto would undo, so they never veto blind.</span>
+<span class="sd">    ``whole``: *body* is all of it, whatever its length.</span>
 
 <span class="sd">    &gt;&gt;&gt; _agent_decided_note("**Reverse:** `git revert abc1234`\\n**Veto by:** 2026-11-08. To veto")</span>
 <span class="sd">    'Reverse: `git revert abc1234` · Veto by: 2026-11-08'</span>
@@ -1791,7 +1799,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">veto_by</span> <span class="o">=</span> <span class="n">_AGENT_DECIDED_VETO_BY</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">reverse</span><span class="p">:</span>
         <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Reverse: </span><span class="si">{</span><span class="n">reverse</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
-    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">DFLT_BODY_CHARS</span><span class="p">:</span>  <span class="c1"># cut before the line: unknown, not absent</span>
+    <span class="k">elif</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">whole</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">DFLT_BODY_CHARS</span>
+    <span class="p">):</span>  <span class="c1"># cut before the line: unknown, not absent</span>
         <span class="n">head</span> <span class="o">=</span> <span class="s2">"Reverse line not seen (long issue): open it before vetoing"</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">head</span> <span class="o">=</span> <span class="s2">"No Reverse line in the issue: a Veto reverts nothing"</span>
@@ -1808,6 +1818,52 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">blocks</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="c1">#: A run of backticks or tildes no fence needs: the readers of fences and code spans are</span>
+<span class="c1">#: quadratic on it.</span>
+<span class="n">_FENCE_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`{40,}|~{40,}"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">body_facts</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">whole</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What a card shows that is read from an issue's body alone: its command, whether that</span>
+<span class="sd">    can run, the task's own fields and labels, the recommendation, an agent's Reverse line.</span>
+
+<span class="sd">    :func:`gather` reads them once, from the whole body, and carries them beside the part</span>
+<span class="sd">    it keeps (``DFLT_BODY_CHARS``): a manual task has its Verify and Run lines at its end.</span>
+<span class="sd">    ``whole``: *body* is not cut. Commands longer than :data:`MAX_JUDGED_CHARS` together</span>
+<span class="sd">    are not judged: the card says so, and offers no run line.</span>
+
+<span class="sd">    &gt;&gt;&gt; text = "```bash\\nmake\\n```\\n**Verify:** `test -f x`\\n**Confidence:** high"</span>
+<span class="sd">    &gt;&gt;&gt; facts = body_facts(text, "o/r#1")</span>
+<span class="sd">    &gt;&gt;&gt; facts["command"], facts["confidence"], facts["run_line_missing"]</span>
+<span class="sd">    ('make', 'high', True)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">command_blocks</span><span class="p">,</span> <span class="n">has_run_line</span><span class="p">,</span> <span class="n">parse_verify</span>
+
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_FENCE_RUN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">run</span><span class="p">:</span> <span class="n">run</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">40</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">recommended</span> <span class="o">=</span> <span class="n">_RECOMMEND</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">judged</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span> <span class="n">blocks</span><span class="p">))</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">judged</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">judged</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">command</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="n">long</span> <span class="o">=</span> <span class="n">judged</span> <span class="o">&gt;</span> <span class="n">MAX_JUDGED_CHARS</span>
+    <span class="k">if</span> <span class="n">long</span><span class="p">:</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+    <span class="n">too_long</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"its commands are too long to check here (</span><span class="si">{</span><span class="n">judged</span><span class="si">}</span><span class="s2"> characters)"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"command"</span><span class="p">:</span> <span class="p">(</span><span class="n">_first_command</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">MAX_COMMAND_CHARS</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"confidence"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">confidence</span><span class="p">,</span>
+        <span class="s2">"impact"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">impact</span><span class="p">,</span>
+        <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">)),</span>
+        <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">long</span> <span class="ow">and</span> <span class="n">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
+        <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="p">(</span><span class="n">too_long</span> <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">long</span>
+        <span class="k">else</span> <span class="n">_not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="s2">"run_refused"</span><span class="p">:</span> <span class="n">long</span> <span class="ow">or</span> <span class="n">_run_refused</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+        <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">recommended</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">recommended</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"decided_note"</span><span class="p">:</span> <span class="n">_agent_decided_note</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">whole</span><span class="o">=</span><span class="n">whole</span><span class="p">),</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="heuristic_classify">
@@ -1836,6 +1892,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">title</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
     <span class="n">kind</span> <span class="o">=</span> <span class="s2">"pr"</span> <span class="k">if</span> <span class="s2">"/pull/"</span> <span class="ow">in</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">"issue"</span>
+    <span class="n">facts</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span><span class="p">:</span>
+        <span class="n">facts</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"facts"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">body_facts</span><span class="p">(</span>
+            <span class="n">body</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">),</span> <span class="n">whole</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
     <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">"</span>
 
     <span class="c1"># By label, not by which query found it first: deduplication keeps the first query</span>
@@ -1903,17 +1964,15 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"recommendation"</span><span class="p">:</span> <span class="s2">"Keep"</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="c1"># What a Veto would undo, on the card itself: the owner never vetoes blind.</span>
-        <span class="n">note</span> <span class="o">=</span> <span class="n">_agent_decided_note</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="n">note</span> <span class="o">=</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decided_note"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_agent_decided_note</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">rule</span><span class="o">.</span><span class="n">pattern</span> <span class="o">==</span> <span class="s2">"decision"</span><span class="p">:</span>
-        <span class="n">recommended</span> <span class="o">=</span> <span class="n">_RECOMMEND</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
         <span class="n">decision</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"question"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
             <span class="s2">"options"</span><span class="p">:</span> <span class="p">[],</span>
-            <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">recommended</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">recommended</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"recommendation"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recommendation"</span><span class="p">),</span>
         <span class="p">}</span>
 
     <span class="n">session</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">tier</span> <span class="o">==</span> <span class="s2">"session"</span>
-    <span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">Task</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="s2">"id"</span><span class="p">:</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">),</span>
@@ -1943,16 +2002,15 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"open"</span><span class="p">,</span>
             <span class="s2">"source"</span><span class="p">:</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"src"</span><span class="p">),</span>
             <span class="s2">"created"</span><span class="p">:</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">),</span>
-            <span class="s2">"command"</span><span class="p">:</span> <span class="n">_first_command</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"command"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">),</span>
             <span class="s2">"manual_task"</span><span class="p">:</span> <span class="s2">"manual-task"</span>
             <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">lab</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">lab</span> <span class="ow">in</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
-            <span class="s2">"confidence"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">confidence</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-            <span class="s2">"impact"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">impact</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-            <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">labels_of</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="k">if</span> <span class="n">record</span> <span class="k">else</span> <span class="p">[],</span>
-            <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span>
-            <span class="ow">and</span> <span class="n">_run_line_missing</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_id_of</span><span class="p">(</span><span class="n">url</span><span class="p">)),</span>
-            <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="n">_not_runnable</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-            <span class="s2">"run_refused"</span><span class="p">:</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="ow">and</span> <span class="n">_run_refused</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+            <span class="s2">"confidence"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"confidence"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="s2">"impact"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"impact"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="s2">"task_labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_labels"</span><span class="p">,</span> <span class="p">())),</span>
+            <span class="s2">"run_line_missing"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_line_missing"</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+            <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"not_runnable"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="s2">"run_refused"</span><span class="p">:</span> <span class="n">facts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_refused"</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
             <span class="s2">"need"</span><span class="p">:</span> <span class="n">_need_of</span><span class="p">(</span>
                 <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
                 <span class="n">body</span><span class="p">,</span>
@@ -2047,6 +2105,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"not_runnable"</span><span class="p">,</span>
     <span class="s2">"run_refused"</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">,</span>
+    <span class="s2">"need"</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">,</span>
     <span class="s2">"task_labels"</span><span class="p">,</span>
@@ -2060,6 +2119,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"not_runnable"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"run_refused"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="s2">"manual_task"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="s2">"need"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"confidence"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"impact"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
     <span class="s2">"task_labels"</span><span class="p">:</span> <span class="p">[],</span>
@@ -2086,8 +2146,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    record with the key (even ``null``) replaces it, and a changed decision drops it.</span>
 
 <span class="sd">    ``briefs`` are the positions (in ``sources``) of classifier-brief sources. What the</span>
-<span class="sd">    body says (``manual_task``, ``confidence``, ``impact``, ``task_labels``) is read only</span>
-<span class="sd">    by the gatherer, so a brief never sets it: the earlier reading stays (defaults when</span>
+<span class="sd">    labels and body say (``manual_task``, ``need``, ``confidence``... :data:`_BODY_FIELDS`) is</span>
+<span class="sd">    read only by the gatherer, so a brief never sets it: the earlier reading stays (defaults when</span>
 <span class="sd">    there is none), whereas any other source's newer reading wins, as for every field.</span>
 
 <span class="sd">    &gt;&gt;&gt; heuristic = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'browser', 'created': '2026-01-02'}]</span>

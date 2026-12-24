@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=add7dc4f"></script>
+    <script src="../_static/documentation_options.js?v=5fbed266"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.279" />
+  <meta name="docsearch:version" content="0.1.280" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -892,8 +892,8 @@ when the later record has no <code class="docutils literal notranslate"><span cl
 when the later record has no <code class="docutils literal notranslate"><span class="pre">review</span></code> key and the same <code class="docutils literal notranslate"><span class="pre">decision</span></code>; a later
 record with the key (even <code class="docutils literal notranslate"><span class="pre">null</span></code>) replaces it, and a changed decision drops it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">briefs</span></code> are the positions (in <code class="docutils literal notranslate"><span class="pre">sources</span></code>) of classifier-brief sources. What the
-body says (<code class="docutils literal notranslate"><span class="pre">manual_task</span></code>, <code class="docutils literal notranslate"><span class="pre">confidence</span></code>, <code class="docutils literal notranslate"><span class="pre">impact</span></code>, <code class="docutils literal notranslate"><span class="pre">task_labels</span></code>) is read only
-by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+labels and body say (<code class="docutils literal notranslate"><span class="pre">manual_task</span></code>, <code class="docutils literal notranslate"><span class="pre">need</span></code>, <code class="docutils literal notranslate"><span class="pre">confidence</span></code>… <code class="xref py py-data docutils literal notranslate"><span class="pre">_BODY_FIELDS</span></code>) is
+read only by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
 there is none), whereas any other source’s newer reading wins, as for every field.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">heuristic</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'u1'</span><span class="p">,</span> <span class="s1">'tier'</span><span class="p">:</span> <span class="s1">'browser'</span><span class="p">,</span> <span class="s1">'created'</span><span class="p">:</span> <span class="s1">'2026-01-02'</span><span class="p">}]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">enriched</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'id'</span><span class="p">:</span> <span class="s1">'a/b#1'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'u1'</span><span class="p">,</span> <span class="s1">'tier'</span><span class="p">:</span> <span class="s1">'tap'</span><span class="p">,</span> <span class="s1">'ask'</span><span class="p">:</span> <span class="s1">'Say yes'</span><span class="p">}]</span>
