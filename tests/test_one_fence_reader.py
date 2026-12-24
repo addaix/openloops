@@ -45,6 +45,19 @@ from openloops.task_lint import check_task
         ),
         ("```text\n<details>\n```\n```bash\nls\n```\n</details>", ["ls"]),
         ("```bash\r\nls\r\n```\r\n", ["ls"]),
+        # folded on GitHub, whatever closes the section or does not
+        ("<details>\n\n```bash\nrm x\n```\n\n```\nlog\n\n</details>", []),
+        ("<details>\n<details>\n\n```bash\nrm x\n```\n\n</details>", []),
+        (
+            "Use a <details> tag.\n\n<details>\n\n```bash\nrm x\n```\n\n</details>",
+            [],
+        ),
+        # another space after a fence closes nothing
+        ("```bash\necho a\n```\u00a0\nrm b\n```", ["echo a\n```\u00a0\nrm b"]),
+        # four columns in: code of its own outside a list, a block inside one
+        ("Type this:\n\n    ```\n\n```bash\nls\n```", ["ls"]),
+        ("1. do\n\n    ```bash\n    ls\n    ```", ["ls"]),
+        ("1. do\n\nThen:\n\n    ```bash\n    ls\n    ```", []),
     ],
 )
 def test_a_command_is_what_a_block_shows_as_one(body, blocks):
@@ -62,6 +75,9 @@ def test_a_command_is_what_a_block_shows_as_one(body, blocks):
         ("- ```\n  **Verify:** `quoted`\n  ```", "ls /x"),
         ("```npm login``` first", "ls /x"),
         ("```\nnever closed", None),
+        ("```\n```\u00a0\n**Verify:** `quoted`\n```", "ls /x"),
+        ("```\n```\x0c\n**Verify:** `quoted`\n```", "ls /x"),
+        ("Type this line:\n\n    ```", "ls /x"),
     ],
 )
 def test_a_quoted_field_is_not_the_field(before, command):
@@ -69,6 +85,20 @@ def test_a_quoted_field_is_not_the_field(before, command):
     assert (parse_verify(body)[0] or None) == command
     assert parse_task_body(body).impact == ("costly" if command else "")
     assert len(_without_quoted_code(body).split("\n")) == len(body.split("\n"))
+
+
+@pytest.mark.parametrize("quote", ["> {}", "- {}"])
+def test_a_quoted_block_is_not_the_command_field_s(quote):
+    first, *rest = "```bash\nrm x\n```".split("\n")
+    more = [("> " if quote[0] == ">" else "  ") + ln for ln in rest]
+    body = "**Command:**\n\n" + "\n".join([quote.format(first), *more])
+    assert parse_task_body(body).command == "" and command_blocks(body) == []
+
+
+def test_a_command_may_write_a_fence():
+    code = "cat > x.md <<'EOF'\n```\nls\n```\nEOF"
+    body = f"**Command:**\n~~~bash\n{code}\n~~~\n"
+    assert parse_task_body(body).command == code and command_blocks(body) == [code]
 
 
 def test_a_line_of_inline_code_hides_no_missing_run_line():

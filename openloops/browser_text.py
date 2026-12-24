@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from html.parser import HTMLParser
 
 #: Hosts whose pages are consoles: a step that opens one is browser work.
@@ -124,14 +125,14 @@ def has_stop_rule(text: str) -> bool:
 
 def _indent(line: str) -> int:
     line = line.expandtabs(4)
-    return len(line) - len(line.lstrip())
+    return len(line) - len(line.lstrip(" "))
 
 
 def _closer(fence: str, column: int) -> Callable[[str], bool]:
     """The test of a line that closes a block opened with *fence* at *column*."""
 
     def closes(line: str) -> bool:
-        said = line.strip()
+        said = line.strip(" \t")  # any other space is text, and closes nothing
         return (
             said.startswith(fence)
             and not said.strip(fence[0])
@@ -194,7 +195,10 @@ def _unquoted(line: str, most: int | None = None) -> tuple[int, str]:
 def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
     """The fenced code blocks of a text, in order: **the one reader of them** (#495), as
     GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
-    or list item it was opened in.
+    or list item on whose line it was opened. Four columns in, outside a list, a fence line
+    is text of an indented block. Not followed: a list item's end for a block opened further
+    down in it, a quote on a list marker's line, and what an HTML tag or comment holds; there
+    a block that is left open reads as code to the end.
 
     >>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
     [(0, 2, 'sh'), (3, None, '')]
@@ -203,21 +207,33 @@ def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
     >>> [(b.start, b.stop) for b in fenced_blocks(["> ```", "> a", "b", "- ```", "  c", "d"])]
     [(0, 2), (3, 5)]
     """
+    return list(_blocks(tuple(lines)))
+
+
+@lru_cache(maxsize=16)  # one body is read by many readers, one after the other
+def _blocks(lines: tuple[str, ...]) -> tuple[Fence, ...]:
     out, i = [], 0
+    listed, blank = False, True  # inside a list; the line before was empty
     while i < len(lines):
         depth, line = _unquoted(lines[i])
         marks = _LIST_MARKS.match(line).end()
+        if marks:
+            listed = True
+        elif blank and line[:1] not in ("", " ", "\t"):
+            listed = False
+        blank = not line.strip(" \t")
         opened = FENCE_LINE.match(line[marks:])
-        if not opened:
+        before = " " * len(line[:marks].expandtabs(4))
+        column = _indent(before + line[marks:]) if opened else 0
+        if not opened or (column > 3 and not listed):
             i += 1
             continue
-        before = " " * len(line[:marks].expandtabs(4))
-        column = _indent(before + line[marks:])
         closes = _closer(opened.group("fence"), column)
         end, k = None, i + 1
         while k < len(lines):
             inside, line = _unquoted(lines[k], depth)
-            if inside < depth or (marks and line.strip() and _indent(line) < column):
+            text = line.strip(" \t")
+            if inside < depth or (marks and text and _indent(line) < column):
                 break  # the quote, or the list item, ends here
             k += 1
             if closes(line):
@@ -226,8 +242,8 @@ def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
         info = opened.string[opened.end() :].strip()
         plain = not depth and not marks
         out.append(Fence(i, end, k, opened.group("lang"), not info, plain))
-        i = k
-    return out
+        i, blank = k, False
+    return tuple(out)
 
 
 def fence_mask(lines: list[str]) -> list[bool]:

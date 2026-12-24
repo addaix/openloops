@@ -129,7 +129,7 @@ def _fenced_or_inline(value: str) -> str:
     value = value.strip()
     lines = value.split("\n")
     for block in fenced_blocks(lines):
-        if block.end is not None:
+        if block.end is not None and block.plain:
             return block.code(lines).strip("\n")
     if len(value) > 1 and value.startswith("`") and value.endswith("`"):
         return value.strip("`").strip()
@@ -244,7 +244,10 @@ def parse_task_body(body: str) -> TaskBody:
     values: dict[str, object] = {"due": due_date(due[0])} if due else {}
     for attr, value in raw.items():
         if attr in ("command", "browser_prompt"):
-            values[attr] = _fenced_or_inline(value)
+            code = _fenced_or_inline(value)
+            unread = code == value.strip() and any(fence_mask(code.split("\n")))
+            # a block that is quoted, or left open, is no command
+            values[attr] = "" if unread and attr == "command" else code
         elif attr == "options":
             items = [
                 m.group("item")

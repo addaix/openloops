@@ -1585,7 +1585,7 @@ def command_blocks(body: str) -> list[str]:
 
 def _asked_blocks(lines: list[str]) -> list[Fence]:
     """The code blocks that can hold what a body asks for: closed, in the open."""
-    folded = _details_mask(lines, fence_mask(lines))
+    folded = _details_mask(lines, fence_mask(lines), open_folds=True)
     return [
         block
         for block in fenced_blocks(lines)
@@ -1752,9 +1752,12 @@ def run_line_text(ref: str, *, by_hand: bool = False) -> str:
     return f"{lead}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)} --page\n```{tail}"
 
 
-def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
+def _details_mask(
+    lines: list[str], fenced: list[bool], *, open_folds: bool = False
+) -> list[bool]:
     """For each line, whether it is inside a closed ``<details>...</details>`` section
-    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""
+    (tags outside fenced code; a quoted tag hides nothing, and an unclosed one only with
+    *open_folds*: everything to the end, as GitHub shows it)."""
     out = [False] * len(lines)
     tag = re.compile(r"<(/?)details\b[^<>]*>", re.IGNORECASE)
     stack: list[int] = []
@@ -1768,6 +1771,8 @@ def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
                 start = stack.pop()
                 if not stack:
                     out[start : i + 1] = [True] * (i + 1 - start)
+    if open_folds and stack:
+        out[stack[0] :] = [True] * (len(lines) - stack[0])
     return out
 
 
