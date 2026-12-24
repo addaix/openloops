@@ -15,7 +15,7 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
 4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;
 5. a ``manual-task`` with a ``**Verify:**`` field is closed as ``completed`` only when the
    check in it was run and passed (``not planned`` needs none). A field no command can be
-   read from (however the field is written), a check that is not known to only read and a
+   read from (one in a list item or a heading, prose, a second field), a check that is not known to only read and a
    check that cannot fail count as not passed; only a field that says no check is
    possible, or no field at all, leaves the owner's word as the evidence.
 
@@ -52,6 +52,8 @@ from openloops.obligations import (
     PredicateOutcome,
     default_run_check,
     parse_verify,
+    says_no_check,
+    verify_field_count,
     verify_like_lines,
 )
 from openloops.predicate_safety import write_effect
@@ -144,29 +146,39 @@ def _is_pull_request(owner_repo: str, number: int, gh: Gh) -> bool | None:
     return None if status != 0 else out.strip() == "true"
 
 
-#: A Verify field that says no check is possible, as a person writes it...
-_NO_CHECK = re.compile(
-    r"\W*(?:none(?!\s+of\b)|no (?:predicate|check)|n/a|not (?:possible|applicable|checkable))\b",
-    re.IGNORECASE,
-)
-#: ...and the forms that still say so when the field holds code (``none possible - no `gh`
-#: query sees it``). "none, but `test -f x` once she replies" holds a check.
+#: "none possible ..." in words of its own, where :func:`says_no_check` wants a separator.
 _NONE_POSSIBLE = re.compile(
     r"\W*(?:none possible|no predicate|not possible)\b", re.IGNORECASE
 )
+#: A word that turns "none" into "not yet" or "only this": the field then asks for a check.
+_CONDITION = re.compile(
+    r"\b(?:but|or|until|till|then|after|before|once|when|if|unless|except|use|to)\b",
+    re.IGNORECASE,
+)
+#: A code span with a space in it: a command with its arguments, not the name of a tool.
+_COMMAND_SPAN = re.compile(r"`[^`\n]*\S\s+\S[^`\n]*`")
 
 
 def _says_no_check(text: str) -> bool:
-    """Whether a Verify field's *text* says that no check is possible.
+    """Whether a Verify field's *text* says that no check is possible, and nothing else.
 
     >>> _says_no_check("none possible by command: a decision"), _says_no_check("n/a")
     (True, True)
-    >>> _says_no_check("none possible - no `gh` query sees a decision")
+    >>> _says_no_check("none - no `gh` query sees a decision")
     True
     >>> _says_no_check("none, but `test -f x` once she replies"), _says_no_check("")
     (False, False)
+    >>> _says_no_check("none left in the inbox"), _says_no_check("none: `test -f x`")
+    (False, False)
     """
-    return bool((_NONE_POSSIBLE if "`" in text else _NO_CHECK).match(text))
+    unconditional = _NONE_POSSIBLE.match(text) and not _CONDITION.search(text)
+    if unconditional:
+        return True
+    if not says_no_check(text):
+        return False
+    return "`" not in text or not (
+        _COMMAND_SPAN.search(text) or _CONDITION.search(text)
+    )
 
 
 def _not_verified(
@@ -191,6 +203,8 @@ def _not_verified(
             "no command can be read from its Verify field, so nothing was checked "
             "(when no check is possible the field says so: `none possible - why`)"
         )
+    if verify_field_count(body) > 1:
+        return "it has more than one Verify field, and only the first would be checked"
     if effect := write_effect(command):
         return (
             f"its Verify check is not known to only read ({effect}), so it was not run"

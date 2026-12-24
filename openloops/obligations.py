@@ -725,7 +725,7 @@ def _refuses_execution(verify_text: str) -> bool:
     Deliberately broad: a bare prefix test with no word boundary. Its only job is to
     prevent the phantom discharge, and over-matching here costs a ``?``, never a false
     ``done``. Whether the field is the *documented* answer is a separate, stricter
-    question -- :func:`_is_no_predicate`.
+    question -- :func:`says_no_check`.
 
     >>> _refuses_execution('none needed, `true` would pass')
     True
@@ -737,7 +737,7 @@ def _refuses_execution(verify_text: str) -> bool:
     return _field_start(verify_text).startswith(_NO_PREDICATE_PREFIXES)
 
 
-def _is_no_predicate(verify_text: str) -> bool:
+def says_no_check(verify_text: str) -> bool:
     """Whether a verify field is the documented "no predicate is possible" answer.
 
     Such a field was read and understood, so it reads ``open`` with its prose as the
@@ -745,15 +745,15 @@ def _is_no_predicate(verify_text: str) -> bool:
     merely *starts like* one (``nonexistent: `test ! -e x```) is not: nothing in it is
     run (:func:`_refuses_execution`), and it reads ``?`` rather than a quiet ``open``.
 
-    >>> _is_no_predicate('none possible - no `gh` query observes a decision.')
+    >>> says_no_check('none possible - no `gh` query observes a decision.')
     True
-    >>> _is_no_predicate('**N/A**')
+    >>> says_no_check('**N/A**')
     True
-    >>> _is_no_predicate('nonexistent: `test ! -e legacy.py`')
+    >>> says_no_check('nonexistent: `test ! -e legacy.py`')
     False
-    >>> _is_no_predicate('none of the old files remain: `! ls old/*.py`')
+    >>> says_no_check('none of the old files remain: `! ls old/*.py`')
     False
-    >>> _is_no_predicate('')
+    >>> says_no_check('')
     False
     """
     return bool(_DOCUMENTED_NO_PREDICATE.match(_field_start(verify_text)))
@@ -839,19 +839,35 @@ def parse_verify(body: str) -> tuple[str, str]:
     return command, text
 
 
-#: A line that looks like a Verify field, however it is written: a list item, a heading, a
-#: quote, a checkbox, any indent or emphasis, ``Verification``, a note in brackets, with or
-#: without the colon; or the label in emphasis later in a line. "Verify the domain" is not.
+#: A line that looks like a Verify field to a person: the word alone, with a colon or in
+#: bold at the start of a line (after a bullet, a number, a checkbox, a quote, a tag), a
+#: ``Verify:`` that opens a later sentence, and any heading or bold label with the word in
+#: it. "Verify the domain" and a name such as ``verify-email`` are not.
 _VERIFY_LIKE = re.compile(
-    r"(?:^(?:\W|\d+[.)]|\[[xX]\]|<br\s*/?>)*|[*_])"
-    r"verif(?:y|ication)\b(?:[ \t]*\([^)\n]*\))?[ \t]*(?:[^\w\s]|_|$)",
-    re.IGNORECASE,
+    r"""
+      ^ (?: [^\w`] | _ | \d+[.)] | [a-z][.)] | \[x\] | </?\w+[ ]?/?> )*
+        verif(?:y|ication)\b (?: \s*\([^)\n]*\) )?
+        (?: [*_]{0,3} (?:</\w+>)? \s* (?: : | [\u2013\u2014] | $ ) | [*_]{2} | </ )
+    | [.;!?)] \s+ [*_]* verif(?:y|ication) [*_]* \s* :
+    | ^ [\s>]* \#{1,6} \s .* \b verif(?:y|ied|ication)\b
+    | (?:\*\*|__|<b>|<strong>) [^*\n]{0,80} \b verif(?:y|ied|ication)\b [^*\n:]{0,80} (?: : | (?:\*\*|__|</) \s* : )
+    """,
+    re.IGNORECASE | re.VERBOSE,
 )
 
 
+def verify_field_count(body: str) -> int:
+    """How many ``**Verify:**`` fields :func:`parse_verify` could read; it reads the first.
+
+    >>> verify_field_count('**Verify:** `ls a`' + chr(10) + '**Verify:** `ls b`')
+    2
+    """
+    return len(_VERIFY_FIELD.findall(_without_quoted_code(body or "")))
+
+
 def verify_like_lines(body: str) -> list[str]:
-    """The lines of *body* that look like a Verify field, read as loosely as a person
-    would: for a caller that must not take "no command could be read" for "no check was
+    """The lines of *body* that look like a Verify field, read more loosely than
+    :func:`parse_verify` does: for a caller that must not take "no command could be read" for "no check was
     asked for". A line quoted in a fenced block does not count, unless a fence is left
     open and nothing says what is quoted.
 
@@ -955,8 +971,8 @@ def shell_predicate(
         err = _read_text(err_path)
     unusable = not_an_answer(status, f"{out}\n{err}", stderr=err)
     # The line that says why it could not answer comes first, or the cut would hide it.
-    shown = (*_last_lines(err, _ERROR_LINES), out) if unusable else (out, err)
-    return PredicateOutcome(status, _evidence(*shown), unusable)
+    first = _says_the_check_failed if unusable else None
+    return PredicateOutcome(status, _evidence(out, err, first=first), unusable)
 
 
 def default_run_check(command: str) -> PredicateOutcome:
@@ -989,10 +1005,12 @@ def _kill_group(process: subprocess.Popen) -> None:
         pass
 
 
-def _evidence(*chunks: str) -> str:
+def _evidence(*chunks: str, first: Callable[[str], bool] | None = None) -> str:
     """What a predicate printed, flattened to one bounded line-ish blob, with anything
     shaped like a credential withheld: no list of the commands that print one can be
-    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).
+    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357),
+    whole: a key cut into lines is no longer recognised. ``first`` then picks the line to
+    put in front.
 
     >>> _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")
     'GITHUB_TOKEN=[withheld: github_token] done'
@@ -1000,7 +1018,10 @@ def _evidence(*chunks: str) -> str:
     from openloops.egress import redact_credentials
 
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
-    text = " ".join(redact_credentials(text).split())
+    text = redact_credentials(text)
+    if first is not None:
+        text = "\n".join([next(filter(first, text.splitlines()), ""), text])
+    text = " ".join(text.split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
     return text
@@ -1073,7 +1094,10 @@ NOT_AN_ANSWER_STDERR = (
 #: The last line of a python run isolated (-I, #320) that could not import a module the
 #: folder or the user site provided: nothing was observed. Only as the last line, so a
 #: check script or a test run that reports a missing module still answers.
-NOT_AN_ANSWER_LAST_LINE = ("modulenotfounderror: no module named",)
+NOT_AN_ANSWER_LAST_LINE = re.compile(
+    r"modulenotfounderror: no module named|\S*python[\w.]*: no module named",
+    re.IGNORECASE,
+)
 
 
 #: How many of the last lines on stderr may say that the check itself failed.
@@ -1082,6 +1106,14 @@ _ERROR_LINES = 3
 
 def _last_lines(text: str, n: int) -> list[str]:
     return [ln.strip() for ln in (text or "").splitlines() if ln.strip()][-n:]
+
+
+def _says_the_check_failed(line: str) -> bool:
+    """Whether *line* of a check's output says that the check itself failed."""
+    said = line.strip().lower()
+    return any(shape in said for shape in NOT_AN_ANSWER_STDERR) or bool(
+        NOT_AN_ANSWER_LAST_LINE.match(said)
+    )
 
 
 def not_an_answer(status: int, output: str, *, stderr: str | None = None) -> str:
@@ -1110,14 +1142,14 @@ def not_an_answer(status: int, output: str, *, stderr: str | None = None) -> str
     if status in NOT_AN_ANSWER_STATUSES or status > 128:
         return f"exit {status}: the predicate could not be run"
     said = output or ""
-    last = "".join(_last_lines(said, 1)).lower()
+    last = "".join(_last_lines(said, 1))
     if stderr is not None:
         said = " ".join(said.split())[:DFLT_EVIDENCE_CHARS]
         said = "\n".join([said, *_last_lines(stderr, _ERROR_LINES)])
     said = said.lower()
-    if any(shape in said for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
-        NOT_AN_ANSWER_LAST_LINE
-    ):
+    if any(
+        shape in said for shape in NOT_AN_ANSWER_STDERR
+    ) or NOT_AN_ANSWER_LAST_LINE.match(last):
         return f"exit {status}: the check itself failed, so nothing was observed"
     return ""
 
@@ -1141,7 +1173,7 @@ def _verdict(
     guessing; only an exit status decides between ``open`` and ``discharged``.
     """
     if not command:
-        if _is_no_predicate(verify_text):
+        if says_no_check(verify_text):
             # The documented "none possible" answer: the field was read and understood
             # to have no predicate, so the issue stands as filed. Its prose may name
             # `gh` or a path -- that is explanation, not a malformed command
