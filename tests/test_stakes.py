@@ -92,7 +92,7 @@ def test_the_floors_own_level_counts():
 
 def test_the_reviewers_own_words_can_contradict_its_reading():
     step = _step("frobnicate")
-    step["review"]["undo"] = "none: the old value is not kept"
+    step["review"]["undo"] = "none: the kettle has already boiled"
     read = st.read_step(step)
     assert read["undo"] == "none" and read["sure"] == "disputed"
 
