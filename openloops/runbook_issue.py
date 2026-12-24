@@ -42,6 +42,7 @@ from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
+from openloops.stakes import no_undo
 
 __all__ = [
     "plan_id",
@@ -741,7 +742,8 @@ def parse_review(text: str, *, ids: Sequence[str]) -> list[dict[str, Any]]:
 def apply_review(plan: Plan, reviews: Sequence[Mapping[str, Any]]) -> Plan:
     """*plan* with each step's ``review`` stored and its level raised to the reviewer's.
 
-    A review can only raise a level. No undo named means ``discuss``. A weak check on the
+    A review can only raise a level. No undo named, or none by its words or its
+    ``stakes``, means ``discuss``. A weak check on the
     issue's last step means the issue is not closed by this run (``close: false``).
 
     >>> p = Plan('p', 'now', steps=[Step('s1', 'o/r#1', 'echo hi', level='run')])
@@ -759,7 +761,7 @@ def apply_review(plan: Plan, reviews: Sequence[Mapping[str, Any]]) -> Plan:
             continue
         level = str(review.get("level") or "discuss")
         undo = str(review.get("undo") or "").strip().lower()
-        if not undo or undo.startswith("none"):
+        if not undo or undo.startswith("none") or no_undo(review):
             level = combine(level, "discuss")
         review["level"] = level
         changed = replace(step, review=review, level=combine(step.level, level))

@@ -34,6 +34,7 @@ from importlib import resources
 from typing import Any
 
 from openloops.command_risk import combine, interactive_reasons, risk_floor
+from openloops.predicate_safety import simple_commands
 
 __all__ = [
     "spec",
@@ -95,7 +96,8 @@ def _computed(command: str) -> dict[str, Any]:
     hands = interactive_reasons(command)
     out: dict[str, Any] = {d: UNKNOWN for d in ("undo", "reach", "size", "sure")}
     out |= {"harm": [], "because": {}, "floor": level, "only_reads": False}
-    if level == "run" and not hands:  # every program in it is known, and only reads
+    reads_only = level == "run" and not hands and bool(simple_commands(command))
+    if reads_only:  # there is a command, every program in it is known, and only reads
         reads = {"undo": "easy", "reach": "machine", "size": "minor", "sure": "yes"}
         return out | reads | {"only_reads": True}
     for reason in [*reasons, *hands]:
@@ -138,34 +140,46 @@ def _rule_for(
     raise ValueError("no rule matched: the last rule must have no condition")
 
 
+# Words for "no undo", anywhere in the reviewer's text. A plain list, not a parser: a wrong
+# hit costs a look, a miss could leave a step calm that nobody can take back.
 _NO_UNDO = re.compile(
-    r"\s*(none|no undo|no way back|not possible|impossible)\b"
-    r"|\b(cannot|can't|can not) be (undone|reversed|recovered|taken back)\b"
-    r"|\b(irreversible|not reversible|not recoverable|unrecoverable)\b",
+    r"^\W*none\b|\bthere(?: i|')s none\b"
+    r"|\bno (?:real |easy |simple )?(?:undo|rollback|recovery|way back|way to (?:undo|restore|recover))\b"
+    r"|\b(?:cannot|can't|can not|could not|couldn't) (?:\w+ )?be"
+    r" (?:undone|reversed|recovered|restored|taken back|brought back)\b"
+    r"|\bnot (?:reversible|recoverable|possible)\b|(?<!not )\birreversibl[ey]\b"
+    r"|\b(?:irrecoverabl[ey]|unrecoverabl[ey]|impossible|permanent(?:ly)?|for good)\b",
     re.I,
 )
+# The whole texts that only look like it: there is nothing to undo.
 _NOTHING_TO_UNDO = re.compile(
-    r"\s*(none|no undo)\W+(is\s+)?(needed|required|necessary|read|it only reads|only reads"
-    r"|nothing|no change|changes nothing)\b",
-    re.I,
-)
-_ONLY_IN_PART = re.compile(
-    r"\b(but|except|unless|part|partly|some|for|of|though|otherwise)\b", re.I
+    r"\W*(?:none|no undo)(?: is)? (?:needed|required|necessary)\b.*"
+    r"|\W*none\W+(?:it )?(?:is )?(?:(?:a )?read[- ]only|(?:only )?reads(?: only)?|nothing changes"
+    r"|changes nothing|no changes?|(?:a )?dry run|idempotent)\W*",
+    re.I | re.S,
 )
 
 
 def _says_no_undo(review: Mapping[str, Any], undo: str) -> bool:
     """Do the reviewer's own words say that there is no undo, though its value is *undo*?
-    Beside ``partial``, words about one part only agree with it."""
-    words = str(review.get("undo") or "")
-    if undo not in ("easy", "partial") or _NOTHING_TO_UNDO.match(words):
+    Beside ``partial``, a text that opens with ``none for`` one part agrees with it."""
+    words = str(review.get("undo") or "").replace("\u2019", "'")
+    if undo not in ("easy", "partial") or _NOTHING_TO_UNDO.fullmatch(words):
         return False
-    if undo == "partial" and _ONLY_IN_PART.search(words):
+    if undo == "partial" and re.match(r"\W*none for\b", words, re.I):
         return False
-    said = _NO_UNDO.match(words) or _NO_UNDO.search(words)
-    return bool(said) and not (
-        said.start() and re.match(r"\s*(none|no)\b", said[0], re.I)
-    )
+    return bool(_NO_UNDO.search(words))
+
+
+def no_undo(review: Mapping[str, Any]) -> bool:
+    """Does the review say, by its value or in its own words, that there is no undo? The one
+    answer for a step's level (:func:`openloops.runbook_issue.apply_review`) and its look.
+
+    >>> no_undo({"undo": "It cannot be undone", "stakes": {"undo": "easy"}})
+    True
+    """
+    judged = _judged(review)["undo"]
+    return judged == "none" or _says_no_undo(review, judged)
 
 
 def read_step(step: Mapping[str, Any]) -> dict[str, Any]:
@@ -183,7 +197,7 @@ def read_step(step: Mapping[str, Any]) -> dict[str, Any]:
     read: dict[str, Any] = {"level": combine(level, computed["floor"])}
     source: dict[str, str] = {}
     disputes: list[str] = []
-    if _says_no_undo(review, judged["undo"]) and not computed["only_reads"]:
+    if judged["undo"] != "none" and no_undo(review) and not computed["only_reads"]:
         judged["undo"] = "none"
         disputes.append("the reviewer's own words: no undo")
     for d in ("undo", "reach", "size"):

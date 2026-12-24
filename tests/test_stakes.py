@@ -95,21 +95,56 @@ def test_the_reviewers_own_words_can_contradict_its_reading():
     step["review"]["undo"] = "none: the old value is not kept"
     read = st.read_step(step)
     assert read["undo"] == "none" and read["sure"] == "disputed"
-    for words in (
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
         "none needed: it only reads",
         "None: read-only",
         "none; nothing changes",
-    ):
-        step["review"]["undo"] = words
-        assert st.read_step(step)["look"] == "calm", words
-    for words in ("No undo", "It cannot be undone.", "not possible", "Irreversible"):
-        step["review"]["undo"] = words
-        assert st.read_step(step)["look"] == "careful", words
-    half = _step("frobnicate", undo="partial")
-    half["review"]["undo"] = "none for the mail that went out"
-    assert st.read_step(half)["undo"] == "partial"  # its words agree with it
-    half["review"]["undo"] = "none"
-    assert st.read_step(half)["undo"] == "none"
+        "None (dry run)",
+        "Nothing to undo.",
+        "git revert, so it is not irreversible",
+        "npm trust revoke",
+    ],
+)
+def test_a_text_that_only_looks_like_no_undo_is_left_alone(words):
+    step = _step("frobnicate")
+    step["review"]["undo"] = words
+    assert st.read_step(step)["look"] == "calm"
+
+
+@pytest.mark.parametrize("value", ["easy", "partial"])
+@pytest.mark.parametrize(
+    "words",
+    [
+        "none",
+        "None. Nothing restores the deleted rows.",
+        "None, no change log is kept",
+        "No undo: nothing brings it back",
+        "There is no undo.",
+        "There is none.",
+        "It restores none of the rows; it cannot be undone",
+        "It can\u2019t be undone",
+        "cannot easily be undone, for anyone",
+        "Cannot be restored",
+        "no way to undo it",
+        "Irrecoverable",
+        "gone for good",
+    ],
+)
+def test_the_reviewers_no_undo_in_words_beats_its_value(value, words):
+    step = _step("frobnicate", undo=value)
+    step["review"]["undo"] = words
+    read = st.read_step(step)
+    assert (read["undo"], read["sure"], read["look"]) == ("none", "disputed", "careful")
+
+
+def test_beside_partial_none_for_one_part_agrees():
+    step = _step("frobnicate", undo="partial")
+    step["review"]["undo"] = "none for the mail that went out"
+    assert st.read_step(step)["undo"] == "partial"
 
 
 @pytest.mark.parametrize(
@@ -402,8 +437,8 @@ def test_the_other_looks_are_approved_as_before():
 # -- how often each look is worn ----------------------------------------------------------
 
 
-def _save(store, n, step, *, created):
-    plan = {"id": f"p{n}", "created": created, "steps": [step]}
+def _save(store, n, *steps, created):
+    plan = {"id": f"p{n}", "created": created, "steps": list(steps)}
     path = store / "plans" / f"p{n}.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(plan))
@@ -546,7 +581,7 @@ def test_the_tools_rows_and_the_terminal_carry_the_reading():
         }
     )
     (row,) = tools._step_rows(plan)
-    assert row["stakes"]["look"] == "grave"
+    assert row["reading"]["look"] == "grave"
     assert any("Stop and read" in line for line in cli._step_lines(row))
 
 
@@ -600,3 +635,92 @@ def test_the_phrase_says_no_undo_beside_an_unknown_one_and_always_fits(monkeypat
 def test_no_undo_with_something_to_lose_is_careful_with_nobody_in_dispute(stakes):
     read = st.read_step(_step(**stakes))
     assert read["look"] == "careful" and read["sure"] == "yes"
+
+
+def test_a_command_that_needs_a_hand_is_not_read_as_only_reading():
+    read = st.read_step({"command": "cat ~/.ssh/id_rsa", "level": "run"})
+    assert read["look"] == "careful" and "access" in read["harm"]
+
+
+def test_the_worst_value_from_the_rules_does_answer_for_an_unknown():
+    read = st.read_step(_step("rm -rf ~/x", undo="unknown"))
+    assert read["undo"] == "none" and read["source"]["undo"] == "computed"
+
+
+def test_a_plan_file_that_cannot_be_opened_is_counted(tmp_path):
+    (tmp_path / "plans" / "shut.json").mkdir(parents=True)
+    _save(tmp_path, 1, _step(), created="2026-02-01")
+    assert tools.runbook_looks(store=str(tmp_path))["plans"] == 1
+
+
+def test_nothing_to_read_is_not_a_command_that_only_reads():
+    """Another approval may have no shell command: that is unknown, not harmless."""
+    for step in ({}, {"command": ""}, {"command": "  "}, {"command": "# a note"}):
+        read = st.read_step(step)
+        assert read["look"] == "careful" and read["undo"] == "unknown", step
+
+
+def test_no_undo_means_the_same_for_the_level_and_the_look():
+    from openloops.runbook import Plan, Step
+    from openloops.runbook_issue import apply_review
+
+    for review in (
+        {"undo": "It cannot be undone", "stakes": {"undo": "easy"}},
+        {"undo": "see the notes", "stakes": {"undo": "none"}},
+    ):
+        plan = Plan("p", "now", steps=[Step("s1", "o/r#1", "frobnicate", level="show")])
+        (step,) = apply_review(plan, [{"id": "s1", "level": "show", **review}]).steps
+        assert step.level == "discuss"
+
+
+def test_the_reviewer_is_told_the_words_the_spec_knows():
+    from openloops.runbook_issue import _agent_prompt
+
+    prompt = _agent_prompt()
+    for name, about in st.spec()["dimensions"].items():
+        (line,) = [
+            x for x in prompt.splitlines() if x.strip().startswith(f"- `{name}`:")
+        ]
+        said = set(re.findall(r"`([a-z]+)`", line)) | set(
+            re.findall(r'\["([a-z]+)"\]', line)
+        )
+        assert said - {name} == set(about["values"]) - {"disputed"}, name
+
+
+#: Invented steps, and the look each deserves: what a change to the rules is tried on.
+LABELLED = [
+    ({}, "calm"),
+    ({"undo": "partial"}, "calm"),
+    ({"undo": "none", "reach": "public", "harm": ["access"]}, "calm"),
+    ({"harm": ["service"], "reach": "public"}, "calm"),
+    ({"undo": "partial", "harm": ["access"]}, "calm"),
+    ({"size": "serious", "harm": ["service"], "undo": "partial"}, "careful"),
+    ({"size": "serious", "reach": "public"}, "careful"),
+    ({"undo": "none", "harm": ["data"]}, "careful"),
+    ({"size": "serious", "undo": "none"}, "careful"),
+    ({"size": "severe"}, "careful"),
+    ({"size": "unknown"}, "careful"),
+    ({"size": "severe", "undo": "none", "harm": ["data"]}, "grave"),
+    ({"size": "severe", "undo": "partial", "harm": ["money"]}, "grave"),
+    ({"size": "serious", "undo": "none", "reach": "people"}, "grave"),
+]
+
+
+def test_the_rules_cost_little_on_labelled_steps():
+    """One careful step here looks calm on purpose (it can be put back in part)."""
+    pairs = [(want, st.read_step(_step(**s))["look"]) for s, want in LABELLED]
+    assert ("grave", "calm") not in pairs
+    assert st.expected_cost(pairs) < 1
+    assert sum(look == "calm" for _, look in pairs) == 6
+
+
+def test_a_plan_split_in_two_is_counted_once_per_half(tmp_path, monkeypatch):
+    for n in range(3):
+        _save(tmp_path, n, _step(), _step(id_="s2"), created=f"2026-02-0{n + 1}")
+    rr = tools._runbook_run_module()
+    monkeypatch.setattr(
+        rr,
+        "not_current",
+        lambda p, store: "superseded: x" if p.id.endswith("1") else "",
+    )
+    assert tools.runbook_looks(store=str(tmp_path))["plans"] == 2

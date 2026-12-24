@@ -1974,6 +1974,13 @@ def runbook_plans(
     }
 
 
+def _was_split(plan: dict[str, Any], kept: Any, rr: Any) -> bool:
+    """Was *plan* split into halves saved on their own?"""
+    from openloops.runbook import Plan
+
+    return rr.not_current(Plan.from_mapping(plan), store=kept).startswith("superseded")
+
+
 def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
     """How often each look (calm, careful, grave: ADR-030) was worn by the last run plans,
     and a warning when a strong one has become common. Reads the saved plans only.
@@ -1992,6 +1999,8 @@ def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
             continue
         try:
             plan = json.loads(kept[key])
+            if len(plan.get("steps") or ()) > 1 and _was_split(plan, kept, rr):
+                continue  # its halves are counted, and it cannot be approved
             steps = [s for s in plan["steps"] if isinstance(s, dict)]
             if any((s.get("review") or {}).get("stakes") for s in steps):
                 dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
@@ -2588,7 +2597,7 @@ def _step_rows(plan: Any) -> list[dict[str, Any]]:
             "check": s.check,
             "floor_reasons": s.reasons,
             "review": s.review,
-            "stakes": read_step(
+            "reading": read_step(
                 {"command": s.command, "level": s.level, "review": s.review}
             ),
         }

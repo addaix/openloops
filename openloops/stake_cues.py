@@ -20,8 +20,8 @@ import html as _html
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from openloops.runbook import visible
 from openloops.stakes import UNKNOWN, spec
+from openloops.visible_text import visible
 
 __all__ = [
     "cue_css",

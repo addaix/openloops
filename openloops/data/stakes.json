@@ -388,7 +388,7 @@
       "gesture": {
         "type": true,
         "asks": "To approve, type",
-        "why": "Highlighting fades with repetition; typing the key words did not (docs/research in equerry, risk-cues)."
+        "why": "Highlighting fades with repetition; typing the key words did not (addaix/equerry, docs/research/risk-cues.md)."
       }
     }
   },
