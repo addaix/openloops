@@ -1,0 +1,20 @@
+openloops.stake\_cues
+=====================
+
+.. automodule:: openloops.stake_cues
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      cue_css
+      cue_banner
+      cue_chips
+      cue_mark
+      cue_text
+      gesture_phrase
+      gesture_asks
+      normal_phrase
+      phrase_pattern
+   

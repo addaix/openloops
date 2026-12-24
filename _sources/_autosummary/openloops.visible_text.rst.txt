@@ -1,0 +1,12 @@
+openloops.visible\_text
+=======================
+
+.. automodule:: openloops.visible_text
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      visible
+   

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
+    <script src="../../_static/documentation_options.js?v=2102afc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.265" />
+  <meta name="docsearch:version" content="0.1.266" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2784,6 +2784,50 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_was_split</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">kept</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rr</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Was *plan* split into halves saved on their own?"""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span>
+
+    <span class="k">return</span> <span class="n">rr</span><span class="o">.</span><span class="n">not_current</span><span class="p">(</span><span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"superseded"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_looks</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""How often each look (calm, careful, grave: ADR-030) was worn by the last run plans,</span>
+<span class="sd">    and a warning when a strong one has become common. Reads the saved plans only.</span>
+
+<span class="sd">    Counts the plans whose steps carry the reviewer's ``stakes`` (older ones have none, and</span>
+<span class="sd">    would all read as not known), newest first, up to the budget's window. Returns</span>
+<span class="sd">    ``{plans, shares, warnings, unreadable, budget}``; too few plans to say: no warning.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">budget_report</span><span class="p">,</span> <span class="n">read_plan</span><span class="p">,</span> <span class="n">spec</span>
+
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">dated</span><span class="p">,</span> <span class="n">unreadable</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"plans/"</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">plan</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">kept</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_was_split</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">rr</span><span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># its halves are counted, and it cannot be approved</span>
+            <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)]</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stakes"</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">):</span>
+                <span class="n">dated</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">str</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">read_plan</span><span class="p">(</span><span class="n">steps</span><span class="p">)[</span><span class="s2">"look"</span><span class="p">]))</span>
+        <span class="k">except</span> <span class="p">(</span>
+            <span class="ne">KeyError</span><span class="p">,</span>
+            <span class="ne">ValueError</span><span class="p">,</span>
+            <span class="ne">TypeError</span><span class="p">,</span>
+            <span class="ne">AttributeError</span><span class="p">,</span>
+            <span class="ne">OSError</span><span class="p">,</span>
+            <span class="ne">RecursionError</span><span class="p">,</span>
+        <span class="p">):</span>
+            <span class="n">unreadable</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="n">dated</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="n">budget_report</span><span class="p">([</span><span class="n">look</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">look</span> <span class="ow">in</span> <span class="n">dated</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">,</span> <span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">unreadable</span><span class="p">,</span> <span class="s2">"budget"</span><span class="p">:</span> <span class="n">spec</span><span class="p">()[</span><span class="s2">"budget"</span><span class="p">]}</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_syntax</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Each step's flags its program's ``--help`` does not know, as problem lines."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_syntax</span><span class="w"> </span><span class="kn">import</span> <span class="n">help_text</span><span class="p">,</span> <span class="n">unknown_flags</span>
@@ -3351,6 +3395,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_step_rows</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_step</span>
+
     <span class="k">return</span> <span class="p">[</span>
         <span class="p">{</span>
             <span class="s2">"id"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
@@ -3361,6 +3407,9 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"check"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">check</span><span class="p">,</span>
             <span class="s2">"floor_reasons"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">reasons</span><span class="p">,</span>
             <span class="s2">"review"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">review</span><span class="p">,</span>
+            <span class="s2">"reading"</span><span class="p">:</span> <span class="n">read_step</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">review</span><span class="p">}</span>
+            <span class="p">),</span>
         <span class="p">}</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span>
     <span class="p">]</span>
@@ -3429,6 +3478,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">runbook_floor</span><span class="p">,</span>
     <span class="n">runbook_candidates</span><span class="p">,</span>
     <span class="n">runbook_plans</span><span class="p">,</span>
+    <span class="n">runbook_looks</span><span class="p">,</span>
     <span class="n">runbook_check</span><span class="p">,</span>
     <span class="n">runbook_save</span><span class="p">,</span>
     <span class="n">runbook_split</span><span class="p">,</span>

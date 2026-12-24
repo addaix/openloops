@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=16fa25a3"></script>
+    <script src="../_static/documentation_options.js?v=2102afc9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.265" />
+  <meta name="docsearch:version" content="0.1.266" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -371,6 +371,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.runners.html">openloops.runners</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.session_page.html">openloops.session_page</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.stake_cues.html">openloops.stake_cues</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.stakes.html">openloops.stakes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.store.html">openloops.store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.sweep_close.html">openloops.sweep_close</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.task_body.html">openloops.task_body</a></li>
@@ -382,6 +384,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.visible_text.html">openloops.visible_text</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.weekly_review.html">openloops.weekly_review</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.whenthen_job.html">openloops.whenthen_job</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.word_close.html">openloops.word_close</a></li>
@@ -2091,6 +2094,12 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="openloops.skills.html#module-openloops.skills" title="openloops.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The agent-facing surface: two skills, one subagent, and the command that installs them.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.stake_cues.html#module-openloops.stake_cues" title="openloops.stake_cues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stake_cues</span></code></a></p></td>
+<td><p>The stakes of a plan drawn as HTML: a component any approval page can use (ADR-030).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.stakes.html#module-openloops.stakes" title="openloops.stakes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stakes</span></code></a></p></td>
+<td><p>What is at stake in a command, and how it should look before somebody approves it.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="openloops.store.html#module-openloops.store" title="openloops.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Where digests live, and where the change-detection cache lives — two different things.</p></td>
 </tr>
@@ -2124,13 +2133,16 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="openloops.vetoes.html#module-openloops.vetoes" title="openloops.vetoes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vetoes</span></code></a></p></td>
 <td><p>How the owner answered the decisions agents made on their own (ADR-010, #358).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.weekly_review.html#module-openloops.weekly_review" title="openloops.weekly_review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">weekly_review</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.visible_text.html#module-openloops.visible_text" title="openloops.visible_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visible_text</span></code></a></p></td>
+<td><p>Text shown to a person with nothing hidden in it: control and format characters spelled out.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.weekly_review.html#module-openloops.weekly_review" title="openloops.weekly_review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">weekly_review</span></code></a></p></td>
 <td><p>The weekly review, built on a schedule and delivered (#387): one page, one notice.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="openloops.whenthen_job.html#module-openloops.whenthen_job" title="openloops.whenthen_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">whenthen_job</span></code></a></p></td>
 <td><p>Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="openloops.word_close.html#module-openloops.word_close" title="openloops.word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_close</span></code></a></p></td>
 <td><p>Close one issue on the owner's own word, relayed by an assistant (voice, a chat).</p></td>
 </tr>
 </tbody>

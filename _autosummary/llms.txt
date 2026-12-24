@@ -56,6 +56,8 @@
 - [openloops.runners](openloops.runners.html.md): Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
+- [openloops.stake_cues](openloops.stake_cues.html.md): The stakes of a plan drawn as HTML: a component any approval page can use (ADR-030).
+- [openloops.stakes](openloops.stakes.html.md): What is at stake in a command, and how it should look before somebody approves it.
 - [openloops.store](openloops.store.html.md): Where digests live, and where the change-detection cache lives — two different things.
 - [openloops.sweep_close](openloops.sweep_close.html.md): The sweep, when nobody reported (ADR-015 §6, #82): close an unreported manual task
 - [openloops.task_body](openloops.task_body.html.md): The body of a manual-task issue as a record, and the labels that index it (ADR-015 §7).
@@ -67,6 +69,7 @@
 - [openloops.unblocks](openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
 - [openloops.vacuous](openloops.vacuous.html.md): Checks that cannot fail: a &#42;&#42;Verify:&#42;&#42; command whose exit status says nothing (#400).
 - [openloops.vetoes](openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).
+- [openloops.visible_text](openloops.visible_text.html.md): Text shown to a person with nothing hidden in it: control and format characters spelled out.
 - [openloops.weekly_review](openloops.weekly_review.html.md): The weekly review, built on a schedule and delivered (#387): one page, one notice.
 - [openloops.whenthen_job](openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).

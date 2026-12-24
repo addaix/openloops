@@ -120,6 +120,8 @@
    runners
    session_page
    skills
+   stake_cues
+   stakes
    store
    sweep_close
    task_body
@@ -131,6 +133,7 @@
    unblocks
    vacuous
    vetoes
+   visible_text
    weekly_review
    whenthen_job
    word_close

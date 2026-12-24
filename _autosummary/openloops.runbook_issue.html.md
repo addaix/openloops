@@ -64,7 +64,8 @@ Seconds the reviewer may take before the plan is refused for want of a review.
 
 *plan* with each step’s `review` stored and its level raised to the reviewer’s.
 
-A review can only raise a level. No undo named means `discuss`. A weak check on the
+A review can only raise a level. No undo named, or none by its words or its
+`stakes`, means `discuss`. A weak check on the
 issue’s last step means the issue is not closed by this run (`close: false`).
 
 ```pycon

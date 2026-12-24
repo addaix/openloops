@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
+    <script src="../../_static/documentation_options.js?v=2102afc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.265" />
+  <meta name="docsearch:version" content="0.1.266" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1548,6 +1548,20 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># -- the weekly packet ---------------------------------------------------------------</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_looks</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The weekly section that says a strong look of the approval page has become common</span>
+<span class="sd">    (ADR-030); none while each keeps to its budget, or when the plans cannot be read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">warnings</span> <span class="o">=</span> <span class="n">tools</span><span class="o">.</span><span class="n">runbook_looks</span><span class="p">()[</span><span class="s2">"warnings"</span><span class="p">]</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">why</span> <span class="o">=</span> <span class="s2">"review the rules in openloops/data/stakes.json (ol runbook-looks)"</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="n">w</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">warnings</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"looks"</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">}]</span> <span class="k">if</span> <span class="n">rows</span> <span class="k">else</span> <span class="p">[]</span>
+
+
 <div class="viewcode-block" id="review_packet">
 <a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.review_packet">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">review_packet</span><span class="p">(</span>
@@ -1568,6 +1582,7 @@ window.runMermaid = runMermaid;</script>
         <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
 
         <span class="n">review</span> <span class="o">=</span> <span class="n">_remind</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+        <span class="n">review</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">review</span><span class="p">,</span> <span class="s2">"sections"</span><span class="p">:</span> <span class="p">[</span><span class="o">*</span><span class="p">(</span><span class="n">review</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sections"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]),</span> <span class="o">*</span><span class="n">_looks</span><span class="p">()]}</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"weekly-review"</span><span class="p">,</span> <span class="s2">"needs_me"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">needs</span><span class="p">),</span>
             <span class="s2">"review"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">review</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span></div>
 

@@ -1,0 +1,17 @@
+openloops.stakes
+================
+
+.. automodule:: openloops.stakes
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      spec
+      read_step
+      read_plan
+      look_for
+      expected_cost
+      budget_report
+   

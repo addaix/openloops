@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
+    <script src="../../_static/documentation_options.js?v=2102afc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.265" />
+  <meta name="docsearch:version" content="0.1.266" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -784,11 +784,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">HASH_SHOWN</span><span class="p">,</span>
     <span class="n">STATE_OPEN</span><span class="p">,</span>
     <span class="n">_e</span><span class="p">,</span>
+    <span class="n">approve_phrase</span><span class="p">,</span>
     <span class="n">ended_page</span><span class="p">,</span>
     <span class="n">page_file_name</span><span class="p">,</span>
     <span class="n">plan_page</span><span class="p">,</span>
     <span class="n">write_private</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stake_cues</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_phrase</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ApprovalServer"</span><span class="p">,</span> <span class="s2">"confirm_on_page"</span><span class="p">,</span> <span class="s2">"DFLT_TIMEOUT_S"</span><span class="p">]</span>
 
@@ -1010,6 +1012,10 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">sent_hash</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">server</span><span class="o">.</span><span class="n">_hash</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
                     <span class="p">)</span>
                 <span class="p">):</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">)</span>
+                <span class="n">typed</span> <span class="o">=</span> <span class="n">normal_phrase</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"typed"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="n">phrase</span> <span class="o">=</span> <span class="n">approve_phrase</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">row</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"approve"</span> <span class="ow">and</span> <span class="n">phrase</span> <span class="ow">and</span> <span class="n">typed</span> <span class="o">!=</span> <span class="n">phrase</span><span class="p">:</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">server</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">via</span><span class="o">=</span><span class="s2">"page"</span><span class="p">):</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_answered</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">CONFLICT</span><span class="p">)</span>

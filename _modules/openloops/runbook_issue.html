@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=16fa25a3"></script>
+    <script src="../../_static/documentation_options.js?v=2102afc9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.265" />
+  <meta name="docsearch:version" content="0.1.266" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -756,6 +756,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span><span class="p">,</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">HAND_STEP</span><span class="p">,</span> <span class="n">command_blocks</span><span class="p">,</span> <span class="n">done_by_hand</span><span class="p">,</span> <span class="n">parse_verify</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">normal_ref</span><span class="p">,</span> <span class="n">parse_ref</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">no_undo</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"plan_id"</span><span class="p">,</span>
@@ -1508,7 +1509,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">apply_review</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">reviews</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""*plan* with each step's ``review`` stored and its level raised to the reviewer's.</span>
 
-<span class="sd">    A review can only raise a level. No undo named means ``discuss``. A weak check on the</span>
+<span class="sd">    A review can only raise a level. No undo named, or none by its words or its</span>
+<span class="sd">    ``stakes``, means ``discuss``. A weak check on the</span>
 <span class="sd">    issue's last step means the issue is not closed by this run (``close: false``).</span>
 
 <span class="sd">    &gt;&gt;&gt; p = Plan('p', 'now', steps=[Step('s1', 'o/r#1', 'echo hi', level='run')])</span>
@@ -1526,7 +1528,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">level</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">review</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"discuss"</span><span class="p">)</span>
         <span class="n">undo</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">review</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"undo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">undo</span> <span class="ow">or</span> <span class="n">undo</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"none"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">undo</span> <span class="ow">or</span> <span class="n">undo</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"none"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">no_undo</span><span class="p">(</span><span class="n">review</span><span class="p">):</span>
             <span class="n">level</span> <span class="o">=</span> <span class="n">combine</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="s2">"discuss"</span><span class="p">)</span>
         <span class="n">review</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span> <span class="o">=</span> <span class="n">level</span>
         <span class="n">changed</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">review</span><span class="o">=</span><span class="n">review</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="n">combine</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="n">level</span><span class="p">))</span>
