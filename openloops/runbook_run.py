@@ -283,6 +283,44 @@ def _reports(
     return rows
 
 
+#: What a report ends as when GitHub did not take it, or not all of it (the comment can be
+#: posted and the close fail): the next run makes it again.
+_NOT_TAKEN = frozenset({"error", "refused"})
+
+
+def _last_said(reports: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Per issue, the last row its report left in *reports* (oldest first), with the
+    ``outcome`` told and the ids of the steps that ``ran`` for it."""
+    last: dict[str, dict[str, Any]] = {}
+    for rep in reports:
+        for row in rep.get("issues", ()):
+            # a report stored before these two were kept on the row
+            steps = [
+                r for r in rep.get("steps", ()) if r.get("issue") == row.get("ref")
+            ]
+            ran = [r.get("step") for r in steps if r.get("result") in ("ok", "failed")]
+            whole = not {"failed", "skipped", "needs-terminal"} & {
+                r.get("result") for r in steps
+            }
+            outcome = ("done" if whole else "failed") if ran else "check-only"
+            told = {"outcome": outcome, "ran": ran, **row}
+            before = last.get(row.get("ref", ""), {})
+            if (
+                before.get("action") in _NOT_TAKEN
+                and before["ran"]
+                and told["outcome"] == "check-only"
+                and told["action"] != "closed"
+            ):
+                continue  # a check that wrote nothing: what ran is still to be told
+            last[row.get("ref", "")] = told
+    return last
+
+
+def _github_failed(reports: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether an issue's last report did not get through: a run would make it again."""
+    return any(row.get("action") == "error" for row in _last_said(reports).values())
+
+
 # --------------------------------------------------------------------------------
 # Running one step.
 
@@ -305,7 +343,8 @@ def plans(
     :func:`not_current` says).
 
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
-    ``approved`` (approved, no run since), ``ran`` (a report exists since the approval),
+    ``approved`` (approved, no run since, or GitHub did not take a report of the last one:
+    run it again, no step runs twice), ``ran`` (a report exists since the approval),
     ``superseded`` (split into halves saved on their own) or ``stale`` (over
     ``stale_days`` old, or its date unreadable: make it again), the last two whether or
     not it was approved, since :func:`run_plan` refuses both. ``ran`` and ``superseded``
@@ -334,18 +373,22 @@ def plans(
                 and not rep.get("only")
                 and not rep.get("refused")
             ]
-            if any({s.id for s in plan.steps} <= done for done in covered):
+            if any(
+                {s.id for s in plan.steps} <= done for done in covered
+            ) and not _github_failed(reports):
                 state = "ran"
         elif approval:
+            reports = _reports(store, plan, digest=plan_hash(plan))
             full_runs = [
                 r
-                for r in _reports(store, plan, digest=plan_hash(plan))
+                for r in reports
                 if r.get("mode") in ("unattended", "terminal")
                 and not r.get("only")
                 and not r.get("refused")
                 and r.get("started", "") >= approval["at"]
             ]
-            state = "ran" if full_runs else "approved"
+            ran = full_runs and not _github_failed(reports)
+            state = "ran" if ran else "approved"
         why = ""
         if state in ("waiting", "approved") and (
             why := not_current(plan, store=store, now=now, stale_days=stale_days)
@@ -751,6 +794,9 @@ def run_plan(
     issue with a held step is not reported (it closes when its last step has run).
     ``only_checks`` runs no command, needs no approval, and closes only on the issue's
     **own** Verify line (a check the planner wrote needs the owner's approval of the plan).
+    An issue whose steps all succeeded in an earlier run is reported again only when
+    GitHub did not take that report, with the same words under the same attempt id
+    (``only`` does not hold it back: no step runs for it).
     ``dry_run`` runs nothing and writes nothing. ``close`` defaults to
     :func:`openloops.closer.report` with the owners and login resolved once per run;
     ``log_dir`` to ``~/.local/share/openloops/runbooks/logs``.
@@ -806,8 +852,11 @@ def run_plan(
     # the owner's --tty run), but a step that already succeeded at this hash never
     # runs twice.
     earlier: set[str] = set()
+    said: dict[str, dict[str, Any]] = {}
     if not (only_checks or dry_run):
-        for old in _reports(store, plan, digest=digest):
+        old_reports = _reports(store, plan, digest=digest)
+        said = _last_said(old_reports)
+        for old in old_reports:
             earlier |= {
                 r["step"]
                 for r in old.get("steps", ())
@@ -891,6 +940,7 @@ def run_plan(
             close=close,
             run_check=run_check,
             only_checks=only_checks,
+            said=said,
         )
     report["finished"] = _now().isoformat(timespec="seconds")
     report["counts"] = _counts(report)
@@ -966,6 +1016,20 @@ def _result_line(row: Mapping[str, Any]) -> str:
     return f"   → {row['step']} {words}{why}"
 
 
+def _attempt_id(digest: str, issue: str, kind: str, action: str) -> str:
+    """The id of one report's comment: the same report made again posts no second one, and
+    a report that says something else (the check no longer passes) is not taken for it.
+
+    >>> _attempt_id("0123456789abcdef", "o/r#7", "done", "closed")
+    '0123456789ab-7-done'
+    >>> _attempt_id("0123456789abcdef", "o/r#7", "done", "attempted")
+    '0123456789ab-7-done-attempted'
+    """
+    usual = "attempted" if kind == "failed" else "closed"
+    said = kind if action == usual else f"{kind}-{action}"
+    return f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}-{said}"
+
+
 def _report_issues(
     plan: Plan,
     outcome: Mapping[str, str],
@@ -974,8 +1038,13 @@ def _report_issues(
     close: Callable[..., dict[str, Any]] | None,
     run_check: Callable[[str], PredicateOutcome],
     only_checks: bool,
+    said: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
-    """One report per issue, through the one writer, once all its steps had their turn."""
+    """One report per issue, through the one writer, once all its steps had their turn.
+
+    ``said`` is what earlier runs reported (:func:`_last_said`): an issue with nothing
+    new to say is reported again when GitHub did not take the last report.
+    """
     rows: list[dict[str, Any]] = []
     for issue, steps in steps_by_issue(plan.steps).items():
         results = [outcome.get(s.id) for s in steps]
@@ -984,9 +1053,18 @@ def _report_issues(
             continue  # a pilot ran part of it, or the plan says this issue stays open
         ran = [s for s in steps if outcome.get(s.id) in ("ok", "failed")]
         failed = any(r in ("failed", "skipped", "needs-terminal") for r in results)
+        last = said.get(issue, {})
+        untold = last.get("action") in _NOT_TAKEN and set(results) <= {
+            "done-earlier",
+            "already-done",
+        }
         if ran:
             kind = "failed" if failed else "done"
-        elif any(r == "already-done" for r in results):
+        elif untold and last["ran"]:
+            # as it was, a failure too: the check decides the close
+            kind = last["outcome"]
+            ran = [s for s in steps if s.id in last["ran"]]
+        elif untold or "already-done" in results:
             kind = "check-only"
         else:
             continue  # nothing ran and nothing is done: nothing to say
@@ -997,21 +1075,20 @@ def _report_issues(
             )
         # Checks-only needs no approval, so it may close only on the issue's own check.
         check = None if only_checks else check_command(final)
-        rows.append(
-            close(
-                issue,
-                attempt=f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}-{kind}",
-                ran=" && ".join(s.command for s in ran),
-                ran_label=f"step {', '.join(s.id for s in ran)} of run plan "
-                f"{plan.id} ({digest[:8]})"
-                if ran
-                else "",
-                outcome=kind,
-                check=check,
-                check_source=f"run plan {digest[:8]}" if check else "",
-                run_check=run_check,
-            )
+        row = close(
+            issue,
+            attempt=functools.partial(_attempt_id, digest, issue, kind),
+            ran=" && ".join(s.command for s in ran),
+            ran_label=f"step {', '.join(s.id for s in ran)} of run plan "
+            f"{plan.id} ({digest[:8]})"
+            if ran
+            else "",
+            outcome=kind,
+            check=check,
+            check_source=f"run plan {digest[:8]}" if check else "",
+            run_check=run_check,
         )
+        rows.append({**row, "outcome": kind, "ran": [s.id for s in ran]})
     return rows
 
 
