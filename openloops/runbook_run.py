@@ -41,6 +41,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -56,7 +57,15 @@ from openloops.obligations import (
     PredicateOutcome,
     shell_predicate,
 )
-from openloops.runbook import Plan, Step, plan_hash, split, steps_by_issue, validate
+from openloops.runbook import (
+    HALF_SUFFIXES,
+    Plan,
+    Step,
+    plan_hash,
+    split,
+    steps_by_issue,
+    validate,
+)
 from openloops.predicate_safety import write_effect
 from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
@@ -83,7 +92,9 @@ DFLT_APPROVAL_HOURS = 48
 DFLT_STALE_PLAN_DAYS = 7
 #: How far in the future a plan's date may be (clocks differ) before it reads stale.
 DFLT_CLOCK_SKEW_MINUTES = 5
-_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+#: How far ahead of UTC a clock on Earth may be: a date, or a time that names no zone, is
+#: read as UTC and may be this much in the future.
+DFLT_ZONELESS_SKEW_MINUTES = 14 * 60
 #: How much of a step's output the report keeps (the full output stays in the log).
 DFLT_TAIL_CHARS = 600
 #: The time limit of a step that needs the owner's hands when he runs the plan at his
@@ -107,26 +118,92 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _halves(plan: Plan, store: Mapping[str, str]) -> list[str]:
-    """The ids of *plan*'s halves, when every non-empty half :func:`openloops.runbook.split`
-    makes of it is saved and was made from this very plan: same ``created`` (split copies
-    it, a plan made again gets a new one) and the same steps by id. Else none. So a plan
-    made again under the same id, another plan named ``<id>-auto``, or a parent with only
-    one half saved is not superseded; a half edited after the split still is its half."""
-    found = []
-    for half in split(plan):
-        if not half.steps:
-            continue
-        try:
-            saved = Plan.from_mapping(json.loads(store[f"plans/{half.id}.json"]))
-        except (KeyError, ValueError, TypeError):
-            return []
-        if saved.created != plan.created or [s.id for s in saved.steps] != [
-            s.id for s in half.steps
-        ]:
-            return []
-        found.append(half.id)
-    return found
+def _saved(plan_id: str, store: Mapping[str, str]) -> Plan | None:
+    """The plan saved under *plan_id*, or ``None`` (none, or not readable)."""
+    try:
+        return Plan.from_mapping(json.loads(store[f"plans/{plan_id}.json"]))
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _origin(half: Plan) -> tuple[str, str]:
+    """The version *half* was split from, as (hash, date); ``("", "")`` when not known."""
+    digest, _, made = half.split_from.partition("@")
+    return digest, made
+
+
+def _version(plan: Plan) -> tuple[str, str]:
+    return plan_hash(plan), plan.created
+
+
+def _halves(plan: Plan, store: Mapping[str, str]) -> tuple[list[str], list[str]]:
+    """The ids of *plan*'s halves that are saved, and of those that are not though they
+    would have steps. A plan split from another version, or never a half (another plan
+    named ``<id>-auto``), counts for neither.
+
+    Halves saved before ``split_from`` was kept are known by their date and step ids, and
+    only together."""
+    expected = [half for half in split(plan) if half.steps]
+    saved = {half.id: _saved(half.id, store) for half in expected}
+    ours = [k for k, half in saved.items() if half and _origin(half) == _version(plan)]
+    if ours:
+        return ours, [k for k in saved if k not in ours]
+    if all(
+        (old := saved[half.id])
+        and not old.split_from
+        and old.created == plan.created
+        and [s.id for s in old.steps] == [s.id for s in half.steps]
+        for half in expected
+    ):
+        return list(saved), []
+    return [], []
+
+
+def _parent_of(half: Plan) -> str:
+    """The id of the plan *half* was split from, or ``""`` when it is not a half."""
+    parent_id, _, suffix = half.id.rpartition("-")
+    return parent_id if half.split_from and suffix in HALF_SUFFIXES else ""
+
+
+def _made_again(half: Plan, store: Mapping[str, str]) -> str:
+    """The id of the plan *half* was split from, when the one saved under it is another
+    version (made again or changed since), or was left behind this way itself: *half* still
+    holds the old commands. Else ``""``."""
+    parent = _saved(_parent_of(half), store) if _parent_of(half) else None
+    if parent is None:
+        return ""
+    if _version(parent) != _origin(half):
+        return parent.id
+    return _made_again(parent, store)
+
+
+def with_origin(plan: Plan, *, store: Mapping[str, str]) -> Plan:
+    """*plan*, with the ``split_from`` of the half saved under its id when it has none: a
+    writer that made the file anew dropped it."""
+    if plan.split_from:
+        return plan
+    before = _saved(plan.id, store)
+    return replace(plan, split_from=before.split_from) if before else plan
+
+
+def plan_not_saved(half: Plan, *, store: Mapping[str, str]) -> str:
+    """Why *half* must not be saved: the plan it was split from is not the saved one. The
+    saved plan is what tells the halves in use from those left behind. ``""`` when it may."""
+    parent_id = _parent_of(half)
+    if not parent_id:
+        return ""
+    parent = _saved(parent_id, store)
+    if parent and _version(parent) == _origin(half):
+        return ""
+    if parent:
+        return (
+            f"{half.id} was split from another version of {parent_id} than the saved one; "
+            "save that one first (ol runbook-save), or split the saved one again (a plan "
+            "that is not its half needs another id)"
+        )
+    return (
+        f"{half.id} was split from {parent_id}; save that one first (ol runbook-save)"
+    )
 
 
 def plan_age_days(plan: Plan, *, now: datetime | None = None) -> float | None:
@@ -139,15 +216,22 @@ def plan_age_days(plan: Plan, *, now: datetime | None = None) -> float | None:
     >>> plan_age_days(Plan('p', 'soon')) is None
     True
     """
+    made = _instant(plan.created)
+    return None if made is None else ((now or _now()) - made).total_seconds() / 86400
+
+
+def _as_written(created: str) -> datetime | None:
+    """A plan's ``created`` as written (no zone when it names none), or ``None``."""
     try:
-        made = datetime.fromisoformat(
-            (plan.created or "").strip().replace("Z", "+00:00")
-        )
+        return datetime.fromisoformat((created or "").strip().replace("Z", "+00:00"))
     except ValueError:
         return None
-    if made.tzinfo is None:
-        made = made.replace(tzinfo=timezone.utc)
-    return ((now or _now()) - made).total_seconds() / 86400
+
+
+def _instant(created: str) -> datetime | None:
+    """A plan's ``created`` as a time (UTC when it names no zone), or ``None``."""
+    made = _as_written(created)
+    return made.replace(tzinfo=timezone.utc) if made and not made.tzinfo else made
 
 
 def not_current(
@@ -157,25 +241,38 @@ def not_current(
     now: datetime | None = None,
     stale_days: float = DFLT_STALE_PLAN_DAYS,
 ) -> str:
-    """Why *plan* is no longer the plan to approve or run ('' when it is): it was split
-    into halves saved on their own (``superseded``), or it is over ``stale_days`` old
-    (``stale``: its issues may have changed since). A date that cannot be read, or one
-    in the future, reads stale too: an approval binds to what the issues said when the
-    plan was made (#403). A checks-only plan needs no approval and is always current.
+    """Why *plan* is no longer the plan to approve or run ('' when it is).
+
+    ``superseded``: it was split into halves saved on their own, or it is a half of a plan
+    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its
+    issues may have changed since), its date cannot be read or is in the future (an
+    approval binds to what the issues said when the plan was made, #403), or only one of
+    its halves is saved (both it and that half would run the same steps, and the other
+    half's would be in neither list, #444). A checks-only plan needs no approval and is
+    always current.
     """
     if _checks_only(plan):
         return ""
-    if halves := _halves(plan, store):
-        return f"superseded: split into {', '.join(halves)}; approve those"
     remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
+    halves, missing = _halves(plan, store)
+    if missing:
+        return (
+            f"stale: it was split, and its half {', '.join(missing)} is not saved "
+            f"({', '.join(halves)} is); save that one too, or {remake}"
+        )
+    if halves:
+        return f"superseded: split into {', '.join(halves)}; approve those"
+    if parent := _made_again(plan, store):
+        return (
+            f"superseded: {parent} was made again since this half was split from it; "
+            f"approve {parent}, or split it again"
+        )
     age = plan_age_days(plan, now=now)
     if age is None:
         return f"stale: its date ({plan.created!r}) cannot be read; {remake}"
-    # a bare date is the whole of that day somewhere on Earth: up to 14 h ahead of UTC
-    skew_days = (14 * 60 if _DATE_ONLY.fullmatch(plan.created.strip()) else 0) / (
-        24 * 60
-    ) + DFLT_CLOCK_SKEW_MINUTES / (24 * 60)
-    if age < -skew_days:
+    zoneless = _as_written(plan.created).tzinfo is None
+    skew = DFLT_CLOCK_SKEW_MINUTES + (DFLT_ZONELESS_SKEW_MINUTES if zoneless else 0)
+    if age * 24 * 60 < -skew:
         return f"stale: it is dated in the future ({plan.created}); {remake}"
     if age > stale_days:
         return (
@@ -186,13 +283,40 @@ def not_current(
 
 
 def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
-    """Write *plan* under ``plans/<id>.json``; returns its hash."""
+    """Write *plan* under ``plans/<id>.json``; returns its hash. A half saved again by a
+    writer that dropped its ``split_from`` keeps the one it had, whatever its new date."""
     if not re.fullmatch(r"[\w.-]+", plan.id or ""):
         raise ValueError(f"plan id {plan.id!r}: use letters, digits, '.', '_' or '-'")
+    plan = with_origin(plan, store=store)
     store[f"plans/{plan.id}.json"] = json.dumps(
         plan.to_dict(), indent=1, ensure_ascii=False
     )
     return plan_hash(plan)
+
+
+def _undated(plan: Plan) -> dict[str, Any]:
+    """All of *plan* but its date and its page (where it is shown says nothing of when its
+    issues were read). A half split from a plan made again differs by its ``split_from``:
+    that plan was held to this rule itself when it was saved."""
+    return {**plan.to_dict(), "created": "", "page": ""}
+
+
+def only_redated(
+    plan: Plan, *, store: Mapping[str, str], now: datetime | None = None
+) -> str:
+    """Why *plan* must not replace the saved one of its id: that one is stale, and only the
+    date is new. ``""`` when it may."""
+    before = _saved(plan.id, store)
+    if before is None or _checks_only(plan) or _undated(before) != _undated(plan):
+        return ""
+    old, new = plan_age_days(before, now=now), plan_age_days(plan, now=now)
+    if old is None or old <= DFLT_STALE_PLAN_DAYS or (new is not None and new >= old):
+        return ""
+    return (
+        f"the saved plan {plan.id} is stale (made {int(old)} days ago), and only its date "
+        f"is new; make it again: ol runbook-issue {' '.join(_issues_of(plan))} (or, if "
+        "you read its issues again, save it under a new id)"
+    )
 
 
 def load_plan(ref: str, *, store: MutableMapping[str, str]) -> Plan:
@@ -233,6 +357,7 @@ def approve(
         return live  # approving again does not stretch the window
     record = {
         "plan": plan.id,
+        "created": plan.created,
         "hash": digest,
         "via": via,
         "discussed": discussed,
@@ -251,15 +376,19 @@ def approval_of(
 ) -> dict[str, Any] | None:
     """The live approval of *plan*'s current hash, or ``None``.
 
-    ``None`` too for an approval of another plan with the same steps, one dated in the
-    future or without a time zone, and one older than ``hours``.
+    ``None`` too for an approval of another plan with the same steps, or of this one
+    before it was made again (another ``created``; an approval kept before it was recorded
+    counts), one dated in the future or without a time zone, and one older than ``hours``.
     """
     try:
         record = json.loads(store[f"approvals/{plan_hash(plan)}.json"])
         at = datetime.fromisoformat(record["at"])
     except (KeyError, ValueError, TypeError):
         return None
-    if record.get("plan") != plan.id or at.tzinfo is None:
+    if (record.get("plan"), record.get("created", plan.created)) != (
+        plan.id,
+        plan.created,
+    ) or at.tzinfo is None:
         return None
     age = (now or _now()) - at
     if age < -timedelta(minutes=5) or age > timedelta(hours=hours):
@@ -345,9 +474,10 @@ def plans(
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
     ``approved`` (approved, no run since, or GitHub did not take a report of the last one:
     run it again, no step runs twice), ``ran`` (a report exists since the approval),
-    ``superseded`` (split into halves saved on their own) or ``stale`` (over
-    ``stale_days`` old, or its date unreadable: make it again), the last two whether or
-    not it was approved, since :func:`run_plan` refuses both. ``ran`` and ``superseded``
+    ``superseded`` (split into halves saved on their own, or a half of a plan made again)
+    or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves
+    saved: make it again), the last two whether or not it was approved, since
+    :func:`run_plan` refuses both. ``ran`` and ``superseded``
     plans are left out unless ``include_ran``; a stale one stays listed, since its issues
     still wait (#403).
     """
