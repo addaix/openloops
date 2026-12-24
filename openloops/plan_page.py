@@ -362,7 +362,8 @@ form.addEventListener('submit', async (event) => {
   sure = false;
   setTimeout(() => { busy = false; look(); }, 5000);  // still here: it did not arrive
 });
-setInterval(() => { if (!over && missed < 20) look(); }, 3000);  // then only when looked at
+let turn = 0;  // every 3 s; after 20 refused in a row, every 30 s
+setInterval(() => { turn += 1; if (!over && (missed < 20 || turn % 10 === 0)) look(); }, 3000);
 document.addEventListener('visibilitychange', look);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) { busy = false; look(); }

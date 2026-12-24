@@ -348,6 +348,8 @@ def _hang_up_unwinds():
     before = {}
 
     def leave(number: int, frame: Any) -> None:
+        for armed in before:  # a window may hang up twice: the way out is not cut short
+            signal.signal(armed, signal.SIG_IGN)
         raise SystemExit(128 + number)
 
     if threading.current_thread() is threading.main_thread():
@@ -405,12 +407,12 @@ def confirm_on_page(
         launcher = None
         redirect = _launcher(server.url)
         try:
-            name = page_file_name(row, suffix="-open")
-            launcher = write_private(folder, name, redirect)
-            opened = (opener or _open)(launcher.resolve().as_uri())
-        except OSError:
-            opened = False
-        try:
+            try:
+                name = page_file_name(row, suffix="-open")
+                launcher = write_private(folder, name, redirect)
+                opened = (opener or _open)(launcher.resolve().as_uri())
+            except OSError:
+                opened = False
             if opened:
                 where = "on the page just opened, or"
             elif launcher:

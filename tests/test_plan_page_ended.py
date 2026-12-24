@@ -162,11 +162,14 @@ def test_only_a_yes_typed_to_the_question_approves(tmp_path, typed, opening, exp
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
-def test_closing_the_terminal_takes_the_token_off_the_disk(tmp_path):
+@pytest.mark.parametrize("opening, at", [(0, 1.5), (3, 1.5)])  # asking; opening
+def test_closing_the_terminal_takes_the_token_off_the_disk(tmp_path, opening, at):
     import signal
 
     for number in (signal.SIGHUP, signal.SIGTERM):
-        code = _at_a_real_terminal(tmp_path, [(1.5, number)], timeout=20)
+        code = _at_a_real_terminal(
+            tmp_path, [(at, number), (at, number)], opening=opening, timeout=20
+        )
         assert code == 128 + number
         (left,) = tmp_path.iterdir()
         text = left.read_text(encoding="utf-8")
