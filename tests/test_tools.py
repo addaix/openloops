@@ -140,6 +140,7 @@ def test_the_dispatch_list_is_the_public_surface():
         "board_classify",
         "board_build",
         "board_refresh",
+        "board_refresh_pile",
         "refresh_status",
         "remind",
         "loops",

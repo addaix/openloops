@@ -366,8 +366,9 @@ def _sha256(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def _board_digest(board_dir: Path) -> str | None:
-    """One hash over every published board file (``None`` before the first build).
+def _board_digest(board_dir: Path, *, leave_out: str | None = None) -> str | None:
+    """One hash over every published board file (``None`` before the first build), but
+    the one named *leave_out*.
 
     Every file counts, not only ``tasks.json``: a ``board.json`` or ``runs.json`` edit,
     an edited ``kit.html`` or a forced rebuild must reach the destination too.
@@ -375,7 +376,7 @@ def _board_digest(board_dir: Path) -> str | None:
     if not (board_dir / "tasks.json").exists():
         return None
     h = hashlib.sha256()
-    for name in sorted(_published(board_dir)):
+    for name in sorted(set(_published(board_dir)) - {leave_out}):
         h.update(f"{name}\0{_sha256(board_dir / name) or ''}\n".encode())
     return h.hexdigest()
 
@@ -538,12 +539,15 @@ def is_remote_destination(destination: str) -> bool:
 REMOTE_STAGING = ".board-incoming"
 
 
-def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path], None]:
-    """A publisher that copies the board's files to ``destination``.
+def dir_publisher(
+    destination: str, *, names: Sequence[str] | None = None, timeout: float = 300
+) -> Callable[[Path], None]:
+    """A publisher that copies the board's files to ``destination``: every published one,
+    or those ``names`` lists.
 
     ``destination`` is a directory, or ``host:dir`` (see
     :func:`is_remote_destination`), which goes through ``scp -o BatchMode=yes`` (never a
-    password prompt that would hang a timer) with ``timeout`` seconds. A local copy
+    password prompt that would hang a timer) with ``timeout`` seconds per call. A local copy
     replaces each file atomically. A remote copy is sent into a staging folder next to the
     target and moved into place with one ``ssh`` call (``tasks.json`` last), so a reader
     never sees a partly written file and an interrupted send leaves the previous complete
@@ -551,8 +555,19 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
     ``tasks.json``, which goes last, until the next run). A failure raises, so a timer's log says the board did not move.
     """
 
+    def run(command: list[str]) -> None:
+        # what it says goes into the error (:func:`_why`), not loose into a timer's log
+        subprocess.run(
+            command,
+            check=True,
+            timeout=timeout,
+            stderr=subprocess.PIPE,
+            encoding="utf-8",
+            errors="replace",  # a host greets in the encoding it likes
+        )
+
     def publish(board_dir: Path) -> None:
-        files = [board_dir / name for name in _published(board_dir)]
+        files = [board_dir / name for name in names or _published(board_dir)]
         if is_remote_destination(destination):
             host, _, folder = destination.partition(":")
             # `~/dir` and `dir` are both relative to the remote home for ssh and scp alike;
@@ -561,42 +576,24 @@ def dir_publisher(destination: str, *, timeout: float = 300) -> Callable[[Path],
             folder = (folder.rstrip("/") or "/") if folder != "." else "."
             staging = f"{folder.rstrip('/')}/{REMOTE_STAGING}-{uuid.uuid4().hex[:12]}"
             ssh = ["ssh", "-o", "BatchMode=yes", "--", host]
-            names = [f.name for f in files]
-            names = [n for n in names if n != "tasks.json"] + (
-                ["tasks.json"] if "tasks.json" in names else []
-            )
+            order = [f.name for f in files if f.name != "tasks.json"]
+            order += [f.name for f in files if f.name == "tasks.json"]
             quoted = shlex.quote
             # Staging dirs a crashed run left behind are removed once an hour old.
             stale = (
                 f"find {quoted(folder)} -maxdepth 1 -name '{REMOTE_STAGING}-*' "
                 "-mmin +60 -exec rm -rf {} + 2>/dev/null; "
             )
-            subprocess.run(
-                [*ssh, f"{stale}mkdir -p {quoted(staging)}"],
-                check=True,
-                timeout=timeout,
-            )
-            subprocess.run(
-                [
-                    "scp",
-                    "-q",
-                    "-o",
-                    "BatchMode=yes",
-                    *map(str, files),
-                    f"{host}:{staging}/",
-                ],
-                check=True,
-                timeout=timeout,
+            run([*ssh, f"{stale}mkdir -p {quoted(staging)}"])
+            run(
+                ["scp", "-q", "-o", "BatchMode=yes", *map(str, files)]
+                + [f"{host}:{staging}/"]
             )
             moves = " && ".join(
                 f"mv -f {quoted(staging + '/' + n)} {quoted(folder.rstrip('/') + '/' + n)}"
-                for n in names
+                for n in order
             )
-            subprocess.run(
-                [*ssh, f"{moves} && rm -rf {quoted(staging)}"],
-                check=True,
-                timeout=timeout,
-            )
+            run([*ssh, f"{moves} && rm -rf {quoted(staging)}"])
             return
         target = Path(destination).expanduser()
         target.mkdir(parents=True, exist_ok=True)
@@ -685,6 +682,26 @@ def _refresh_pile(
     except Exception as exc:  # any read or write failure: keep the last file, say why
         return f"error: {exc} (the last pile.json is kept)", 0
     return len(data["items"]), data["held"]
+
+
+def _pile_step(
+    work: Path,
+    board_dir: Path,
+    scope: Mapping[str, Any],
+    read: Callable[[], Mapping[str, Any]] | None,
+    outcome: dict[str, Any],
+) -> bool:
+    """Write the pile as *scope* asks, say so in *outcome* (``pile``, ``pile_held``), and
+    return whether ``pile.json`` changed."""
+    before = _sha256(board_dir / _board.PILE_FILE)
+    outcome["pile"], outcome["pile_held"] = _refresh_pile(
+        board_dir, on=scope["pile"], read=read
+    )
+    if scope["pile"] and isinstance(outcome["pile"], int):
+        state = load_state(work)
+        if state.get("pile_written") is not True:
+            _save_state(work, {**state, "pile_written": True})
+    return _sha256(board_dir / _board.PILE_FILE) != before
 
 
 def _record_refusal(work: Path, refused: Sequence[str]) -> None:
@@ -792,10 +809,11 @@ def refresh_status(
 
 
 @contextlib.contextmanager
-def _work_lock(work: Path):
+def _work_lock(work: Path, *, wait: bool = True):
     """Hold ``WORK/board.lock`` while the board is rewritten, so a timed refresh and an
     ``enrich_board`` never interleave (one would write back the other's stale list).
-    Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""
+    Advisory; it waits its turn, or raises ``BlockingIOError`` with ``wait=False``. Where
+    ``fcntl`` is missing (Windows) it does nothing."""
     try:
         import fcntl
     except ImportError:  # pragma: no cover - POSIX only
@@ -803,7 +821,7 @@ def _work_lock(work: Path):
         return
     work.mkdir(parents=True, exist_ok=True)
     with open(work / "board.lock", "w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         try:
             yield
         finally:
@@ -918,18 +936,57 @@ def _publish_board(
         or state.get("last_published_to") != destination
     )
     if publish is not None and digest and unpublished:
+        parts = _published_parts(
+            board_dir
+        )  # what goes out: a file may change meanwhile
+        _forget_published(work, "last_published_rest")
         try:
             publish(board_dir)
         except Exception as exc:  # any publisher's failure, named as one
             raise PublishError(
                 f"publishing {board_dir} to {destination or 'the publisher'} failed "
-                f"(the local board is up to date; the next run retries): {exc}"
+                f"(the local board is up to date; the next run retries): {_why(exc)}"
             ) from exc
         _save_state(
             work,
-            {**state, "last_published": digest, "last_published_to": destination},
+            {
+                **load_state(work),  # read again: a setting may be saved meanwhile
+                "last_published": digest,
+                "last_published_to": destination,
+                **parts,
+            },
         )
         outcome["published"] = True
+
+
+def _forget_published(work: Path, *more: str) -> None:
+    """Before a send: one that arrives and is still reported as failed (a timeout) leaves
+    what is there unknown, so the next run sends again."""
+    unknown = dict.fromkeys(("last_published", "last_published_pile", *more))
+    _save_state(work, {**load_state(work), **unknown})
+
+
+def _published_parts(board_dir: Path) -> dict[str, str | None]:
+    """The two halves of what a publish sent, for :func:`refresh_pile`, which sends one."""
+    return {
+        "last_published_pile": _sha256(board_dir / _board.PILE_FILE),
+        "last_published_rest": _board_digest(board_dir, leave_out=_board.PILE_FILE),
+    }
+
+
+def _why(exc: Exception) -> str:
+    """A publisher's failure in one short line, the same for the same failure: a failed
+    command by its name, its exit and the last lines it said, not the whole command, nor
+    the staging folder's name, which is new each time."""
+    if isinstance(exc, subprocess.CalledProcessError):
+        said = " / ".join((exc.stderr or "").strip().splitlines()[-3:])
+        said = re.sub(re.escape(REMOTE_STAGING) + r"-[0-9a-f]+", REMOTE_STAGING, said)
+        return f"{exc.cmd[0]} exited {exc.returncode}" + (
+            f": {said[:300]}" if said else ""
+        )
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"{exc.cmd[0]} took over {exc.timeout:g} s"
+    return str(exc)
 
 
 @_locked
@@ -1295,16 +1352,8 @@ def refresh_board(
         or (board_dir / _board.PILE_FILE).exists()
         or load_state(work).get("pile_written")  # deleted by hand: publish it empty
     ):
-        before = _sha256(board_dir / _board.PILE_FILE)
-        outcome["pile"], outcome["pile_held"] = _refresh_pile(
-            board_dir, on=scope["pile"], read=pile_items
-        )
-        if scope["pile"] and isinstance(outcome["pile"], int):
-            _save_state(work, {**load_state(work), "pile_written": True})
-        if (
-            _sha256(board_dir / _board.PILE_FILE) != before
-            and store.get("kind", "artifact") == "artifact"
-        ):
+        changed = _pile_step(work, board_dir, scope, pile_items, outcome)
+        if changed and store.get("kind", "artifact") == "artifact":
             outcome["needs_republish"] = (
                 True  # an Artifact board gets pile.json only so
             )
@@ -1318,3 +1367,95 @@ def refresh_board(
     _save_state(work, state)
     _publish_board(work, board_dir, publish, destination, state, digest, outcome)
     return outcome
+
+
+def refresh_pile(
+    work_dir: str | Path,
+    *,
+    publish: Callable[[Path], None] | None = None,
+    pile_items: Callable[[], Mapping[str, Any]] | None = None,
+    wait: bool = True,
+    timeout: float = 300,
+) -> dict[str, Any]:
+    """Write only ``WORK/board/pile.json`` afresh and publish that one file (#461).
+
+    For a run every few minutes, so a capture is on the board soon after it was said: the
+    open pile is read, with no sweep of the other items, no rebuild and no model. The rest
+    of the published board is never touched (nor its dates: ``tasks.json``'s says when the
+    board was gathered). The scope is the one :func:`refresh_board` saved, read and never
+    changed here.
+
+    ``status`` is ``changed``, ``unchanged``, ``error`` (the pile could not be read; the last
+    file stays and ``pile`` says why) or ``skipped``, with a ``reason``: the pile is not on
+    this board, the board was not built or not published there yet, a refresh is at work
+    (``wait=False``; not known on Windows, which has no such lock), or it is an Artifact
+    board, which only a session can publish: its next :func:`refresh_board` writes the pile
+    and says ``needs_republish``. ``publish`` replaces the publisher of the saved
+    ``publish_to``, whose every call has ``timeout`` seconds; a failed publish raises
+    :class:`PublishError` and the next run retries.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as tmp:
+    ...     refresh_pile(tmp)['reason']
+    'the pile is not on this board (`ol board-refresh WORK --pile on` puts it there)'
+    """
+    work = Path(work_dir).expanduser()
+    board_dir = work / "board"
+    names = (_board.PILE_FILE,)
+
+    def why_not(state: Mapping[str, Any]) -> str:
+        if not state.get("pile"):
+            return (
+                "the pile is not on this board (`ol board-refresh WORK --pile on` puts "
+                "it there)"
+            )
+        if not (board_dir / "tasks.json").exists():
+            return "there is no board yet: run `ol board-refresh WORK` first"
+        store = _board_settings(board_dir / "board.json", None).get("store") or {}
+        if store.get("kind", "artifact") == "artifact":
+            return "an Artifact board gets its pile with a full `ol board-refresh`"
+        destination = state.get("publish_to")
+        if destination and state.get("last_published_to") != destination:
+            return (
+                "the board itself is not published there yet: `ol board-refresh WORK`"
+            )
+        return ""
+
+    def skipped(reason: str) -> dict[str, Any]:
+        return {"status": "skipped", "reason": reason, "published": False}
+
+    if reason := why_not(load_state(work)):  # before the lock, which makes the folder
+        return skipped(reason)
+    try:
+        with _work_lock(work, wait=wait):
+            state = load_state(work)
+            if reason := why_not(state):  # it may have changed while this waited
+                return skipped(reason)
+            outcome: dict[str, Any] = {"published": False}
+            changed = _pile_step(work, board_dir, state, pile_items, outcome)
+            if publish is None and state.get("publish_to"):
+                publish = dir_publisher(
+                    state["publish_to"], names=names, timeout=timeout
+                )
+            whole = _board_digest(board_dir)  # first: a file written since is not in it
+            parts = _published_parts(board_dir)
+            pile = parts["last_published_pile"]
+            if publish and pile and pile != state.get("last_published_pile"):
+                _forget_published(work)
+                try:
+                    publish(board_dir)
+                except Exception as exc:  # any publisher's failure, named as one
+                    raise PublishError(
+                        f"publishing the pile failed (the next run retries): {_why(exc)}"
+                    ) from exc
+                sent = {"last_published_pile": pile}
+                if parts["last_published_rest"] == state.get("last_published_rest"):
+                    # the whole board is there now: a full refresh sends nothing again
+                    sent["last_published"] = whole
+                _save_state(work, {**load_state(work), **sent})
+                outcome["published"] = True
+    except BlockingIOError:
+        return skipped("a board refresh is at work")
+    failed = str(outcome["pile"]).startswith("error")
+    status = "error" if failed else "changed" if changed else "unchanged"
+    return {"status": status, **outcome}

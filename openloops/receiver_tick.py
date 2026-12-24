@@ -24,6 +24,11 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 (:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**The pile** (:func:`openloops.board_refresh.refresh_pile`) is written and published afresh
+on a tick that starts no session, when the board shows it, so a capture is there within
+minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
+failure is one line in the log until it changes.
+
 This is the one module that talks to the network, to the owner's own board store (the
 HTTP API of ADR-009). Nothing imports it; ``import openloops`` never loads it.
 
@@ -82,6 +87,8 @@ DFLT_BOARD_JSON = Path("board") / "board.json"
 FAIL_OPEN_BACKOFF = timedelta(hours=1)
 FAIL_OPEN_CAP = timedelta(hours=6)
 _TIMEOUT = 20
+#: Seconds for each call that sends the pile: a host that hangs must not eat the tick.
+PILE_TIMEOUT = 20
 #: Seconds to wait before retrying a 502/503/504: a platform deploy restarts the store for ~15 s.
 RESTART_WAITS = (5, 10, 15)
 _REQUIRED = ("BOARD_ORIGIN", "BOARD_API", "BOARD_EMAIL", "BOARD_PASSWORD")
@@ -608,6 +615,40 @@ def check(
     return reasons
 
 
+def _refresh_pile(
+    board_json: Path,
+    said: Path,
+    *,
+    refresh: Callable[..., Mapping[str, Any]] | None = None,
+) -> str:
+    """Bring the board's pile up to date (#461). Returns a failure to log, once: *said*
+    keeps the last one, so a host that stays down is one line and not one per tick. Never
+    raises, and says nothing of a success: the log's date is "last work"."""
+    try:
+        if refresh is None:
+            from openloops.board_refresh import refresh_pile as refresh
+        folder = board_json.expanduser().resolve().parent
+        if folder.name != "board":
+            problem = "the board's settings file is not in a folder named board"
+        else:
+            done = refresh(folder.parent, wait=False, timeout=PILE_TIMEOUT)
+            problem = str(done["pile"]) if done["status"] == "error" else ""
+    except Exception as exc:  # the next tick tries again
+        problem = f"{type(exc).__name__}: {exc}"
+    problem = " ".join(problem.split())  # one line, and the same when it is read back
+    try:
+        before = said.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        before = ""
+    if problem == before:
+        return ""
+    try:
+        said.write_text(problem, encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+    return f"pile: {problem}" if problem else ""
+
+
 def _backoff_wait(failures: int) -> timedelta:
     """How long after the last fail-open start the next one may come.
 
@@ -741,6 +782,13 @@ def main(argv: list[str] | None = None) -> int:
     same_work = here.with_name("board-receiver.lastwork")
     last_check = here.with_name("board-receiver.lastcheck")
 
+    def refresh_pile(reasons: Pending) -> None:
+        """Only on a tick that starts no session: a slow host must not hold one back."""
+        if not reasons.other_live and (
+            line := _refresh_pile(board_json, here.with_name("board-receiver.pile"))
+        ):
+            print(line, file=sys.stderr)
+
     failure = None
     try:
         reasons = check(env_file, heartbeat_by=_session_name(board_json))
@@ -801,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
         if not reasons:
+            refresh_pile(reasons)
             return 0  # idle: say nothing, so the log is touched only by ticks with work
         if reasons.other_live:
             print(
@@ -809,6 +858,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if _same_work_too_soon(same_work, reasons.keys):
+            refresh_pile(reasons)
             return 0
         print("pending: " + "; ".join(reasons), file=sys.stderr)
     try:
