@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from importlib import resources
 from typing import Any
 
+from openloops.base import record_lines
 from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
@@ -319,7 +320,7 @@ def _read_stale(
             errors.append(f"{owner}: {error}")
             continue
         read_any = True
-        for line in (out or "").splitlines():
+        for line in record_lines(out):
             try:
                 node = json.loads(line)
                 ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()

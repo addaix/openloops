@@ -11,6 +11,7 @@ makes it new; the brief is a fixed text that names the issue and nothing else.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -276,3 +277,11 @@ def test_check_record_exit_codes(monkeypatch, action, code):
         with pytest.raises(SystemExit) as exit_:
             cli.check_record(REF, "done")
         assert exit_.value.code == code
+
+
+def test_a_verdict_beside_a_line_separator_is_read():
+    """`gh --jq` prints U+0085 as it is: the comment is one line all the same."""
+    comment = {"login": "me", "created_at": _iso(NOW), "body": _comment(first="Checked: a\x85b")}
+    raw = json.dumps(comment, ensure_ascii=False)
+    found = checks.read_checks(REF, login="me", gh=lambda args, **kw: (0, raw))
+    assert [c["verdict"] for c in found] == ["done"]

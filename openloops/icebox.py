@@ -25,6 +25,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone  # noqa: F401 (doctests)
 from typing import Any
 
+from openloops.base import record_lines
+
 __all__ = [
     "ICEBOX_LABEL",
     "MARKER",
@@ -217,7 +219,7 @@ def read_marks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str, 
     if status != 0:
         raise LookupError(f"{ref}: could not read its comments ({out.strip()[:120]})")
     comments = []
-    for line in out.splitlines():
+    for line in record_lines(out):
         try:
             comments.append(json.loads(line))
         except ValueError:

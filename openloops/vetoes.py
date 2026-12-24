@@ -43,6 +43,8 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from openloops.base import record_lines
+
 __all__ = ["ANSWERS", "STATES", "classify", "veto_counts"]
 
 _HEADER = r"^\*\*Owner, via the phone task board \([^)\n]*\):\*\*[ \t]*"
@@ -192,7 +194,7 @@ def veto_counts(
             report["errors"].append(f"{owner}: {exc}")
             continue
         report["listed"] = True
-        for line in (out or "").splitlines():
+        for line in record_lines(out):
             if not line.strip():
                 continue
             node = json.loads(line)
