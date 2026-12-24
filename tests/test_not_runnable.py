@@ -236,3 +236,40 @@ def test_a_brief_naming_a_command_does_not_bring_back_a_refused_line():
     brief = {"id": "a/b#3", "url": url, "command": "ls"}
     (merged,) = merge_records([gathered], [brief], briefs={1})
     assert merged["not_runnable"] and merged["run"] is None
+
+
+@pytest.mark.parametrize(
+    "marker", ['E"OF"', "'E'OF", "E\\OF", '"EO"F', "\\EOF", '"EOF"', "'EOF'"]
+)
+def test_a_partly_quoted_heredoc_word_is_a_marker(marker):
+    """Its body is text, where an apostrophe opens no quote (#364)."""
+    command = f"cat <<{marker} > f\nit's <the host>\nEOF\necho '<b>' 'ok'"
+    assert placeholder_hits(command) == ["<the host>"]
+
+
+@pytest.mark.parametrize(
+    "command, hits",
+    [
+        # two subshells, not arithmetic: no `))` closes the `((` on its line
+        ("((cd a; ls) ; cat <<EOF\nit's <the host>\nEOF\n) # '", ["<the host>"]),
+        ("((cd a; ls); cat <<EOF)\nT='<tok>'\nEOF", ["<tok>"]),
+        # arithmetic, as before
+        ("echo $((1<<n))\necho '<b>'", []),
+        ("(( x=1<<2 )) && (( y=1<<3 ))\necho '<b>'", []),
+        ("x=$((1<<2)); ((cd a; ls) ; cat <<EOF\nT='<tok>'\nEOF", ["<tok>"]),
+    ],
+)
+def test_two_subshells_are_no_arithmetic(command, hits):
+    assert placeholder_hits(command) == hits
+
+
+@pytest.mark.parametrize("unit", ["((", "(( ", "((a", "<<", "<<'", '<<"'])
+def test_a_long_run_of_openers_takes_linear_time(unit):
+    import time
+
+    from openloops.runbook import _outside_single_quotes
+
+    for tail in ("", "))"):
+        start = time.perf_counter()
+        _outside_single_quotes((unit * 65_000)[:65_000] + tail)
+        assert time.perf_counter() - start < 2

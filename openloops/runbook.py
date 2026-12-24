@@ -340,8 +340,9 @@ _ANGLED = re.compile(r"<[^<>\n]*>")
 _APOSTROPHE_KEPT = "\ue000"
 
 
-#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<"EOF"`` (not ``<<<``).
-_HEREDOC = re.compile(r"<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1")
+#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<E"OF"`` (not ``<<<``). Its
+#: word may be quoted, whole or in part.
+_HEREDOC = re.compile(r"<<-?[ \t]*((?:\\?[\w.-]|'[\w.-]*'|\"[\w.-]*\")+)")
 
 
 def _outside_single_quotes(text: str) -> str:
@@ -354,6 +355,17 @@ def _outside_single_quotes(text: str) -> str:
     pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
     arithmetic = 0  # open ``((`` on this line, outside quotes: there ``<<`` is a shift
     i, n = 0, len(text)
+    line_end = last_close = -1  # of the line being read
+
+    def closed_on_its_line(at: int) -> bool:
+        """Whether a ``))`` follows the ``((`` at *at* on its line."""
+        nonlocal line_end, last_close
+        if at >= line_end:
+            line_end = text.find("\n", at)
+            line_end = n if line_end == -1 else line_end
+            last_close = text.rfind("))", at, line_end)
+        return last_close > at
+
     while i < n:
         c = text[i]
         if c == "\n":
@@ -380,12 +392,15 @@ def _outside_single_quotes(text: str) -> str:
         elif text.startswith("<<<", i):  # a here-string: no body follows
             out.append("<<<")
             i += 3
-        elif text.startswith("((", i) or text.startswith("))", i):
+        elif text.startswith("))", i) or (
+            # `((` that no `))` closes on its line is two subshells (#364)
+            text.startswith("((", i) and closed_on_its_line(i)
+        ):
             arithmetic = max(0, arithmetic + (1 if c == "(" else -1))
             out.append(text[i : i + 2])
             i += 2
         elif c == "<" and not arithmetic and (m := _HEREDOC.match(text, i)):
-            pending.append(m.group(2))
+            pending.append(re.sub(r"[\\'\"]", "", m.group(1)))
             out.append(m.group(0))
             i = m.end()
         elif c == '"':
