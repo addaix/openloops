@@ -177,11 +177,17 @@ def bundled() -> list[Asset]:
     return sorted(assets, key=lambda asset: asset.name)
 
 
-def _identical(source: Path, destination: Path) -> bool:
-    """Is *destination* a byte-for-byte copy of *source*?
+#: The receipt ``skill`` (0.1.52 and later) writes into each copy it installs: who made
+#: the copy, not part of the skill.
+_COPY_RECEIPT = Path(".skill-install.json")
 
-    This is what makes copy-mode idempotent. Without it, every re-run on a platform
-    where symlinks are unavailable would report a conflict against its own last run.
+
+def _identical(source: Path, destination: Path) -> bool:
+    """Is *destination* a byte-for-byte copy of *source*, the installer's own receipt
+    aside?
+
+    This is what tells a copy of ours from a different edition of the same skill
+    (:func:`_shadows`).
     """
     if source.is_dir():
         if not destination.is_dir():
@@ -189,7 +195,7 @@ def _identical(source: Path, destination: Path) -> bool:
         left = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
         right = {
             p.relative_to(destination) for p in destination.rglob("*") if p.is_file()
-        }
+        } - {_COPY_RECEIPT}
         return left == right and all(
             (source / rel).read_bytes() == (destination / rel).read_bytes()
             for rel in left
