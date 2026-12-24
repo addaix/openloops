@@ -24,6 +24,7 @@ from openloops.command_risk import interactive_reasons, risk_floor
 
 __all__ = [
     "CONFIDENCES",
+    "GIVES_WAY_TO",
     "IMPACTS",
     "LABELS",
     "TaskBody",
@@ -44,6 +45,12 @@ LABELS = (
     "needs/money",
     "irreversible",
 )
+
+#: A label that gives way to another. ``do/run`` and ``do/hands`` are the two values of one
+#: answer, and the mistake that costs is the owner not being called: ``do/hands`` wins,
+#: whether the body or a person gave it (only the first command and known patterns are
+#: read, so a body that seems to run unattended proves little).
+GIVES_WAY_TO = {"do/run": "do/hands"}
 
 #: Each label's description on GitHub, in the owner's words (``closer.repair_body`` makes a
 #: missing label with it). ``do/run`` and ``do/hands`` are the board's "You needed" facet

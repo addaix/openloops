@@ -69,7 +69,8 @@ BP_FIELD = re.compile(
     r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
 )
 BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
-FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+#: (A line such as "```npm login```" is inline code: no backtick may follow backticks.)
+FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}(?!.*`)|~{3,})[ \t]*(?P<lang>[\w+-]*)")
 #: One sentence that says to stop, and at what: "stop and hand over when it asks for a
 #: password". "Click Stop instance" and "do not stop for a password" are not stop rules.
 _STOP = re.compile(
@@ -114,19 +115,86 @@ def has_stop_rule(text: str) -> bool:
     )
 
 
+def _indent(line: str) -> int:
+    line = line.expandtabs(4)
+    return len(line) - len(line.lstrip())
+
+
+def closes_fence(line: str, opener: str) -> bool:
+    """Whether *line* closes the block the line *opener* opened: at least as many of its
+    fence characters and nothing else, spaces after them aside, and at most three columns
+    further right than the opener (further in, it is a line of the block, as on GitHub
+    for a block at the margin or in a list).
+
+    >>> closes_fence("   ```  ", "   ```bash"), closes_fence("````", "```")
+    (True, True)
+    >>> closes_fence("```bash", "```"), closes_fence("~~~", "```")
+    (False, False)
+    >>> closes_fence("    ```", "```text")
+    False
+    """
+    if not (m := FENCE_LINE.match(opener)):
+        return False
+    fence, said = m.group("fence"), line.strip()
+    return (
+        said.startswith(fence)
+        and not said.strip(fence[0])
+        and _indent(line) <= _indent(opener) + 3
+    )
+
+
+def fence_mask(lines: list[str]) -> list[bool]:
+    """For each line, whether it is fenced code (a fence line or inside one).
+
+    >>> fence_mask(["a", "```", "b", "```", "c"])
+    [False, True, True, True, False]
+    """
+    out, opener = [], ""
+    for line in lines:
+        if opener:
+            out.append(True)
+            if closes_fence(line, opener):
+                opener = ""
+        elif FENCE_LINE.match(line):
+            opener = line
+            out.append(True)
+        else:
+            out.append(False)
+    return out
+
+
+def fence_left_open(lines: list[str]) -> bool:
+    """Whether a fenced block runs to the end of *lines*: nothing closes it.
+
+    >>> fence_left_open(["```", "a"]), fence_left_open(["```", "a", "```"])
+    (True, False)
+    """
+    return fence_mask([*lines, ""])[-1]
+
+
+def block_end(lines: list[str], start: int) -> int | None:
+    """The index of the line that closes the block opened on line *start*."""
+    rest = range(start + 1, len(lines))
+    return next((k for k in rest if closes_fence(lines[k], lines[start])), None)
+
+
+def prompt_line(lines: list[str]) -> int | None:
+    """The index of the ``**Browser prompt:**`` line, outside fenced code."""
+    mask = fence_mask(lines)
+    return next(
+        (i for i, ln in enumerate(lines) if not mask[i] and BP_FIELD.match(ln)), None
+    )
+
+
 def prose_lines(body: str) -> list[tuple[int, str]]:
     """``(line number, line)`` outside fenced code and ``<details>``."""
-    out, fence, details = [], "", False
-    for i, line in enumerate(lf(body).split("\n")):
+    out, details = [], False
+    lines = lf(body).split("\n")
+    mask = fence_mask(lines)
+    for i, line in enumerate(lines):
+        if mask[i]:
+            continue
         low = line.strip().lower()
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        m = FENCE_LINE.match(line)
-        if m:
-            fence = m.group("fence")
-            continue
         if low.startswith("<details"):
             details = True
         if not details:
@@ -152,36 +220,18 @@ def prompt_field(body: str) -> tuple[str, str, int]:
     """``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``
     (a field with no fenced block) or ``present``."""
     lines = lf(body).split("\n")
-    fence = ""
-    for i, line in enumerate(lines):
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        if m := FENCE_LINE.match(line):
-            fence = m.group("fence")
-            continue
-        field = BP_FIELD.match(line)
-        if not field:
-            continue
-        if BP_NONE.match(field.group("text").strip()):
-            return "none", field.group("text").strip(), i
-        for j in range(i + 1, len(lines)):
-            if m := FENCE_LINE.match(lines[j]):
-                end = next(
-                    (
-                        k
-                        for k in range(j + 1, len(lines))
-                        if lines[k].strip().startswith(m.group("fence"))
-                        and lines[k].strip(m.group("fence")[0]) == ""
-                    ),
-                    len(lines),
-                )
-                return "present", "\n".join(lines[j + 1 : end]), i
-            if lines[j].strip() and not lines[j].lstrip().startswith("("):
-                break
-        return "empty", "", i
-    return "absent", "", -1
+    if (i := prompt_line(lines)) is None:
+        return "absent", "", -1
+    said = BP_FIELD.match(lines[i]).group("text").strip()
+    if BP_NONE.match(said):
+        return "none", said, i
+    for j in range(i + 1, len(lines)):
+        if FENCE_LINE.match(lines[j]):
+            end = block_end(lines, j)
+            return "present", "\n".join(lines[j + 1 : end]), i
+        if lines[j].strip() and not lines[j].lstrip().startswith("("):
+            break
+    return "empty", "", i
 
 
 def fence_for(text: str) -> str:

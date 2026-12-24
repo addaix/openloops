@@ -42,8 +42,9 @@ What is checked, by code:
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older
   form), not alone in a ``text`` block the owner can copy in one tap.
 - ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
-  lacks: ``closer.repair_body`` adds it; a task label the body does not give is the
-  owner's to keep or remove).
+  lacks: ``closer.repair_body`` adds it, and takes ``do/run`` off when the body gives
+  ``do/hands``; any other task label the body does not give is the owner's to keep or
+  remove).
 
 Repairs are additive (every old line survives except a stale ``**Run it:**`` section:
 its field line, its ``text`` block holding only the runbook command, its fallback line)
@@ -68,7 +69,6 @@ from typing import Literal
 from openloops.browser_ask import browser_ask
 from openloops.browser_prompt import STOP_RULES, render_prompt
 from openloops.browser_text import (
-    BP_FIELD as _BP_FIELD,
     CODE_SPAN as _CODE_SPAN,
     CONSOLE_NAMES,
     DEVICE_WORDS,
@@ -77,11 +77,15 @@ from openloops.browser_text import (
     NEGATED as _NEGATED,
     SHELL as _SHELL,
     URL as _URL,
+    block_end as _block_end,
     fence_for as _fence_for,
+    fence_left_open as _fence_left_open,
+    fence_mask,
     has_stop_rule,
     is_console_url as _is_console_url,
     lf as _lf,
     prompt_field as _browser_prompt,
+    prompt_line as _prompt_line,
     prose_lines as _prose_lines,
 )
 
@@ -306,27 +310,6 @@ class Repair:
 
 
 # ------------------------------------------------------------------------- helpers
-
-
-def fence_mask(lines: list[str]) -> list[bool]:
-    """For each line, whether it is fenced code (a fence line or inside one).
-
-    >>> fence_mask(["a", "```", "b", "```", "c"])
-    [False, True, True, True, False]
-    """
-    out, fence = [], ""
-    for line in lines:
-        st = line.strip()
-        if fence:
-            out.append(True)
-            if st.startswith(fence) and st.strip(fence[0]) == "":
-                fence = ""
-        elif m := _FENCE_LINE.match(line):
-            fence = m.group("fence")
-            out.append(True)
-        else:
-            out.append(False)
-    return out
 
 
 def marker_lines(lines: list[str]) -> list[int]:
@@ -654,13 +637,17 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
             )
     if steps and state in ("absent", "empty"):
         console = _has_console(steps)
-        auto = bool(ref) and console and bool(browser_prompt_draft(body))
+        left_open = _fence_left_open(_lf(body).split("\n"))
+        auto = (
+            bool(ref) and console and not left_open and bool(browser_prompt_draft(body))
+        )
         out.append(
             Finding(
                 "browser-prompt-missing",
                 "error" if console else "warning",
                 "browser steps but no **Browser prompt:** block for Claude in Chrome "
-                "(or `**Browser prompt:** none: <reason>`)",
+                "(or `**Browser prompt:** none: <reason>`)"
+                + ("; a code block above is never closed" if left_open else ""),
                 "auto" if auto else "author",
                 _ev(*(s.text for s in steps)),
             )
@@ -708,12 +695,14 @@ def _marker_findings(body: str) -> list[Finding]:
 
 
 def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
-    from openloops.task_body import LABELS, labels_of, parse_task_body
+    from openloops.task_body import GIVES_WAY_TO, LABELS, labels_of, parse_task_body
 
     expected = set(labels_of(parse_task_body(_lf(body))))
     actual = {lab for lab in (str(x).casefold() for x in labels) if lab in LABELS}
     if expected == actual:
         return []
+    held = {n for n, other in GIVES_WAY_TO.items() if other in actual - expected}
+    swap = any(n in actual and o in expected for n, o in GIVES_WAY_TO.items())
     return [
         Finding(
             "labels-differ",
@@ -721,8 +710,9 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
             "labels the body gives that it lacks: "
             f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
             f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
-            # closer.repair_body adds the missing ones; an extra one may be the owner's
-            "auto" if expected - actual else "author",
+            # closer.repair_body adds the missing ones and takes do/run off for do/hands;
+            # any other extra one may be the owner's
+            "auto" if expected - actual - held or swap else "author",
         )
     ]
 
@@ -878,35 +868,20 @@ def _fill_empty_field(body: str, block: str, at: int) -> str:
 
 
 def _add_stop_rules(body: str) -> str:
+    """The stop rules as the last lines of the prompt's block, indented as the block is:
+    under a list item, a line further left would end the item and the block with it."""
     lines = _lf(body).split("\n")
-    fence, field_at = "", None
-    for i, line in enumerate(lines):
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        if m := _FENCE_LINE.match(line):
-            fence = m.group("fence")
-            continue
-        if _BP_FIELD.match(line):
-            field_at = i
-            break
+    field_at = _prompt_line(lines)
     if field_at is None:
         return body
     for j in range(field_at + 1, len(lines)):
         if m := _FENCE_LINE.match(lines[j]):
-            close = next(
-                (
-                    k
-                    for k in range(j + 1, len(lines))
-                    if lines[k].strip().startswith(m.group("fence"))
-                    and lines[k].strip(m.group("fence")[0]) == ""
-                ),
-                None,
-            )
+            close = _block_end(lines, j)
             if close is None:
                 return body
-            return "\n".join([*lines[:close], STOP_RULES, *lines[close:]])
+            indent = lines[j][: m.start("fence")]
+            rules = [indent + rule for rule in STOP_RULES.split("\n")]
+            return "\n".join([*lines[:close], *rules, *lines[close:]])
     return body
 
 
@@ -952,7 +927,8 @@ def repair_task(
 
     if has("browser-prompt-unsafe"):
         done("browser-prompt-unsafe", _add_stop_rules(text))
-    if has("browser-prompt-missing"):
+    # With a block left open, a drafted prompt would land inside it: the author closes it.
+    if has("browser-prompt-missing") and not _fence_left_open(text.split("\n")):
         state, _, at = _browser_prompt(text)
         if state == "empty":
             if block := _draft_block(text, title=title):
