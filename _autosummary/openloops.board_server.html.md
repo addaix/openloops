@@ -38,24 +38,12 @@ for the migration, delete it after. The receiver’s credentials cannot open it.
 
 ### Functions
 
-| [`file_lock`](#openloops.board_server.file_lock)(path, \*[, shared])                     | A lock on `path` across processes (POSIX `flock`): shared to read, else exclusive.   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`mk_app`](#openloops.board_server.mk_app)(\*, board_dir, store_root, role_of[, ...]) | The board's FastAPI app.                                                             |
+| [`mk_app`](#openloops.board_server.mk_app)(\*, board_dir, store_root, role_of[, ...])   | The board's FastAPI app.   |
+|------------------------------------------------------------------------------------------------------|----------------------------|
 
 ### openloops.board_server.IMPORT_FLAG *= '.import-open'*
 
 Its presence in the store root allows imports; see the module docstring.
-
-### openloops.board_server.file_lock(path, `*`, shared=False)
-
-A lock on `path` across processes (POSIX `flock`): shared to read, else exclusive.
-
-A web server usually runs several worker processes; without this, two of them can
-both see an event as absent and both “create” it. Where `fcntl` is missing the
-lock is process-local only, which is right for a single-process server.
-
-* **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### openloops.board_server.mk_app(`*`, board_dir, store_root, role_of, max_bytes=65536, title='openloops board', files=('tasks.json', 'runs.json', 'board.json', 'index.html', 'kit.html', 'pile.json', 'needs-me.json'), pile_page=True)
 

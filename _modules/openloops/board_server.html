@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=7c2de169"></script>
+    <script src="../../_static/documentation_options.js?v=d8556570"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.288" />
+  <meta name="docsearch:version" content="0.1.289" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -743,12 +743,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    )</span>
 <span class="sd">"""</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dol</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write</span><span class="p">,</span> <span class="n">file_lock</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.board</span><span class="w"> </span><span class="kn">import</span> <span class="n">BOARD_FILES</span><span class="p">,</span> <span class="n">OPTIONAL_FILES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.board_store</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -766,7 +766,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>  <span class="c1"># the optional [server] extra; imported inside mk_app</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"IMPORT_FLAG"</span><span class="p">,</span> <span class="s2">"file_lock"</span><span class="p">,</span> <span class="s2">"mk_app"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"IMPORT_FLAG"</span><span class="p">,</span> <span class="s2">"mk_app"</span><span class="p">]</span>
 
 <span class="c1">#: Private and changing: never cached by a browser or a proxy. Never framed either (a</span>
 <span class="c1">#: page on the same site could otherwise trick taps on "done"), never content-sniffed.</span>
@@ -778,33 +778,12 @@ window.runMermaid = runMermaid;</script>
 <span class="p">}</span>
 <span class="c1">#: Its presence in the store root allows imports; see the module docstring.</span>
 <span class="n">IMPORT_FLAG</span> <span class="o">=</span> <span class="s2">".import-open"</span>
-<span class="n">_LOCK_NAME</span> <span class="o">=</span> <span class="s2">".lock"</span>
-<span class="n">_PROCESS_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-
-
-<div class="viewcode-block" id="file_lock">
-<a class="viewcode-back" href="../../_autosummary/openloops.board_server.html#openloops.board_server.file_lock">[docs]</a>
-<span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">file_lock</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">shared</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""A lock on ``path`` across processes (POSIX ``flock``): shared to read, else exclusive.</span>
-
-<span class="sd">    A web server usually runs several worker processes; without this, two of them can</span>
-<span class="sd">    both see an event as absent and both "create" it. Where ``fcntl`` is missing the</span>
-<span class="sd">    lock is process-local only, which is right for a single-process server.</span>
-<span class="sd">    """</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>
-    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover - Windows</span>
-        <span class="k">with</span> <span class="n">_PROCESS_LOCK</span><span class="p">:</span>
-            <span class="k">yield</span>
-        <span class="k">return</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_SH</span> <span class="k">if</span> <span class="n">shared</span> <span class="k">else</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">yield</span>
-        <span class="k">finally</span><span class="p">:</span>
-            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span></div>
-
+<span class="c1">#: What a write locks: the store's ``.lock``, across threads and processes. (dol names a</span>
+<span class="c1">#: lock after the file it guards, with a suffix; this one guards the folder, and keeps the</span>
+<span class="c1">#: name it always had, so that two versions of a server exclude each other in a reload.)</span>
+<span class="n">_LOCK_FILE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="s2">".l"</span><span class="p">,</span> <span class="s2">"sidecar"</span><span class="p">:</span> <span class="s2">"ock"</span><span class="p">}</span>
+<span class="c1">#: How often a listing that a write overtakes is read again before it is answered.</span>
+<span class="n">_LIST_TRIES</span> <span class="o">=</span> <span class="mi">3</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_etag</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -846,14 +825,27 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"files must be plain names, not paths: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">served</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store_root</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">board_docs_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-    <span class="n">lock_path</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">_LOCK_NAME</span>
+
+    <span class="c1"># Only writes take it: a web server usually runs several worker processes, and two of</span>
+    <span class="c1"># them could both see an event as absent and both "create" it.</span>
+    <span class="c1"># Opened for each write: a kept handle would be inherited by a child of the worker,</span>
+    <span class="c1"># which could then hold the lock after the worker itself is gone.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">write_lock</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">_LOCK_FILE</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span> <span class="n">sidecar</span><span class="o">=</span><span class="n">_LOCK_FILE</span><span class="p">[</span><span class="s2">"sidecar"</span><span class="p">])</span>
+
     <span class="c1"># Interactive API docs would answer without a role: off.</span>
     <span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">docs_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">redoc_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">openapi_url</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
     <span class="c1"># Every poll lists every collection; re-reading every file each time is the cost</span>
     <span class="c1"># that grows. A listing is reused until its collection's generation changes: a</span>
-    <span class="c1"># counter in a dotfile that every write raises inside the exclusive lock, so every</span>
-    <span class="c1"># worker sees it (a directory mtime would not do: coarse kernel clocks can give two</span>
-    <span class="c1"># writes one stamp).</span>
+    <span class="c1"># counter in a dotfile that every write raises inside the lock, after its document, so</span>
+    <span class="c1"># every worker sees it (a directory mtime would not do: coarse kernel clocks can give</span>
+    <span class="c1"># two writes one stamp). Reading takes no lock: a file is replaced whole, and the</span>
+    <span class="c1"># counter is read before the documents and after them, so a listing that a write</span>
+    <span class="c1"># overtakes is read again, up to _LIST_TRIES times; after that it may show two moments</span>
+    <span class="c1"># until the next poll. (On Windows a read that meets a replace can fail; the server is</span>
+    <span class="c1"># run on Linux.)</span>
+    <span class="c1"># (Between a document and its counter a GET shows the new one and a listing the old:</span>
+    <span class="c1"># that write has not been answered yet.)</span>
     <span class="n">listings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">require_role</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -874,28 +866,28 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="s2">"0"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">".gen-</span><span class="si">{</span><span class="n">collection</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">store_tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
-        <span class="n">store_tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
-            <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">generation</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
-        <span class="p">)</span>
-        <span class="n">store_tmp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">generation</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">atomic_write</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">".gen-</span><span class="si">{</span><span class="n">collection</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">count</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">listing_of</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
         <span class="k">if</span> <span class="n">collection</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">COLLECTIONS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">BoardStoreError</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"no collection </span><span class="si">{</span><span class="n">collection</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">with</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_LIST_TRIES</span><span class="p">):</span>
             <span class="n">now</span> <span class="o">=</span> <span class="n">generation</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
             <span class="n">cached</span> <span class="o">=</span> <span class="n">listings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cached</span> <span class="ow">and</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">now</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">cached</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
             <span class="n">listing</span> <span class="o">=</span> <span class="n">list_docs</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">collection</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">generation</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span> <span class="o">==</span> <span class="n">now</span><span class="p">:</span>
+                <span class="k">break</span>
         <span class="n">tag</span> <span class="o">=</span> <span class="n">_etag</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">+</span> <span class="n">d</span><span class="p">[</span><span class="s2">"version"</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">listing</span><span class="p">[</span><span class="s2">"docs"</span><span class="p">]))</span>
         <span class="n">listings</span><span class="p">[</span><span class="n">collection</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">listing</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">listing</span><span class="p">,</span> <span class="n">tag</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">doc_id</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">role</span><span class="p">,</span> <span class="n">if_match</span><span class="p">,</span> <span class="n">if_none_match</span><span class="p">):</span>
-        <span class="k">with</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">write_lock</span><span class="p">()</span> <span class="k">as</span> <span class="n">held</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">held</span><span class="p">:</span>  <span class="c1"># a folder or a filesystem that cannot be locked</span>
+                <span class="k">raise</span> <span class="n">BoardStoreError</span><span class="p">(</span><span class="mi">503</span><span class="p">,</span> <span class="s2">"the store cannot be locked for a write"</span><span class="p">)</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">put_doc</span><span class="p">(</span>
                 <span class="n">store</span><span class="p">,</span>
                 <span class="n">collection</span><span class="p">,</span>
@@ -965,8 +957,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">store_get</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">doc_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
         <span class="n">require_role</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-                <span class="n">doc</span> <span class="o">=</span> <span class="n">get_doc</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">collection</span><span class="p">,</span> <span class="n">doc_id</span><span class="p">)</span>
+            <span class="n">doc</span> <span class="o">=</span> <span class="n">get_doc</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">collection</span><span class="p">,</span> <span class="n">doc_id</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">BoardStoreError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">refused</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">NO_STORE</span><span class="p">,</span> <span class="s2">"ETag"</span><span class="p">:</span> <span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">doc</span><span class="p">[</span><span class="s2">"version"</span><span class="p">]</span><span class="si">}</span><span class="s1">"'</span><span class="p">})</span>

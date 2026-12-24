@@ -42,15 +42,16 @@ running”, this would be a session dashboard rather than a record of what sessi
 
 ### Classes
 
-| [`Utf8TextFiles`](#openloops.store.Utf8TextFiles)(\*args[, delete_func, ...])   | `dol`'s text-file store with the encoding pinned rather than inherited.   |
-|----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`AtomicTextFiles`](#openloops.store.AtomicTextFiles)(root)                       | `<root>/<key>` text files, each write atomic: temp file, `fsync`, rename. |
+| [`Utf8TextFiles`](#openloops.store.Utf8TextFiles)(\*args[, delete_func, ...])   | `dol`'s text-file store with the encoding pinned rather than inherited.                                                             |
+|----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| [`AtomicTextFiles`](#openloops.store.AtomicTextFiles)(root)                       | `<root>/<key>` text files, each write atomic and durable (`dol.atomic_write()`: temp file, `fsync`, rename), readable by you alone. |
 
 ### *class* openloops.store.AtomicTextFiles(root)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-`<root>/<key>` text files, each write atomic: temp file, `fsync`, rename.
+`<root>/<key>` text files, each write atomic and durable
+(`dol.atomic_write()`: temp file, `fsync`, rename), readable by you alone.
 
 A self-hosted board’s store is read by every poll while it is written, by several
 server processes. A plain `open(path, "w")` leaves a truncated file behind when a

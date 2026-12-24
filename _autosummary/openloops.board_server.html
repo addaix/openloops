@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7c2de169"></script>
+    <script src="../_static/documentation_options.js?v=d8556570"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.288" />
+  <meta name="docsearch:version" content="0.1.289" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -498,10 +498,7 @@ role_of=lambda request: “viewer” if request.state.user_email == OWNER else N
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_server.file_lock" title="openloops.board_server.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path, *[, shared])</p></td>
-<td><p>A lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> across processes (POSIX <code class="docutils literal notranslate"><span class="pre">flock</span></code>): shared to read, else exclusive.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.board_server.mk_app" title="openloops.board_server.mk_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mk_app</span></code></a>(*, board_dir, store_root, role_of[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.board_server.mk_app" title="openloops.board_server.mk_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mk_app</span></code></a>(*, board_dir, store_root, role_of[, ...])</p></td>
 <td><p>The board's FastAPI app.</p></td>
 </tr>
 </tbody>
@@ -511,20 +508,6 @@ role_of=lambda request: “viewer” if request.state.user_email == OWNER else N
 <dt class="sig sig-object py" id="openloops.board_server.IMPORT_FLAG">
 <span class="sig-prename descclassname"><span class="pre">openloops.board_server.</span></span><span class="sig-name descname"><span class="pre">IMPORT_FLAG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'.import-open'</span></span><a class="headerlink" href="#openloops.board_server.IMPORT_FLAG" title="Link to this definition">#</a></dt>
 <dd><p>Its presence in the store root allows imports; see the module docstring.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="openloops.board_server.file_lock">
-<span class="sig-prename descclassname"><span class="pre">openloops.board_server.</span></span><span class="sig-name descname"><span class="pre">file_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/board_server.html#file_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.board_server.file_lock" title="Link to this definition">#</a></dt>
-<dd><p>A lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> across processes (POSIX <code class="docutils literal notranslate"><span class="pre">flock</span></code>): shared to read, else exclusive.</p>
-<p>A web server usually runs several worker processes; without this, two of them can
-both see an event as absent and both “create” it. Where <code class="docutils literal notranslate"><span class="pre">fcntl</span></code> is missing the
-lock is process-local only, which is right for a single-process server.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -595,7 +578,6 @@ A server that has no pile (a desk) passes <code class="docutils literal notransl
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_server.IMPORT_FLAG"><code class="docutils literal notranslate"><span class="pre">IMPORT_FLAG</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_server.file_lock"><code class="docutils literal notranslate"><span class="pre">file_lock()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.board_server.mk_app"><code class="docutils literal notranslate"><span class="pre">mk_app()</span></code></a></li>
 </ul>
   </nav></div>

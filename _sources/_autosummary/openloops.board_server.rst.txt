@@ -14,6 +14,5 @@ openloops.board\_server
 
    .. autosummary::
    
-      file_lock
       mk_app
    

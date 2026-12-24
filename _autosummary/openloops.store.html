@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7c2de169"></script>
+    <script src="../_static/documentation_options.js?v=d8556570"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.288" />
+  <meta name="docsearch:version" content="0.1.289" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -520,7 +520,7 @@ running”, this would be a session dashboard rather than a record of what sessi
 <td><p><code class="docutils literal notranslate"><span class="pre">dol</span></code>'s text-file store with the encoding pinned rather than inherited.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.store.AtomicTextFiles" title="openloops.store.AtomicTextFiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AtomicTextFiles</span></code></a>(root)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/&lt;key&gt;</span></code> text files, each write atomic: temp file, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, rename.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/&lt;key&gt;</span></code> text files, each write atomic and durable (<code class="xref py py-func docutils literal notranslate"><span class="pre">dol.atomic_write()</span></code>: temp file, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, rename), readable by you alone.</p></td>
 </tr>
 </tbody>
 </table>
@@ -529,7 +529,8 @@ running”, this would be a session dashboard rather than a record of what sessi
 <dt class="sig sig-object py" id="openloops.store.AtomicTextFiles">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.store.</span></span><span class="sig-name descname"><span class="pre">AtomicTextFiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/store.html#AtomicTextFiles"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.store.AtomicTextFiles" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</p>
-<p><code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/&lt;key&gt;</span></code> text files, each write atomic: temp file, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, rename.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/&lt;key&gt;</span></code> text files, each write atomic and durable
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">dol.atomic_write()</span></code>: temp file, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, rename), readable by you alone.</p>
 <p>A self-hosted board’s store is read by every poll while it is written, by several
 server processes. A plain <code class="docutils literal notranslate"><span class="pre">open(path,</span> <span class="pre">&quot;w&quot;)</span></code> leaves a truncated file behind when a
 worker is killed mid-write or the disk fills, and readers can see a half-written one;
