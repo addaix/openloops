@@ -101,13 +101,19 @@ def test_a_page_change_under_a_refused_mass_close_keeps_the_closes_back(
 # ------------------------------------------------------------------- #445: what is built
 
 
+def _refresh(work, *items, **kwargs):
+    return refresh.refresh_board(work, gather=_sweep(*(items or (_item(1),))), **kwargs)
+
+
 def _own_specs(tmp_path):
-    """The owner's own run specs file: the packaged ones, retitled."""
+    """The owner's own run specs file: one run, for the items with no pattern."""
     path = tmp_path / "my-runs.json"
-    specs = board.run_specs()
-    specs[0]["title"] = "My clean-up"
-    path.write_text(json.dumps(specs))
+    path.write_text(json.dumps([{"key": "other", "title": "Own", "min_items": 1}]))
     return path
+
+
+def _titles(work):
+    return [r["title"] for r in json.loads((work / "board" / "runs.json").read_text())]
 
 
 def test_the_owners_specs_are_watched_and_the_packaged_ones_then_are_not(
@@ -115,72 +121,119 @@ def test_the_owners_specs_are_watched_and_the_packaged_ones_then_are_not(
 ):
     pkg = _packaged_copy(tmp_path, monkeypatch)
     work, specs = _seeded(tmp_path / "w"), _own_specs(tmp_path)
-    refresh.refresh_board(work, gather=_sweep(_item(1)), run_specs=specs)
+    _refresh(work, run_specs=specs)
+    assert _titles(work) == ["Own"]
 
     packaged = pkg / "runs.json"
     packaged.write_text(packaged.read_text().replace('"title": "', '"title": "New '))
-    out = refresh.refresh_board(work, gather=_sweep(_item(1)))
+    out = _refresh(work)
     assert out["status"] == "unchanged" and out["needs_republish"] is False
 
-    specs.write_text(specs.read_text().replace("My clean-up", "Our clean-up"))
-    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is True
-    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is False
+    specs.write_text(specs.read_text().replace("Own", "Mine"))
+    out = _refresh(work)
+    assert out["rebuilt"] is True and out["needs_republish"] is True
+    assert _titles(work) == ["Mine"]
+    assert _refresh(work)["rebuilt"] is False
 
 
-def test_an_edit_of_the_owners_extras_rebuilds(tmp_path):
+def test_an_edit_of_the_owners_extras_or_settings_rebuilds(tmp_path):
     work, extras = _seeded(tmp_path / "w"), tmp_path / "extras.json"
     extras.write_text("{}")
-    refresh.refresh_board(work, gather=_sweep(_item(1)), run_extras=extras)
-    extras.write_text('{"cleanup": {"title": "Mine"}}')
-    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is True
+    _refresh(work, run_specs=_own_specs(tmp_path), run_extras=extras)
+    extras.write_text(json.dumps({"other": {"title": "From the extras"}}))
+    assert _refresh(work)["rebuilt"] is True
+    assert _titles(work) == ["From the extras"]
+
+    settings = work / "board" / "board.json"
+    settings.write_text(
+        json.dumps({**json.loads(settings.read_text()), "session": "s"})
+    )
+    assert _refresh(work)["needs_republish"] is True
+    assert _refresh(work)["rebuilt"] is False
+
+
+def test_a_specs_file_that_cannot_be_read_stops_nothing(tmp_path):
+    """No item changed: the run says so, publishes what waits and moves on."""
+    work, specs = _seeded(tmp_path / "w", store="http", api="/x"), _own_specs(tmp_path)
+    _refresh(work, run_specs=specs)
+    published = []
+    for text in ('[{"key": "clean', '{"key": 1}', '[{"min_items": 1}]', None):
+        if text is None:
+            specs.unlink()
+        else:
+            specs.write_text(text)
+        out = _refresh(work, publish=published.append)
+        assert out["status"] == "unchanged" and "my-runs.json" in out["not_compared"]
+    assert len(published) == 1
+    _own_specs(tmp_path)
+    out = _refresh(work)
+    assert out["status"] == "unchanged" and "not_compared" not in out
 
 
 def test_a_change_in_the_code_that_builds_the_page_rebuilds(tmp_path, monkeypatch):
     work = _seeded(tmp_path / "w")
-    refresh.refresh_board(work, gather=_sweep(_item(1)))
+    _refresh(work)
     payload = board.families_payload()
     monkeypatch.setattr(board, "families_payload", lambda: payload[1:])
-    out = refresh.refresh_board(work, gather=_sweep(_item(1)))
+    out = _refresh(work)
     assert out["rebuilt"] is True and out["needs_republish"] is True
     shown = json.loads((work / "board" / "board.json").read_text())["facets"]
     assert shown == payload[1:]
+    assert _refresh(work)["rebuilt"] is False
 
 
-def test_a_change_in_how_runs_are_grouped_rebuilds(tmp_path, monkeypatch):
+def test_a_change_in_how_a_card_is_judged_rebuilds(tmp_path, monkeypatch):
     work = _seeded(tmp_path / "w")
-    refresh.refresh_board(work, gather=_sweep(_item(1)))
-    group_runs = board.group_runs
-    monkeypatch.setattr(
-        board, "group_runs", lambda *a, **kw: list(reversed(group_runs(*a, **kw)))
-    )
-    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is True
+    _refresh(work, _item(1), _item(2))
+    monkeypatch.setattr(board, "task_facets", lambda task: {"risk": ["refuse"]})
+    assert _refresh(work, _item(1), _item(2))["rebuilt"] is True
+    cards = json.loads((work / "board" / "tasks.json").read_text())
+    assert [c["facets"] for c in cards] == [{"risk": ["refuse"]}] * 2
 
 
-def test_a_rebuild_that_changes_no_file_asks_for_no_republish(tmp_path, monkeypatch):
+def test_the_order_of_the_sweep_rebuilds_nothing(tmp_path):
+    work = _seeded(tmp_path / "w")
+    _refresh(work, _item(1), _item(2), _item(3))
+    assert _refresh(work, _item(3), _item(1), _item(2))["rebuilt"] is False
+
+
+def test_only_a_rebuild_that_gives_the_same_board_asks_for_no_republish(
+    tmp_path, monkeypatch
+):
     pkg = _packaged_copy(tmp_path, monkeypatch)
     work = _seeded(tmp_path / "w")
-    first = refresh.refresh_board(work, gather=_sweep(_item(1)))
-    assert first["needs_republish"] is True
+    assert _refresh(work)["needs_republish"] is True
     specs = pkg / "runs.json"
     specs.write_text(specs.read_text().rstrip() + "\n\n")
-    out = refresh.refresh_board(work, gather=_sweep(_item(1)))
+    out = _refresh(work)
     assert out["rebuilt"] is True and out["needs_republish"] is False
-    assert refresh.enrich_board(work, [])["needs_republish"] is False
+    # asked for by hand, the artifact may be behind an earlier rebuild nobody read about
+    assert _refresh(work, force=True)["needs_republish"] is True
+    assert refresh.enrich_board(work, [])["needs_republish"] is True
+
+
+def test_a_build_whose_run_died_still_asks_for_its_republish(tmp_path, monkeypatch):
+    """The files were replaced, then the state could not be written."""
+    pkg = _packaged_copy(tmp_path, monkeypatch)
+    work = _seeded(tmp_path / "w")
+    _refresh(work)
+    before = (work / "refresh.json").read_text()
+    page = pkg / "index.html"
+    page.write_text(page.read_text() + "\n<!-- a new release -->\n")
+    _refresh(work)
+    (work / "refresh.json").write_text(before)
+    out = _refresh(work)
+    assert out["rebuilt"] is True and out["needs_republish"] is True
 
 
 def test_force_records_the_hash(tmp_path):
     """#439 review: a forced rebuild is not followed by another."""
     work = _seeded(tmp_path / "w")
-    refresh.refresh_board(work, gather=_sweep(_item(1)))
+    _refresh(work)
     state = _state(work)
-    (work / "refresh.json").write_text(json.dumps({**state, "page_hash": "old"}))
-    out = refresh.refresh_board(work, gather=_sweep(_item(1)), force=True)
-    assert out["rebuilt"] is True
-    assert _state(work)["page_hash"] == state["page_hash"]
-    assert refresh.refresh_board(work, gather=_sweep(_item(1)))["rebuilt"] is False
-
-
-def test_the_hash_is_the_same_at_every_call():
-    assert refresh.packaged_page_hash() == refresh.packaged_page_hash()
-    runs = board.group_runs(refresh._sample_records())
-    assert {r["key"] for r in runs} == {s["key"] for s in board.run_specs()}
+    stale = {**state, "page_hash": "old", "built_digest": "old"}
+    (work / "refresh.json").write_text(json.dumps(stale))
+    assert _refresh(work, force=True)["rebuilt"] is True
+    for key in ("page_hash", "built_digest"):
+        assert _state(work)[key] == state[key]
+    assert _refresh(work)["rebuilt"] is False

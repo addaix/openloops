@@ -15,7 +15,9 @@ install-refresh-job``) or by hand (``ol board-refresh WORK``):
    the earlier record of every id still open is kept, with its title and url
    refreshed from GitHub and nothing re-classified; each new id gets the free
    heuristic record;
-3. if nothing opened, closed or was retitled, stop (``rebuilt: False``);
+3. if nothing opened, closed or was retitled, and the live cards built again with the
+   current code, run specs and settings give the last build (:func:`_outdated`), stop
+   (``rebuilt: False``);
 4. otherwise rebuild into a temporary directory and move each file into place
    (``os.replace``: the receiver job reads ``tasks.json`` at any moment); the new ids
    accumulate in ``WORK/new-items.json`` for a session's classifier brief;
@@ -364,8 +366,9 @@ def _sha256(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def _board_digest(board_dir: Path) -> str | None:
-    """One hash over every published board file (``None`` before the first build).
+def _board_digest(board_dir: Path, names: Iterable[str] | None = None) -> str | None:
+    """One hash over every published board file (``None`` before the first build), or
+    over the files *names* lists.
 
     Every file counts, not only ``tasks.json``: a ``board.json`` or ``runs.json`` edit,
     an edited ``kit.html`` or a forced rebuild must reach the destination too.
@@ -373,7 +376,7 @@ def _board_digest(board_dir: Path) -> str | None:
     if not (board_dir / "tasks.json").exists():
         return None
     h = hashlib.sha256()
-    for name in sorted(_published(board_dir)):
+    for name in sorted(_published(board_dir) if names is None else names):
         h.update(f"{name}\0{_sha256(board_dir / name) or ''}\n".encode())
     return h.hexdigest()
 
@@ -615,59 +618,20 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def packaged_page_hash(
-    *, run_specs: str | Path | None = None, run_extras: str | Path | None = None
-) -> str:
-    """One hash over what a board is built from beside its items: the packaged page and
-    kit, the run specs and extras it uses (*run_specs*, the owner's own file, replaces the
-    packaged one), and what the code makes of them, read from a small sample board
-    (#445: a release may change the facets, a card's fields or how runs are grouped and
-    no packaged file). Recorded as ``page_hash`` in ``refresh.json`` when a board is
-    built; another value there rebuilds the board, items unchanged or not (#398)."""
-    specs_path = Path(run_specs or _board.board_dir() / "runs.json").expanduser()
+#: The packaged files a board is built from, beside its items: a release that changes
+#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).
+PAGE_FILES = (*_board.TEMPLATE_FILES, "runs.json")
+
+
+def packaged_page_hash(names: Iterable[str] = PAGE_FILES) -> str:
+    """One hash over the packaged :data:`PAGE_FILES` (or those *names* lists), recorded as
+    ``page_hash`` in ``refresh.json`` when a board is built from them."""
     h = hashlib.sha256()
-
-    def add(name: str, path: Path) -> None:
+    for name in names:
+        path = _board.board_dir() / name
         h.update(name.encode() + b"\0")
-        h.update((_sha256(path) or "").encode())
-
-    for name in _board.TEMPLATE_FILES:
-        add(name, _board.board_dir() / name)
-    add("run specs", specs_path)
-    if run_extras:
-        add("run extras", Path(run_extras).expanduser())
-    with tempfile.TemporaryDirectory(prefix="openloops-sample-") as tmp:
-        _board.build_board(
-            _sample_records(),
-            tmp,
-            specs=_board.run_specs(specs_path),
-            extras=_board.run_extras(run_extras),
-            store="http",
-            api="/sample",
-            links=[{"name": "sample", "url": "https://example.org/"}],
-        )
-        for name in _board.BOARD_FILES:
-            add(f"sample {name}", Path(tmp) / name)
+        h.update(path.read_bytes() if path.exists() else b"")
     return h.hexdigest()
-
-
-def _sample_records() -> list[dict[str, Any]]:
-    """Invented records, always the same: enough of each pattern to make its run, and one
-    of each status, so a change in the code that builds a board shows in what it builds."""
-    return [
-        {
-            "id": f"sample/{kind}#{n}",
-            "url": f"https://github.com/sample/{kind}/issues/{n}",
-            "repo": f"sample/{kind}",
-            "title": f"Sample {kind} {n}",
-            "pattern": kind if kind in _tasks.PATTERNS else "other",
-            "status": kind if kind in _tasks.STATUSES else "open",
-            "command": f"gh issue view {n} -R sample/{kind}",
-            "minutes": n,
-        }
-        for kind in (*_tasks.PATTERNS, *_tasks.STATUSES)
-        for n in range(1, _board.DFLT_MIN_ITEMS + 1)
-    ]
 
 
 def _install_board(
@@ -860,10 +824,68 @@ def _locked(func):
 
 
 def _page_hash(scope: Mapping[str, Any]) -> str:
-    """:func:`packaged_page_hash` for the run specs and extras *scope* names."""
+    """The hash of the packaged files a board of this *scope* is built from: the packaged
+    run specs are not among them when the owner gives their own (#445)."""
     return packaged_page_hash(
-        run_specs=scope["run_specs"], run_extras=scope["run_extras"]
+        _board.TEMPLATE_FILES if scope["run_specs"] else PAGE_FILES
     )
+
+
+def _build(
+    records: Sequence[Mapping[str, Any]],
+    out: str | Path,
+    *,
+    candidates: Sequence[Mapping[str, Any]] = (),
+    scope: Mapping[str, Any],
+    config: Mapping[str, Any],
+) -> dict[str, Any]:
+    """:func:`openloops.board.build_board` with a scope's run specs and extras and a
+    board's own settings."""
+    store = config.get("store") or {}
+    return _board.build_board(
+        records,
+        out,
+        candidates=candidates,
+        specs=_board.run_specs(scope["run_specs"]) if scope["run_specs"] else None,
+        extras=_board.run_extras(scope["run_extras"]),
+        title=config.get("title") or _board.DFLT_TITLE,
+        session=config.get("session"),
+        read_only_orgs=config.get("read_only_orgs") or (),
+        machine=config.get("machine"),
+        store=store.get("kind", "artifact"),
+        api=store.get("api"),
+        moved_to=config.get("moved_to"),
+        links=config.get("links"),
+    )
+
+
+def _outdated(
+    work: Path,
+    live: Sequence[Mapping[str, Any]],
+    *,
+    scope: Mapping[str, Any],
+    config: Mapping[str, Any],
+) -> tuple[bool, str]:
+    """Would the *live* cards, built now, give another board than the last build did (its
+    ``built_digest`` in ``refresh.json``)? ``(answer, problem)``.
+
+    A release can change the board through code (a card's facets, how runs are grouped)
+    with no packaged file changed, and the owner can edit their run specs, their extras
+    or the board's settings (#445). When the board cannot be built (a specs file half
+    saved or moved away) the answer is no and *problem* says why: nothing opened or
+    closed, so the run goes on to the pile and the publish retry.
+    """
+    with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
+        try:
+            _build(live, tmp, scope=scope, config=config)
+        except (OSError, ValueError, LookupError, TypeError, AttributeError) as exc:
+            return False, (
+                "the board was not compared with a new build, which failed "
+                f"(run specs: {scope['run_specs'] or 'the packaged ones'}, extras: "
+                f"{scope['run_extras'] or 'none'}): {type(exc).__name__}: {exc}"
+            )
+        digest = _board_digest(Path(tmp), _board.BOARD_FILES)
+    return digest != load_state(work).get("built_digest"), ""
 
 
 def _rebuild_board(
@@ -877,27 +899,14 @@ def _rebuild_board(
     """Build *records* into a temporary folder and install it over ``WORK/board``, keeping
     an edited ``kit.html``. Returns what the build and the install report."""
     board_dir = work / "board"
-    store = config.get("store") or {}
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
-        built = _board.build_board(
-            records,
-            tmp,
-            candidates=candidates,
-            specs=_board.run_specs(scope["run_specs"]) if scope["run_specs"] else None,
-            extras=_board.run_extras(scope["run_extras"]),
-            title=config.get("title") or _board.DFLT_TITLE,
-            session=config.get("session"),
-            read_only_orgs=config.get("read_only_orgs") or (),
-            machine=config.get("machine"),
-            store=store.get("kind", "artifact"),
-            api=store.get("api"),
-            moved_to=config.get("moved_to"),
-            links=config.get("links"),
-        )
+        built = _build(records, tmp, candidates=candidates, scope=scope, config=config)
+        digest = _board_digest(Path(tmp), _board.BOARD_FILES)
         installed = _install_board(
             Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
         )
+        installed["built_digest"] = digest
     return built, installed
 
 
@@ -1001,7 +1010,6 @@ def enrich_board(
     candidates = _read_json(work / CANDIDATES_FILE, default={}, kind=dict).get(
         "candidates", []
     )
-    before = _board_digest(board_dir)
     built, installed = _rebuild_board(
         work, records, candidates, scope=scope, config=config
     )
@@ -1015,6 +1023,7 @@ def enrich_board(
         **load_state(work),
         "kit_hash": installed["kit_hash"],
         "page_hash": _page_hash(scope),  # it installed the packaged page too (#398)
+        "built_digest": installed["built_digest"],
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {
@@ -1023,8 +1032,7 @@ def enrich_board(
         "remaining": len(waiting),
         "tasks": built["tasks"],
         "published": False,
-        "needs_republish": store.get("kind", "artifact") == "artifact"
-        and _board_digest(board_dir) != before,
+        "needs_republish": store.get("kind", "artifact") == "artifact",
     }
     _publish_board(
         work, board_dir, publish, destination, state, _board_digest(board_dir), outcome
@@ -1204,9 +1212,15 @@ def refresh_board(
         _record_refusal(work, refused)
         # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
         # A packaged page that changed since the last build does (#398): a release ships it.
+        # So does a board that would now be built otherwise (#445).
+        items_changed = bool(plan.added or plan.closed or plan.updated)
         page_hash = _page_hash(scope)
         page_changed = load_state(work).get("page_hash") != page_hash
-        rebuild = bool(plan.added or plan.closed or plan.updated or page_changed)
+        if not (items_changed or page_changed or force) and tasks_path.exists():
+            page_changed, problem = _outdated(work, live, scope=scope, config=config)
+            if problem:
+                outcome["not_compared"] = problem
+        rebuild = items_changed or page_changed
         if not rebuild and not force and tasks_path.exists():
             seen_now = {c["id"]: c.get("updated") for c in candidates}
             if plan.stale:
@@ -1243,9 +1257,13 @@ def refresh_board(
             )
             _with_edges(records, edges or _blockers.blocked_edges, scope["owners"])
             work.mkdir(parents=True, exist_ok=True)
-            before = _board_digest(board_dir)
             built, installed = _rebuild_board(
                 work, records, candidates, scope=scope, config=config
+            )
+            # Against the last build that was recorded, not the files just replaced: they
+            # may come from a run that died before it could say so.
+            same_board = installed["built_digest"] == load_state(work).get(
+                "built_digest"
             )
             _save_state(
                 work,
@@ -1254,6 +1272,7 @@ def refresh_board(
                     "seen_updated": {c["id"]: c.get("updated") for c in candidates},
                     "kit_hash": installed["kit_hash"],
                     "page_hash": page_hash,
+                    "built_digest": installed["built_digest"],
                 },
             )
             _write_json(work / CANDIDATES_FILE, dict(report))
@@ -1265,10 +1284,11 @@ def refresh_board(
                 needs_enrichment=len(new_items),
                 new_items=str(work / NEW_ITEMS_FILE),
                 kit=installed["kit"],
+                # asked for on purpose, or with a changed item, it always does
                 needs_republish=store.get("kind", "artifact") == "artifact"
-                and _board_digest(board_dir) != before,
+                and (force or items_changed or not same_board),
             )
-            if page_changed and not (plan.added or plan.closed or plan.updated):
+            if page_changed and not items_changed:
                 outcome["reason"] = (
                     "the packaged page changed, or the run specs, or the code that "
                     "builds them: rebuilt with the same items"

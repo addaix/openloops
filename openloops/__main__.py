@@ -1001,7 +1001,7 @@ def board_refresh(
 
     The model-free rebuild for a timer (`ol install-refresh-job WORK_DIR`): gathers every
     kind of open item, compares ids with the live `tasks.json`, and rebuilds only on a
-    change, keeping the records of items still open. New items get the heuristic record
+    change (of an item, or of the page, your run specs or the board's settings), keeping the records of items still open. New items get the heuristic record
     and accumulate in WORK_DIR/new-items.json for a classifier-brief pass. The board's
     settings come from its `board.json` (build it once by hand first). Flags given are
     saved in WORK_DIR/refresh.json and reused when absent. `--publish-to DIR|host:DIR`
