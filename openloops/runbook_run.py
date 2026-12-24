@@ -426,13 +426,16 @@ def _last_said(reports: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]
     last: dict[str, dict[str, Any]] = {}
     for rep in reports:
         for row in rep.get("issues", ()):
-            ran = [
-                r.get("step")
-                for r in rep.get("steps", ())
-                if r.get("issue") == row.get("ref")
-                and r.get("result") in ("ok", "failed")
-            ]  # a report stored before these two were kept on the row
-            told = {"outcome": "done" if ran else "check-only", "ran": ran, **row}
+            # a report stored before these two were kept on the row
+            steps = [
+                r for r in rep.get("steps", ()) if r.get("issue") == row.get("ref")
+            ]
+            ran = [r.get("step") for r in steps if r.get("result") in ("ok", "failed")]
+            whole = not {"failed", "skipped", "needs-terminal"} & {
+                r.get("result") for r in steps
+            }
+            outcome = ("done" if whole else "failed") if ran else "check-only"
+            told = {"outcome": outcome, "ran": ran, **row}
             before = last.get(row.get("ref", ""), {})
             if (
                 before.get("action") in _NOT_TAKEN
@@ -1191,9 +1194,8 @@ def _report_issues(
         if ran:
             kind = "failed" if failed else "done"
         elif untold and last["ran"]:
-            kind = last[
-                "outcome"
-            ]  # as it was, a failure too: the check decides the close
+            # as it was, a failure too: the check decides the close
+            kind = last["outcome"]
             ran = [s for s in steps if s.id in last["ran"]]
         elif untold or "already-done" in results:
             kind = "check-only"
