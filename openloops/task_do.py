@@ -133,6 +133,7 @@ def do_task(
     neither runs nor writes anything.
     """
     from openloops import closer, runbook_run
+    from openloops.obligations import TWO_COMMANDS
     from openloops.runbook import Step, parse_ref
 
     command = (command or "").strip()
@@ -169,6 +170,9 @@ def do_task(
             action="open" if dry_run else "closed",
             reason=("dry run: would close, " + reason) if dry_run else reason,
         )
+        return out
+    if before.get("two_commands"):  # nothing can say whether it is done already
+        out["reason"] = f"{TWO_COMMANDS}, so nothing can be checked before it runs"
         return out
     if before["action"] in ("refused", "error"):
         out.update(action=before["action"], reason=before["reason"])

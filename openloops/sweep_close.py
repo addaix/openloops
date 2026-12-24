@@ -431,7 +431,13 @@ def recheck_closed(
         }
         for row in report.get("rows", ())
         if row.get("state") == OPEN
-        or (row.get("state") == UNKNOWN and row.get("predicate"))
+        or (
+            row.get("state") == UNKNOWN
+            and (
+                row.get("predicate")
+                or obligations.names_two_commands("", row.get("verify") or "")
+            )
+        )
     ]
 
 

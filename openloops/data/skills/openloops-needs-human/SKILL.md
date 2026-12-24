@@ -328,6 +328,7 @@ A predicate is good when:
   predicate: closing the issue is not doing the thing;
 - **anyone can run it** with `gh` authenticated and nothing else. No local paths, no files
   on your machine, no state from this session;
+- **it is one command.** Two conditions are joined in it (`test -f a && test -f b`): a field with two commands ("`A` prints 1, and `B` shows it") is not run at all, and `ol task-lint` reports `verify-two-commands`;
 - **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring. A check that only shows something (`df -h /tmp`, `gh pr view 7 --json state`, `... | head`, `... | jq .x`, `... || true`) exits 0 whatever is true; `grep -q allowed` also matches `"allowed": false`; a device listing also shows simulators. `ol task-lint` reports these as `vacuous-verify`, and `ol done` and `ol owed` will not read them as done.
 
 Worked examples, one per ask shape (a secret set, a pull request merged, a version published, a DNS record, an access grant, a judgement call with `none possible`) are in [references/verify-examples.md](references/verify-examples.md). Run your predicate before you write it down.

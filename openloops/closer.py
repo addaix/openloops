@@ -66,7 +66,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from openloops.egress import CredentialFound, scrub
-from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
+from openloops.obligations import (
+    TWO_COMMANDS,
+    PredicateOutcome,
+    default_run_check,
+    names_two_commands,
+    parse_verify,
+)
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
 from openloops.vacuous import cannot_fail
@@ -510,6 +516,7 @@ def _comment(
     note: str = "",
     shown_note: bool = True,
     vacuous: str = "",
+    two_commands: bool = False,
 ) -> str:
     """The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task
     stays open instead of an exit status. ``code`` (the text is the real command, shown on a private
@@ -540,6 +547,11 @@ def _comment(
         lines.append(
             f"The check cannot fail{f' ({vacuous})' if code else ''}, "
             "so it stays open until you close it."
+        )
+    elif two_commands:
+        lines.append(
+            "Its Verify field has more than one command, so none was run. "
+            "It stays open until you close it."
         )
     elif not check:
         lines.append("This task has no check, so it stays open until you close it.")
@@ -665,7 +677,7 @@ def report(
             result, issue, outcome, by=by, note=note, attempt=attempt,
             deliver=deliver, dry_run=dry_run,
         )  # fmt: skip
-    own_check, _ = parse_verify(issue.get("body") or "")
+    own_check, own_text = parse_verify(issue.get("body") or "")
     command = (check or own_check or "").strip()
     source = check_source if check else "the issue's Verify line"
     result["check"] = command or None
@@ -676,6 +688,8 @@ def report(
             action="no-check",
             reason="no check: only the person's own tap closes this task",
         )
+        if names_two_commands(own_check, own_text):
+            result.update(reason=f"left open: {TWO_COMMANDS}", two_commands=True)
         if not (ran and outcome in ("done", "failed")):
             return result
     else:
@@ -728,6 +742,7 @@ def report(
         attempt=attempt,
         code=private,
         vacuous=vacuous,
+        two_commands=bool(result.get("two_commands")),
     )
     if dry_run:
         result["comment"] = body
@@ -819,7 +834,8 @@ def task_done(
         shared_repos=shared_repos,
         dry_run=dry_run,
     )
-    if row["action"] == "no-check" and not row.get("vacuous"):
+    said = row.get("vacuous") or row.get("two_commands")
+    if row["action"] == "no-check" and not said:
         row["reason"] = (
             "no Verify check, so a report cannot close it: close it yourself if it is done"
         )
