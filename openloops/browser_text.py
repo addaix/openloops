@@ -69,7 +69,8 @@ BP_FIELD = re.compile(
     r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
 )
 BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
-FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+#: (A line such as "```npm login```" is inline code: no backtick may follow backticks.)
+FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}(?!.*`)|~{3,})[ \t]*(?P<lang>[\w+-]*)")
 #: One sentence that says to stop, and at what: "stop and hand over when it asks for a
 #: password". "Click Stop instance" and "do not stop for a password" are not stop rules.
 _STOP = re.compile(

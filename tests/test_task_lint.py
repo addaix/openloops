@@ -1249,3 +1249,14 @@ def test_the_end_of_a_block_with_a_title_is_no_command(opener):
     first = repair_task(body, REF).body
     assert first.count("**Browser prompt:**") == 1
     assert repair_task(first, REF).body == first
+
+
+def test_a_command_between_backticks_on_one_line_opens_no_block():
+    """GitHub shows it as inline code: an info string holds no backtick."""
+    body = (
+        "```npm install```\n\n```\ncd ~ && make\n```\n\n"
+        "then open the page; wait for the mail\n\n```text\nname: demo\n```\n"
+    )
+    fixed = repair_task(body, REF).body
+    assert "```bash\ncd ~ && make\n```\n" in fixed
+    assert fixed.count("```bash") == 1
