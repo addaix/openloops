@@ -27,12 +27,23 @@ What can answer, and why nothing else can:
 Responses forbid framing and caching; the referrer policy is `same-origin` because a
 `no-referrer` page makes a browser post `Origin: null`, which is refused (found in
 Chromium, WebKit and Firefox). The token never reaches a process’s arguments: the browser
-is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it, and
-the file is removed when the question ends. A dropped connection prints nothing; anything
-typed in the terminal while the page answered is discarded, so it cannot answer the first
-step’s own prompt. The page itself has no script; the
-“answered” page has one nonced line, `window.close()`, which browsers honour only for a
-tab a script opened, so it says to go back to the terminal either way.
+is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it. When
+the question ends the file loses the token and becomes a page that says it has expired and
+how to get a new one ([`openloops.plan_page.ended_page()`](openloops.plan_page.html.md#openloops.plan_page.ended_page)), since a browser may load it
+late, or again; a run never touches the file once another run of the same plan has taken
+it. (A tab already on the served page shows the note as long as it stays loaded: reloaded
+after the command has ended, it can only get the browser’s own connection error.) A
+dropped connection prints nothing; anything typed in the terminal while the page
+answered is discarded, so it cannot answer the first step’s own prompt. So is anything
+typed before the question was asked (an Enter pressed during the review used to decline at
+once, and the browser found no file). An Enter alone is not an answer; any other text but
+a yes declines.
+
+Two scripts, each allowed by its response’s nonce: the page’s own asks `GET .../state`
+(200 and `open` while the question is open, else 410) and swaps the buttons for the same “expired”
+note when nobody listens any more; it sends no answer by itself. The “answered” page has
+one line, `window.close()`, which browsers honour only for a tab a script opened, so it
+says to go back to the terminal either way.
 
 This module opens a network socket: nothing in the core imports it; `__main__` loads it
 only for `--page` at a terminal.
@@ -44,8 +55,8 @@ only for `--page` at a terminal.
 
 ### Functions
 
-| [`confirm_on_page`](#openloops.plan_approval.confirm_on_page)(row, \*, what[, timeout, ...])   | Serve *row*'s page with Approve and Decline, open it, and wait for the first answer: the page's, or a line typed here (`yes` approves, anything else declines).   |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`confirm_on_page`](#openloops.plan_approval.confirm_on_page)(row, \*, what[, timeout, ...])   | Serve *row*'s page with Approve and Decline, open it, and wait for the first answer: the page's, or a line typed here (`yes` approves, an Enter alone is asked again, anything else declines; what was typed before the question is dropped).   |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### Classes
 
@@ -65,7 +76,7 @@ elsewhere (the first wins), [`wait()`](#openloops.plan_approval.ApprovalServer.w
 
 #### answer(decision, `*`, via)
 
-Record *decision* if nothing answered yet; True if it was the first.
+Record *decision* if the question is still open; True if it was the first.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -84,15 +95,21 @@ Wait up to *timeout* seconds for an answer; True once there is one.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### *property* waiting *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Is the question still open? Not once it is answered, nor once the server is
+closed: a connection a browser opened ahead of time outlives the listening.
+
 ### openloops.plan_approval.DFLT_TIMEOUT_S *= 600*
 
 How long the question waits for an answer before it declines (seconds).
 
-### openloops.plan_approval.confirm_on_page(row, \*, what, timeout=600, opener=None, read_ready=<function \_stdin_ready>, read_line=<function \_stdin_line>, flush=<function \_flush_stdin>, say=<built-in function print>, pages_dir=None, poll=0.2)
+### openloops.plan_approval.confirm_on_page(row, \*, what, timeout=600, opener=None, read_ready=<function \_stdin_ready>, read_line=<function \_stdin_line>, flush=<function \_flush_stdin>, drop_typed_ahead=<function \_flush_stdin>, say=<built-in function print>, pages_dir=None, poll=0.2)
 
 Serve *row*’s page with Approve and Decline, open it, and wait for the first
-answer: the page’s, or a line typed here (`yes` approves, anything else declines).
-No answer within *timeout* seconds declines. Returns `(approved, via)`, *via* being
+answer: the page’s, or a line typed here (`yes` approves, an Enter alone is
+asked again, anything else declines; what was typed before the question is dropped). No answer within *timeout* seconds declines. *row* may carry `page_line`,
+the command that opens a new page, for the page to give once it has expired. Returns `(approved, via)`, *via* being
 `"page"`, `"terminal"` or `"timeout"`: a `confirm=` strategy of
 `ol runbook-issue`. Raises `OSError` when no server can listen (the caller asks in
 the terminal instead).

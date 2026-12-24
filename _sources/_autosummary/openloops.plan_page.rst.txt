@@ -9,6 +9,7 @@ openloops.plan\_page
    .. autosummary::
    
       plan_page
+      ended_page
       write_plan_page
       can_open_browser
       show_plan_page

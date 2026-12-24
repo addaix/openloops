@@ -14,9 +14,9 @@ holds no script, form or control, and its Content-Security-Policy is `default-sr
 Every text is also passed through [`openloops.runbook.visible()`](openloops.runbook.html.md#openloops.runbook.visible), so a bidi override
 or a terminal escape in a command shows as `⟨U+202E⟩` instead of reordering what is
 read; the terminal shows the same text. The yes is still typed in the terminal, whose
-question names the plan and the same 12 characters of hash the page shows. (Approving
-from the page needs a local server: addaix/openloops#254, option C, waits for the
-owner’s decision.)
+question names the plan and the same 12 characters of hash the page shows. (The page
+with Approve and Decline is [`openloops.plan_approval`](openloops.plan_approval.html.md#module-openloops.plan_approval)’s; [`ended_page()`](#openloops.plan_page.ended_page) is what
+its file turns into once its question is over.)
 
 [`write_plan_page()`](#openloops.plan_page.write_plan_page) writes it where only its owner reads it (mode 0600, under
 `DFLT_PAGES_DIR`, one file per plan version; POSIX permissions: on Windows the
@@ -39,8 +39,9 @@ True
 
 ### Functions
 
-| [`plan_page`](#openloops.plan_page.plan_page)(row, \*[, answer_action])            | The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as one HTML page with no script.                                                                                                                                                                     |
+| [`plan_page`](#openloops.plan_page.plan_page)(row, \*[, answer_action, nonce])     | The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as one HTML page.                                                                                                                                                                                    |
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ended_page`](#openloops.plan_page.ended_page)(row)                                | The page that takes the place of *row*'s live one when its question is over: it says so and gives the command for a new one.                                                                                                                                                    |
 | [`write_plan_page`](#openloops.plan_page.write_plan_page)(row, \*[, directory])          | Write [`plan_page()`](#openloops.plan_page.plan_page) of *row* to `DIRECTORY/<plan>-<hash12>.html`, readable by its owner alone (0600), never through a symlink.                                                                                                   |
 | [`can_open_browser`](#openloops.plan_page.can_open_browser)(\*[, environ, platform, ...]) | Can a browser here show a page to the person at this terminal? Not over SSH (the browser would open on the far machine, for whoever is in front of it), not in a tmux pane attached over SSH (the pane keeps the environment it was made with), not on Linux without a display. |
 | [`show_plan_page`](#openloops.plan_page.show_plan_page)(row, \*[, directory, ...])      | Write the plan's page and, when *open_browser* and a browser can show it here, open it.                                                                                                                                                                                         |
@@ -55,14 +56,24 @@ without a display. Unknown counts as no: the path is printed instead.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### openloops.plan_page.plan_page(row, `*`, answer_action=None)
+### openloops.plan_page.ended_page(row)
+
+The page that takes the place of *row*’s live one when its question is over: it
+says so and gives the command for a new one. No script, no form, no token. Pure.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.plan_page.plan_page(row, `*`, answer_action=None, nonce='')
 
 The plan *row* of `ol runbook-issue` (one issue, or a batch with `issues`) as
-one HTML page with no script. Pure.
+one HTML page. Pure. It has no script, but for the live page’s own (below).
 
 With *answer_action* (the one-time path of [`openloops.plan_approval`](openloops.plan_approval.html.md#module-openloops.plan_approval)’s server)
 the page also carries Approve and Decline, a form posted there with the plan’s full
-hash; without it, the page has no form and no control at all.
+hash; without it, the page has no form and no control at all. With a *nonce* too (the
+one in that response’s own policy) it carries `_LIVE_SCRIPT`, which shows that
+the page has expired when its server is gone (as long as the tab stays loaded).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

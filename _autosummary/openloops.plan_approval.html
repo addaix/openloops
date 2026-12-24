@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=790b3177"></script>
+    <script src="../_static/documentation_options.js?v=b282a1ba"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.263" />
+  <meta name="docsearch:version" content="0.1.264" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -474,12 +474,22 @@ server stops when the question ends.</p></li>
 <p>Responses forbid framing and caching; the referrer policy is <code class="docutils literal notranslate"><span class="pre">same-origin</span></code> because a
 <code class="docutils literal notranslate"><span class="pre">no-referrer</span></code> page makes a browser post <code class="docutils literal notranslate"><span class="pre">Origin:</span> <span class="pre">null</span></code>, which is refused (found in
 Chromium, WebKit and Firefox). The token never reaches a process’s arguments: the browser
-is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it, and
-the file is removed when the question ends. A dropped connection prints nothing; anything
-typed in the terminal while the page answered is discarded, so it cannot answer the first
-step’s own prompt. The page itself has no script; the
-“answered” page has one nonced line, <code class="docutils literal notranslate"><span class="pre">window.close()</span></code>, which browsers honour only for a
-tab a script opened, so it says to go back to the terminal either way.</p>
+is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it. When
+the question ends the file loses the token and becomes a page that says it has expired and
+how to get a new one (<a class="reference internal" href="openloops.plan_page.html#openloops.plan_page.ended_page" title="openloops.plan_page.ended_page"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.plan_page.ended_page()</span></code></a>), since a browser may load it
+late, or again; a run never touches the file once another run of the same plan has taken
+it. (A tab already on the served page shows the note as long as it stays loaded: reloaded
+after the command has ended, it can only get the browser’s own connection error.) A
+dropped connection prints nothing; anything typed in the terminal while the page
+answered is discarded, so it cannot answer the first step’s own prompt. So is anything
+typed before the question was asked (an Enter pressed during the review used to decline at
+once, and the browser found no file). An Enter alone is not an answer; any other text but
+a yes declines.</p>
+<p>Two scripts, each allowed by its response’s nonce: the page’s own asks <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">.../state</span></code>
+(200 and <code class="docutils literal notranslate"><span class="pre">open</span></code> while the question is open, else 410) and swaps the buttons for the same “expired”
+note when nobody listens any more; it sends no answer by itself. The “answered” page has
+one line, <code class="docutils literal notranslate"><span class="pre">window.close()</span></code>, which browsers honour only for a tab a script opened, so it
+says to go back to the terminal either way.</p>
 <p>This module opens a network socket: nothing in the core imports it; <code class="docutils literal notranslate"><span class="pre">__main__</span></code> loads it
 only for <code class="docutils literal notranslate"><span class="pre">--page</span></code> at a terminal.</p>
 <p class="rubric">Module Attributes</p>
@@ -495,7 +505,7 @@ only for <code class="docutils literal notranslate"><span class="pre">--page</sp
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.plan_approval.confirm_on_page" title="openloops.plan_approval.confirm_on_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">confirm_on_page</span></code></a>(row, *, what[, timeout, ...])</p></td>
-<td><p>Serve <em>row</em>'s page with Approve and Decline, open it, and wait for the first answer: the page's, or a line typed here (<code class="docutils literal notranslate"><span class="pre">yes</span></code> approves, anything else declines).</p></td>
+<td><p>Serve <em>row</em>'s page with Approve and Decline, open it, and wait for the first answer: the page's, or a line typed here (<code class="docutils literal notranslate"><span class="pre">yes</span></code> approves, an Enter alone is asked again, anything else declines; what was typed before the question is dropped).</p></td>
 </tr>
 </tbody>
 </table>
@@ -523,7 +533,7 @@ elsewhere (the first wins), <a class="reference internal" href="#openloops.plan_
 <dl class="py method">
 <dt class="sig sig-object py" id="openloops.plan_approval.ApprovalServer.answer">
 <span class="sig-name descname"><span class="pre">answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decision</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">via</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/plan_approval.html#ApprovalServer.answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.plan_approval.ApprovalServer.answer" title="Link to this definition">#</a></dt>
-<dd><p>Record <em>decision</em> if nothing answered yet; True if it was the first.</p>
+<dd><p>Record <em>decision</em> if the question is still open; True if it was the first.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -553,6 +563,13 @@ elsewhere (the first wins), <a class="reference internal" href="#openloops.plan_
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="openloops.plan_approval.ApprovalServer.waiting">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">waiting</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#openloops.plan_approval.ApprovalServer.waiting" title="Link to this definition">#</a></dt>
+<dd><p>Is the question still open? Not once it is answered, nor once the server is
+closed: a connection a browser opened ahead of time outlives the listening.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -563,10 +580,11 @@ elsewhere (the first wins), <a class="reference internal" href="#openloops.plan_
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.plan_approval.confirm_on_page">
-<span class="sig-prename descclassname"><span class="pre">openloops.plan_approval.</span></span><span class="sig-name descname"><span class="pre">confirm_on_page</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">what</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_ready</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_stdin_ready&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_line</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_stdin_line&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flush</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_flush_stdin&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">say</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">print&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pages_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/plan_approval.html#confirm_on_page"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.plan_approval.confirm_on_page" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.plan_approval.</span></span><span class="sig-name descname"><span class="pre">confirm_on_page</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">what</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_ready</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_stdin_ready&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_line</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_stdin_line&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flush</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_flush_stdin&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_typed_ahead</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_flush_stdin&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">say</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">print&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pages_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/plan_approval.html#confirm_on_page"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.plan_approval.confirm_on_page" title="Link to this definition">#</a></dt>
 <dd><p>Serve <em>row</em>’s page with Approve and Decline, open it, and wait for the first
-answer: the page’s, or a line typed here (<code class="docutils literal notranslate"><span class="pre">yes</span></code> approves, anything else declines).
-No answer within <em>timeout</em> seconds declines. Returns <code class="docutils literal notranslate"><span class="pre">(approved,</span> <span class="pre">via)</span></code>, <em>via</em> being
+answer: the page’s, or a line typed here (<code class="docutils literal notranslate"><span class="pre">yes</span></code> approves, an Enter alone is
+asked again, anything else declines; what was typed before the question is dropped). No answer within <em>timeout</em> seconds declines. <em>row</em> may carry <code class="docutils literal notranslate"><span class="pre">page_line</span></code>,
+the command that opens a new page, for the page to give once it has expired. Returns <code class="docutils literal notranslate"><span class="pre">(approved,</span> <span class="pre">via)</span></code>, <em>via</em> being
 <code class="docutils literal notranslate"><span class="pre">&quot;page&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;terminal&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;timeout&quot;</span></code>: a <code class="docutils literal notranslate"><span class="pre">confirm=</span></code> strategy of
 <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code>. Raises <code class="docutils literal notranslate"><span class="pre">OSError</span></code> when no server can listen (the caller asks in
 the terminal instead).</p>
@@ -630,6 +648,7 @@ the terminal instead).</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.plan_approval.ApprovalServer.answer"><code class="docutils literal notranslate"><span class="pre">ApprovalServer.answer()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.plan_approval.ApprovalServer.close"><code class="docutils literal notranslate"><span class="pre">ApprovalServer.close()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.plan_approval.ApprovalServer.wait"><code class="docutils literal notranslate"><span class="pre">ApprovalServer.wait()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.plan_approval.ApprovalServer.waiting"><code class="docutils literal notranslate"><span class="pre">ApprovalServer.waiting</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.plan_approval.DFLT_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">DFLT_TIMEOUT_S</span></code></a></li>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=790b3177"></script>
+    <script src="../../_static/documentation_options.js?v=b282a1ba"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.263" />
+  <meta name="docsearch:version" content="0.1.264" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -726,9 +726,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Every text is also passed through :func:`openloops.runbook.visible`, so a bidi override</span>
 <span class="sd">or a terminal escape in a command shows as ``⟨U+202E⟩`` instead of reordering what is</span>
 <span class="sd">read; the terminal shows the same text. The yes is still typed in the terminal, whose</span>
-<span class="sd">question names the plan and the same 12 characters of hash the page shows. (Approving</span>
-<span class="sd">from the page needs a local server: addaix/openloops#254, option C, waits for the</span>
-<span class="sd">owner's decision.)</span>
+<span class="sd">question names the plan and the same 12 characters of hash the page shows. (The page</span>
+<span class="sd">with Approve and Decline is :mod:`openloops.plan_approval`'s; :func:`ended_page` is what</span>
+<span class="sd">its file turns into once its question is over.)</span>
 
 <span class="sd">:func:`write_plan_page` writes it where only its owner reads it (mode 0600, under</span>
 <span class="sd">:data:`DFLT_PAGES_DIR`, one file per plan version; POSIX permissions: on Windows the</span>
@@ -761,7 +761,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">visible</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"plan_page"</span><span class="p">,</span> <span class="s2">"write_plan_page"</span><span class="p">,</span> <span class="s2">"can_open_browser"</span><span class="p">,</span> <span class="s2">"show_plan_page"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"plan_page"</span><span class="p">,</span>
+    <span class="s2">"ended_page"</span><span class="p">,</span>
+    <span class="s2">"write_plan_page"</span><span class="p">,</span>
+    <span class="s2">"can_open_browser"</span><span class="p">,</span>
+    <span class="s2">"show_plan_page"</span><span class="p">,</span>
+<span class="p">]</span>
 
 <span class="c1">#: Where plan pages are written: openloops' own data folder, never a shared one.</span>
 <span class="n">DFLT_PAGES_DIR</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/.local/share/openloops/plan-pages"</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
@@ -832,6 +838,8 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">form.answer button.approve{background:var(--brand);color:#fff;border-color:var(--brand)}</span>
 <span class="s2">@media (prefers-color-scheme:dark){form.answer button.approve{color:#0e0e10}}</span>
 <span class="s2">form.answer button.decline{background:var(--card);color:var(--fg)}</span>
+<span class="s2">form.answer button[aria-busy]</span><span class="si">{opacity:.6}</span>
+<span class="s2">[hidden]{display:none!important}</span>
 <span class="s2">button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}</span>
 <span class="s2">"""</span>
 
@@ -986,15 +994,113 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_ended_note</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a page says once its question is over, and the command for a new one (the</span>
+<span class="sd">    row's ``page_line``, which ``ol runbook-issue --page`` puts there)."""</span>
+    <span class="n">again</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page_line"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">how</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"To get a new page, run this in a terminal:&lt;/p&gt;&lt;pre&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">again</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/pre&gt;"</span>
+        <span class="k">if</span> <span class="n">again</span>
+        <span class="k">else</span> <span class="s2">"To get a new page, run the command that opened it again.&lt;/p&gt;"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s2">"&lt;h2&gt;This page has expired&lt;/h2&gt;&lt;p&gt;It can no longer approve or decline anything: "</span>
+        <span class="s2">"its question was answered, ran out of time, or the command was stopped. "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">how</span><span class="si">}</span><span class="s2">&lt;p&gt;It first checks whether the task is already done.&lt;/p&gt;"</span>
+    <span class="p">)</span>
+
+
+<div class="viewcode-block" id="ended_page">
+<a class="viewcode-back" href="../../_autosummary/openloops.plan_page.html#openloops.plan_page.ended_page">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ended_page</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The page that takes the place of *row*'s live one when its question is over: it</span>
+<span class="sd">    says so and gives the command for a new one. No script, no form, no token. Pure."""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s1">'&lt;!DOCTYPE html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;meta http-equiv="Content-Security-Policy" content="</span><span class="si">{</span><span class="n">_CSP</span><span class="si">}</span><span class="s1">"&gt;'</span>
+        <span class="s1">'&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;'</span>
+        <span class="s1">'&lt;meta name="referrer" content="no-referrer"&gt;'</span>
+        <span class="sa">f</span><span class="s2">"&lt;title&gt;Expired: plan </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/title&gt;&lt;style&gt;</span><span class="si">{</span><span class="n">_CSS</span><span class="si">}</span><span class="s2">&lt;/style&gt;&lt;/head&gt;"</span>
+        <span class="sa">f</span><span class="s1">'&lt;body&gt;&lt;main&gt;&lt;p class="ref"&gt;Plan </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/p&gt;</span><span class="si">{</span><span class="n">_ended_note</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span>
+        <span class="s2">"&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="c1">#: What the page's server answers while the question is open. Anything else that answers</span>
+<span class="c1">#: on the same port later is not it.</span>
+<span class="n">STATE_OPEN</span> <span class="o">=</span> <span class="s2">"open"</span>
+<span class="c1">#: The live page's one script (it runs only with the response's nonce). It asks the</span>
+<span class="c1">#: page's own server whether its question is still open, every few seconds, when the tab</span>
+<span class="c1">#: is looked at again and before an answer is sent, and shows the buttons or the "expired"</span>
+<span class="c1">#: note accordingly: a post to a server that has stopped is only a browser error. It</span>
+<span class="c1">#: sends no answer by itself. Nothing is put into it: it reads the page's own address.</span>
+<span class="n">_LIVE_SCRIPT</span> <span class="o">=</span> <span class="s2">"""(() =&gt; {</span>
+<span class="s2">const form = document.querySelector('form.answer');</span>
+<span class="s2">const live = document.getElementById('live'), ended = document.getElementById('ended');</span>
+<span class="s2">let sure = false, busy = false, over = false, missed = 0, pressed = null;</span>
+<span class="s2">const open = async () =&gt; {</span>
+<span class="s2">  if (over) return false;</span>
+<span class="s2">  try {</span>
+<span class="s2">    const signal = AbortSignal.timeout(5000);</span>
+<span class="s2">    const url = location.pathname + '/state';</span>
+<span class="s2">    const answer = await fetch(url, {cache: 'no-store', signal});</span>
+<span class="s2">    missed = 0;</span>
+<span class="s2">    over = answer.status !== 200 || (await answer.text()) !== '@OPEN@';</span>
+<span class="s2">    return !over;</span>
+<span class="s2">  } catch { missed += 1; return false; }</span>
+<span class="s2">};</span>
+<span class="s2">const show = (yes) =&gt; {</span>
+<span class="s2">  form.hidden = live.hidden = !yes;</span>
+<span class="s2">  if (ended.hidden !== yes) ended.hidden = yes;</span>
+<span class="s2">};</span>
+<span class="s2">const look = async () =&gt; { if (!busy) show(await open()); };</span>
+<span class="s2">form.addEventListener('submit', async (event) =&gt; {</span>
+<span class="s2">  if (sure) return;</span>
+<span class="s2">  event.preventDefault();</span>
+<span class="s2">  const button = event.submitter;</span>
+<span class="s2">  if (pressed) {  // still asking: a Decline replaces an Approve, never the reverse</span>
+<span class="s2">    if (button.value === 'decline') pressed = button;</span>
+<span class="s2">    return;</span>
+<span class="s2">  }</span>
+<span class="s2">  if (busy) return;</span>
+<span class="s2">  busy = true;</span>
+<span class="s2">  pressed = button;</span>
+<span class="s2">  button.setAttribute('aria-busy', 'true');</span>
+<span class="s2">  const yes = await open();</span>
+<span class="s2">  button.removeAttribute('aria-busy');</span>
+<span class="s2">  const chosen = pressed;</span>
+<span class="s2">  pressed = null;</span>
+<span class="s2">  busy = false;</span>
+<span class="s2">  show(yes);</span>
+<span class="s2">  if (!yes) return;</span>
+<span class="s2">  busy = sure = true;</span>
+<span class="s2">  form.requestSubmit(chosen);  // comes back here at once, and goes through</span>
+<span class="s2">  sure = false;</span>
+<span class="s2">  setTimeout(() =&gt; { busy = false; look(); }, 5000);  // still here: it did not arrive</span>
+<span class="s2">});</span>
+<span class="s2">let turn = 0;  // every 3 s; after 20 refused in a row, every 30 s</span>
+<span class="s2">setInterval(() =&gt; { turn += 1; if (!over &amp;&amp; (missed &lt; 20 || turn % 10 === 0)) look(); }, 3000);</span>
+<span class="s2">document.addEventListener('visibilitychange', look);</span>
+<span class="s2">window.addEventListener('pageshow', (event) =&gt; {</span>
+<span class="s2">  if (event.persisted) { busy = false; look(); }</span>
+<span class="s2">});</span>
+<span class="s2">})();"""</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"@OPEN@"</span><span class="p">,</span> <span class="n">STATE_OPEN</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="plan_page">
 <a class="viewcode-back" href="../../_autosummary/openloops.plan_page.html#openloops.plan_page.plan_page">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">plan_page</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">answer_action</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_page</span><span class="p">(</span>
+    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">answer_action</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The plan *row* of ``ol runbook-issue`` (one issue, or a batch with ``issues``) as</span>
-<span class="sd">    one HTML page with no script. Pure.</span>
+<span class="sd">    one HTML page. Pure. It has no script, but for the live page's own (below).</span>
 
 <span class="sd">    With *answer_action* (the one-time path of :mod:`openloops.plan_approval`'s server)</span>
 <span class="sd">    the page also carries Approve and Decline, a form posted there with the plan's full</span>
-<span class="sd">    hash; without it, the page has no form and no control at all."""</span>
+<span class="sd">    hash; without it, the page has no form and no control at all. With a *nonce* too (the</span>
+<span class="sd">    one in that response's own policy) it carries :data:`_LIVE_SCRIPT`, which shows that</span>
+<span class="sd">    the page has expired when its server is gone (as long as the tab stays loaded)."""</span>
     <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Plan </span><span class="si">{</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="k">else</span> <span class="n">_single</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
     <span class="n">csp</span> <span class="o">=</span> <span class="p">(</span>
@@ -1002,12 +1108,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">answer_action</span>
         <span class="k">else</span> <span class="n">_CSP</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">answer_action</span> <span class="ow">and</span> <span class="n">nonce</span><span class="p">:</span>
+        <span class="n">csp</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; script-src 'nonce-</span><span class="si">{</span><span class="n">nonce</span><span class="si">}</span><span class="s2">'; connect-src 'self'"</span>
     <span class="n">short</span> <span class="o">=</span> <span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span>
     <span class="c1"># no-referrer would make a browser send ``Origin: null`` on the form's post, which the</span>
     <span class="c1"># server refuses; same-origin sends the page's own origin and nothing elsewhere.</span>
     <span class="n">referrer</span> <span class="o">=</span> <span class="s2">"same-origin"</span> <span class="k">if</span> <span class="n">answer_action</span> <span class="k">else</span> <span class="s2">"no-referrer"</span>
     <span class="k">if</span> <span class="n">answer_action</span><span class="p">:</span>
         <span class="n">body</span> <span class="o">+=</span> <span class="n">_answer_form</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">answer_action</span><span class="p">)</span>
+        <span class="n">body</span> <span class="o">+=</span> <span class="sa">f</span><span class="s1">'&lt;section id="ended" role="alert" hidden&gt;</span><span class="si">{</span><span class="n">_ended_note</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/section&gt;'</span>
         <span class="n">footer</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"Approve or Decline here, or answer in the terminal that opened this page: "</span>
             <span class="sa">f</span><span class="s2">"the first answer counts, for plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/b&gt; at hash "</span>
@@ -1020,13 +1129,18 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"check that its question names this hash. A page of an older version of "</span>
             <span class="s2">"the plan has another hash."</span>
         <span class="p">)</span>
+    <span class="n">script</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;script nonce="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">nonce</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">_LIVE_SCRIPT</span><span class="si">}</span><span class="s1">&lt;/script&gt;'</span>
+        <span class="k">if</span> <span class="n">answer_action</span> <span class="ow">and</span> <span class="n">nonce</span>
+        <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="s1">'&lt;!DOCTYPE html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;'</span>
         <span class="sa">f</span><span class="s1">'&lt;meta http-equiv="Content-Security-Policy" content="</span><span class="si">{</span><span class="n">csp</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="s1">'&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;'</span>
         <span class="sa">f</span><span class="s1">'&lt;meta name="referrer" content="</span><span class="si">{</span><span class="n">referrer</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="sa">f</span><span class="s2">"&lt;title&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">title</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;&lt;style&gt;</span><span class="si">{</span><span class="n">_CSS</span><span class="si">}</span><span class="s2">&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;main&gt;"</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">&lt;footer&gt;</span><span class="si">{</span><span class="n">footer</span><span class="si">}</span><span class="s2">&lt;/footer&gt;&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+        <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s1">&lt;footer id="live"&gt;</span><span class="si">{</span><span class="n">footer</span><span class="si">}</span><span class="s1">&lt;/footer&gt;&lt;/main&gt;</span><span class="si">{</span><span class="n">script</span><span class="si">}</span><span class="s1">&lt;/body&gt;&lt;/html&gt;'</span>
     <span class="p">)</span></div>
 
 
