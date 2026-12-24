@@ -716,7 +716,8 @@ def test_the_rules_cost_little_on_labelled_steps():
 
 def test_a_plan_split_in_two_is_counted_once_per_half(tmp_path, monkeypatch):
     for n in range(3):
-        _save(tmp_path, n, _step(), _step(id_="s2"), created=f"2026-02-0{n + 1}")
+        two = [{**_step(id_=i), "issue": "a/b#1"} for i in ("s1", "s2")]
+        _save(tmp_path, n, *two, created=f"2026-02-0{n + 1}")
     rr = tools._runbook_run_module()
     monkeypatch.setattr(
         rr,
