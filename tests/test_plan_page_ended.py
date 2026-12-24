@@ -86,8 +86,8 @@ def _confirm(tmp, lines=(), *, timeout=5.0, on_open=None, row=ROW, **kw):
     return got, said, opened[0]
 
 
-def test_an_enter_alone_or_a_stray_word_is_not_an_answer(tmp_path):
-    got, said, _ = _confirm(tmp_path, ["\n", "  \n", "what\n", "yes\n"])
+def test_an_enter_alone_is_not_an_answer(tmp_path):
+    got, said, _ = _confirm(tmp_path, ["\n", "  \n", "yes\n"])
     assert got == (True, "terminal")
     assert sum("Type yes or no" in s for s in said) >= 1
     assert _confirm(tmp_path, ["\n", "no\n"])[0] == (False, "terminal")
@@ -96,46 +96,81 @@ def test_an_enter_alone_or_a_stray_word_is_not_an_answer(tmp_path):
     assert _confirm(tmp_path, ["\n"], timeout=0.3)[0] == (False, "timeout")
 
 
-def test_what_was_typed_before_the_question_is_dropped_before_the_page_opens(tmp_path):
-    order = []
-    _confirm(
-        tmp_path,
-        ["no\n"],
-        on_open=lambda path: order.append("opened"),
-        drop_typed_ahead=lambda: order.append("dropped"),
-    )
-    assert order == ["dropped", "opened"]
+@pytest.mark.parametrize("text", ["what\n", "cancel\n", "q\n", "no thanks\n"])
+def test_any_other_text_declines_at_once_and_a_yes_after_it_is_not_read(tmp_path, text):
+    assert _confirm(tmp_path, [text, "yes\n"])[0] == (False, "terminal")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the live page is POSIX-only")
-def test_keys_pressed_during_the_review_do_not_answer_at_a_real_terminal(tmp_path):
+def _at_a_real_terminal(tmp_path, typed, *, review=0.5, opening=0.0, timeout=1.5):
+    """Ask in a child process at its own terminal, where *typed* is ``(seconds, bytes)``
+    from its start; returns the child's exit status (10 + how it was answered)."""
     import pty
 
     pid, fd = pty.fork()
-    if pid == 0:  # pragma: no cover - the child, at its own terminal
+    if pid == 0:  # pragma: no cover - the child
         code = 3
         try:
             sys.stdin = os.fdopen(0)  # pytest put its own in its place
-            time.sleep(0.5)  # the review, while "yes" and Enter are typed
+            time.sleep(review)
             got = pa.confirm_on_page(
                 ROW,
                 what="it",
-                timeout=1,
-                opener=lambda uri: True,
+                timeout=timeout,
+                opener=lambda uri: time.sleep(opening) or True,
                 say=lambda s: None,
                 pages_dir=tmp_path,
             )
-            code = 0 if got == (False, "timeout") else 1
+            code = 10 + [(True, "terminal"), (False, "terminal")].index(got)
+        except ValueError:
+            code = 12  # nothing typed answered: the time ran out
+        except SystemExit as gone:
+            code = gone.code
         finally:
             os._exit(code)
-    os.write(fd, b"yes\n\n")
-    deadline = time.monotonic() + 30
-    done = (0, 0)
+    start = time.monotonic()
+    for at, data in typed:
+        time.sleep(max(0, start + at - time.monotonic()))
+        if isinstance(data, bytes):
+            os.write(fd, data)
+        else:
+            os.kill(pid, data)
+    done, deadline = (0, 0), time.monotonic() + 30
     while done[0] == 0 and time.monotonic() < deadline:
         done = os.waitpid(pid, os.WNOHANG)
         time.sleep(0.05)
     os.close(fd)
-    assert done[0] == pid and os.waitstatus_to_exitcode(done[1]) == 0
+    return os.waitstatus_to_exitcode(done[1]) if done[0] else None
+
+
+APPROVED, DECLINED, NOBODY = 10, 11, 12
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the live page is POSIX-only")
+@pytest.mark.parametrize(
+    "typed, opening, expected",
+    [
+        ([(0.1, b"yes\n\n")], 0, NOBODY),  # during the review
+        ([(1.0, b"yes\n")], 1.5, NOBODY),  # while the browser is being opened
+        ([(1.2, b"\nyes\n")], 0, NOBODY),  # pasted: an Enter, then a yes
+        ([(1.2, b"some text\nyes\nmore\n")], 0, DECLINED),  # pasted text
+        ([(1.0, b"\n"), (1.4, b"yes\n")], 0, APPROVED),  # a person, twice
+    ],
+)
+def test_only_a_yes_typed_to_the_question_approves(tmp_path, typed, opening, expected):
+    got = _at_a_real_terminal(tmp_path, typed, opening=opening, timeout=2)
+    assert got == expected
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_closing_the_terminal_takes_the_token_off_the_disk(tmp_path):
+    import signal
+
+    for number in (signal.SIGHUP, signal.SIGTERM):
+        code = _at_a_real_terminal(tmp_path, [(1.5, number)], timeout=20)
+        assert code == 128 + number
+        (left,) = tmp_path.iterdir()
+        text = left.read_text(encoding="utf-8")
+        assert "This page has expired" in text and "/p/" not in text
 
 
 @pytest.mark.parametrize("lines", [["no\n"], ["yes\n"], []])
@@ -283,6 +318,102 @@ def test_the_state_of_a_question_needs_its_token_and_its_host():
         assert ask(srv, path, host="evil.example") == 404
         srv.answer("decline", via="timeout")
         assert ask(srv, path) == 410
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["o/r#1"],
+        ["https://github.com/o/r/issues/1", "a/b#2", "--no-review"],
+        ["--from-owed", "--org", "a b", "--page-timeout", "30"],
+        ["o/r#1", "--also", "make 'all' $HOME `x` | cat", "ls"],
+        ["o/r#1", "--also=-x"],
+    ],
+)
+def test_the_command_for_a_new_page_asks_for_the_same_thing(monkeypatch, argv):
+    """Through the real command line, both ways."""
+    import shlex
+
+    from openloops import __main__ as cli
+    from openloops import tools
+
+    asked, waits = [], []
+    row = {**ROW, "already_done": False}
+    batch = {**row, "steps": [], "issues": [], "skipped": [], "truncated": False}
+
+    def one(ref, **kw):
+        asked.append(([ref], kw))
+        return row
+
+    def many(refs, **kw):
+        asked.append((list(refs), {**kw, "also": list(kw["also"])}))
+        return batch
+
+    def live(row, *, timeout):
+        waits.append((row["page_line"], timeout))
+        return lambda row, *, what: (False, "timeout")
+
+    monkeypatch.setattr(tools, "runbook_issue", one)
+    monkeypatch.setattr(tools, "runbook_issues", many)
+    monkeypatch.setattr(cli, "_at_terminal", lambda: True)
+    monkeypatch.setattr(cli, "_live_page_confirm", live)
+    cli.main(["runbook-issue", "--page", *argv])
+    line = waits[0][0]
+    assert line.startswith("cd ~ && ol runbook-issue ")
+    cli.main(shlex.split(line.split("&& ol ", 1)[1]))
+    assert asked[0] == asked[1] and waits[0] == waits[1]
+
+
+def _browsers():
+    sync_api = pytest.importorskip("playwright.sync_api")
+    ran = 0
+    with sync_api.sync_playwright() as p:
+        for name in ("chromium", "webkit", "firefox"):
+            try:
+                browser = getattr(p, name).launch()
+            except Exception:
+                continue
+            yield name, browser
+            ran += 1
+            browser.close()
+    if not ran:
+        pytest.skip("no Playwright browser installed")
+
+
+def test_a_failed_check_is_not_the_end_and_another_server_is_not_ours():
+    """The buttons come back when the server answers again; a different server that later
+    takes the port does not bring them back."""
+    for name, browser in _browsers():
+        with pa.ApprovalServer(ROW) as srv:
+            page = browser.new_page()
+            page.goto(srv.url)
+            approve = page.get_by_role("button", name="Approve")
+            ended = page.get_by_text("This page has expired")
+            page.route("**/state", lambda route: route.abort())
+            ended.wait_for(state="visible", timeout=10_000)
+            page.unroute("**/state")
+            approve.wait_for(state="visible", timeout=10_000)
+            assert not ended.is_visible(), name
+            page.route("**/state", lambda route: route.fulfill(status=200, body="hi"))
+            ended.wait_for(state="visible", timeout=10_000)
+            page.unroute("**/state")
+            page.wait_for_timeout(3500)
+            assert ended.is_visible() and not approve.is_visible(), name
+
+
+def test_a_decline_pressed_right_after_an_approve_wins():
+    for name, browser in _browsers():
+        for first, then in (("Approve", "Decline"), ("Decline", "Approve")):
+            with pa.ApprovalServer(ROW) as srv:
+                page = browser.new_page()
+                page.goto(srv.url)
+                page.evaluate(
+                    "const f = window.fetch; window.fetch = (...a) =>"
+                    " new Promise(r => setTimeout(r, 800)).then(() => f(...a))"
+                )
+                page.get_by_role("button", name=first).click()
+                page.get_by_role("button", name=then).click()
+                assert srv.wait(10) and srv.decision == "decline", (name, first)
 
 
 def test_the_live_page_notices_that_its_question_is_over():

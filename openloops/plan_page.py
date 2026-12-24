@@ -310,6 +310,9 @@ def ended_page(row: Mapping[str, Any]) -> str:
     )
 
 
+#: What the page's server answers while the question is open. Anything else that answers
+#: on the same port later is not it.
+STATE_OPEN = "open"
 #: The live page's one script (it runs only with the response's nonce). It asks the
 #: page's own server whether its question is still open, every few seconds, when the tab
 #: is looked at again and before an answer is sent, and shows the buttons or the "expired"
@@ -318,13 +321,17 @@ def ended_page(row: Mapping[str, Any]) -> str:
 _LIVE_SCRIPT = """(() => {
 const form = document.querySelector('form.answer');
 const live = document.getElementById('live'), ended = document.getElementById('ended');
-let sure = false, busy = false;
+let sure = false, busy = false, over = false, missed = 0, pressed = null;
 const open = async () => {
+  if (over) return false;
   try {
     const signal = AbortSignal.timeout(5000);
     const url = location.pathname + '/state';
-    return (await fetch(url, {cache: 'no-store', signal})).ok;
-  } catch { return false; }
+    const answer = await fetch(url, {cache: 'no-store', signal});
+    missed = 0;
+    over = answer.status !== 200 || (await answer.text()) !== '@OPEN@';
+    return !over;
+  } catch { missed += 1; return false; }
 };
 const show = (yes) => {
   form.hidden = live.hidden = !yes;
@@ -334,26 +341,33 @@ const look = async () => { if (!busy) show(await open()); };
 form.addEventListener('submit', async (event) => {
   if (sure) return;
   event.preventDefault();
+  const button = event.submitter;
+  if (pressed) {  // still asking: a Decline replaces an Approve, never the reverse
+    if (button.value === 'decline') pressed = button;
+    return;
+  }
   if (busy) return;
   busy = true;
-  const button = event.submitter;
+  pressed = button;
   button.setAttribute('aria-busy', 'true');
   const yes = await open();
   button.removeAttribute('aria-busy');
+  const chosen = pressed;
+  pressed = null;
   busy = false;
   show(yes);
   if (!yes) return;
   busy = sure = true;
-  form.requestSubmit(button);  // comes back here at once, and goes through
+  form.requestSubmit(chosen);  // comes back here at once, and goes through
   sure = false;
   setTimeout(() => { busy = false; look(); }, 5000);  // still here: it did not arrive
 });
-setInterval(look, 3000);
+setInterval(() => { if (!over && missed < 20) look(); }, 3000);  // then only when looked at
 document.addEventListener('visibilitychange', look);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) { busy = false; look(); }
 });
-})();"""
+})();""".replace("@OPEN@", STATE_OPEN)
 
 
 def plan_page(
@@ -366,7 +380,7 @@ def plan_page(
     the page also carries Approve and Decline, a form posted there with the plan's full
     hash; without it, the page has no form and no control at all. With a *nonce* too (the
     one in that response's own policy) it carries :data:`_LIVE_SCRIPT`, which shows that
-    the page has expired when its server is gone."""
+    the page has expired when its server is gone (as long as the tab stays loaded)."""
     title = f"Plan {row.get('plan', '')}"
     body = _batch(row) if "issues" in row else _single(row)
     csp = (

@@ -2891,7 +2891,10 @@ def _page_again_line(
     words += ["--org", shlex.quote(org)] if org else []
     words += ["--no-review"] if no_review else []
     words += [] if page_timeout is None else ["--page-timeout", str(page_timeout)]
-    words += ["--also", *map(shlex.quote, also)] if also else []  # last: it takes many
+    if also and len(also) == 1 and also[0].startswith("-"):  # else read as a flag
+        words.append(shlex.quote(f"--also={also[0]}"))
+    elif also:  # last: it takes many
+        words += ["--also", *map(shlex.quote, also)]
     return "cd ~ && " + " ".join(words)
 
 

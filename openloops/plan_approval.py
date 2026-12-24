@@ -29,13 +29,16 @@ is opened on a 0600 launcher file that redirects to the page, the way Jupyter do
 the question ends the file loses the token and becomes a page that says it has expired and
 how to get a new one (:func:`openloops.plan_page.ended_page`), since a browser may load it
 late, or again; a run never touches the file once another run of the same plan has taken
-it. A dropped connection prints nothing; anything typed in the terminal while the page
+it. (A tab already on the served page shows the note as long as it stays loaded: reloaded
+after the command has ended, it can only get the browser's own connection error.) A
+dropped connection prints nothing; anything typed in the terminal while the page
 answered is discarded, so it cannot answer the first step's own prompt. So is anything
 typed before the question was asked (an Enter pressed during the review used to decline at
-once, and the browser found no file), and an Enter alone is not an answer.
+once, and the browser found no file). An Enter alone is not an answer; any other text but
+a yes declines.
 
 Two scripts, each allowed by its response's nonce: the page's own asks ``GET .../state``
-(200 while the question is open, else 410) and swaps the buttons for the same "expired"
+(200 and ``open`` while the question is open, else 410) and swaps the buttons for the same "expired"
 note when nobody listens any more; it sends no answer by itself. The "answered" page has
 one line, ``window.close()``, which browsers honour only for a tab a script opened, so it
 says to go back to the terminal either way.
@@ -51,6 +54,7 @@ import hmac
 import os
 import secrets
 import select
+import signal
 import sys
 import threading
 import time
@@ -64,6 +68,7 @@ from urllib.parse import parse_qs
 from openloops.plan_page import (
     DFLT_PAGES_DIR,
     HASH_SHOWN,
+    STATE_OPEN,
     _e,
     ended_page,
     page_file_name,
@@ -237,9 +242,9 @@ class ApprovalServer:
                 if not self._host_ok():
                     return self._send(HTTPStatus.NOT_FOUND)
                 if server._is(self.path, server._path + "/state"):
-                    return self._send(
-                        HTTPStatus.OK if server.waiting else HTTPStatus.GONE
-                    )
+                    if server.waiting:
+                        return self._send(HTTPStatus.OK, STATE_OPEN)
+                    return self._send(HTTPStatus.GONE)
                 if not server._is(self.path, server._path):
                     return self._send(HTTPStatus.NOT_FOUND)
                 if not server.waiting:
@@ -335,18 +340,40 @@ def _retire(launcher: Path, text: str, row: Mapping[str, Any]) -> None:
         launcher.unlink()
 
 
-#: What a line typed at the terminal means; anything else is asked again.
-_TYPED = {"y": "approve", "yes": "approve", "n": "decline", "no": "decline"}
+@contextlib.contextmanager
+def _hang_up_unwinds():
+    """While the question is open, a closed terminal window (SIGHUP) or a SIGTERM ends the
+    process as an exception does, so the token is taken off the disk on the way out. Only
+    the main thread may set a handler; a signal that is ignored (``nohup``) stays so."""
+    before = {}
+
+    def leave(number: int, frame: Any) -> None:
+        raise SystemExit(128 + number)
+
+    if threading.current_thread() is threading.main_thread():
+        for name in ("SIGHUP", "SIGTERM"):
+            number = getattr(signal, name, None)
+            if number is not None and signal.getsignal(number) == signal.SIG_DFL:
+                before[number] = signal.signal(number, leave)
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
 
 
 def _typed_answer(line: str) -> str | None:
-    r"""The answer a typed *line* gives: None when it is not one (an Enter alone, a stray
-    word). The end of the input declines.
+    r"""The answer a typed *line* gives: a yes approves, an Enter alone is not an answer
+    (None), and anything else declines, the end of the input included. A stray text is
+    never asked about again: the next line of the same paste could be a yes.
 
     >>> [_typed_answer(t) for t in ("yes\n", "N\n", "\n", "what\n", "")]
-    ['approve', 'decline', None, None, 'decline']
+    ['approve', 'decline', None, 'decline', 'decline']
     """
-    return _TYPED.get(line.strip().lower()) if line else "decline"
+    said = line.strip().lower()
+    if line and not said:
+        return None
+    return "approve" if said in ("y", "yes") else "decline"
 
 
 def confirm_on_page(
@@ -364,9 +391,8 @@ def confirm_on_page(
     poll: float = 0.2,
 ) -> tuple[bool, str]:
     """Serve *row*'s page with Approve and Decline, open it, and wait for the first
-    answer: the page's, or a line typed here (``yes`` approves, ``no`` or the end of the
-    input declines, anything else is asked again; what was typed before the question is
-    dropped). No answer within *timeout* seconds declines. *row* may carry ``page_line``,
+    answer: the page's, or a line typed here (``yes`` approves, an Enter alone is
+    asked again, anything else declines; what was typed before the question is dropped). No answer within *timeout* seconds declines. *row* may carry ``page_line``,
     the command that opens a new page, for the page to give once it has expired. Returns ``(approved, via)``, *via* being
     ``"page"``, ``"terminal"`` or ``"timeout"``: a ``confirm=`` strategy of
     ``ol runbook-issue``. Raises ``OSError`` when no server can listen (the caller asks in
@@ -375,8 +401,7 @@ def confirm_on_page(
 
     short = str(row["hash"])[:HASH_SHOWN]
     folder = pages_dir or DFLT_PAGES_DIR
-    drop_typed_ahead()
-    with ApprovalServer(row) as server:
+    with _hang_up_unwinds(), ApprovalServer(row) as server:
         launcher = None
         redirect = _launcher(server.url)
         try:
@@ -392,6 +417,7 @@ def confirm_on_page(
                 where = f"on the page (open {launcher}), or"
             else:
                 where = "(no page could be opened)"
+            drop_typed_ahead()  # last thing before the question: the browser took a while
             say(
                 f"Run {what} now? Plan {row['plan']} at hash {short}: Approve or Decline "
                 f"{where} type yes here. No answer in {int(timeout)} s declines."
@@ -405,6 +431,7 @@ def confirm_on_page(
                 if read_ready(min(poll, left)):
                     typed = _typed_answer(read_line())
                     if typed is None:
+                        drop_typed_ahead()  # the rest of what came with that Enter
                         say("Type yes or no, or answer on the page.")
                         continue
                     server.answer(typed, via="terminal")
