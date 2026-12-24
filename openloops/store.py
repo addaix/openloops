@@ -25,16 +25,14 @@ running", this would be a session dashboard rather than a record of what session
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import re
 import socket
-import tempfile
 from collections.abc import Iterator, Mapping, MutableMapping
 from pathlib import Path
 
-from dol import wrap_kvs
+from dol import atomic_write, wrap_kvs
 from dol.filesys import FileStringPersister, mk_dirs_if_missing, with_relative_paths
 
 from openloops.base import ARCHIVE, OPEN, STATES
@@ -207,8 +205,13 @@ def digests_store(rootdir: str | Path | None = None) -> MutableMapping[str, str]
     return _posix_keys(_DigestFiles(str(root), delete_func=os.remove))
 
 
+#: The mode of a file only its owner may read.
+PRIVATE = 0o600
+
+
 class AtomicTextFiles(MutableMapping[str, str]):
-    """``<root>/<key>`` text files, each write atomic: temp file, ``fsync``, rename.
+    """``<root>/<key>`` text files, each write atomic and durable
+    (:func:`dol.atomic_write`: temp file, ``fsync``, rename), readable by you alone.
 
     A self-hosted board's store is read by every poll while it is written, by several
     server processes. A plain ``open(path, "w")`` leaves a truncated file behind when a
@@ -239,18 +242,7 @@ class AtomicTextFiles(MutableMapping[str, str]):
         """Write ``value`` to ``key`` atomically: a reader sees the old or the new text, never half."""
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(value)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp, path)
-            _fsync_dir(path.parent)
-        except BaseException:
-            with contextlib.suppress(FileNotFoundError):
-                os.remove(tmp)
-            raise
+        atomic_write(path, value.encode("utf-8"), fsync=True, perms=PRIVATE)
 
     def __delitem__(self, key: str) -> None:
         """Remove the file at ``key``; ``KeyError`` if there is none."""
@@ -268,20 +260,6 @@ class AtomicTextFiles(MutableMapping[str, str]):
     def __len__(self) -> int:
         """The number of files."""
         return sum(1 for _ in self)
-
-
-def _fsync_dir(directory: Path) -> None:
-    """Make a rename durable: on POSIX the directory entry is only safe once synced."""
-    try:
-        fd = os.open(directory, os.O_RDONLY)
-    except OSError:  # pragma: no cover - Windows cannot open a directory
-        return
-    try:
-        os.fsync(fd)
-    except OSError:  # pragma: no cover - some filesystems refuse
-        pass
-    finally:
-        os.close(fd)
 
 
 def board_docs_store(rootdir: str | Path) -> MutableMapping[str, str]:
