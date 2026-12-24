@@ -87,6 +87,9 @@ DFLT_STALE_TASK = timedelta(days=14)
 #: A capture older than this is overdue for sorting (it rises to medium).
 DFLT_STALE_CAPTURE = timedelta(days=3)
 
+#: The sources whose rows never leave the machine, whoever asks for the list.
+LOCAL_ONLY = frozenset({"drafts"})
+
 Row = dict[str, Any]
 Source = Callable[[datetime], Iterable[Mapping[str, Any]]]
 
@@ -595,7 +598,7 @@ def outside_rows(found: Iterable[_loops.Loop], now: datetime) -> list[Row]:
 
 
 def _drafts_source() -> Source:
-    def read(now: datetime) -> list[Row]:
+    def read(now: datetime) -> dict[str, Any]:
         from openloops.drafts import drafts_source
 
         return drafts_source(now)
@@ -683,7 +686,7 @@ def default_sources(
 
     work = board_work(work_dir)
     more = {}
-    if not board_only:  # words to other people: for this machine only
+    if not board_only:  # LOCAL_ONLY: words to other people
         more["drafts"] = _drafts_source()
     if is_set(published_only=board_only):
         more["outside"] = _outside_source(outside, published_only=board_only)
@@ -807,6 +810,9 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
             nonlocal held
             kept = []
             for row in env.get(key) or []:
+                if row.get("source") in LOCAL_ONLY:
+                    held += 1
+                    continue
                 try:
                     kept.append(_scrubbed(row, scrub))
                 except (
