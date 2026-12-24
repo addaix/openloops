@@ -36,6 +36,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-027](027-the-icebox-keeps-an-issue-open-and-out-of-the-lists.md) | The icebox keeps an issue open and out of the lists until its revisit date | accepted |
 | [ADR-028](028-a-reminder-carries-links-each-channel-its-share.md) | A reminder carries links, and each channel gets its share | accepted |
 | [ADR-029](029-steps-in-a-browser-come-with-a-prompt.md) | Steps in a browser come with a prompt, wherever they are written | accepted |
+| [ADR-030](030-what-is-at-stake-sets-the-look-of-an-approval.md) | What is at stake sets the look of an approval | accepted |
 
 ## Where these came from
 

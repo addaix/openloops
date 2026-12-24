@@ -70,11 +70,13 @@ from openloops.plan_page import (
     HASH_SHOWN,
     STATE_OPEN,
     _e,
+    approve_phrase,
     ended_page,
     page_file_name,
     plan_page,
     write_private,
 )
+from openloops.stake_cues import normal_phrase
 
 __all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
 
@@ -285,6 +287,10 @@ class ApprovalServer:
                         sent_hash[0].encode(), server._hash.encode()
                     )
                 ):
+                    return self._send(HTTPStatus.BAD_REQUEST)
+                typed = normal_phrase(form.get("typed", [""])[0])
+                phrase = approve_phrase(server.row)
+                if decision[0] == "approve" and phrase and typed != phrase:
                     return self._send(HTTPStatus.BAD_REQUEST)
                 if not server.answer(decision[0], via="page"):
                     return self._send_answered(HTTPStatus.CONFLICT)

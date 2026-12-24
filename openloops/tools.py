@@ -1974,6 +1974,50 @@ def runbook_plans(
     }
 
 
+def _was_split(plan: dict[str, Any], kept: Any, rr: Any) -> bool:
+    """Was *plan* split into halves saved on their own?"""
+    from openloops.runbook import Plan
+
+    return rr.not_current(Plan.from_mapping(plan), store=kept).startswith("superseded")
+
+
+def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
+    """How often each look (calm, careful, grave: ADR-030) was worn by the last run plans,
+    and a warning when a strong one has become common. Reads the saved plans only.
+
+    Counts the plans whose steps carry the reviewer's ``stakes`` (older ones have none, and
+    would all read as not known), newest first, up to the budget's window. Returns
+    ``{plans, shares, warnings, unreadable, budget}``; too few plans to say: no warning.
+    """
+    from openloops.stakes import budget_report, read_plan, spec
+
+    rr = _runbook_run_module()
+    kept = rr.runbooks_store(store)
+    dated, unreadable = [], 0
+    for key in kept:
+        if not key.startswith("plans/"):
+            continue
+        try:
+            plan = json.loads(kept[key])
+            if len(plan.get("steps") or ()) > 1 and _was_split(plan, kept, rr):
+                continue  # its halves are counted, and it cannot be approved
+            steps = [s for s in plan["steps"] if isinstance(s, dict)]
+            if any((s.get("review") or {}).get("stakes") for s in steps):
+                dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            OSError,
+            RecursionError,
+        ):
+            unreadable += 1
+    dated.sort(reverse=True)
+    report = budget_report([look for _, look in dated])
+    return {**report, "unreadable": unreadable, "budget": spec()["budget"]}
+
+
 def _syntax(p: Any, *, help_of: Any = None) -> list[str]:
     """Each step's flags its program's ``--help`` does not know, as problem lines."""
     from openloops.command_syntax import help_text, unknown_flags
@@ -2541,6 +2585,8 @@ def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, s
 
 
 def _step_rows(plan: Any) -> list[dict[str, Any]]:
+    from openloops.stakes import read_step
+
     return [
         {
             "id": s.id,
@@ -2551,6 +2597,9 @@ def _step_rows(plan: Any) -> list[dict[str, Any]]:
             "check": s.check,
             "floor_reasons": s.reasons,
             "review": s.review,
+            "reading": read_step(
+                {"command": s.command, "level": s.level, "review": s.review}
+            ),
         }
         for s in plan.steps
     ]
@@ -2619,6 +2668,7 @@ _dispatch_funcs = [
     runbook_floor,
     runbook_candidates,
     runbook_plans,
+    runbook_looks,
     runbook_check,
     runbook_save,
     runbook_split,

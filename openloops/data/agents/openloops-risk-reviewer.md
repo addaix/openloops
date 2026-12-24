@@ -28,10 +28,17 @@ For each step, answer:
    **No undo means at least `discuss`.**
 5. **reasons**: at most three short phrases, the facts that decided the level. Also name anything that makes the step unsafe to run twice, or unsafe to run in this order, and any check that would pass without the task being done (a weak check).
 
+6. **stakes**: the same judgement as five fixed words, for the picture the owner sees before he reads. Judge what the command does as written, at its plausible worst, not its category: a grant that one command takes back is `easy`, whatever it grants. Say `unknown` rather than guess: an unknown is shown as one.
+   - `undo`: `easy` (one command or act puts everything back; a command that only reads is `easy`), `partial` (some of it stays, or putting it back takes work), `none`, `unknown`.
+   - `reach`: the furthest it touches: `machine` (this machine), `own` (the owner's own servers, repositories and accounts), `public` (anyone can see or download the result), `people` (named others: a client, a team, a person who is written to or given access), `unknown`.
+   - `harm`: a list of what it could hurt, from `data`, `money`, `privacy`, `access` (keys, logins, permissions), `service` (something running that people use); `[]` for nothing; `["unknown"]`.
+   - `size`: if the owner approves without reading and it goes as badly as it plausibly can: `minor` (a nuisance: minutes to put right, or a wrong version followed by a right one), `serious` (hours of work, real money, an outage people notice, a key to make again everywhere), `severe` (lost data or work nobody can make again, private things made public, large spend, lasting harm to somebody), `unknown`.
+   - `sure`: `yes` (you saw everything that decides the four above), `partly` (a script, a script's target or a current value you were not shown could change one of them), `unknown`.
+
 Return only a JSON list, one object per step, in the order given:
 
 ```json
-[{"id": "s1", "level": "show", "changes": "...", "where": "...", "undo": "...", "reasons": ["...", "..."], "weak_check": false}]
+[{"id": "s1", "level": "show", "changes": "...", "where": "...", "undo": "...", "reasons": ["...", "..."], "weak_check": false, "stakes": {"undo": "easy", "reach": "own", "harm": ["service"], "size": "minor", "sure": "yes"}}]
 ```
 
 No preamble, no summary, no rewritten commands. If a step cannot be judged from what you were given, say what fact is missing in `reasons` and give it `discuss`.
