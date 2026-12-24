@@ -39,8 +39,8 @@ got blocked on you, and — this is its whole reason to exist — re-runs the sh
 predicate each issue carries before showing it, so an obligation discharged out of band
 reads *discharged* rather than sitting open for months. ``owed()`` reads and reports; it
 never closes, relabels or writes anything, and it keeps no copy of anything: the label is
-the record. (Closing a task, a verdict comment, the icebox and body repairs are separate
-commands, each with its own rule: :mod:`openloops.closer`.) Its trust boundary
+the record. (Closing a task, comments, the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule: :mod:`openloops.closer`.) Its trust boundary
 (evaluating a predicate executes text from an issue body) and its kill criterion are both written out in :mod:`openloops.obligations`.
 
     >>> report = openloops.owed()                       # doctest: +SKIP

@@ -9,8 +9,8 @@ workaround here, and nobody ever told this repository the blocker was closed.
 `openloops` finds those and re-checks them. It answers three questions, and answering
 them only reads: `ol`, `ol owed` and `ol blocked` close, reopen, relabel and comment on
 nothing, because the transcript, the label and the dependency edge *are* the records.
-Closing, verdict comments, the icebox and body repairs are separate commands, each with
-its own rule (such as [`ol done`](docs/adr/015-a-manual-task-can-close-itself.md)).
+Closing, comments (verdicts, decisions), the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule (such as [`ol done`](docs/adr/015-a-manual-task-can-close-itself.md)).
 
 The one loop it keeps itself is the one you ask for: `ol remind "Review the draft" --when 3h` makes a reminder that pushes to your phone at that time even if your laptop is asleep (see [`ol remind`](#ol-remind--a-reminder-that-fires-while-your-laptop-sleeps)).
 
@@ -165,8 +165,9 @@ as a labelled issue in the affected repository *before* writing the hand-back me
 you were never going to re-read.
 
 > **Did openloops file this issue?** No. **openloops never files a manual task.**
-> `ol owed` and `ol blocked` only read. Closing, verdict comments, the icebox and body
-> repairs are separate commands, each with its own rule. The `manual-task` issues it
+> `ol owed` and `ol blocked` only read. Closing, comments (verdicts, decisions), the
+> icebox, and repairs of a body and its labels are separate commands, each with its own
+> rule. The `manual-task` issues it
 > reads are filed by whatever you have told your coding agents to
 > do when they get blocked on you, running under your own `gh` credentials; the capture
 > skill is one such thing and you can point yours at anything else. If an issue appeared
@@ -690,7 +691,7 @@ ol pile-nudge               # keep one reminder pending while items wait over 3 
 ol install-pile-nudge-job   # macOS: run the nudge every six hours
 ```
 
-**openloops reads and plans; it never writes to GitHub** ([ADR-014](docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md)). `ol pile-plan` returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: `gh` in an agent session, the connector's own tools on a voice surface. Every comment in a plan is signed with the agent's name and, on a private repo of the pile's owner, its session link, so an item's development can be traced back to who did it. Anything else (a public, internal or someone else's repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.
+**The pile commands read and plan; they never write to GitHub** ([ADR-014](docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md)). `ol pile-plan` returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: `gh` in an agent session, the connector's own tools on a voice surface. Every comment in a plan is signed with the agent's name and, on a private repo of the pile's owner, its session link, so an item's development can be traced back to who did it. Anything else (a public, internal or someone else's repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.
 
 Emptying the pile is on demand. Ask your agent "what's on my pile", "go through my pile" or "take care of pile item 12": the `openloops-pile` skill (installed by `ol install-skills`) proposes where each item belongs, acts after your one "yes", and closes each pile item with a signed comment linking where it went. A pile item is never edited and never closed without a comment.
 
@@ -714,9 +715,11 @@ pip uninstall openloops     # remove the package
 default, or wherever `OPENLOOPS_DATA_DIR` points — because deleting a record is not part
 of removing a tool. Delete that directory yourself if you want the data gone too.
 
-Nothing needs undoing on GitHub. openloops never wrote anything there: no issue was
-created, closed, relabelled or commented on, and the `**Verify:**` lines in your issue
-bodies were put there by whoever wrote them, not by this package.
+If you only used the commands that read (`ol`, `ol owed`, `ol blocked`...), nothing needs
+undoing on GitHub: nothing was created, closed, relabelled or commented on. What the
+commands that write did there (`ol done`, `ol icebox`, `ol task-lint --fix`...) stays:
+closed issues, comments, labels and repaired bodies are GitHub's now, and removing the
+package changes none of them.
 
 ## Which repositories all this is about
 
