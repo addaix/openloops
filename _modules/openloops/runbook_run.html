@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c7001885"></script>
+    <script src="../../_static/documentation_options.js?v=63789c9c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.294" />
+  <meta name="docsearch:version" content="0.1.295" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -839,8 +839,22 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The plan saved under *plan_id*, or ``None`` (none, or not readable)."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"plans/</span><span class="si">{</span><span class="n">plan_id</span><span class="si">}</span><span class="s2">.json"</span><span class="p">]))</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_damaged_kin</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ids of the plans *plan* is judged by (its halves, the plans it was split from)</span>
+<span class="sd">    that are saved and cannot be read. Without them it may look current when it is not."""</span>
+    <span class="n">kin</span> <span class="o">=</span> <span class="p">[</span><span class="n">half</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">half</span> <span class="ow">in</span> <span class="n">split</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span> <span class="k">if</span> <span class="n">half</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span>
+    <span class="n">above</span><span class="p">:</span> <span class="n">Plan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">plan</span>
+    <span class="k">while</span> <span class="n">above</span> <span class="ow">and</span> <span class="p">(</span><span class="n">parent</span> <span class="o">:=</span> <span class="n">_parent_of</span><span class="p">(</span><span class="n">above</span><span class="p">)):</span>
+        <span class="n">kin</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+        <span class="n">above</span> <span class="o">=</span> <span class="n">_saved</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span>
+        <span class="n">store</span>
+    <span class="p">)</span>  <span class="c1"># `in store` would read the file, and fail on one that is no text</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">kin</span> <span class="k">if</span> <span class="sa">f</span><span class="s2">"plans/</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">.json"</span> <span class="ow">in</span> <span class="n">names</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_saved</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">store</span><span class="p">)]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_origin</span><span class="p">(</span><span class="n">half</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
@@ -965,12 +979,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    issues may have changed since), its date cannot be read or is in the future (an</span>
 <span class="sd">    approval binds to what the issues said when the plan was made, #403), or only one of</span>
 <span class="sd">    its halves is saved (both it and that half would run the same steps, and the other</span>
-<span class="sd">    half's would be in neither list, #444). A checks-only plan needs no approval and is</span>
+<span class="sd">    half's would be in neither list, #444), or one of them, or the plan it was split from,</span>
+<span class="sd">    cannot be read. A checks-only plan needs no approval and is</span>
 <span class="sd">    always current.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="n">remake</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"make it again: ol runbook-issue </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">damaged</span> <span class="o">:=</span> <span class="n">_damaged_kin</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"stale: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">damaged</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot be read, and may have run or replaced its "</span>
+            <span class="sa">f</span><span class="s2">"steps; look at it, do not approve this one, and </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="n">halves</span><span class="p">,</span> <span class="n">missing</span> <span class="o">=</span> <span class="n">_halves</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
@@ -1125,18 +1145,45 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_a_report</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *row* has the shape of a run report, in the fields read here."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_text</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">steps</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">issues</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">is_text</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="s2">"started"</span><span class="p">,</span> <span class="s2">"mode"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">steps</span><span class="p">,</span> <span class="o">*</span><span class="n">issues</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">is_text</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">,</span> <span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"result"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">is_text</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_reports</span><span class="p">(</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">digest</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""This plan's stored run reports at hash *digest*, oldest first."""</span>
+<span class="w">    </span><span class="sd">"""This plan's stored run reports at hash *digest*, oldest first. ``ValueError`` for</span>
+<span class="sd">    one that cannot be read: it may say what already ran, and no step runs twice."""</span>
     <span class="n">key</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"^reports/</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">)</span><span class="si">}</span><span class="s2">-\d</span><span class="se">{{</span><span class="s2">8</span><span class="se">}}</span><span class="s2">T\d</span><span class="se">{{</span><span class="s2">6</span><span class="se">}}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">store</span> <span class="k">if</span> <span class="n">key</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">k</span><span class="p">)):</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">row</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_a_report</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"it is not a report"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>  <span class="c1"># gone since</span>
             <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">)</span> <span class="o">==</span> <span class="n">digest</span><span class="p">:</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> in the runbooks folder cannot be read (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">), and it may say "</span>
+                <span class="s2">"what already ran: look at it, then move it away"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]</span> <span class="o">==</span> <span class="n">digest</span><span class="p">:</span>
             <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">rows</span>
 
@@ -1196,6 +1243,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">include_ran</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">stale_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STALE_PLAN_DAYS</span><span class="p">,</span>
+    <span class="n">unreadable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""The stored plans, newest first, each ``{plan, title, hash12, state, counts, page,</span>
 <span class="sd">    created, issues, approve, why}`` (``issues``: every issue it covers; ``approve``:</span>
@@ -1210,75 +1258,97 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    saved: make it again), the last two whether or not it was approved, since</span>
 <span class="sd">    :func:`run_plan` refuses both. ``ran`` and ``superseded``</span>
 <span class="sd">    plans are left out unless ``include_ran``; a stale one stays listed, since its issues</span>
-<span class="sd">    still wait (#403).</span>
+<span class="sd">    still wait (#403). A plan that cannot be read, or whose approval or report cannot,</span>
+<span class="sd">    hides no other: it is added to ``unreadable`` as ``{plan, why}``.</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">counts</span><span class="p">,</span> <span class="n">held_steps</span>
-
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">store</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"plans/"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">k</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">plan</span> <span class="o">=</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]))</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># gone since</span>
+                <span class="k">continue</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">_plan_row</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># one damaged file never hides the other plans</span>
+            <span class="k">if</span> <span class="n">unreadable</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"plans/"</span><span class="p">)</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
+                <span class="n">unreadable</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"plan"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">_why_unreadable</span><span class="p">(</span><span class="n">exc</span><span class="p">)})</span>
             <span class="k">continue</span>
-        <span class="n">approval</span> <span class="o">=</span> <span class="n">approval_of</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
-        <span class="n">state</span> <span class="o">=</span> <span class="s2">"waiting"</span>
-        <span class="k">if</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
-            <span class="c1"># Nothing to approve: a checks-mode run that covered every step is the run.</span>
-            <span class="n">reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
-            <span class="n">covered</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"step"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">,</span> <span class="p">())}</span>
-                <span class="k">for</span> <span class="n">rep</span> <span class="ow">in</span> <span class="n">reports</span>
-                <span class="k">if</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"checks"</span>
-                <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
-            <span class="p">]</span>
-            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
-                <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="n">done</span> <span class="k">for</span> <span class="n">done</span> <span class="ow">in</span> <span class="n">covered</span>
-            <span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_github_failed</span><span class="p">(</span><span class="n">reports</span><span class="p">):</span>
-                <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span>
-        <span class="k">elif</span> <span class="n">approval</span><span class="p">:</span>
-            <span class="n">reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
-            <span class="n">full_runs</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">r</span>
-                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span>
-                <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unattended"</span><span class="p">,</span> <span class="s2">"terminal"</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">approval</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span>
-            <span class="p">]</span>
-            <span class="n">ran</span> <span class="o">=</span> <span class="n">full_runs</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_github_failed</span><span class="p">(</span><span class="n">reports</span><span class="p">)</span>
-            <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span> <span class="k">if</span> <span class="n">ran</span> <span class="k">else</span> <span class="s2">"approved"</span>
-        <span class="n">why</span> <span class="o">=</span> <span class="s2">""</span>
-        <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
-            <span class="n">why</span> <span class="o">:=</span> <span class="n">not_current</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">)</span>
-        <span class="p">):</span>
-            <span class="n">state</span> <span class="o">=</span> <span class="n">why</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ran"</span><span class="p">,</span> <span class="s2">"superseded"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">include_ran</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="n">held</span> <span class="o">=</span> <span class="n">held_steps</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
-        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
-                <span class="s2">"title"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
-                <span class="s2">"hash12"</span><span class="p">:</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">],</span>
-                <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
-                <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
-                <span class="s2">"page"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">page</span><span class="p">,</span>
-                <span class="s2">"created"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
-                <span class="s2">"issues"</span><span class="p">:</span> <span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
-                <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">,</span>
-                <span class="s2">"approve"</span><span class="p">:</span> <span class="s2">""</span>
-                <span class="k">if</span> <span class="n">why</span>
-                <span class="k">else</span> <span class="n">approve_line</span><span class="p">(</span>
-                    <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">],</span> <span class="n">discussed</span><span class="o">=</span><span class="p">[</span><span class="n">h</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">held</span><span class="p">]</span>
-                <span class="p">),</span>
-                <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">,</span>
-            <span class="p">}</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"created"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+        <span class="k">if</span> <span class="n">include_ran</span> <span class="ow">or</span> <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ran"</span><span class="p">,</span> <span class="s2">"superseded"</span><span class="p">):</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"created"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_why_unreadable</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="mi">200</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_plan_row</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">stale_days</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The row of :func:`plans` for one stored plan. Raises when the plan, its approval or</span>
+<span class="sd">    one of its reports is damaged: a report that cannot be read must not look like a plan</span>
+<span class="sd">    that never ran."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">counts</span><span class="p">,</span> <span class="n">held_steps</span>
+
+    <span class="n">plan</span> <span class="o">=</span> <span class="n">Plan</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">approval</span> <span class="o">=</span> <span class="n">approval_of</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="s2">"waiting"</span>
+    <span class="k">if</span> <span class="n">_checks_only</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
+        <span class="c1"># Nothing to approve: a checks-mode run that covered every step is the run.</span>
+        <span class="n">reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
+        <span class="n">covered</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"step"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">,</span> <span class="p">())}</span>
+            <span class="k">for</span> <span class="n">rep</span> <span class="ow">in</span> <span class="n">reports</span>
+            <span class="k">if</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"checks"</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">rep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="n">done</span> <span class="k">for</span> <span class="n">done</span> <span class="ow">in</span> <span class="n">covered</span>
+        <span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_github_failed</span><span class="p">(</span><span class="n">reports</span><span class="p">):</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span>
+    <span class="k">elif</span> <span class="n">approval</span><span class="p">:</span>
+        <span class="n">reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span>
+        <span class="n">full_runs</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">r</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reports</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unattended"</span><span class="p">,</span> <span class="s2">"terminal"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">approval</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span>
+        <span class="p">]</span>
+        <span class="n">ran</span> <span class="o">=</span> <span class="n">full_runs</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_github_failed</span><span class="p">(</span><span class="n">reports</span><span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="s2">"ran"</span> <span class="k">if</span> <span class="n">ran</span> <span class="k">else</span> <span class="s2">"approved"</span>
+    <span class="n">why</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">why</span> <span class="o">:=</span> <span class="n">not_current</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">why</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="n">held_steps</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="s2">"title"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
+        <span class="s2">"hash12"</span><span class="p">:</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">],</span>
+        <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
+        <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
+        <span class="s2">"page"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">page</span><span class="p">,</span>
+        <span class="s2">"created"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
+        <span class="s2">"issues"</span><span class="p">:</span> <span class="n">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
+        <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">,</span>
+        <span class="s2">"approve"</span><span class="p">:</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">why</span>
+        <span class="k">else</span> <span class="n">approve_line</span><span class="p">(</span>
+            <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)[:</span><span class="mi">12</span><span class="p">],</span> <span class="n">discussed</span><span class="o">=</span><span class="p">[</span><span class="n">h</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">held</span><span class="p">]</span>
+        <span class="p">),</span>
+        <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">,</span>
+    <span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_issues_of</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

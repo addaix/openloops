@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c7001885"></script>
+    <script src="../../_static/documentation_options.js?v=63789c9c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.294" />
+  <meta name="docsearch:version" content="0.1.295" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2831,11 +2831,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    or ``stale`` (too old to approve or run, or split with only one half saved: ``why``</span>
 <span class="sd">    says what to do, #403, #444); ``include_ran`` adds the ones that ran and the</span>
 <span class="sd">    ``superseded`` ones (split into halves, or a half of a plan made again since). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention</span>
-<span class="sd">    surface: its issues still wait.</span>
+<span class="sd">    surface: its issues still wait. ``unreadable`` has the plans that</span>
+<span class="sd">    could not be read, themselves or a report of theirs: ``{plan, why}``.</span>
 <span class="sd">    """</span>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
-    <span class="n">rows</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">include_ran</span><span class="o">=</span><span class="n">include_ran</span><span class="p">)</span>
+    <span class="n">unreadable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span>
+        <span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">include_ran</span><span class="o">=</span><span class="n">include_ran</span><span class="p">,</span> <span class="n">unreadable</span><span class="o">=</span><span class="n">unreadable</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">unreadable</span><span class="p">,</span>
         <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
         <span class="s2">"waiting"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"waiting"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span>
         <span class="s2">"stale"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"stale"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span>

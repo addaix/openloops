@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c7001885"></script>
+    <script src="../../_static/documentation_options.js?v=63789c9c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.294" />
+  <meta name="docsearch:version" content="0.1.295" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -854,6 +854,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"action"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"undo"</span>
     <span class="p">}</span>
     <span class="n">moved</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># the loops a tap of this pass was applied to</span>
+    <span class="n">waits</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># those whose newest tap is tried again at the next pass</span>
     <span class="k">for</span> <span class="n">eid</span><span class="p">,</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">todo</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">undo</span> <span class="o">=</span> <span class="n">undone</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">eid</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
@@ -869,6 +870,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">out</span><span class="p">[</span><span class="n">undo</span><span class="p">]</span> <span class="o">=</span> <span class="n">_receipt</span><span class="p">(</span>
                     <span class="s2">"cancelled"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"taken back before it ran"</span>
                 <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">waits</span><span class="p">:</span>
+                <span class="n">why</span> <span class="o">=</span> <span class="s2">"a newer tap on this reminder is tried again first"</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">transient</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_one</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="n">kit</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">moved</span><span class="o">=</span><span class="n">moved</span><span class="p">)</span>
                 <span class="n">done</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">][</span><span class="s2">"result"</span><span class="p">]</span>
@@ -877,10 +881,20 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">moved</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">][</span><span class="s2">"result"</span><span class="p">][</span><span class="s2">"loop"</span><span class="p">])</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># one bad document never holds up the others</span>
             <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_retry</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span>
+                <span class="n">exc</span><span class="p">,</span> <span class="ne">OSError</span>
+            <span class="p">):</span>  <span class="c1"># a write that may do better, not a bad document</span>
+                <span class="n">waits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">))</span>
     <span class="n">_settle</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">kit</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">eid</span> <span class="ow">in</span> <span class="n">todo</span><span class="p">:</span>  <span class="c1"># its target ran after all, or belongs to another loop</span>
         <span class="k">if</span> <span class="n">eid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
-            <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="s2">"too late: it was already applied"</span><span class="p">)</span>
+            <span class="n">tap</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">todo</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"undoes"</span><span class="p">))</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">tap</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"transient"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_applied</span><span class="p">(</span><span class="n">todo</span><span class="p">[</span><span class="n">tap</span><span class="p">],</span> <span class="n">tap</span><span class="p">,</span> <span class="n">kit</span><span class="p">[</span><span class="s2">"store"</span><span class="p">]):</span>
+                <span class="n">why</span> <span class="o">=</span> <span class="s2">"what it takes back is tried again first"</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_receipt</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">transient</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">eid</span><span class="p">]</span> <span class="o">=</span> <span class="n">_refused</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="s2">"too late: it was already applied"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
 
@@ -906,6 +920,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tap"</span><span class="p">)</span> <span class="o">==</span> <span class="n">eid</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_applied</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">eid</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`_ran`, and no when the reminder cannot be read now."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_ran</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># what failed is said on the tap itself</span>
+        <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_moved_since</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">,</span> <span class="n">made</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

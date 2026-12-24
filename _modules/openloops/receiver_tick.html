@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c7001885"></script>
+    <script src="../../_static/documentation_options.js?v=63789c9c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.294" />
+  <meta name="docsearch:version" content="0.1.295" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -961,6 +961,9 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="c1">#: The state of a plan whose file, or a report of whose runs, is damaged.</span>
+<span class="n">_UNREADABLE</span> <span class="o">=</span> <span class="s2">"unreadable"</span>
+
 <span class="c1">#: Receipt statuses a planner's plan may move on (never a failed or cancelled one).</span>
 <span class="n">_PLANNABLE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dispatched"</span><span class="p">,</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"ran"</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">}</span>
 
@@ -980,7 +983,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``stale`` when what is left of its work must be planned again (a stale plan beside one</span>
 <span class="sd">    that ran too, unless that one was made later for the same issues) and ``ran`` once all</span>
 <span class="sd">    of it ran, and carries each plan's id, page, state and approve line in</span>
-<span class="sd">    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged</span>
+<span class="sd">    ``result.plans``. While a plan is ``unreadable``, nobody knows which request it answers:</span>
+<span class="sd">    a receipt then becomes ``ready`` only, never ``ran``. Only receipts already ``dispatched`` (or later) move; an unchanged</span>
 <span class="sd">    one is left out. Pure: the caller reads and writes the store.</span>
 
 <span class="sd">    &gt;&gt;&gt; ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}</span>
@@ -1001,6 +1005,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
         <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">damaged</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">_UNREADABLE</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">)</span>
     <span class="n">answered</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">plan</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
         <span class="n">made</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">set</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
@@ -1019,6 +1024,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">status</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
             <span class="p">(</span><span class="n">PLAN_STATUS</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">PLAN_STATUS</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">states</span><span class="p">),</span> <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="n">damaged</span> <span class="ow">and</span> <span class="n">status</span> <span class="o">!=</span> <span class="n">PLAN_STATUS</span><span class="p">[</span><span class="s2">"waiting"</span><span class="p">]:</span>
+            <span class="k">continue</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">{</span>
                 <span class="n">k</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
@@ -1046,10 +1053,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_local_plans</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""This machine's run plans, ran ones included (runbook_run.plans)."""</span>
+<span class="w">    </span><span class="sd">"""This machine's run plans, ran ones included (runbook_run.plans), and a row in state</span>
+<span class="sd">    ``unreadable`` for each that could not be read."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_run</span> <span class="k">as</span> <span class="n">rr</span>
 
-    <span class="k">return</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(),</span> <span class="n">include_ran</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">unreadable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">plans</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(),</span> <span class="n">include_ran</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">unreadable</span><span class="o">=</span><span class="n">unreadable</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">rows</span><span class="p">,</span> <span class="o">*</span><span class="p">({</span><span class="o">**</span><span class="n">bad</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">_UNREADABLE</span><span class="p">}</span> <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="n">unreadable</span><span class="p">)]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sync_plans</span><span class="p">(</span>
@@ -1072,7 +1082,9 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"receipts"</span><span class="p">,</span> <span class="n">eid</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">data</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()},</span> <span class="n">version</span><span class="o">=</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span>
         <span class="p">):</span>
             <span class="n">wrote</span> <span class="o">+=</span> <span class="mi">1</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"plans: </span><span class="si">{</span><span class="n">wrote</span><span class="si">}</span><span class="s2"> request(s) updated"</span> <span class="k">if</span> <span class="n">updates</span> <span class="k">else</span> <span class="s2">"plans: nothing new"</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"plans: </span><span class="si">{</span><span class="n">wrote</span><span class="si">}</span><span class="s2"> request(s) updated"</span> <span class="k">if</span> <span class="n">updates</span> <span class="k">else</span> <span class="s2">"plans: nothing new"</span>
+    <span class="n">bad</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">_UNREADABLE</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">said</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; could not be read: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">bad</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sync_loops</span><span class="p">(</span>

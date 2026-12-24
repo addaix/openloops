@@ -161,7 +161,8 @@ becomes `ready` while a plan waits for the owner, `approved` once approved,
 `stale` when what is left of its work must be planned again (a stale plan beside one
 that ran too, unless that one was made later for the same issues) and `ran` once all
 of it ran, and carries each plan’s id, page, state and approve line in
-`result.plans`. Only receipts already `dispatched` (or later) move; an unchanged
+`result.plans`. While a plan is `unreadable`, nobody knows which request it answers:
+a receipt then becomes `ready` only, never `ran`. Only receipts already `dispatched` (or later) move; an unchanged
 one is left out. Pure: the caller reads and writes the store.
 
 ```pycon
