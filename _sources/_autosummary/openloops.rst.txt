@@ -105,6 +105,7 @@
    obligations
    pile
    pile_events
+   pile_names
    pile_page
    plan_approval
    plan_page

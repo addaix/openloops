@@ -1,0 +1,22 @@
+openloops.pile\_names
+=====================
+
+.. automodule:: openloops.pile_names
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_TIMEOUT
+      DFLT_BUDGET
+      MAX_ANSWER
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      look_up
+      look_up_all
+      names_command
+   

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=943742ab"></script>
+    <script src="_static/documentation_options.js?v=7c2de169"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.287" />
+  <meta name="docsearch:version" content="0.1.288" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -1032,12 +1032,14 @@ ol<span class="w"> </span>engage<span class="w"> </span>--context<span class="w"
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>pile<span class="w">                     </span><span class="c1"># what is on it, oldest first (read-only)</span>
 ol<span class="w"> </span>pile-show<span class="w"> </span><span class="m">12</span><span class="w">             </span><span class="c1"># one item with its comments: who handled it and where it went</span>
 ol<span class="w"> </span>pile-propose<span class="w">             </span><span class="c1"># a free first guess per item: loop, idea, issue or ask</span>
+ol<span class="w"> </span>pile-names<span class="w">               </span><span class="c1"># misheard names, looked up with a command of yours (below)</span>
 ol<span class="w"> </span>pile-plan<span class="w"> </span><span class="m">12</span><span class="w"> </span>drop<span class="w"> </span>--reading-file<span class="w"> </span>r.md<span class="w"> </span>--reason<span class="w"> </span><span class="s2">"not a capture"</span><span class="w">  </span><span class="c1"># the signed steps, as JSON</span>
 ol<span class="w"> </span>pile-sign<span class="w"> </span>--text-file<span class="w"> </span>note.md<span class="w"> </span>--by<span class="w"> </span>my-session<span class="w"> </span>--to-repo<span class="w"> </span>o/r<span class="w">      </span><span class="c1"># a signed progress note</span>
 ol<span class="w"> </span>pile-nudge<span class="w">               </span><span class="c1"># keep one reminder pending while items wait over 3 days</span>
 ol<span class="w"> </span>install-pile-nudge-job<span class="w">   </span><span class="c1"># macOS: run the nudge every six hours</span>
 </pre></div>
 </div>
+<p>Dictation gets names wrong. If you keep a list of what was written and what was meant, set the command that searches it in the settings file: <code class="docutils literal notranslate"><span class="pre">{&quot;pile&quot;:</span> <span class="pre">{&quot;names&quot;:</span> <span class="pre">&quot;my-names-command</span> <span class="pre">--json&quot;}}</span></code>. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">pile-names</span></code> gives it each item’s words on standard input, never on a command line, and shows what it answers. Without that setting, nothing runs.</p>
 <p><strong>The pile commands read and plan; they never write to GitHub</strong> (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md"><span class="xref myst">ADR-014</span></a>). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">pile-plan</span></code> returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: <code class="docutils literal notranslate"><span class="pre">gh</span></code> in an agent session, the connector’s own tools on a voice surface. Every comment in a plan is signed with the agent’s name and, on a private repo of the pile’s owner, its session link, so an item’s development can be traced back to who did it. Anything else (a public, internal or someone else’s repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.</p>
 <p>Emptying the pile is on demand. Ask your agent “what’s on my pile”, “go through my pile” or “take care of pile item 12”: the <code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code> skill (installed by <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">install-skills</span></code>) proposes where each item belongs, acts after your one “yes”, and closes each pile item with a signed comment linking where it went. A pile item is never edited and never closed without a comment.</p>
 </section>
@@ -1265,7 +1267,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 21:43 UTC from <a href="https://github.com/addaix/openloops/commit/2f36428ebc4b2467b8465fbc68acafd64bae5049">2f36428</a> (main) · openloops 0.1.287 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 21:50 UTC from <a href="https://github.com/addaix/openloops/commit/b0d12f8f4af1d99a965e28e378b8cc4a613f2730">b0d12f8</a> (main) · openloops 0.1.288 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
