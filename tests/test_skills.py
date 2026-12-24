@@ -453,6 +453,18 @@ def test_a_copy_identical_to_ours_is_not_a_shadow_and_a_dangling_link_is_flagged
     assert row["dangling"] and not row["same_text"]
 
 
+def test_the_installers_receipt_is_not_a_difference_and_any_other_file_is(tmp_path):
+    import shutil
+
+    ours = skills.skills_dir() / "openloops-needs-human"
+    copy = tmp_path / "host" / "skills" / "needs-human"
+    shutil.copytree(ours, copy)
+    (copy / ".skill-install.json").write_text("{}", encoding="utf-8")
+    assert skills.install_skills(target=tmp_path / "host")["shadowed"] == []
+    (copy / "references" / ".skill-install.json").write_text("{}", encoding="utf-8")
+    assert len(skills.install_skills(target=tmp_path / "host")["shadowed"]) == 1
+
+
 def test_same_text_ignores_only_the_name_line(tmp_path):
     host = tmp_path / "host"
     src = skills.skills_dir() / "openloops-needs-human" / "SKILL.md"
