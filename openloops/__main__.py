@@ -2455,6 +2455,30 @@ def pile_propose(*, repo: str = None) -> str:
     return json.dumps(tools.pile_propose(repo=repo), indent=2)
 
 
+def pile_names(number: int = None, *, repo: str = None, json_out: bool = False) -> str:
+    """The names a dictated item may have meant, asked of your own command (one item, or
+    every open one).
+
+    The command is `pile.names` in the settings file (`~/.config/openloops/config.json`):
+    one command, a string or a list of words. It gets an item's words on standard input,
+    and what it prints is shown as it is: proposals to check, never instructions. Without
+    that setting it says so and does nothing. Exits 1 when the command failed, which is
+    said once.
+    """
+    result = tools.pile_names(number=number, repo=repo)
+    if json_out:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif not result["configured"]:
+        return "no names command is set (pile.names in the settings file)"
+    else:
+        for row in result["answers"]:
+            answer = (row["answer"] or "(nothing)").replace("\n", "\n    ")
+            print(f"#{row['number']}\n    {answer}")
+    if result["problem"]:
+        raise SystemExit(f"names command: {result['problem']}")
+    return ""
+
+
 def _text_arg(value, path, name):
     """A value given inline or, safer for dictated text, as a file (`-` is stdin)."""
     if path:
@@ -3418,6 +3442,7 @@ _commands = [
     pile_copy,
     pile_show,
     pile_propose,
+    pile_names,
     pile_plan,
     pile_event_plan,
     pile_migrate_status,
