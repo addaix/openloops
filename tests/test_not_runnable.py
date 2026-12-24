@@ -264,6 +264,14 @@ def test_a_partly_quoted_heredoc_word_is_a_marker(marker):
         ("cat <<EOF\nit's\nEOF\nx=$((1<<2))\necho '<b>'", []),
         ('cat > f <<EOF\nsay "hi\nEOF\nx=$((1<<n))\necho \'<b>\' "q"', []),
         ("cat <<A <<'B'\n(\nA\n'\nB\nx=$((1<<n))\necho '<b>'", []),
+        # ... whose operand stands alone on a later line
+        ("x=$((1<<2))\ncat <<EOF\n2\nit's\nEOF\ny=$((1<<3))\necho '<b>'", []),
+        ("x=$((1<<n))\ny=$((1<<3))\ncat <<EOF\nn\nEOF\necho '<b>'", []),
+        (
+            "x=$((1<<2 +\n 1))\necho $((3<<2)); cat <<'EOF'\n2\nx=$((1<<2))\n"
+            "url='<host>'\nit's\nEOF",
+            ["<host>"],
+        ),
         # ... over several lines too
         ("x=$((1<<2 +\n 3))\necho '<b>'", []),
         ("(( x = 1<<n |\n 2 ))\necho '<b>'", []),

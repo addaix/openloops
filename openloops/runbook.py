@@ -376,10 +376,11 @@ def _arithmetic(text: str) -> dict[int, int]:
         line_ends.setdefault(line.strip(), []).append(at)
         at += 1
     pending: list[str] = []
+    doubled = 0  # open ``((``: a ``<<`` inside one is a shift
     at = 0
     while m := _PARENS.search(text, at):
         at = m.end()
-        if m.group("word"):
+        if m.group("word") and not doubled:
             pending.append(_heredoc_word(m))
         elif m.group("newline"):
             for word in pending:
@@ -388,9 +389,12 @@ def _arithmetic(text: str) -> dict[int, int]:
                     at = ends[k]
             pending = []
         elif m.group("paren") == "(":
+            doubled += bool(opened) and opened[-1] == m.start() - 1
             opened.append(m.start())
         elif m.group("paren") and opened:
-            closes[opened.pop()] = m.start()
+            last = opened.pop()
+            doubled -= bool(opened) and opened[-1] == last - 1
+            closes[last] = m.start()
     return {
         at: end for at, end in sorted(closes.items()) if closes.get(at + 1) == end - 1
     }
