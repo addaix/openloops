@@ -3,9 +3,9 @@
 A body is written from one template (``**Ask:**``, ``**Verify:**``, ``**Evidence:**``,
 ``**Blocks:**`` and, for a task with more to it, ``**Options:**``, ``**Recommendation:**``,
 ``**Default if no answer:**``, ``**Confidence:**``, ``**Impact:**``, ``**Command:**``,
-``**Risk:**``, ``**Browser prompt:**``). :func:`parse_task_body` reads those fields and
-:func:`labels_of` maps them to the labels agents file under, so two of them cannot
-disagree about a task. Both are pure: no model, no network, no write. Applying a label
+``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``). :func:`parse_task_body` reads those
+fields and :func:`labels_of` maps them to the labels agents file under, so two of them
+cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
 is the caller's; this module only says which.
 
 >>> body = "**Ask:** Publish v1\\n\\n**Verify:** `true`\\n\\n**Command:**\\n```bash\\nnpm publish\\n```\\n"
@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
 
 from openloops.command_risk import interactive_reasons, risk_floor
 
@@ -28,6 +29,7 @@ __all__ = [
     "IMPACTS",
     "LABELS",
     "TaskBody",
+    "due_date",
     "labels_of",
     "parse_task_body",
 ]
@@ -81,6 +83,7 @@ _FIELDS = {
     "command": "command",
     "risk": "risk",
     "browser prompt": "browser_prompt",
+    "due": "due",
 }
 _FIELD_LINE = re.compile(
     r"^\*\*(?P<name>[A-Za-z][A-Za-z ]*?):\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE
@@ -90,6 +93,10 @@ _FENCED = re.compile(
     re.DOTALL | re.MULTILINE,
 )
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<item>.+?)\s*$")
+_DUE = re.compile(
+    r"[*_`]*(?:(?:by|before|on)\s+)?[*_`]*(?P<date>\d{4}-\d{2}-\d{2})(?![\d-])",
+    re.IGNORECASE | re.ASCII,
+)
 _SECRET_ASK = re.compile(r"\b(api[ -]?key|secret|token|password|passphrase)\b", re.I)
 _MONEY_ASK = re.compile(
     r"\b(pay|purchase|buy|subscribe|subscription|billing|invoice|upgrade (?:the )?plan)\b",
@@ -113,6 +120,7 @@ class TaskBody:
     command: str = ""
     risk: str = ""
     browser_prompt: str = ""
+    due: str = ""
 
 
 def _fenced_or_inline(value: str) -> str:
@@ -131,21 +139,26 @@ def _one_of(value: str, allowed: Sequence[str]) -> str:
     return word.group(0).lower() if word and word.group(0).lower() in allowed else ""
 
 
-def parse_task_body(body: str) -> TaskBody:
-    """Read the template's fields out of an issue body. Pure; an older body, with none of
-    the newer fields, gives the same record it always did (those fields empty).
+def due_date(value: str) -> str:
+    """The date a ``**Due:**`` field opens with, as ``YYYY-MM-DD``, or ``""``: only that
+    form is read, so no reader has to guess a year or an order of day and month.
 
-    ``Command`` is the one fenced (or inline) command, else the first shell block of the body
-    (:func:`openloops.obligations.command_blocks`, what ``tasks.command`` reads); ``Browser prompt`` the one fenced
-    block; ``Options`` the bullets under it (or one line); ``Confidence`` and ``Impact``
-    only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`.
-
-    >>> r = parse_task_body("**Ask:** pick\\n**Options:**\\n- A\\n- B\\n**Confidence:** High")
-    >>> r.options, r.confidence, r.impact
-    (['A', 'B'], 'high', '')
-    >>> parse_task_body("") == TaskBody()
-    True
+    >>> due_date("2027-01-15 (the offer ends)"), due_date("by 2027-01-15"), due_date("15 Jan")
+    ('2027-01-15', '2027-01-15', '')
+    >>> due_date("2027-02-30"), due_date("not before 2027-01-15")
+    ('', '')
     """
+    found = _DUE.match(value.strip())
+    if not found:
+        return ""
+    try:
+        return date.fromisoformat(found.group("date")).isoformat()
+    except ValueError:  # a day that does not exist
+        return ""
+
+
+def _fields_of(body: str) -> tuple[str, dict[str, str]]:
+    """The body with LF line ends, and each field's text as written, the first of a name."""
     text = (
         (body or "").replace("\r\n", "\n").replace("\r", "\n")
     )  # web-editor bodies are CRLF
@@ -160,6 +173,35 @@ def parse_task_body(body: str) -> TaskBody:
         start = mark.start("rest")
         attr = _FIELDS[mark.group("name").lower()]
         raw.setdefault(attr, text[start:end].strip("\n"))
+    return text, raw
+
+
+def field_text(body: str, attr: str) -> str:
+    """One field's text as the body has it, before anything is read from it.
+
+    >>> field_text("**Due:** next week\\n\\n**Ask:** x", "due")
+    'next week'
+    """
+    return _fields_of(body)[1].get(attr, "").strip()
+
+
+def parse_task_body(body: str) -> TaskBody:
+    """Read the template's fields out of an issue body. Pure; an older body, with none of
+    the newer fields, gives the same record it always did (those fields empty).
+
+    ``Command`` is the one fenced (or inline) command, else the first shell block of the body
+    (:func:`openloops.obligations.command_blocks`, what ``tasks.command`` reads); ``Browser prompt`` the one fenced
+    block; ``Options`` the bullets under it (or one line); ``Confidence`` and ``Impact``
+    only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`; ``Due``
+    only if it opens with a date (:func:`due_date`).
+
+    >>> r = parse_task_body("**Ask:** pick\\n**Options:**\\n- A\\n- B\\n**Confidence:** High")
+    >>> r.options, r.confidence, r.impact
+    (['A', 'B'], 'high', '')
+    >>> parse_task_body("") == TaskBody()
+    True
+    """
+    text, raw = _fields_of(body)
     values: dict[str, object] = {}
     for attr, value in raw.items():
         if attr in ("command", "browser_prompt"):
@@ -175,6 +217,8 @@ def parse_task_body(body: str) -> TaskBody:
             values[attr] = _one_of(value, CONFIDENCES)
         elif attr == "impact":
             values[attr] = _one_of(value, IMPACTS)
+        elif attr == "due":
+            values[attr] = due_date(value)
         else:
             values[attr] = value.strip()
     if not values.get("command"):

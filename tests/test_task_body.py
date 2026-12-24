@@ -135,3 +135,33 @@ def test_a_crlf_body_reads_as_an_lf_one_and_a_fence_still_masks_fields():
     assert rec.impact == "" and "\r" not in rec.ask and rec.ask.startswith("real")
     cmd = parse_task_body("**Command:**\r\n```bash\r\necho hi\r\n```\r\n").command
     assert cmd == "echo hi" and "\r" not in cmd
+
+
+@pytest.mark.parametrize(
+    "stated, read",
+    [
+        ("2027-01-15", "2027-01-15"),
+        ("`2027-01-15`, the offer ends", "2027-01-15"),
+        ("before **2027-01-15**", "2027-01-15"),
+        ("2027-01-15T09:00:00Z", "2027-01-15"),
+        ("2027-02-30", ""),
+        ("2027-01-150", ""),
+        ("15/01/2027", ""),
+        ("not before 2027-01-15", ""),
+        ("next week", ""),
+        ("", ""),
+    ],
+)
+def test_the_due_line_gives_a_date_or_nothing(stated, read):
+    from openloops.task_lint import check_task
+
+    body = f"**Ask:** Sign it.\r\n**Due:** {stated}\r\n**Verify:** `test -f x`\r\n"
+    record = parse_task_body(body)
+    assert (record.due, record.ask) == (read, "Sign it.")
+    unreadable = "due-unreadable" in [f.code for f in check_task(body)]
+    assert unreadable is bool(stated and not read)
+
+
+def test_a_due_line_in_an_example_or_a_sentence_is_none():
+    for body in ("```\n**Due:** 2027-01-15\n```", "It is **Due:** 2027-01-15."):
+        assert parse_task_body(body).due == ""

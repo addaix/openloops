@@ -717,6 +717,24 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
     ]
 
 
+def _due_findings(body: str) -> list[Finding]:
+    """A ``**Due:**`` line whose date no reader can use, so nothing would rank by it."""
+    from openloops.task_body import due_date, field_text
+
+    stated = field_text(body, "due")
+    if not stated or due_date(stated):
+        return []
+    return [
+        Finding(
+            "due-unreadable",
+            "warning",
+            "the **Due:** line does not open with a date written YYYY-MM-DD",
+            "author",
+            _ev(stated.split("\n")[0]),
+        )
+    ]
+
+
 def check_task(
     body: str, *, ref: str | None = None, labels: Iterable[str] | None = None
 ) -> tuple[Finding, ...]:
@@ -739,6 +757,7 @@ def check_task(
         *_runnable_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
+        *_due_findings(body),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]
