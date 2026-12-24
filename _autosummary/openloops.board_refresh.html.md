@@ -17,7 +17,9 @@ install-refresh-job`) or by hand (`ol board-refresh WORK`):
    the earlier record of every id still open is kept, with its title and url
    refreshed from GitHub and nothing re-classified; each new id gets the free
    heuristic record;
-3. if nothing opened, closed or was retitled, stop (`rebuilt: False`);
+3. if nothing opened, closed or was retitled, and the live cards built again with the
+   current code, run specs and settings give the last build (`_outdated()`), stop
+   (`rebuilt: False`);
 4. otherwise rebuild into a temporary directory and move each file into place
    (`os.replace`: the receiver job reads `tasks.json` at any moment); the new ids
    accumulate in `WORK/new-items.json` for a session’s classifier brief;
@@ -62,7 +64,7 @@ keys). It never calls a model.
 | [`merge_refresh`](#openloops.board_refresh.merge_refresh)(live, candidates, \*[, ...])  | The rebuild's records, the new candidates, and the plan.                                                                     |
 | [`pin_env_scope`](#openloops.board_refresh.pin_env_scope)(work_dir, \*[, environ, ...]) | Save what the environment makes the sweep's scope into `WORK/refresh.json`.                                                  |
 | [`plan_refresh`](#openloops.board_refresh.plan_refresh)(current, previous)             | Diff the ids now open against the ids on the live board.                                                                     |
-| [`refresh_board`](#openloops.board_refresh.refresh_board)(work_dir, \*[, owners, ...])  | Rebuild `WORK/board` when the set of open items changed.                                                                     |
+| [`refresh_board`](#openloops.board_refresh.refresh_board)(work_dir, \*[, owners, ...])  | Rebuild `WORK/board` when the set of open items changed, or when the same items would now be built otherwise (#445).         |
 | [`refresh_status`](#openloops.board_refresh.refresh_status)(work_dir, \*[, job_status])  | Is the board's rebuild job alive, and is the board where it should be? Read-only.                                            |
 | [`remember_scope`](#openloops.board_refresh.remember_scope)(work_dir, \*\*given)         | Save the `given` scope values (`None` = not given) into `WORK/refresh.json`.                                                 |
 
@@ -235,7 +237,9 @@ False
 
 ### openloops.board_refresh.refresh_board(work_dir, \*, owners=None, exclude_owners=None, exclude_repos=None, searches=None, review_prs=None, run_specs=None, run_extras=None, publish_to=None, force=False, max_close_fraction=0.5, publish=None, gather=<function gather>, settings=None, edges=None, read_checks=None, read_stale=None, read_stale_verify=None, pile=None, pile_items=None)
 
-Rebuild `WORK/board` when the set of open items changed. Returns what happened.
+Rebuild `WORK/board` when the set of open items changed, or when the same items
+would now be built otherwise (#445). Returns what happened; `not_compared` in it says
+why that second question could not be answered.
 
 `pile` (a scope setting, saved like the others, off by default) also writes the
 open captures into `WORK/board/pile.json` on every run (#268), so the page’s Pile

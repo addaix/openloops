@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6846580c"></script>
+    <script src="../../_static/documentation_options.js?v=a3cfc8c1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.283" />
+  <meta name="docsearch:version" content="0.1.284" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -729,7 +729,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">   the earlier record of every id still open is kept, with its title and url</span>
 <span class="sd">   refreshed from GitHub and nothing re-classified; each new id gets the free</span>
 <span class="sd">   heuristic record;</span>
-<span class="sd">3. if nothing opened, closed or was retitled, stop (``rebuilt: False``);</span>
+<span class="sd">3. if nothing opened, closed or was retitled, and the live cards built again with the</span>
+<span class="sd">   current code, run specs and settings give the last build (:func:`_outdated`), stop</span>
+<span class="sd">   (``rebuilt: False``);</span>
 <span class="sd">4. otherwise rebuild into a temporary directory and move each file into place</span>
 <span class="sd">   (``os.replace``: the receiver job reads ``tasks.json`` at any moment); the new ids</span>
 <span class="sd">   accumulate in ``WORK/new-items.json`` for a session's classifier brief;</span>
@@ -1356,14 +1358,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 
 
-<span class="c1">#: The packaged files a board is built from, beside its items: a release that changes</span>
-<span class="c1">#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).</span>
+<span class="c1">#: The packaged files a board is built from, beside its items (#398).</span>
 <span class="n">PAGE_FILES</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">_board</span><span class="o">.</span><span class="n">TEMPLATE_FILES</span><span class="p">,</span> <span class="s2">"runs.json"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">packaged_page_hash</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in</span>
-<span class="sd">    ``refresh.json`` when a board is built from them."""</span>
+<span class="sd">    ``refresh.json`` when a board is built from them. It only says why a board was built</span>
+<span class="sd">    again; whether it must be is :func:`_outdated`'s answer (#445)."""</span>
     <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PAGE_FILES</span><span class="p">:</span>
         <span class="n">path</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">board_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">name</span>
@@ -1564,6 +1566,64 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">wrapper</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">""":func:`openloops.board.build_board` with a scope's run specs and extras and a</span>
+<span class="sd">    board's own settings."""</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"store"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>
+        <span class="n">records</span><span class="p">,</span>
+        <span class="n">out</span><span class="p">,</span>
+        <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
+        <span class="n">specs</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_specs</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">])</span> <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">extras</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_extras</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_extras"</span><span class="p">]),</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_board</span><span class="o">.</span><span class="n">DFLT_TITLE</span><span class="p">,</span>
+        <span class="n">session</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span>
+        <span class="n">read_only_orgs</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"read_only_orgs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
+        <span class="n">machine</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">),</span>
+        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">),</span>
+        <span class="n">api</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api"</span><span class="p">),</span>
+        <span class="n">moved_to</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"moved_to"</span><span class="p">),</span>
+        <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outdated</span><span class="p">(</span>
+    <span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">live</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Would the *live* cards, built now, give another board than the last build did (its</span>
+<span class="sd">    ``built_digest`` in ``refresh.json``)? ``(answer, problem)``.</span>
+
+<span class="sd">    A release can change the packaged page (#398) or the code that builds the board (a</span>
+<span class="sd">    card's facets, how runs are grouped), the owner can edit their run specs, their extras</span>
+<span class="sd">    or the board's settings, and a card's last check grows old (#445). When the board</span>
+<span class="sd">    cannot be built (a specs file half saved or moved away) the answer is no and *problem*</span>
+<span class="sd">    says why: nothing opened or closed, so the run goes on to the pile and the publish</span>
+<span class="sd">    retry.</span>
+<span class="sd">    """</span>
+    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".board-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">_build</span><span class="p">(</span><span class="n">live</span><span class="p">,</span> <span class="n">tmp</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># whatever a specs file or a release breaks: said</span>
+            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="p">(</span>
+                <span class="s2">"the board was not compared with a new build, which failed "</span>
+                <span class="sa">f</span><span class="s2">"(run specs: </span><span class="si">{</span><span class="n">scope</span><span class="p">[</span><span class="s1">'run_specs'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'the packaged ones'</span><span class="si">}</span><span class="s2">, extras: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scope</span><span class="p">[</span><span class="s1">'run_extras'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">digest</span> <span class="o">!=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"built_digest"</span><span class="p">),</span> <span class="s2">""</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_rebuild_board</span><span class="p">(</span>
     <span class="n">work</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">records</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
@@ -1575,27 +1635,14 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Build *records* into a temporary folder and install it over ``WORK/board``, keeping</span>
 <span class="sd">    an edited ``kit.html``. Returns what the build and the install report."""</span>
     <span class="n">board_dir</span> <span class="o">=</span> <span class="n">work</span> <span class="o">/</span> <span class="s2">"board"</span>
-    <span class="n">store</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"store"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="n">work</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="s2">".board-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
-        <span class="n">built</span> <span class="o">=</span> <span class="n">_board</span><span class="o">.</span><span class="n">build_board</span><span class="p">(</span>
-            <span class="n">records</span><span class="p">,</span>
-            <span class="n">tmp</span><span class="p">,</span>
-            <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
-            <span class="n">specs</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_specs</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">])</span> <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"run_specs"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">extras</span><span class="o">=</span><span class="n">_board</span><span class="o">.</span><span class="n">run_extras</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"run_extras"</span><span class="p">]),</span>
-            <span class="n">title</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_board</span><span class="o">.</span><span class="n">DFLT_TITLE</span><span class="p">,</span>
-            <span class="n">session</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span>
-            <span class="n">read_only_orgs</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"read_only_orgs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(),</span>
-            <span class="n">machine</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">),</span>
-            <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">),</span>
-            <span class="n">api</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api"</span><span class="p">),</span>
-            <span class="n">moved_to</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"moved_to"</span><span class="p">),</span>
-            <span class="n">links</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">),</span>
-        <span class="p">)</span>
+        <span class="n">built</span> <span class="o">=</span> <span class="n">_build</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">tmp</span><span class="p">,</span> <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">_board_digest</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">))</span>
         <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_board</span><span class="p">(</span>
             <span class="n">Path</span><span class="p">(</span><span class="n">tmp</span><span class="p">),</span> <span class="n">board_dir</span><span class="p">,</span> <span class="n">kit_hash</span><span class="o">=</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kit_hash"</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">installed</span><span class="p">[</span><span class="s2">"built_digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">digest</span>
     <span class="k">return</span> <span class="n">built</span><span class="p">,</span> <span class="n">installed</span>
 
 
@@ -1712,6 +1759,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
         <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
         <span class="s2">"page_hash"</span><span class="p">:</span> <span class="n">packaged_page_hash</span><span class="p">(),</span>  <span class="c1"># it installed the packaged page too (#398)</span>
+        <span class="s2">"built_digest"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"built_digest"</span><span class="p">],</span>
     <span class="p">}</span>  <span class="c1"># last_run / last_status stay the timer's: an enrich is not a tick</span>
     <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -1754,7 +1802,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">pile</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">pile_items</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Rebuild ``WORK/board`` when the set of open items changed. Returns what happened.</span>
+<span class="w">    </span><span class="sd">"""Rebuild ``WORK/board`` when the set of open items changed, or when the same items</span>
+<span class="sd">    would now be built otherwise (#445). Returns what happened; ``not_compared`` in it says</span>
+<span class="sd">    why that second question could not be answered.</span>
 
 <span class="sd">    ``pile`` (a scope setting, saved like the others, off by default) also writes the</span>
 <span class="sd">    open captures into ``WORK/board/pile.json`` on every run (#268), so the page's Pile</span>
@@ -1901,10 +1951,16 @@ window.runMermaid = runMermaid;</script>
             <span class="n">outcome</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">remedy</span><span class="o">=</span><span class="n">remedy</span><span class="p">)</span>
         <span class="n">_record_refusal</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">refused</span><span class="p">)</span>
         <span class="c1"># A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.</span>
-        <span class="c1"># A packaged page that changed since the last build does (#398): a release ships it.</span>
+        <span class="c1"># The same items do when they would now be built otherwise (#398, #445).</span>
+        <span class="n">rebuild</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span><span class="p">)</span>
+        <span class="n">outdated</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rebuild</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">tasks_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="n">outdated</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_outdated</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">live</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+                <span class="n">outcome</span><span class="p">[</span><span class="s2">"not_compared"</span><span class="p">]</span> <span class="o">=</span> <span class="n">problem</span>
         <span class="n">page_hash</span> <span class="o">=</span> <span class="n">packaged_page_hash</span><span class="p">()</span>
         <span class="n">page_changed</span> <span class="o">=</span> <span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page_hash"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">page_hash</span>
-        <span class="n">rebuild</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span> <span class="ow">or</span> <span class="n">page_changed</span><span class="p">)</span>
+        <span class="n">rebuild</span> <span class="o">=</span> <span class="n">rebuild</span> <span class="ow">or</span> <span class="n">outdated</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">rebuild</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span> <span class="ow">and</span> <span class="n">tasks_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="n">seen_now</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">}</span>
             <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">stale</span><span class="p">:</span>
@@ -1929,7 +1985,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="c1"># Recorded on every run that does not rebuild, so a board upgraded to this</span>
             <span class="c1"># version starts noticing changes without waiting for a rebuild.</span>
-            <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="n">seen_now</span><span class="p">})</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">load_state</span><span class="p">(</span><span class="n">work</span><span class="p">),</span> <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="n">seen_now</span><span class="p">}</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"not_compared"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">outcome</span>
+            <span class="p">):</span>  <span class="c1"># these packaged files change no card here</span>
+                <span class="n">state</span><span class="p">[</span><span class="s2">"page_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">page_hash</span>
+            <span class="n">_save_state</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">open_ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
             <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">}</span>
@@ -1951,6 +2012,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"seen_updated"</span><span class="p">:</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updated"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">},</span>
                     <span class="s2">"kit_hash"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"kit_hash"</span><span class="p">],</span>
                     <span class="s2">"page_hash"</span><span class="p">:</span> <span class="n">page_hash</span><span class="p">,</span>
+                    <span class="s2">"built_digest"</span><span class="p">:</span> <span class="n">installed</span><span class="p">[</span><span class="s2">"built_digest"</span><span class="p">],</span>
                 <span class="p">},</span>
             <span class="p">)</span>
             <span class="n">_write_json</span><span class="p">(</span><span class="n">work</span> <span class="o">/</span> <span class="n">CANDIDATES_FILE</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
@@ -1964,9 +2026,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">kit</span><span class="o">=</span><span class="n">installed</span><span class="p">[</span><span class="s2">"kit"</span><span class="p">],</span>
                 <span class="n">needs_republish</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"artifact"</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="n">page_changed</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">added</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">closed</span> <span class="ow">or</span> <span class="n">plan</span><span class="o">.</span><span class="n">updated</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">outdated</span><span class="p">:</span>
                 <span class="n">outcome</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="s2">"the packaged page changed: rebuilt with the same items"</span>
+                    <span class="k">if</span> <span class="n">page_changed</span>
+                    <span class="k">else</span> <span class="s2">"the same items would now be built otherwise (the run specs, "</span>
+                    <span class="s2">"the settings, the code, or a check that is no longer recent)"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">refusal</span><span class="p">:</span>
                 <span class="n">outcome</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">refusal</span>
