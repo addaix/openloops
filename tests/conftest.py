@@ -30,6 +30,8 @@ def isolated_dirs(tmp_path, monkeypatch):
     # Same for the closer's settings: never the developer's own config file.
     monkeypatch.setenv("OPENLOOPS_CONFIG", str(tmp_path / "config" / "config.json"))
     monkeypatch.delenv("OPENLOOPS_CLOSE_OWNERS", raising=False)
+    # Nor the developer's own drafts, where correspond is installed.
+    monkeypatch.setenv("CORRESPOND_DATA_DIR", str(tmp_path / "correspond"))
     return tmp_path
 
 

@@ -9,7 +9,7 @@ review packet (:func:`review_packet`), so the two never disagree.
 A row is a flat, JSON-ready dict:
 
 ``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,
-``ask``, ``question``, ``capture``, ``waiting``, ``answer``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
+``ask``, ``question``, ``capture``, ``waiting``, ``answer``, ``draft``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
 :data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or
 ``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since
 when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or
@@ -86,6 +86,9 @@ NEEDS_ME_FILE = "needs-me.json"
 DFLT_STALE_TASK = timedelta(days=14)
 #: A capture older than this is overdue for sorting (it rises to medium).
 DFLT_STALE_CAPTURE = timedelta(days=3)
+
+#: The sources whose rows never leave the machine, whoever asks for the list.
+LOCAL_ONLY = frozenset({"drafts"})
 
 Row = dict[str, Any]
 Source = Callable[[datetime], Iterable[Mapping[str, Any]]]
@@ -594,6 +597,15 @@ def outside_rows(found: Iterable[_loops.Loop], now: datetime) -> list[Row]:
     return rows
 
 
+def _drafts_source() -> Source:
+    def read(now: datetime) -> dict[str, Any]:
+        from openloops.drafts import drafts_source
+
+        return drafts_source(now)
+
+    return read
+
+
 def _outside_source(
     found: Mapping[str, Any] | None = None, *, published_only: bool
 ) -> Source:
@@ -662,7 +674,8 @@ def default_sources(
     """The sources :func:`needs_me` reads by default: reminders (the loops store), tasks
     (the board's ``tasks.json``, else the open manual tasks), the pile (the board's
     ``pile.json``, else the pile repository), and sessions' asks (``tools.asks``, when
-    this openloops has it). Each reads files already on disk where it can.
+    this openloops has it), and correspond's unsent drafts that need the person
+    (:mod:`openloops.drafts`). Each reads files already on disk where it can.
 
     ``board_only``: for what is published (the board, the weekly page), the pile is read
     only from ``pile.json``, so a pile kept off the board stays off it, and an outside
@@ -673,6 +686,8 @@ def default_sources(
 
     work = board_work(work_dir)
     more = {}
+    if not board_only:  # LOCAL_ONLY: words to other people
+        more["drafts"] = _drafts_source()
     if is_set(published_only=board_only):
         more["outside"] = _outside_source(outside, published_only=board_only)
     return {
@@ -795,6 +810,9 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
             nonlocal held
             kept = []
             for row in env.get(key) or []:
+                if row.get("source") in LOCAL_ONLY:
+                    held += 1
+                    continue
                 try:
                     kept.append(_scrubbed(row, scrub))
                 except (
