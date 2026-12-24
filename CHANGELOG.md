@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.266] - 2026-12-24
+
+- ol browser-ask and browser-prompt: steps in a browser come with a prompt, wherever they are written (ADR-029) ([#475](https://github.com/addaix/openloops/pull/475))
+
 ## [0.1.265] - 2026-12-24
 
 - ol runbook-issue --page: a rerun always gives a working page, and an expired one says so ([#473](https://github.com/addaix/openloops/pull/473))
