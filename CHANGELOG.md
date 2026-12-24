@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.293] - 2026-12-24
+
+- One reader of code fences: what GitHub shows as code is code for every reader ([#495](https://github.com/addaix/openloops/issues/495)) ([#511](https://github.com/addaix/openloops/pull/511))
+
 ## [0.1.292] - 2026-12-24
 
 - A reminder comes back when its snooze is applied late or another's file is damaged ([#508](https://github.com/addaix/openloops/issues/508)) ([#510](https://github.com/addaix/openloops/pull/510))
