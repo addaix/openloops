@@ -220,7 +220,9 @@ def _load_jsonl(path: Path, *, loads: Callable[[str], Any] | None = None) -> lis
     loads = default_loads if loads is None else loads
     out: list[dict] = []
     text = path.read_text(encoding="utf-8", errors="replace")
-    for line in text.splitlines():
+    # Not splitlines(): JSON may hold U+2028, U+2029 or U+0085 unescaped inside a string,
+    # and a record cut there is two malformed lines, dropped without a word.
+    for line in text.split("\n"):
         line = line.strip()
         if not line:
             continue

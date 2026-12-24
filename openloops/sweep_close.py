@@ -36,7 +36,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from openloops.obligations import DISCHARGED, OPEN, _repo_of
+from openloops.obligations import DISCHARGED, OPEN, UNKNOWN, _repo_of
 
 #: Two passes at least this far apart before the sweep closes a task (ADR-015 §6: "some
 #: minutes apart").
@@ -405,12 +405,13 @@ def recheck_closed(
     owed: Callable[..., Mapping[str, Any]] | None = None,
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
-    """The manual tasks closed as completed in the last *days* whose check fails now: a
+    """The manual tasks closed as completed in the last *days* whose check fails now, or gives no answer: a
     Done that was not done. Reads only; each row is ``{ref, title, state, evidence}``.
 
     ``issues=`` defaults to a ``gh`` search of the tasks closed since then; an owner the
     search could not read, or one with more closed tasks than one search returns, is a
-    row of its own with ``state`` ``?``, so a silent "nothing to reopen" never hides it.
+    row of its own with ``state`` ``?``, and so is a task whose check gave no answer, so a
+    silent "nothing to reopen" never hides it.
     """
     from openloops import obligations
 
@@ -425,11 +426,12 @@ def recheck_closed(
         {
             "ref": f"{row['repo']}#{row['number']}",
             "title": row.get("title", ""),
-            "state": row.get("state"),
+            "state": OPEN if row.get("state") == OPEN else "?",
             "evidence": row.get("evidence", ""),
         }
         for row in report.get("rows", ())
         if row.get("state") == OPEN
+        or (row.get("state") == UNKNOWN and row.get("predicate"))
     ]
 
 

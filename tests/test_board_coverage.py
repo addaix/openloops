@@ -92,3 +92,30 @@ def test_merge_refresh_corrects_derived_fields_and_keeps_classifier_ones():
     assert record["manual_task"] is True and record["need"] == "decision"
     assert record["confidence"] == "high" and record["ask"] == "KEPT"
     assert plan.updated == ("acme/w#1",)
+
+
+def test_a_question_at_the_end_of_a_long_issue_reaches_the_board():
+    """The marker is the last line by convention: past the part of the body kept."""
+    long = "What we found, line by line.\n" * 400
+    assert len(long) > tasks.DFLT_BODY_CHARS
+    rows = [
+        _row(1, body=f"{long}\n<!-- needs-human -->"),
+        _row(2, body=f"{long}\nneeds-human, but no marker"),
+        _row(3, ["manual-task"], body=f"{long}\n<!-- needs-human -->"),
+    ]
+
+    def gh(args, *, timeout):
+        return json.dumps(rows) if '"needs-human"' in args else "[]"
+
+    out = tasks.gather(
+        owners=["acme"], searches=["needs-human-marker"], run_gh=gh, limit=50
+    )
+    need = {c["id"]: tasks.heuristic_classify(c)["need"] for c in out["candidates"]}
+    # on a manual task the marker names the filing skill, never a question
+    assert need == {"acme/w#1": "question", "acme/w#3": ""}
+
+
+def test_candidates_saved_before_the_marker_field_still_read_it_from_the_body():
+    saved = {"url": "https://github.com/acme/w/issues/1", "title": "t", "labels": []}
+    saved["body"] = "x <!-- needs-human -->"
+    assert tasks.heuristic_classify(saved)["need"] == "question"

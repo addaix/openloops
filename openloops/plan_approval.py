@@ -88,6 +88,10 @@ TOKEN_BYTES = 32
 DFLT_TIMEOUT_S = 600
 #: The largest answer body accepted (the form sends well under 200 bytes).
 MAX_BODY = 2048
+#: How much of a refused request's body is read and dropped, and for how long (seconds):
+#: closing on what is unread resets the connection, and Windows then loses the answer.
+MAX_DROPPED = 1 << 20
+MAX_DROP_S = 1.0
 #: The answers the form can give.
 DECISIONS = ("approve", "decline")
 
@@ -208,6 +212,7 @@ class ApprovalServer:
         class Handler(BaseHTTPRequestHandler):
             server_version = "openloops"
             sys_version = ""
+            _body_read = 0
 
             def log_message(self, *args: object) -> None:  # nothing on the terminal
                 return
@@ -222,6 +227,24 @@ class ApprovalServer:
                     self.send_header(key, value)
                 self.end_headers()
                 self.wfile.write(data)
+                self._drop_unread()
+
+            def _drop_unread(self) -> None:
+                """Read and drop what is left of the request's body, within bounds."""
+                try:
+                    said = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    said = 0
+                left = min(said - self._body_read, MAX_DROPPED)
+                until = time.monotonic() + MAX_DROP_S
+                with contextlib.suppress(OSError):
+                    self.wfile.flush()
+                    while left > 0 and (wait := until - time.monotonic()) > 0:
+                        self.connection.settimeout(wait)
+                        chunk = self.rfile.read1(min(left, 65536))
+                        if not chunk:
+                            break
+                        left -= len(chunk)
 
             def _send_answered(self, status: int) -> None:
                 if server.via in (None, "timeout"):  # closed, or out of time
@@ -277,6 +300,7 @@ class ApprovalServer:
                 if length < 0 or length > MAX_BODY:
                     return self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
                 form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+                self._body_read = length
                 decision = form.get("decision", [""])
                 sent_hash = form.get("hash", [""])
                 if (
