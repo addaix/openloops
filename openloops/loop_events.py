@@ -132,6 +132,7 @@ def apply(
         if event.get("action") == "undo"
     }
     moved: set[str] = set()  # the loops a tap of this pass was applied to
+    waits: set[Any] = set()  # those whose newest tap is tried again at the next pass
     for eid, event in todo.items():
         undo = undone.get(eid)
         try:
@@ -147,6 +148,9 @@ def apply(
                 out[undo] = _receipt(
                     "cancelled", now, reason="taken back before it ran"
                 )
+            elif event.get("task_id") in waits:
+                why = "a newer tap on this reminder is tried again first"
+                out[eid] = _receipt("failed", now, error=why, transient=True)
             else:
                 out[eid] = _one(event, eid, kit, now, moved=moved)
                 done = out[eid]["result"]
@@ -155,10 +159,20 @@ def apply(
                     moved.add(out[eid]["result"]["loop"])
         except Exception as exc:  # one bad document never holds up the others
             out[eid] = _retry(now, exc)
+            if isinstance(
+                exc, OSError
+            ):  # a write that may do better, not a bad document
+                waits.add(event.get("task_id"))
     _settle(out, kit, now)
     for eid in todo:  # its target ran after all, or belongs to another loop
         if eid not in out:
-            out[eid] = _refused(now, "too late: it was already applied")
+            tap = str(todo[eid].get("undoes"))
+            target = (out.get(tap) or {}).get("result") or {}
+            if target.get("transient") and not _applied(todo[tap], tap, kit["store"]):
+                why = "what it takes back is tried again first"
+                out[eid] = _receipt("failed", now, error=why, transient=True)
+            else:
+                out[eid] = _refused(now, "too late: it was already applied")
     return out
 
 
@@ -183,6 +197,14 @@ def _ran(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bool:
     except (KeyError, ValueError, TypeError):
         return False
     return any(entry.get("tap") == eid for entry in loop.log)
+
+
+def _applied(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bool:
+    """:func:`_ran`, and no when the reminder cannot be read now."""
+    try:
+        return _ran(event, eid, store)
+    except Exception:  # what failed is said on the tap itself
+        return False
 
 
 def _moved_since(loop: _loops.Loop, made: datetime) -> bool:

@@ -155,6 +155,67 @@ def test_one_bad_document_does_not_hold_up_the_others():
     assert out["e2"]["status"] == "recorded"
 
 
+def test_an_undo_waits_with_the_tap_it_takes_back(monkeypatch):
+    kit = _kit()
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("undo", undoes="e1"),
+    }
+    find = R.find
+    monkeypatch.setattr(R, "find", lambda *a, **k: (_ for _ in ()).throw(OSError("io")))
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    monkeypatch.setattr(R, "find", find)
+    out = E.apply(events, out, now=NOW, **kit)
+    assert {r["status"] for r in out.values()} == {"cancelled"}
+    assert all(loop.open for loop in kit["store"].values())
+
+
+def test_an_undo_of_a_tap_that_ran_is_too_late_even_while_the_channel_is_away(
+    monkeypatch,
+):
+    kit = _kit()
+    until = L.iso(NOW + timedelta(days=1))
+    events = {"e1": _event("loop_snooze", until=until)}
+    monkeypatch.setattr(
+        R, "_settle", lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+    )
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert out["e1"]["result"]["transient"]
+    events["e2"] = _event("undo", undoes="e1")
+    out = E.apply(events, out, now=NOW, **kit)
+    assert "too late" in out["e2"]["result"]["error"]
+    assert out["e2"]["result"]["transient"] is False
+
+
+def test_a_newer_tap_that_could_not_be_written_is_not_overtaken():
+    """The older Done would close the reminder, and the newer Snooze then find it closed."""
+
+    class Full(dict):
+        full = True
+
+        def __setitem__(self, key, loop):
+            if self.full:
+                Full.full = False
+                raise OSError("no space left")
+            super().__setitem__(key, loop)
+
+    kit = _kit()
+    kit["store"] = Full(kit["store"])
+    later = NOW + timedelta(minutes=5)
+    until = L.iso(NOW + timedelta(days=1))
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("loop_snooze", at=later, until=until),
+    }
+    out = E.apply(events, {}, now=later, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    out = E.apply(events, out, now=later, **kit)
+    assert (out["e2"]["status"], out["e1"]["status"]) == ("recorded", "failed")
+    [loop] = kit["store"].values()
+    assert loop.open and loop.remind_at == until
+
+
 HOUR = timedelta(hours=1)
 
 

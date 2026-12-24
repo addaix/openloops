@@ -122,8 +122,22 @@ def _saved(plan_id: str, store: Mapping[str, str]) -> Plan | None:
     """The plan saved under *plan_id*, or ``None`` (none, or not readable)."""
     try:
         return Plan.from_mapping(json.loads(store[f"plans/{plan_id}.json"]))
-    except (KeyError, ValueError, TypeError, AttributeError):
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, RecursionError):
         return None
+
+
+def _damaged_kin(plan: Plan, store: Mapping[str, str]) -> list[str]:
+    """The ids of the plans *plan* is judged by (its halves, the plans it was split from)
+    that are saved and cannot be read. Without them it may look current when it is not."""
+    kin = [half.id for half in split(plan) if half.steps]
+    above: Plan | None = plan
+    while above and (parent := _parent_of(above)):
+        kin.append(parent)
+        above = _saved(parent, store)
+    names = set(
+        store
+    )  # `in store` would read the file, and fail on one that is no text
+    return [k for k in kin if f"plans/{k}.json" in names and not _saved(k, store)]
 
 
 def _origin(half: Plan) -> tuple[str, str]:
@@ -248,12 +262,18 @@ def not_current(
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
-    half's would be in neither list, #444). A checks-only plan needs no approval and is
+    half's would be in neither list, #444), or one of them, or the plan it was split from,
+    cannot be read. A checks-only plan needs no approval and is
     always current.
     """
     if _checks_only(plan):
         return ""
     remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
+    if damaged := _damaged_kin(plan, store):
+        return (
+            f"stale: {', '.join(damaged)} cannot be read, and may have run or replaced its "
+            f"steps; look at it, do not approve this one, and {remake}"
+        )
     halves, missing = _halves(plan, store)
     if missing:
         return (
@@ -396,18 +416,45 @@ def approval_of(
     return record
 
 
+def _is_a_report(row: Any) -> bool:
+    """Whether *row* has the shape of a run report, in the fields read here."""
+
+    def is_text(record: Mapping[str, Any], *names: str) -> bool:
+        return all(isinstance(record.get(name) or "", str) for name in names)
+
+    if not isinstance(row, Mapping) or not isinstance(row.get("hash"), str):
+        return False
+    steps, issues = row.get("steps"), row.get("issues")
+    if not (isinstance(steps, list) and isinstance(issues, list)):
+        return False
+    return (
+        is_text(row, "started", "mode")
+        and all(isinstance(r, Mapping) for r in (*steps, *issues))
+        and all(is_text(r, "step", "issue", "result") for r in steps)
+        and all(is_text(r, "ref", "action") for r in issues)
+    )
+
+
 def _reports(
     store: MutableMapping[str, str], plan: Plan, *, digest: str
 ) -> list[dict[str, Any]]:
-    """This plan's stored run reports at hash *digest*, oldest first."""
+    """This plan's stored run reports at hash *digest*, oldest first. ``ValueError`` for
+    one that cannot be read: it may say what already ran, and no step runs twice."""
     key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
     rows = []
     for name in sorted(k for k in store if key.match(k)):
         try:
             row = json.loads(store[name])
-        except (ValueError, KeyError):
+            if not _is_a_report(row):
+                raise ValueError("it is not a report")
+        except KeyError:  # gone since
             continue
-        if row.get("hash") == digest:
+        except (ValueError, OSError, RecursionError) as exc:
+            raise ValueError(
+                f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
+                "what already ran: look at it, then move it away"
+            ) from exc
+        if row["hash"] == digest:
             rows.append(row)
     return rows
 
@@ -465,6 +512,7 @@ def plans(
     now: datetime | None = None,
     include_ran: bool = False,
     stale_days: float = DFLT_STALE_PLAN_DAYS,
+    unreadable: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """The stored plans, newest first, each ``{plan, title, hash12, state, counts, page,
     created, issues, approve, why}`` (``issues``: every issue it covers; ``approve``:
@@ -479,74 +527,96 @@ def plans(
     saved: make it again), the last two whether or not it was approved, since
     :func:`run_plan` refuses both. ``ran`` and ``superseded``
     plans are left out unless ``include_ran``; a stale one stays listed, since its issues
-    still wait (#403).
+    still wait (#403). A plan that cannot be read, or whose approval or report cannot,
+    hides no other: it is added to ``unreadable`` as ``{plan, why}``.
     """
-    from openloops.runbook import counts, held_steps
-
     rows = []
     for key in sorted(
         k for k in store if k.startswith("plans/") and k.endswith(".json")
     ):
         try:
-            plan = Plan.from_mapping(json.loads(store[key]))
-        except (ValueError, KeyError, TypeError):
+            text = store.get(key)
+            if text is None:  # gone since
+                continue
+            row = _plan_row(text, store=store, now=now, stale_days=stale_days)
+        except Exception as exc:  # one damaged file never hides the other plans
+            if unreadable is not None:
+                name = key.removeprefix("plans/").removesuffix(".json")
+                unreadable.append({"plan": name, "why": _why_unreadable(exc)})
             continue
-        approval = approval_of(plan, store=store, now=now)
-        state = "waiting"
-        if _checks_only(plan):
-            # Nothing to approve: a checks-mode run that covered every step is the run.
-            reports = _reports(store, plan, digest=plan_hash(plan))
-            covered = [
-                {r.get("step") for r in rep.get("steps", ())}
-                for rep in reports
-                if rep.get("mode") == "checks"
-                and not rep.get("only")
-                and not rep.get("refused")
-            ]
-            if any(
-                {s.id for s in plan.steps} <= done for done in covered
-            ) and not _github_failed(reports):
-                state = "ran"
-        elif approval:
-            reports = _reports(store, plan, digest=plan_hash(plan))
-            full_runs = [
-                r
-                for r in reports
-                if r.get("mode") in ("unattended", "terminal")
-                and not r.get("only")
-                and not r.get("refused")
-                and r.get("started", "") >= approval["at"]
-            ]
-            ran = full_runs and not _github_failed(reports)
-            state = "ran" if ran else "approved"
-        why = ""
-        if state in ("waiting", "approved") and (
-            why := not_current(plan, store=store, now=now, stale_days=stale_days)
-        ):
-            state = why.split(":", 1)[0]
-        if state in ("ran", "superseded") and not include_ran:
-            continue
-        held = held_steps(plan)
-        rows.append(
-            {
-                "plan": plan.id,
-                "title": plan.title,
-                "hash12": plan_hash(plan)[:12],
-                "state": state,
-                "counts": counts(plan),
-                "page": plan.page,
-                "created": plan.created,
-                "issues": _issues_of(plan),
-                "held": held,
-                "approve": ""
-                if why
-                else approve_line(
-                    plan.id, plan_hash(plan)[:12], discussed=[h["id"] for h in held]
-                ),
-                "why": why,
-            }
-        )
-    return sorted(rows, key=lambda r: r["created"] or "", reverse=True)
+        if include_ran or row["state"] not in ("ran", "superseded"):
+            rows.append(row)
+    return sorted(rows, key=lambda r: str(r["created"] or ""), reverse=True)
+
+
+def _why_unreadable(exc: Exception) -> str:
+    return " ".join(f"{type(exc).__name__}: {exc}".split())[:200]
+
+
+def _plan_row(
+    text: str,
+    *,
+    store: MutableMapping[str, str],
+    now: datetime | None,
+    stale_days: float,
+) -> dict[str, Any]:
+    """The row of :func:`plans` for one stored plan. Raises when the plan, its approval or
+    one of its reports is damaged: a report that cannot be read must not look like a plan
+    that never ran."""
+    from openloops.runbook import counts, held_steps
+
+    plan = Plan.from_mapping(json.loads(text))
+    approval = approval_of(plan, store=store, now=now)
+    state = "waiting"
+    if _checks_only(plan):
+        # Nothing to approve: a checks-mode run that covered every step is the run.
+        reports = _reports(store, plan, digest=plan_hash(plan))
+        covered = [
+            {r.get("step") for r in rep.get("steps", ())}
+            for rep in reports
+            if rep.get("mode") == "checks"
+            and not rep.get("only")
+            and not rep.get("refused")
+        ]
+        if any(
+            {s.id for s in plan.steps} <= done for done in covered
+        ) and not _github_failed(reports):
+            state = "ran"
+    elif approval:
+        reports = _reports(store, plan, digest=plan_hash(plan))
+        full_runs = [
+            r
+            for r in reports
+            if r.get("mode") in ("unattended", "terminal")
+            and not r.get("only")
+            and not r.get("refused")
+            and r.get("started", "") >= approval["at"]
+        ]
+        ran = full_runs and not _github_failed(reports)
+        state = "ran" if ran else "approved"
+    why = ""
+    if state in ("waiting", "approved") and (
+        why := not_current(plan, store=store, now=now, stale_days=stale_days)
+    ):
+        state = why.split(":", 1)[0]
+    held = held_steps(plan)
+    return {
+        "plan": plan.id,
+        "title": plan.title,
+        "hash12": plan_hash(plan)[:12],
+        "state": state,
+        "counts": counts(plan),
+        "page": plan.page,
+        "created": plan.created,
+        "issues": _issues_of(plan),
+        "held": held,
+        "approve": ""
+        if why
+        else approve_line(
+            plan.id, plan_hash(plan)[:12], discussed=[h["id"] for h in held]
+        ),
+        "why": why,
+    }
 
 
 def _issues_of(plan: Plan) -> list[str]:
