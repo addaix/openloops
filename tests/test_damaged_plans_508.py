@@ -160,6 +160,7 @@ def test_a_plan_whose_report_is_damaged_does_not_run_its_step_again(tmp_path, te
 HANDS = Step("s2", "o/r#2", "gh auth login", interactive=True)
 
 
+@pytest.mark.parametrize("damage", [b"null", b"", b"\xff\xfe"], ids=range(3))
 @pytest.mark.parametrize(
     "steps, hurt",
     [
@@ -168,7 +169,7 @@ HANDS = Step("s2", "o/r#2", "gh auth login", interactive=True)
         ([Step(**STEP), HANDS], ["p-auto"]),
     ],
 )
-def test_a_damaged_half_does_not_bring_its_parent_back(tmp_path, steps, hurt):
+def test_a_damaged_half_does_not_bring_its_parent_back(tmp_path, steps, hurt, damage):
     store = runbooks_store(tmp_path / "runbooks")
     plan = Plan("p", NOW.isoformat(), steps=steps)
     for each in (plan, *(half for half in split(plan) if half.steps)):
@@ -176,7 +177,7 @@ def test_a_damaged_half_does_not_bring_its_parent_back(tmp_path, steps, hurt):
     states = {r["plan"]: r["state"] for r in plans(store=store, include_ran=True)}
     assert states["p"] == "superseded"
     for name in hurt:
-        store[f"plans/{name}.json"] = "null"
+        (tmp_path / "runbooks" / "plans" / f"{name}.json").write_bytes(damage)
     [row] = [r for r in plans(store=store) if r["plan"] == "p"]
     assert row["state"] == "stale" and not row["approve"]
     assert hurt[0] in row["why"] and "cannot be read" in row["why"]

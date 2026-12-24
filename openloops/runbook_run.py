@@ -134,7 +134,10 @@ def _damaged_kin(plan: Plan, store: Mapping[str, str]) -> list[str]:
     while above and (parent := _parent_of(above)):
         kin.append(parent)
         above = _saved(parent, store)
-    return [k for k in kin if f"plans/{k}.json" in store and not _saved(k, store)]
+    names = set(
+        store
+    )  # `in store` would read the file, and fail on one that is no text
+    return [k for k in kin if f"plans/{k}.json" in names and not _saved(k, store)]
 
 
 def _origin(half: Plan) -> tuple[str, str]:
@@ -269,7 +272,7 @@ def not_current(
     if damaged := _damaged_kin(plan, store):
         return (
             f"stale: {', '.join(damaged)} cannot be read, and may have run or replaced its "
-            f"steps; look at it and move it away, then {remake}"
+            f"steps; look at it, do not approve this one, and {remake}"
         )
     halves, missing = _halves(plan, store)
     if missing:
