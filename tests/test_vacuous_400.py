@@ -401,6 +401,16 @@ def test_the_pid_before_a_quote_is_no_ansi_c_string():
         "ssh h 'cd /x; df -h'",
         "ssh h 'cd /x && df -h'",
         "ssh h timeout 5 df -h",
+        # a key of the header with no value: every issue has it
+        "gh issue view 1 -R me/r | grep -q '^state:'",
+        "gh issue view 1 -R me/r | grep -qE '^labels:'",
+        "gh issue view 1 -R me/r | grep -qE '^state:\\s+[A-Z]+'",
+        # nearby forms of the read that nothing tests
+        "gh issue view '#7' -R o/r --json state",
+        "gh run view 123 -R o/r --json conclusion",
+        "gh api repos/o/r/issues/7 --jq .state",
+        "gh repo view o/r --json name,isPrivate -q .isPrivate",
+        "set -- -e; df -h",
     ],
 )
 def test_the_leftover_shapes_are_errors(command):
@@ -417,9 +427,6 @@ def test_the_leftover_shapes_are_errors(command):
         "ssh h 'set -o pipefail; gh api x | head'",
         "test -d /x; set -e; test -f x; echo ok",
         "shopt -so errexit; test -f x; echo ok",
-        # who commented, or how many did: not the issue's words
-        "gh issue view 1 -R me/r --json comments --jq '.comments[].author.login' | grep -q someone",
-        "gh issue view 1 -R me/r --json comments --jq '.comments | length' | grep -qv '^0$'",
         # getting in is the check, whatever carries it
         "ssh h timeout 5 true",
         "ssh h 'cd /opt/app && true'",
@@ -433,6 +440,11 @@ def test_the_leftover_shapes_are_errors(command):
         "systemctl --user is-active foo | grep -q -w active",
         # it fails when the thing is not there
         "gh repo view o/r --json name",
+        "gh repo view o/new --json name,visibility",
+        "gh repo view o/new --json nameWithOwner,isPrivate -q .nameWithOwner",
+        "gh run view 123 -R o/r --exit-status",
+        "gh api repos/o/r/issues/7 --jq .state | grep -qx closed",
+        "ssh h 'cd /opt && systemctl is-active foo' | grep -qw active",
         "gh repo view o/r",
         "gh release view v1 --json tagName",
         "gh pr view my-branch --json state",
@@ -452,6 +464,16 @@ def test_the_leftover_shapes_that_can_fail_are_not_judged(command):
         "hatchway check x | grep -qw allowed",  # and so does `"allowed": false`
         # a line of the body may start so, though the Verify line itself does not
         "gh issue view 1 -R me/r | grep -q '^Shipped'",
+        # `ol done` comments here itself, under the owner's login
+        "gh issue view 1 -R me/r --json comments --jq '.comments[].author.login' | grep -q someone",
+        "gh issue view 1 -R me/r --json comments --jq '.comments | length' | grep -qv '^0$'",
+        "gh issue view 1 -R me/r | grep -qE '^comments:\\s+[1-9]'",
+        "gh issue view 1 -R me/r | grep -q '^author:.*me'",
+        # the last command feeds the pipe: what came before it hides nothing
+        "ssh h 'make -j 4 && curl -s localhost/health' | grep -q ok",
+        "ssh h 'grep -q x f && curl -s localhost/health' | grep -q ok",
+        "ssh h 'systemctl is-active foo || echo not active' | grep -qw active",
+        "ssh h 'systemctl is-active foo; systemctl status bar' | grep -qw active",
     ],
 )
 def test_the_leftover_shapes_that_are_only_likely_are_warnings(command):

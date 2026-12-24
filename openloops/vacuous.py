@@ -18,8 +18,8 @@ the shapes of that, from the command's text alone. Pure: no I/O, no model.
   whatever the state is.
 - ``error``: **a grep over the issue's own text.** ``gh issue view N | grep -q WORD`` on
   this very issue: its body holds the Verify line, so WORD is always there. (A
-  ``warning`` when the pattern is anchored with ``^``; the header lines ``gh`` prints,
-  ``^state:``, are not judged.)
+  ``warning`` when the pattern is anchored with ``^``, or when it reads who commented, or
+  how many did; a value in the header ``gh`` prints, ``^state:.*CLOSED``, is not judged.)
 - ``warning``: **a grep for a word both answers contain.** ``grep -q allowed`` also
   matches ``"allowed": false``; ``grep -q active`` matches ``inactive``.
 - ``warning``: **a check that also accepts a stand-in.** A device listing that shows
@@ -304,6 +304,7 @@ def _sets_errexit(tokens: Sequence[str]) -> bool:
     for before, token in zip(("", *tokens), tokens):
         first = not before or before in _OPS
         setting = token in ("set", "shopt", "setopt") if first else setting
+        setting = setting and token != "--"  # after it, words and no option
         if setting and not first and _is_errexit(token):
             return True
     return False
@@ -450,24 +451,30 @@ def _reports_only(words: Sequence[str], *, piped: bool, gated: bool = False) -> 
         return f"the pipeline ends in `{name}`, which exits 0 whatever it reads"
     if name == "gh" and _reads_a_value(words):
         return (
-            f"`gh {words[1]} view --json` exits 0 whatever the value is: nothing tests "
+            f"this `gh {words[1]}` read exits 0 whatever the value is: nothing tests "
             "what it prints (e.g. | grep -qx VALUE)"
         )
     return ""
 
 
 def _reads_a_value(words: Sequence[str]) -> bool:
-    """Whether *words* is a ``gh`` read of a field of something that is there: an issue or
-    a pull request by number, or more of a repository than its name. (``gh repo view o/r
-    --json name``, ``gh pr view BRANCH`` and ``gh release view TAG`` fail when it is not
-    there, which may be the check.)"""
-    if len(words) < 3 or words[2] != "view" or words[1] not in ("issue", "pr", "repo"):
+    """Whether *words* is a ``gh`` read of a field of something that is there: an issue, a pull
+    request or a run by number, or a repository when its name is not what is asked.
+    (``gh repo view o/r --json name``, ``gh pr view BRANCH`` and ``gh release view TAG``
+    fail when it is not there, which may be the check.)"""
+    jq = _jq_filter(words) or ""
+    if "error" in jq or "--exit-status" in words or len(words) < 3:
+        return False
+    if words[1] == "api":
+        return any(_API_ISSUE.match(w) for w in words[2:])
+    if words[2] != "view":
         return False
     target, _, json_fields = _view_args(words)
-    if json_fields is None or "error" in (_jq_filter(words) or ""):
-        return False
     if words[1] == "repo":
-        return not json_fields <= _NAME_FIELDS
+        asked = set(re.findall(r"\w+", jq)) or json_fields or _NAME_FIELDS
+        return not asked & _NAME_FIELDS
+    if json_fields is None or words[1] not in ("issue", "pr", "run"):
+        return False
     return bool(_NUMBERED.search(target))
 
 
@@ -536,11 +543,13 @@ def _status_vacuity(command: str, *, depth: int = 0) -> str:
     return reason
 
 
-def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
+def _pipelines(
+    command: str, *, all_feed: bool = False, depth: int = 0
+) -> list[list[list[str]]]:
     """Every pipeline of *command* with wrappers taken off. A carried command (``ssh h
-    'CMD' | grep x``) is judged on its own, and its commands stand in its place in the
-    outer pipeline: they are what feeds the ``|``. At the outer pipeline's end, only its
-    last pipeline does: that one decides."""
+    'CMD' | grep x``) is judged on its own, and its last pipeline stands in its place in
+    the outer one. With ``all_feed`` every pipeline of it does, where it feeds a ``|``:
+    each prints into it."""
     if depth > 3:
         return []
     lists = _parse(command) or []
@@ -550,9 +559,10 @@ def _pipelines(command: str, *, depth: int = 0) -> list[list[list[str]]]:
         for k, words in enumerate(pipeline, 1):
             inner_words, inner, _ = _unwrap(words)
             if inner is not None:
-                carried = _pipelines(inner, depth=depth + 1)
+                carried = _pipelines(inner, all_feed=all_feed, depth=depth + 1)
                 out.extend(carried)
-                for fed in carried if k < len(pipeline) else carried[-1:]:
+                feeds = all_feed and k < len(pipeline)
+                for fed in carried if feeds else carried[-1:]:
                     unwrapped.extend(fed)
             elif inner_words:
                 unwrapped.append(inner_words)
@@ -580,7 +590,7 @@ def _prints_text(json_fields: set[str] | None, jq: str | None) -> bool:
     if jq is not None and jq.strip() != ".":
         if re.search(r"\bbody\b", jq):
             return True
-        return bool(re.search(r"\bcomments\b", jq)) and not _NOT_THE_WORDS.search(jq)
+        return bool(re.search(r"\bcomments\b", jq))
     return json_fields is None or bool(json_fields & _TEXT_FIELDS)
 
 
@@ -590,7 +600,7 @@ _API_ISSUE = re.compile(
 
 
 #: An issue or a pull request named by its number, or by its address.
-_NUMBERED = re.compile(r"(?:^|/(?:issues|pull)/)(\d+)$")
+_NUMBERED = re.compile(r"(?:^#?|/(?:issues|pull)/)(\d+)$")
 #: ``gh repo view --json`` fields that say no more than that the repository is there.
 _NAME_FIELDS = frozenset({"name", "nameWithOwner", "url", "id", "owner"})
 
@@ -674,30 +684,67 @@ def _prints_one_value(producers: list[list[str]]) -> bool:
 
 
 #: What `gh issue view` prints above the body: a value of the issue, not its words.
-_HEADER_LINE = re.compile(
-    r"\^(?:state|labels|assignees|milestone|projects|author|number|comments|reviewers):"
+_HEADER_KEY = re.compile(r"\^(?P<key>[a-z]+):(?P<value>.*)", re.DOTALL)
+_HEADER_KEYS = frozenset(
+    "title state author labels comments assignees milestone projects number".split()
+)
+#: The ones that the task may change (`ol done` comments, and who wrote it is known).
+_HEADER_TESTS = frozenset("state labels assignees milestone projects".split())
+
+
+def _says_a_value(pattern: str) -> bool:
+    """Whether what follows the key in a header *pattern* holds a word that must be there.
+
+    >>> _says_a_value("\\\\s+CLOSED"), _says_a_value("\\\\s+[A-Z]+"), _says_a_value("")
+    (True, False, False)
+    """
+    literal = re.sub(r"\\.|\[[^\]]*\]|\([^)]*\)[?*{]", " ", pattern)
+    return bool(re.search(r"\w\w(?![?*{])", literal))
+
+
+_OWN_TEXT = (
+    "the grep reads this issue's own text, which holds the Verify line, so it always "
+    "matches: check the world, not the issue"
+)
+_OWN_LINE = (
+    "the grep reads this issue's own text, where any line may start so: check the "
+    "world, not the issue"
+)
+_OWN_COMMENTS = (
+    "`ol done` and `ol check-record` comment on this issue themselves, so who commented, "
+    "or how many did, does not say the task is done"
 )
 
 
-def _own_text_level(pipeline: list[list[str]]) -> Literal["error", "warning"] | None:
-    """How sure it is that a grep over the issue's own text always matches: ``None`` when
-    it reads the header `gh` prints, a ``warning`` when it is anchored to a line's start
-    (the Verify line does not start so, another line may)."""
+def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
+    """What a grep over the issue's own text is worth: ``None`` when it tests a value of
+    the header `gh` prints, a ``warning`` when it is anchored to a line's start (the
+    Verify line does not start so, another line may) or reads who commented."""
+    for words in pipeline[:-1]:
+        jq = _jq_filter(words) or ""
+        if _NOT_THE_WORDS.search(jq) and not re.search(r"\bbody\b", jq):
+            return Vacuity("warning", _OWN_COMMENTS)
     flags, patterns = _grep_parts(pipeline[-1]) or (set(), [])
     anchored = patterns and all(p.startswith("^") and "|" not in p for p in patterns)
     literal = {"-F", "--fixed-strings", "-v", "--invert-match"} & flags
     if not anchored or literal or pipeline[-1][0].endswith("fgrep"):
-        return "error"
-    header = all(_HEADER_LINE.match(p) for p in patterns)
+        return Vacuity("error", _OWN_TEXT)
+    keys = [m for p in patterns if (m := _HEADER_KEY.match(p))]
+    keys = [m for m in keys if m["key"] in _HEADER_KEYS]
+    if any(not _says_a_value(m["value"]) and m["key"] != "comments" for m in keys):
+        return Vacuity("error", _OWN_TEXT)
+    tested = len(keys) == len(patterns) and all(m["key"] in _HEADER_TESTS for m in keys)
     plain = not any("json" in w or w == "api" for p in pipeline[:-1] for w in p)
-    return None if header and plain else "warning"
+    return None if tested and plain else Vacuity("warning", _OWN_LINE)
 
 
 #: ``systemctl`` questions answered in one word: under ``grep -w`` no negation holds it.
 _ONE_WORD_ANSWERS = frozenset({"is-active", "is-enabled", "is-failed"})
 
 
-def _both_answers(pipeline: list[list[str]]) -> str:
+def _both_answers(pipeline: list[list[str]], *, fed: list[list[str]]) -> str:
+    """Why a grep for one word also matches the other answer (``fed``: every command that
+    prints into it, a carried list's earlier ones included)."""
     parts = _grep_parts(pipeline[-1])
     if parts is None or len(pipeline) < 2:
         return ""
@@ -707,8 +754,9 @@ def _both_answers(pipeline: list[list[str]]) -> str:
     word = patterns[0]
     if not _BARE_WORD.match(word):
         return ""
-    if {"-w", "--word-regexp"} & flags and any(
-        p[0] == "systemctl" and _ONE_WORD_ANSWERS & set(p) for p in pipeline[:-1]
+    if {"-w", "--word-regexp"} & flags and all(
+        p[0] == "cd" or (p[0] == "systemctl" and _ONE_WORD_ANSWERS & set(p))
+        for p in fed[:-1]
     ):
         return ""
     # A negation holds the word whatever its case (`NotReady`); a JSON key is lower case,
@@ -764,23 +812,18 @@ def cannot_fail(command: str, *, ref: str | None = None) -> Vacuity | None:
         return None
     if reason := _status_vacuity(command):
         return Vacuity("error", reason)
-    pipelines = _pipelines(command)
+    pipelines, fed = _pipelines(command), _pipelines(command, all_feed=True)
     moved = any(p[0][0] in ("cd", "pushd") for p in pipelines)
-    own = [p for p in pipelines if ref and _greps_own_text(p, ref, moved=moved)]
-    levels = {_own_text_level(p) for p in own}
-    if "error" in levels:
-        return Vacuity(
-            "error",
-            "the grep reads this issue's own text, which holds the Verify line, so it "
-            "always matches: check the world, not the issue",
-        )
-    if "warning" in levels:
-        return Vacuity(
-            "warning",
-            "the grep reads this issue's own text, where any line may start so: check "
-            "the world, not the issue",
-        )
-    for pipeline in pipelines:
-        if reason := _both_answers(pipeline) or _stand_in(pipeline):
+    own = [
+        found
+        for p in fed
+        if ref
+        and _greps_own_text(p, ref, moved=moved)
+        and (found := _own_text_vacuity(p))
+    ]
+    if own:
+        return min(own, key=lambda found: found.level != "error")
+    for pipeline, whole in zip(pipelines, fed):
+        if reason := _both_answers(pipeline, fed=whole) or _stand_in(pipeline):
             return Vacuity("warning", reason)
     return None
