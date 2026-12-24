@@ -1994,11 +1994,16 @@ def runbook_plans(
     or ``stale`` (too old to approve or run, or split with only one half saved: ``why``
     says what to do, #403, #444); ``include_ran`` adds the ones that ran and the
     ``superseded`` ones (split into halves, or a half of a plan made again since). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention
-    surface: its issues still wait.
+    surface: its issues still wait. ``unreadable`` has the plans that
+    could not be read, themselves or a report of theirs: ``{plan, why}``.
     """
     rr = _runbook_run_module()
-    rows = rr.plans(store=rr.runbooks_store(store), include_ran=include_ran)
+    unreadable: list[dict[str, str]] = []
+    rows = rr.plans(
+        store=rr.runbooks_store(store), include_ran=include_ran, unreadable=unreadable
+    )
     return {
+        "unreadable": unreadable,
         "count": len(rows),
         "waiting": sum(r["state"] == "waiting" for r in rows),
         "stale": sum(r["state"] == "stale" for r in rows),

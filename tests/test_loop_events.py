@@ -155,6 +155,34 @@ def test_one_bad_document_does_not_hold_up_the_others():
     assert out["e2"]["status"] == "recorded"
 
 
+def test_a_newer_tap_that_could_not_be_written_is_not_overtaken():
+    """The older Done would close the reminder, and the newer Snooze then find it closed."""
+
+    class Full(dict):
+        full = True
+
+        def __setitem__(self, key, loop):
+            if self.full:
+                Full.full = False
+                raise OSError("no space left")
+            super().__setitem__(key, loop)
+
+    kit = _kit()
+    kit["store"] = Full(kit["store"])
+    later = NOW + timedelta(minutes=5)
+    until = L.iso(NOW + timedelta(days=1))
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("loop_snooze", at=later, until=until),
+    }
+    out = E.apply(events, {}, now=later, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    out = E.apply(events, out, now=later, **kit)
+    assert (out["e2"]["status"], out["e1"]["status"]) == ("recorded", "failed")
+    [loop] = kit["store"].values()
+    assert loop.open and loop.remind_at == until
+
+
 HOUR = timedelta(hours=1)
 
 

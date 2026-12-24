@@ -2765,9 +2765,11 @@ def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
     report = tools.runbook_plans(include_ran=all)
     if json_out:
         return json.dumps(report, indent=1)
-    if not report["plans"]:
-        return "no run plans waiting"
-    lines = []
+    lines = [] if report["plans"] else ["no run plans waiting"]
+    for bad in report.get("unreadable") or ():
+        lines.append(
+            f"could not be read: {bad['plan']} or a report of it ({bad['why']})"
+        )
     for r in report["plans"]:
         c = r["counts"]
         lines.append(

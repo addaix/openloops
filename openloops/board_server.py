@@ -30,6 +30,7 @@ for the migration, delete it after. The receiver's credentials cannot open it.
 """
 
 import hashlib
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -145,12 +146,16 @@ def mk_app(
 
     def generation(collection: str) -> str:
         try:
-            return (root / f".gen-{collection}").read_text(encoding="utf-8")
+            path = root / f".gen-{collection}"
+            return path.read_text(encoding="utf-8", errors="replace")
         except FileNotFoundError:
             return "0"
 
     def bump(collection: str) -> None:
-        count = int(generation(collection) or 0) + 1
+        try:
+            count = int(generation(collection)) + 1
+        except ValueError:  # damaged: past every count it can have held before
+            count = time.time_ns()
         atomic_write(root / f".gen-{collection}", str(count).encode())
 
     def listing_of(collection: str) -> tuple[dict, str]:

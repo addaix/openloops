@@ -392,3 +392,16 @@ def test_files_must_be_plain_names(tmp_path, files, error):
             role_of=lambda r: "viewer",
             files=files,
         )
+
+
+@pytest.mark.parametrize("damage", [b"", b"x", b"\xff\xfe", b"3 4", b"9" * 5000])
+def test_a_damaged_counter_does_not_refuse_a_write(client, tmp_path, damage):
+    """The document is saved before the counter: a 500 would have the page send for ever."""
+    client.put("/board-store/outbox/e1", json={"a": 1}, headers=OWNER)
+    assert len(client.get("/board-store/outbox", headers=OWNER).json()["docs"]) == 1
+    (tmp_path / "store" / ".gen-outbox").write_bytes(damage)
+    for n, expected in ((2, 2), (3, 3)):
+        path = f"/board-store/outbox/e{n}"
+        assert client.put(path, json={"a": n}, headers=OWNER).status_code == 200
+        listed = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+        assert len(listed) == expected
