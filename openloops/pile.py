@@ -41,6 +41,8 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 
+from openloops.base import record_lines
+
 __all__ = [
     "PILE_LABEL",
     "KINDS",
@@ -298,7 +300,7 @@ def items(
          "-F", f"owner={owner}", "-F", f"name={name}", "-F", f"label={label}",
          "--jq", ".data.repository.issues.nodes[]"],
     )  # fmt: skip
-    rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in record_lines(out)]
     found = [replace(parse_item(r), comments=()) for r in map(_flat, rows)]
     return sorted(found, key=lambda i: (i.created, i.number))
 
@@ -334,7 +336,7 @@ def working(
         ["api", "graphql", "--paginate", "-f", f"query={_STATUS_QUERY}",
          "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
     )  # fmt: skip
-    rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in record_lines(out)]
     by_number = {i.number: i for i in items(repo=repo, label=WORKING, run_gh=run_gh)}
     for row in rows:
         if row.get("number"):
@@ -821,7 +823,7 @@ def _numbers_in_status(
         ["api", "graphql", "--paginate", "-f", f"query={_STATUS_QUERY}",
          "-F", f"q={q}", "--jq", ".data.search.nodes[]"],
     )  # fmt: skip
-    rows = [json.loads(line) for line in (out or "").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in record_lines(out)]
     return {int(r["number"]) for r in rows if r.get("number")}
 
 

@@ -22,6 +22,19 @@ ARCHIVE = "archive"
 STATES = (OPEN, ARCHIVE)
 
 
+def record_lines(text: str | None) -> list[str]:
+    """The lines of a text that holds one JSON record per line, blank ones left out. Only a
+    newline ends a line: ``str.splitlines`` also breaks at characters JSON may carry as
+    they are inside a string (U+0085, which ``gh --jq`` prints raw).
+
+    >>> record_lines('{"a": "x\\x85y"}\\n\\n{"a": 2}\\r\\n')
+    ['{"a": "x\\x85y"}', '{"a": 2}\\r']
+    >>> record_lines(None)
+    []
+    """
+    return [line for line in (text or "").split("\n") if line.strip()]
+
+
 @dataclass(frozen=True)
 class Locator:
     """A typed, human-readable pointer to something outside the digest.

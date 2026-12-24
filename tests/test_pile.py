@@ -558,3 +558,16 @@ def test_migrate_changes_nothing_and_refuses_a_public_pile():
                 [_issue(1, "x", labels=("working",))], pile_visibility="PUBLIC"
             ),
         )
+
+
+def test_a_line_separator_in_an_item_does_not_break_the_list():
+    """`gh --jq` prints U+0085 as it is, inside the JSON string."""
+
+    class RawGh(FakeGh):
+        def __call__(self, args, *, timeout):
+            out = super().__call__(args, timeout=timeout)
+            return out.replace("\\u0085", "\x85")
+
+    gh = RawGh([_issue(1, "call Ana\x85about the lease"), _issue(2, "second")])
+    found = P.items(repo=REPO, run_gh=gh)
+    assert [i.number for i in found] == [1, 2] and "lease" in found[0].said
