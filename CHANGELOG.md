@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.290] - 2026-12-24
+
+- Store and board server: the atomic write and the lock are dol's ([#507](https://github.com/addaix/openloops/pull/507))
+
 ## [0.1.289] - 2026-12-24
 
 - Pile: misheard names are looked up with a command the user sets ([#490](https://github.com/addaix/openloops/issues/490)) ([#506](https://github.com/addaix/openloops/pull/506))
