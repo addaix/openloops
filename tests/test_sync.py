@@ -1,5 +1,6 @@
 """The sync loop, and the design tests ADR-018 requires of it."""
 
+import json
 import sys
 
 import pytest
@@ -267,3 +268,25 @@ def test_a_sync_that_could_not_read_a_transcript_still_exits_one(monkeypatch):
             ],
         )
     assert exc.value.code == 1
+
+
+def test_a_digest_made_when_line_separators_cut_a_record_is_made_again(
+    projects_dir, isolated_dirs, monkeypatch
+):
+    """The transcript of a finished session never changes: only the schema says so."""
+    from openloops import _sync
+
+    said = "Done.\u2028Which name do you want?"
+    write_transcripts(projects_dir, {"s1": [user("Name it", at=stamp(1, 1))]})
+    path = next(projects_dir.glob("*/s1.jsonl"))
+    record = json.dumps(assistant(said, at=stamp(1, 2)), ensure_ascii=False)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(record + "\n")
+    source, store = ClaudeCodeTranscripts(), {}
+    with monkeypatch.context() as before:
+        before.setattr(_sync, "DIGEST_SCHEMA", "1")
+        sync(transcript_source=source, digests_store=store, source="m")
+    (key,) = store
+    store[key] = "as the old reader left it"
+    sync(transcript_source=source, digests_store=store, source="m")
+    assert "Which name do you want?" in "".join(store.values())
