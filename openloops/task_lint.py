@@ -65,6 +65,26 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Literal
 
+from openloops.browser_ask import browser_ask
+from openloops.browser_prompt import STOP_RULES, render_prompt
+from openloops.browser_text import (
+    BP_FIELD as _BP_FIELD,
+    CODE_SPAN as _CODE_SPAN,
+    CONSOLE_NAMES,
+    DEVICE_WORDS,
+    EVIDENCE_URLS,
+    FENCE_LINE as _FENCE_LINE,
+    NEGATED as _NEGATED,
+    SHELL as _SHELL,
+    URL as _URL,
+    fence_for as _fence_for,
+    has_stop_rule,
+    is_console_url as _is_console_url,
+    lf as _lf,
+    prompt_field as _browser_prompt,
+    prose_lines as _prose_lines,
+)
+
 __all__ = [
     "AUTO_REPAIRS",
     "BrowserStep",
@@ -78,38 +98,6 @@ __all__ = [
 
 # ----------------------------------------------------------------------------- data
 
-#: Hosts whose pages are consoles: a step that opens one is browser work.
-CONSOLE_HOSTS = frozenset(
-    {
-        "developer.apple.com",
-        "appstoreconnect.apple.com",
-        "console.cloud.google.com",
-        "dash.cloudflare.com",
-        "ap.www.namecheap.com",
-        "dashboard.stripe.com",
-        "platform.openai.com",
-        "console.anthropic.com",
-        "create.roblox.com",
-        "api.slack.com",
-        "console.aws.amazon.com",
-        "portal.azure.com",
-        "app.netlify.com",
-        "play.google.com",
-    }
-)
-#: A URL path segment that marks a page of settings, tokens or an account.
-CONSOLE_PATHS = frozenset(
-    {
-        "settings", "account", "console", "dashboard", "admin", "billing", "manage",
-        "tokens", "api-keys", "credentials", "developers",
-    }
-)  # fmt: skip
-#: Console products named in words (a step with a verb and one of these is a step).
-CONSOLE_NAMES = (
-    "app store connect", "apple developer", "google cloud console", "cloudflare",
-    "namecheap", "stripe dashboard", "openai platform", "roblox creator",
-    "github settings", "npm token", "api key", "developer portal",
-)  # fmt: skip
 UI_VERBS = (
     "click", "tap", "tick", "toggle", "log in", "login", "sign in", "sign up", "enrol",
     "enroll", "go to", "navigate to", "fill in", "fill out", "create an app",
@@ -120,25 +108,6 @@ UI_NOUNS = (
     "button", "tab", "menu", "dropdown", "checkbox", "toggle", "field", "page",
     "settings", "dashboard", "console", "sidebar", "form",
 )  # fmt: skip
-#: Evidence, not a console: an issue, a pull request, a commit, a run, a blob, a local
-#: address, an example host, a published page.
-EVIDENCE_URLS = re.compile(
-    r"https?://(?:"
-    r"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull|pulls|commit|commits|actions|blob|tree|discussions|compare)\b"
-    r"|[^/\s]*annals[^/\s]*/"
-    r"|(?:www\.)?example\.(?:com|org|net)\b|localhost\b|127\.0\.0\.1\b|\[::1\]"
-    r")",
-    re.IGNORECASE,
-)
-#: A step about a device or a sense: Claude in Chrome cannot hold a phone.
-DEVICE_WORDS = (
-    "iphone", "phone", "ipad", "android", "webcam", "camera", "microphone", "mic ",
-    "lock screen", "face id", "listen", "speaker", "headphone",
-)  # fmt: skip
-_NEGATED = re.compile(
-    r"\b(never|do not|don't|no need to|instead of|not necessary|without)\b",
-    re.IGNORECASE,
-)
 _AGENT_SUBJECT = re.compile(
     r"^\W*(?:an agent|the agent|i|we|claude|a session|the session)\b", re.IGNORECASE
 )
@@ -163,26 +132,14 @@ _SECRET_STEP = re.compile(
 _EVIDENCE_LABEL = re.compile(
     r"^\W*(?:verify|evidence|see|source|sources|reference|ref)\b", re.IGNORECASE
 )
-_CODE_SPAN = re.compile(r"`[^`\n]*`")
 #: The marker alone on its own line (the only form that counts).
 _MARKER_LINE = re.compile(r"^\s*<!--\s*needs-human\s*-->\s*$")
 _MARKER = "<!-- needs-human -->"
 _MARKER_RE = re.compile(r"<!--\s*needs-human\s*-->")
-_URL = re.compile(r"https?://[^\s)>\]`\"']+")
 _LIST_ITEM = re.compile(
     r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P<text>\S.*)$"
 )
 _ASK = re.compile(r"^[ \t]*\*\*Ask:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE)
-_BP_FIELD = re.compile(
-    r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
-)
-_BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
-_FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)")
-_STOP_RULE = re.compile(
-    r"stop[^\n]{0,200}(?:password|2fa|code|security key|payment)"
-    r"|(?:password|2fa|security key|payment)[^\n]{0,200}\bstop\b",
-    re.IGNORECASE,
-)
 #: The verbs that ask someone to run inline code (``command-inline``); ``re-run`` and
 #: ``rerun`` count too.
 RUN_VERBS = ("run", "paste", "execute", "type")
@@ -223,8 +180,6 @@ _INLINE_RUN = re.compile(
     r"(?:[^\n`.!?]|\b(?:e\.g|i\.e|vs)\.|\betc\.(?!\s+(?-i:[A-Z]))|[.!?](?!\s|$)){0,60}`[^`\n]+`",
     re.IGNORECASE,
 )
-_SHELL = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
-
 # What ``command-inline`` does not count (#345): the owner has no command to run there.
 #: The fields of a decision: their own lines (and the list under Options) are answered,
 #: then an agent acts; the rest of the body, a Recommendation's steps included, is read.
@@ -297,17 +252,6 @@ _ON_DEVICE = re.compile(
     re.IGNORECASE,
 )
 
-#: Appended to a Browser prompt that lacks them (and part of every drafted one).
-STOP_RULES = (
-    "Rules:\n"
-    "- Stop and hand over to me when the site asks for a password, a 2FA code, a security key, "
-    "a payment, a CAPTCHA, or to accept terms. Wait until I say continue.\n"
-    "- Never type, paste, read out, copy or download a token, a key or a password. When a page "
-    "shows one, stop: I copy it myself.\n"
-    "- Do only these steps. Do not create an account, buy anything, or change any other setting.\n"
-    "- When you finish or get stuck, say which step you reached and what the page shows."
-)
-
 Level = Literal["error", "warning"]
 Who = Literal["auto", "author", ""]
 #: What :func:`repair_task` may do with no judgement and no words from anyone.
@@ -364,10 +308,6 @@ class Repair:
 # ------------------------------------------------------------------------- helpers
 
 
-def _lf(text: str | None) -> str:
-    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
-
-
 def fence_mask(lines: list[str]) -> list[bool]:
     """For each line, whether it is fenced code (a fence line or inside one).
 
@@ -397,40 +337,6 @@ def marker_lines(lines: list[str]) -> list[int]:
 
 def _ev(*lines: str) -> tuple[str, ...]:
     return tuple(ln.strip()[:120] for ln in lines if ln.strip())[:3]
-
-
-def _prose_lines(body: str) -> list[tuple[int, str]]:
-    """``(line number, line)`` outside fenced code and ``<details>``."""
-    out, fence, details = [], "", False
-    for i, line in enumerate(_lf(body).split("\n")):
-        low = line.strip().lower()
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        m = _FENCE_LINE.match(line)
-        if m:
-            fence = m.group("fence")
-            continue
-        if low.startswith("<details"):
-            details = True
-        if not details:
-            out.append((i, line))
-        if "</details>" in low:
-            details = False
-    return out
-
-
-def _is_console_url(url: str) -> bool:
-    if EVIDENCE_URLS.match(url):
-        return False
-    m = re.match(r"https?://([^/\s?#]+)(/[^?#\s]*)?", url, re.IGNORECASE)
-    if not m:
-        return False
-    host, path = m.group(1).lower(), (m.group(2) or "").lower()
-    if host in CONSOLE_HOSTS and (host != "play.google.com" or "/console" in path):
-        return True
-    return any(seg in CONSOLE_PATHS for seg in path.split("/") if seg)
 
 
 def _step_of(text: str, source: str, line: int) -> BrowserStep | None:
@@ -479,42 +385,6 @@ def browser_steps(body: str) -> tuple[BrowserStep, ...]:
         if text and (step := _step_of(text, "ask" if ask else "list", i)):
             steps.append(step)
     return tuple(steps)
-
-
-def _browser_prompt(body: str) -> tuple[str, str, int]:
-    """``(state, prompt, field line)``: ``absent``, ``none`` (the escape hatch), ``empty``
-    (a field with no fenced block) or ``present``."""
-    lines = _lf(body).split("\n")
-    fence = ""
-    for i, line in enumerate(lines):
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        if m := _FENCE_LINE.match(line):
-            fence = m.group("fence")
-            continue
-        field = _BP_FIELD.match(line)
-        if not field:
-            continue
-        if _BP_NONE.match(field.group("text").strip()):
-            return "none", field.group("text").strip(), i
-        for j in range(i + 1, len(lines)):
-            if m := _FENCE_LINE.match(lines[j]):
-                end = next(
-                    (
-                        k
-                        for k in range(j + 1, len(lines))
-                        if lines[k].strip().startswith(m.group("fence"))
-                        and lines[k].strip(m.group("fence")[0]) == ""
-                    ),
-                    len(lines),
-                )
-                return "present", "\n".join(lines[j + 1 : end]), i
-            if lines[j].strip() and not lines[j].lstrip().startswith("("):
-                break
-        return "empty", "", i
-    return "absent", "", -1
 
 
 def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
@@ -767,6 +637,21 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
     state, prompt, _ = _browser_prompt(body)
     steps = browser_steps(body)
     out = []
+    if not steps and state in ("absent", "empty"):
+        read = browser_ask(body, place="issue")
+        if (
+            read.decision == "ask"
+        ):  # a warning: a hook that denies on errors keeps its reach
+            out.append(
+                Finding(
+                    "browser-prompt-missing",
+                    "warning",
+                    "browser steps but no **Browser prompt:** block for Claude in Chrome "
+                    "(or `**Browser prompt:** none: <reason>`)",
+                    "author",
+                    _ev(*(s.text for s in read.steps)),
+                )
+            )
     if steps and state in ("absent", "empty"):
         console = _has_console(steps)
         auto = bool(ref) and console and bool(browser_prompt_draft(body))
@@ -791,7 +676,7 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
                 Finding("browser-prompt-unsafe", "error",
                         "the Browser prompt holds something shaped like a credential", "author")
             )  # fmt: skip
-        if not _STOP_RULE.search(prompt):
+        if not has_stop_rule(prompt):
             out.append(
                 Finding("browser-prompt-unsafe", "error",
                         "the Browser prompt has no stop rule (password, 2FA code, security key, payment)", "auto")
@@ -875,11 +760,6 @@ def check_task(
 # ------------------------------------------------------------------------- repair
 
 
-def _fence_for(text: str) -> str:
-    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
-    return "`" * max(3, longest + 1)
-
-
 def _draft_steps(body: str) -> list[BrowserStep]:
     """The list items of every list that holds a detected browser step (a flow's steps need
     not each name a button), minus terminal steps, "comment done" and steps that own a
@@ -954,20 +834,15 @@ def _draft_block(body: str, *, title: str = "") -> str:
         "",
     )
     goal = (ask or title or "the task below").rstrip(".")
-    numbered = "\n".join(
-        f"{i}. "
-        + (
+    prompt = render_prompt(
+        goal,
+        start,
+        [
             f"Stop and hand over to me for: {s.text}"
             if _SECRET_STEP.search(s.text)
             else s.text
-        )
-        for i, s in enumerate(steps, 1)
-    )
-    prompt = (
-        f"Help me with one task in my own browser: {goal}.\n"
-        f"Start at: {start}\n"
-        "Do these steps in order, with exactly the values given:\n"
-        f"{numbered}\n{STOP_RULES}"
+            for s in steps
+        ],
     )
     fence = _fence_for(prompt)
     return f"{fence}text\n{prompt}\n{fence}"
