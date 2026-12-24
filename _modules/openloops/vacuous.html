@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1dc4e133"></script>
+    <script src="../../_static/documentation_options.js?v=d64d71fe"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.273" />
+  <meta name="docsearch:version" content="0.1.274" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -728,8 +728,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  ``|| true`` fallback. ``ssh host CMD``, ``timeout N CMD``, ``sh -c '...'`` and the like</span>
 <span class="sd">  are judged by the command they carry; behind ``ssh`` or ``sudo``, ``true`` and its kin</span>
 <span class="sd">  are a real check of getting in (``REACH_CHECKS``), and are not judged.</span>
+<span class="sd">- ``error``: **a value read and not tested.** ``gh issue view N --json state`` exits 0</span>
+<span class="sd">  whatever the state is.</span>
 <span class="sd">- ``error``: **a grep over the issue's own text.** ``gh issue view N | grep -q WORD`` on</span>
-<span class="sd">  this very issue: its body holds the Verify line, so WORD is always there.</span>
+<span class="sd">  this very issue: its body holds the Verify line, so WORD is always there. (A</span>
+<span class="sd">  ``warning`` when the pattern is anchored with ``^``, or when it reads who commented, or</span>
+<span class="sd">  how many did; a value in the header ``gh`` prints, ``^state:.*CLOSED``, is not judged.)</span>
 <span class="sd">- ``warning``: **a grep for a word both answers contain.** ``grep -q allowed`` also</span>
 <span class="sd">  matches ``"allowed": false``; ``grep -q active`` matches ``inactive``.</span>
 <span class="sd">- ``warning``: **a check that also accepts a stand-in.** A device listing that shows</span>
@@ -1001,9 +1005,26 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">None</span>
 
 
-<span class="c1">#: ``set -e``, ``set -o errexit``: an earlier failure ends the run, so the last command</span>
-<span class="c1">#: does not decide alone. Not judged, like ``pipefail``.</span>
-<span class="n">_ERREXIT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"pipefail|errexit|\bset\s+-[a-zA-Z]*e"</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_errexit</span><span class="p">(</span><span class="n">option</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a shell option makes an earlier failure end the run (``-e``, ``errexit``)</span>
+<span class="sd">    or decide a pipeline (``pipefail``)."""</span>
+    <span class="k">return</span> <span class="n">option</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"errexit"</span><span class="p">,</span> <span class="s2">"pipefail"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-[a-zA-Z]*e[a-zA-Z]*"</span><span class="p">,</span> <span class="n">option</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sets_errexit</span><span class="p">(</span><span class="n">tokens</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``set -e``, ``set -o errexit``, ``shopt -so pipefail`` as a command of its own: the</span>
+<span class="sd">    last command does not decide alone then. The words in a comment or an argument set</span>
+<span class="sd">    nothing."""</span>
+    <span class="n">setting</span> <span class="o">=</span> <span class="n">first</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">before</span><span class="p">,</span> <span class="n">token</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">((</span><span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens</span><span class="p">),</span> <span class="n">tokens</span><span class="p">):</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">before</span> <span class="ow">or</span> <span class="n">before</span> <span class="ow">in</span> <span class="n">_OPS</span>
+        <span class="n">setting</span> <span class="o">=</span> <span class="n">token</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"set"</span><span class="p">,</span> <span class="s2">"shopt"</span><span class="p">,</span> <span class="s2">"setopt"</span><span class="p">)</span> <span class="k">if</span> <span class="n">first</span> <span class="k">else</span> <span class="n">setting</span>
+        <span class="n">setting</span> <span class="o">=</span> <span class="n">setting</span> <span class="ow">and</span> <span class="n">token</span> <span class="o">!=</span> <span class="s2">"--"</span>  <span class="c1"># after it, words and no option</span>
+        <span class="k">if</span> <span class="n">setting</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first</span> <span class="ow">and</span> <span class="n">_is_errexit</span><span class="p">(</span><span class="n">token</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1011,7 +1032,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    commands' words; ``None`` for what is not judged (see the module docstring). A list</span>
 <span class="sd">    sent to the background by a final ``&amp;`` ends in ``("&amp;", [])``."""</span>
     <span class="n">tokens</span> <span class="o">=</span> <span class="n">_tokens</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">tokens</span> <span class="ow">or</span> <span class="n">_ERREXIT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">tokens</span> <span class="ow">or</span> <span class="n">_sets_errexit</span><span class="p">(</span><span class="n">tokens</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">lists</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">op</span><span class="p">,</span> <span class="n">pipeline</span><span class="p">,</span> <span class="n">words</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]</span>
@@ -1042,6 +1063,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">lists</span> <span class="ow">or</span> <span class="kc">None</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_past_ssh_options</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+        <span class="n">flag</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">flag</span> <span class="o">==</span> <span class="s2">"--"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+        <span class="n">k</span> <span class="o">+=</span> <span class="mi">2</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">flag</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SSH_VALUE_OPTS</span> <span class="k">else</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">:]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_unwrap</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The words of the command that decides the status, past ``VAR=x``, wrappers and</span>
 <span class="sd">    ``ssh host``; or ``([], text, ...)`` when the deciding command is a string to reparse.</span>
@@ -1067,16 +1098,13 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="mi">1</span><span class="p">):</span>
                 <span class="n">flags</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
                 <span class="k">if</span> <span class="s2">"c"</span> <span class="ow">in</span> <span class="n">flags</span> <span class="ow">and</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
-                    <span class="k">if</span> <span class="s2">"e"</span> <span class="ow">in</span> <span class="n">flags</span> <span class="ow">or</span> <span class="s2">"-e"</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="n">k</span><span class="p">]:</span>
+                    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_errexit</span><span class="p">(</span><span class="n">option</span><span class="p">)</span> <span class="k">for</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]):</span>
                         <span class="k">return</span> <span class="n">words</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">gated</span>  <span class="c1"># errexit: not judged</span>
                     <span class="k">return</span> <span class="p">[],</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">gated</span>
             <span class="k">return</span> <span class="n">words</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">gated</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"ssh"</span><span class="p">:</span>
-            <span class="n">k</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
-                <span class="n">flag</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
-                <span class="n">k</span> <span class="o">+=</span> <span class="mi">2</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">flag</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SSH_VALUE_OPTS</span> <span class="k">else</span> <span class="mi">1</span>
-            <span class="n">remote</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+            <span class="c1"># options may stand before the host and after it, then maybe a `--`</span>
+            <span class="n">remote</span> <span class="o">=</span> <span class="n">_past_ssh_options</span><span class="p">(</span><span class="n">_past_ssh_options</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:])[</span><span class="mi">1</span><span class="p">:])</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">remote</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">words</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">gated</span>
             <span class="k">return</span> <span class="p">[],</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">remote</span><span class="p">),</span> <span class="n">gated</span>
@@ -1138,17 +1166,50 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">` exits 0 whatever the task's state: it shows, it does not test"</span>
     <span class="k">if</span> <span class="n">piped</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FILTERS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_filter_can_fail</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"the pipeline ends in `</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">`, which exits 0 whatever it reads"</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"gh"</span> <span class="ow">and</span> <span class="n">_reads_a_value</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"this `gh </span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">` read exits 0 whatever the value is: nothing tests "</span>
+            <span class="s2">"what it prints (e.g. | grep -qx VALUE)"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="s2">""</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_one_reach_check</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether *command* is a single :data:`REACH_CHECKS` command (or an ``exit``), and</span>
-<span class="sd">    nothing else: the whole of what ``ssh host`` or ``sudo`` runs, when getting in is the</span>
-<span class="sd">    check. ``ssh host 'df -h; true'`` is not one."""</span>
-    <span class="n">lists</span> <span class="o">=</span> <span class="n">_parse</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">lists</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">lists</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reads_a_value</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *words* is a ``gh`` read of a field of something that is there: an issue, a pull</span>
+<span class="sd">    request or a run by number, or a repository when its name is not what is asked.</span>
+<span class="sd">    (``gh repo view o/r --json name``, ``gh pr view BRANCH`` and ``gh release view TAG``</span>
+<span class="sd">    fail when it is not there, which may be the check.)"""</span>
+    <span class="n">jq</span> <span class="o">=</span> <span class="n">_jq_filter</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="s2">"error"</span> <span class="ow">in</span> <span class="n">jq</span> <span class="ow">or</span> <span class="s2">"--exit-status"</span> <span class="ow">in</span> <span class="n">words</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">words</span> <span class="o">=</span> <span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"api"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">_API_ISSUE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span>
+    <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"view"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">target</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">json_fields</span> <span class="o">=</span> <span class="n">_view_args</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"repo"</span><span class="p">:</span>
+        <span class="n">asked</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+"</span><span class="p">,</span> <span class="n">jq</span><span class="p">))</span> <span class="ow">or</span> <span class="n">json_fields</span> <span class="ow">or</span> <span class="n">_NAME_FIELDS</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="n">asked</span> <span class="o">&amp;</span> <span class="n">_NAME_FIELDS</span>
+    <span class="k">if</span> <span class="n">json_fields</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pr"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_NUMBERED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_one_reach_check</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *command* is a single :data:`REACH_CHECKS` command (or an ``exit``), and</span>
+<span class="sd">    nothing else but wrappers (``timeout 5``) and a leading ``cd DIR &amp;&amp;``: the whole of</span>
+<span class="sd">    what ``ssh host`` or ``sudo`` runs, when getting in is the check. ``ssh host 'df -h;</span>
+<span class="sd">    true'`` is not one."""</span>
+    <span class="n">lists</span> <span class="o">=</span> <span class="n">_parse</span><span class="p">(</span><span class="n">command</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">lists</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_moves</span><span class="p">(</span><span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span> <span class="ow">and</span> <span class="n">lists</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"&amp;&amp;"</span><span class="p">:</span>
+        <span class="n">lists</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">""</span><span class="p">,</span> <span class="n">lists</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]),</span> <span class="o">*</span><span class="n">lists</span><span class="p">[</span><span class="mi">2</span><span class="p">:]]</span>
+    <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">lists</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">words</span><span class="p">,</span> <span class="n">inner</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_unwrap</span><span class="p">(</span><span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">inner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_one_reach_check</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">REACH_CHECKS</span> <span class="ow">or</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"exit"</span>
 
@@ -1199,23 +1260,27 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">reason</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_pipelines</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_pipelines</span><span class="p">(</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">all_feed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
 <span class="w">    </span><span class="sd">"""Every pipeline of *command* with wrappers taken off. A carried command (``ssh h</span>
-<span class="sd">    'CMD' | grep x``) is judged on its own, and its last pipeline's commands stand in its</span>
-<span class="sd">    place in the outer pipeline: they are what feeds the ``|``."""</span>
+<span class="sd">    'CMD' | grep x``) is judged on its own, and its last pipeline stands in its place in</span>
+<span class="sd">    the outer one. With ``all_feed`` every pipeline of it does, where it feeds a ``|``:</span>
+<span class="sd">    each prints into it."""</span>
     <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="n">lists</span> <span class="o">=</span> <span class="n">_parse</span><span class="p">(</span><span class="n">command</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">pipeline</span> <span class="ow">in</span> <span class="n">lists</span><span class="p">:</span>
         <span class="n">unwrapped</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">words</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
             <span class="n">inner_words</span><span class="p">,</span> <span class="n">inner</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_unwrap</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">inner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">carried</span> <span class="o">=</span> <span class="n">_pipelines</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">carried</span> <span class="o">=</span> <span class="n">_pipelines</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">all_feed</span><span class="o">=</span><span class="n">all_feed</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">carried</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">carried</span><span class="p">:</span>
-                    <span class="n">unwrapped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">carried</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">feeds</span> <span class="o">=</span> <span class="n">all_feed</span> <span class="ow">and</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">fed</span> <span class="ow">in</span> <span class="n">carried</span> <span class="k">if</span> <span class="n">feeds</span> <span class="k">else</span> <span class="n">carried</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">:]:</span>
+                    <span class="n">unwrapped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">fed</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">inner_words</span><span class="p">:</span>
                 <span class="n">unwrapped</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">inner_words</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">unwrapped</span><span class="p">:</span>
@@ -1232,16 +1297,51 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="kc">None</span>
 
 
+<span class="c1">#: A jq filter over the comments that ends in a count or in another of their fields</span>
+<span class="c1">#: (``.comments | length``, ``.comments[].author.login``): not their words.</span>
+<span class="n">_NOT_THE_WORDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\|\s*length\b[^|]*$|\.(?!comments\b)\w+\s*$"</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_prints_text</span><span class="p">(</span><span class="n">json_fields</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">jq</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether a ``gh`` read prints the issue's own words, given its ``--json`` and ``--jq``."""</span>
-    <span class="k">if</span> <span class="n">jq</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\b</span><span class="si">{</span><span class="n">f</span><span class="si">}</span><span class="s2">\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">_TEXT_FIELDS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">jq</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">jq</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"."</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bbody\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bcomments\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">json_fields</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">json_fields</span> <span class="o">&amp;</span> <span class="n">_TEXT_FIELDS</span><span class="p">)</span>
 
 
 <span class="n">_API_ISSUE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^/?repos/(?P&lt;repo&gt;[^/]+/[^/]+)/issues/(?P&lt;number&gt;\d+)(?:/comments)?/?(?:\?.*)?$"</span>
 <span class="p">)</span>
+
+
+<span class="c1">#: An issue or a pull request named by its number, or by its address.</span>
+<span class="n">_NUMBERED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^#?|/(?:issues|pull)/)(\d+)$"</span><span class="p">)</span>
+<span class="c1">#: ``gh repo view --json`` fields that say no more than that the repository is there.</span>
+<span class="n">_NAME_FIELDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"nameWithOwner"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"owner"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_view_args</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(what is viewed, --repo, --json fields)`` of a ``gh THING view`` command."""</span>
+    <span class="n">target</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">json_fields</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">3</span>
+    <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">_GH_VALUE_OPTS</span> <span class="ow">and</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">):</span>
+                <span class="n">repo</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="n">word</span> <span class="o">==</span> <span class="s2">"--json"</span><span class="p">:</span>
+                <span class="n">json_fields</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))</span>
+            <span class="n">k</span> <span class="o">+=</span> <span class="mi">2</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--repo="</span><span class="p">):</span>
+            <span class="n">repo</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--json="</span><span class="p">):</span>
+            <span class="n">json_fields</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">target</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">word</span>
+        <span class="n">k</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">target</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">json_fields</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_gh_view_target</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1260,27 +1360,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">3</span><span class="p">])</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_GH_VIEWS</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">json_fields</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">3</span>
-    <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
-        <span class="n">word</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">_GH_VALUE_OPTS</span> <span class="ow">and</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-R"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">):</span>
-                <span class="n">repo</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-            <span class="k">elif</span> <span class="n">word</span> <span class="o">==</span> <span class="s2">"--json"</span><span class="p">:</span>
-                <span class="n">json_fields</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))</span>
-            <span class="n">k</span> <span class="o">+=</span> <span class="mi">2</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--repo="</span><span class="p">):</span>
-            <span class="n">repo</span> <span class="o">=</span> <span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--json="</span><span class="p">):</span>
-            <span class="n">json_fields</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">word</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))</span>
-        <span class="k">elif</span> <span class="ow">not</span> <span class="n">word</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">number</span><span class="p">:</span>
-            <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|/(?:issues|pull)/)(\d+)$"</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
-                <span class="n">number</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-                <span class="n">url</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://github\.com/([^/]+/[^/]+)/"</span><span class="p">,</span> <span class="n">word</span><span class="p">)</span>
-                <span class="n">repo</span> <span class="o">=</span> <span class="n">repo</span> <span class="ow">or</span> <span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-        <span class="n">k</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="n">target</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">json_fields</span> <span class="o">=</span> <span class="n">_view_args</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">_NUMBERED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+        <span class="n">number</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">url</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://github\.com/([^/]+/[^/]+)/"</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+        <span class="n">repo</span> <span class="o">=</span> <span class="n">repo</span> <span class="ow">or</span> <span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_prints_text</span><span class="p">(</span><span class="n">json_fields</span><span class="p">,</span> <span class="n">jq</span> <span class="k">if</span> <span class="n">json_fields</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">)</span> <span class="k">if</span> <span class="n">number</span> <span class="k">else</span> <span class="kc">None</span>
@@ -1315,7 +1400,68 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_both_answers</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="c1">#: What `gh issue view` prints above the body: a value of the issue, not its words.</span>
+<span class="n">_HEADER_KEY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\^(?P&lt;key&gt;[a-z]+):(?P&lt;value&gt;.*)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+<span class="n">_HEADER_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">"title state author labels comments assignees milestone projects number"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="c1">#: The ones that the task may change (`ol done` comments, and who wrote it is known).</span>
+<span class="n">_HEADER_TESTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"state labels assignees milestone projects"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_says_a_value</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether what follows the key in a header *pattern* holds a word that must be there.</span>
+
+<span class="sd">    &gt;&gt;&gt; _says_a_value("\\\\s+CLOSED"), _says_a_value("\\\\s+[A-Z]+"), _says_a_value("")</span>
+<span class="sd">    (True, False, False)</span>
+<span class="sd">    """</span>
+    <span class="n">literal</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">.|\[[^\]]*\]|\([^)]*\)[?*{]"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">pattern</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w\w(?![?*{])"</span><span class="p">,</span> <span class="n">literal</span><span class="p">))</span>
+
+
+<span class="n">_OWN_TEXT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"the grep reads this issue's own text, which holds the Verify line, so it always "</span>
+    <span class="s2">"matches: check the world, not the issue"</span>
+<span class="p">)</span>
+<span class="n">_OWN_LINE</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"the grep reads this issue's own text, where any line may start so: check the "</span>
+    <span class="s2">"world, not the issue"</span>
+<span class="p">)</span>
+<span class="n">_OWN_COMMENTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"`ol done` and `ol check-record` comment on this issue themselves, so who commented, "</span>
+    <span class="s2">"or how many did, does not say the task is done"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_own_text_vacuity</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Vacuity</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a grep over the issue's own text is worth: ``None`` when it tests a value of</span>
+<span class="sd">    the header `gh` prints, a ``warning`` when it is anchored to a line's start (the</span>
+<span class="sd">    Verify line does not start so, another line may) or reads who commented."""</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="n">jq</span> <span class="o">=</span> <span class="n">_jq_filter</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">_NOT_THE_WORDS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">jq</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bbody\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_OWN_COMMENTS</span><span class="p">)</span>
+    <span class="n">flags</span><span class="p">,</span> <span class="n">patterns</span> <span class="o">=</span> <span class="n">_grep_parts</span><span class="p">(</span><span class="n">pipeline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">set</span><span class="p">(),</span> <span class="p">[])</span>
+    <span class="n">anchored</span> <span class="o">=</span> <span class="n">patterns</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"^"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"|"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span>
+    <span class="n">literal</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"--fixed-strings"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--invert-match"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">flags</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">anchored</span> <span class="ow">or</span> <span class="n">literal</span> <span class="ow">or</span> <span class="n">pipeline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"fgrep"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_HEADER_KEY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">p</span><span class="p">))]</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span> <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_HEADER_KEYS</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_says_a_value</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"value"</span><span class="p">])</span> <span class="ow">and</span> <span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"comments"</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">)</span>
+    <span class="n">tested</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_HEADER_TESTS</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">)</span>
+    <span class="n">plain</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"json"</span> <span class="ow">in</span> <span class="n">w</span> <span class="ow">or</span> <span class="n">w</span> <span class="o">==</span> <span class="s2">"api"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">p</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">tested</span> <span class="ow">and</span> <span class="n">plain</span> <span class="k">else</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_OWN_LINE</span><span class="p">)</span>
+
+
+<span class="c1">#: ``systemctl`` questions answered in one word: under ``grep -w`` no negation holds it.</span>
+<span class="n">_ONE_WORD_ANSWERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"is-active"</span><span class="p">,</span> <span class="s2">"is-enabled"</span><span class="p">,</span> <span class="s2">"is-failed"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_both_answers</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">fed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a grep for one word also matches the other answer (``fed``: every command that</span>
+<span class="sd">    prints into it, a carried list's earlier ones included)."""</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="n">_grep_parts</span><span class="p">(</span><span class="n">pipeline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">parts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
@@ -1324,6 +1470,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="n">word</span> <span class="o">=</span> <span class="n">patterns</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_BARE_WORD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">word</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="p">{</span><span class="s2">"-w"</span><span class="p">,</span> <span class="s2">"--word-regexp"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">flags</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"systemctl"</span> <span class="ow">and</span> <span class="n">_ONE_WORD_ANSWERS</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">fed</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="c1"># A negation holds the word whatever its case (`NotReady`); a JSON key is lower case,</span>
     <span class="c1"># so a capitalised word is a table's (`Running`), and a projected value has no key.</span>
@@ -1380,16 +1531,19 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_status_vacuity</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span>
-    <span class="n">pipelines</span> <span class="o">=</span> <span class="n">_pipelines</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="n">pipelines</span><span class="p">,</span> <span class="n">fed</span> <span class="o">=</span> <span class="n">_pipelines</span><span class="p">(</span><span class="n">command</span><span class="p">),</span> <span class="n">_pipelines</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">all_feed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">moved</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"pushd"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">ref</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">_greps_own_text</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">moved</span><span class="o">=</span><span class="n">moved</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span>
-            <span class="s2">"error"</span><span class="p">,</span>
-            <span class="s2">"the grep reads this issue's own text, which holds the Verify line, so it "</span>
-            <span class="s2">"always matches: check the world, not the issue"</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="k">for</span> <span class="n">pipeline</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_both_answers</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_stand_in</span><span class="p">(</span><span class="n">pipeline</span><span class="p">):</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">found</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">fed</span>
+        <span class="k">if</span> <span class="n">ref</span>
+        <span class="ow">and</span> <span class="n">_greps_own_text</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">moved</span><span class="o">=</span><span class="n">moved</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">_own_text_vacuity</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">own</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">found</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">level</span> <span class="o">!=</span> <span class="s2">"error"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">pipeline</span><span class="p">,</span> <span class="n">whole</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pipelines</span><span class="p">,</span> <span class="n">fed</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_both_answers</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">fed</span><span class="o">=</span><span class="n">whole</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_stand_in</span><span class="p">(</span><span class="n">pipeline</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span></div>
 

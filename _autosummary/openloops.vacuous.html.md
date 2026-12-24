@@ -16,8 +16,12 @@ the shapes of that, from the command’s text alone. Pure: no I/O, no model.
   `|| true` fallback. `ssh host CMD`, `timeout N CMD`, `sh -c '...'` and the like
   are judged by the command they carry; behind `ssh` or `sudo`, `true` and its kin
   are a real check of getting in (`REACH_CHECKS`), and are not judged.
+- `error`: **a value read and not tested.** `gh issue view N --json state` exits 0
+  whatever the state is.
 - `error`: **a grep over the issue’s own text.** `gh issue view N | grep -q WORD` on
-  this very issue: its body holds the Verify line, so WORD is always there.
+  this very issue: its body holds the Verify line, so WORD is always there. (A
+  `warning` when the pattern is anchored with `^`, or when it reads who commented, or
+  how many did; a value in the header `gh` prints, `^state:.*CLOSED`, is not judged.)
 - `warning`: **a grep for a word both answers contain.** `grep -q allowed` also
   matches `"allowed": false`; `grep -q active` matches `inactive`.
 - `warning`: **a check that also accepts a stand-in.** A device listing that shows
