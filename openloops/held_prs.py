@@ -8,7 +8,21 @@ waited until someone happened to look.
 A PR is **held** when it says so: it is a draft, its body has a line ``Held: <reason>``
 (a reason of "none", "no" or "n/a" is no hold), or its title starts with ``HELD``,
 ``Held:`` or ``[Held]``. That is one marker, read the same way by the
-``landed_leftovers`` Stop hook and by the session reaper. A PR that is not held and has
+``landed_leftovers`` Stop hook and by the session reaper.
+
+Who the hold waits on may stand beside the reason, on a line of its own (#454)::
+
+    Held: the owner has to pick a name
+    Waits-On: owner
+
+The words are those of :data:`WAITS_ON`: ``owner`` (the repository's), ``session``
+(another agent session), ``ci``, ``release`` (of something it depends on) and
+``upstream`` (another project). Several are separated by commas. Each row gives them in
+``waits_on``; no such line, or a word that is not one of these, leaves them out, and an
+empty list means unknown, never "nobody". It is a line apart, and not
+``Held (owner): ...``, because the other readers of the marker look for ``Held:``.
+
+A PR that is not held and has
 not been updated for ``stale_days`` is **stalled**: nobody said why it is open, and a
 person has to decide to land it or close it.
 
@@ -37,6 +51,12 @@ _HELD_LINE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _NOT_A_REASON = frozenset({"", "no", "none", "n/a", "na", "-"})
+#: Who a hold may be said to wait on.
+WAITS_ON = ("owner", "session", "ci", "release", "upstream")
+_WAITS_ON_LINE = re.compile(
+    r"^[ \t>*_-]*waits-on[*_]*[ \t]*:[*_]*[ \t]*(?P<who>.*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
 #: Case matters: "Held-out validation split" is a title, not a hold.
 _HELD_TITLE = re.compile(r"^\s*(HELD\b|Held:|\[Held\])")
 
@@ -59,6 +79,25 @@ def hold_reason(pr: dict[str, Any]) -> str:
     if _HELD_TITLE.match(title):
         return f"title: {title}"
     return ""
+
+
+def hold_waits_on(pr: dict[str, Any]) -> list[str]:
+    """Whom the body of ``pr`` says it waits on: the words of :data:`WAITS_ON` on its first
+    ``Waits-On:`` line that has one. ``[]`` is unknown. Each part between commas must be
+    such a word (a leading "the" and a remark in parentheses aside), so "not the owner" is
+    no owner.
+
+    >>> hold_waits_on({'body': 'Held: a design call\\nWaits-On: owner, CI (the Windows job)'})
+    ['owner', 'ci']
+    >>> hold_waits_on({'body': 'Held: waits on the owner'}), hold_waits_on({})
+    ([], [])
+    """
+    for found in _WAITS_ON_LINE.finditer(pr.get("body") or ""):
+        parts = re.sub(r"\([^()]*\)", "", found.group("who")).lower().split(",")
+        words = [re.sub(r"^the\s+", "", part.strip(" \t\r.*_`")) for part in parts]
+        if known := [word for word in dict.fromkeys(words) if word in WAITS_ON]:
+            return known
+    return []
 
 
 def _days(stamp: str, now: datetime) -> int:
@@ -121,6 +160,7 @@ def held_prs(
                 "age_days": _days(pr.get("createdAt"), now),
                 "idle_days": idle,
                 "reason": reason or f"no Held: line, untouched {idle}d",
+                "waits_on": hold_waits_on(pr) if reason else [],
             }
         )
     rows.sort(key=lambda r: (r["kind"] != HELD, -r["age_days"]))
