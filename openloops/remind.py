@@ -1111,8 +1111,26 @@ def _failed(loop: Loop, now: datetime, note: str) -> Loop:
     return _loops.mark(loop, now, "delivery-failed", by="tick", note=note)
 
 
+def _aside_no_longer_than_its_reminder(loop: Loop) -> Loop:
+    """*loop*, its task set aside (``extra.snoozed_until``) at most until its next push.
+
+    A loop brought forward (a thaw, a shorter snooze) brings its task back to ``ol owed``
+    with it. Moved later, the snooze stays as it is: a push later than the task's own
+    return hides nothing.
+    """
+    until, at = loop.extra.get("snoozed_until"), loop.remind_at
+    try:
+        if not (until and at) or _loops.to_utc(until) <= _loops.to_utc(at):
+            return loop
+    except (TypeError, ValueError, AttributeError):  # unreadable: it hides no task
+        return loop
+    until = _loops.iso(_loops.to_utc(at))
+    return replace(loop, extra={**loop.extra, "snoozed_until": until})
+
+
 def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
     """Evaluate one loop now, apply what it needs, save it."""
+    loop = _aside_no_longer_than_its_reminder(loop)
     # One loop alone cannot see the morning's budget: only the tick, over every loop,
     # brings a fired loop back.
     for action in _loops.evaluate([loop], now, horizon=settings.horizon, rearm=None):
@@ -1773,8 +1791,9 @@ def follow_issue(
     """Move the open loops tied to ``issue`` (their ``done_when``) to ``until``, as the
     issue moves in or out of the icebox (ADR-027). ``move="later"`` moves only the loops
     due before ``until`` (iceboxing: none comes back before the issue does);
-    ``move="earlier"`` only those due after it (a thaw: none waits past the issue). A loop
-    that fails is reported and the rest still move.
+    ``move="earlier"`` only those due after it (a thaw: none waits past the issue), and a
+    task set aside by a snooze comes back to ``ol owed`` with its loop. A loop that fails is
+    reported and the rest still move.
 
     Returns ``{moved: [id], kept: [id], failed: {id: why}, warnings: [text]}``."""
     if move not in ("later", "earlier"):
@@ -1787,6 +1806,11 @@ def follow_issue(
         at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
         if at is not None and (at >= when if move == "later" else at <= when):
             out["kept"].append(loop.id)
+            with _lock(store):
+                if (current := store.get(loop.id)) is not None and current.open:
+                    aside = _aside_no_longer_than_its_reminder(current)
+                    if aside != current:
+                        store[loop.id] = aside
             continue
         try:
             row = snooze(loop.id, until=when, by="icebox", store=store, deliver=deliver,
