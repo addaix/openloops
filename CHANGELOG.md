@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.296] - 2026-12-24
+
+- One damaged run plan, report or counter stops nothing else ([#508](https://github.com/addaix/openloops/issues/508)) ([#515](https://github.com/addaix/openloops/pull/515))
+
 ## [0.1.295] - 2026-12-24
 
 - A Verify field with two commands is no check: neither is run ([#496](https://github.com/addaix/openloops/issues/496)) ([#513](https://github.com/addaix/openloops/pull/513))
