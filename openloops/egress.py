@@ -325,11 +325,12 @@ _ABS_PATH_RE = re.compile(
 )
 
 #: The same roots after Claude Code's directory-name encoding, which turns ``/``, ``_``
-#: and ``.`` into ``-``. Reversible by eye, and every bit as identifying.
+#: and ``.`` into ``-``. Reversible by eye, and every bit as identifying. A second dash
+#: before the anonymous one makes it a command's long option, not a path.
 _ENCODED_PATH_RE = re.compile(
     r"(?<![\w])(?:"
     + "|".join(rf"-{r}-[A-Za-z0-9]+" for r in _NAMED)
-    + rf"|-{_ANON}(?![\w]))"
+    + rf"|(?<!-)-{_ANON}(?![\w]))"
 )
 
 #: What a home that is not this machine's is rewritten to. Keeps the tail, drops the who.

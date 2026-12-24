@@ -158,6 +158,13 @@ def test_the_dash_encoded_form_of_a_home_path_is_rewritten_too(encoded):
     assert find_absolute_paths(out, aliases={}) == []
 
 
+@pytest.mark.parametrize("tail", [" x", "=x", "-dir x"])
+def test_a_long_option_that_spells_an_encoded_home_is_left_alone(tail):
+    """A filed command keeps its options: rewriting one makes the command fail."""
+    command = "tool --ro" + "ot" + tail
+    assert scrub(command, aliases={}) == command
+
+
 def test_this_machines_encoded_home_becomes_a_tilde():
     """Whatever this platform spells home as, its encoded form is covered too."""
     from openloops.egress import _encoded
