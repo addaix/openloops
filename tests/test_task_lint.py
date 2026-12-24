@@ -1328,6 +1328,10 @@ def test_a_long_run_between_two_commands_takes_linear_time(unit):
     ["while ", "while in the background run `a` ", "`a` and it will fail, then run "],
 )
 def test_long_runs_of_the_new_words_take_linear_time(unit):
+    import time
+
+    from openloops.task_lint import _owner_runs
+
     line = "We will run `a` " + (unit * 20_000)[:20_000] + "in the background run `b`."
     start = time.perf_counter()
     _owner_runs(line)
