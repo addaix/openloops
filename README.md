@@ -257,7 +257,7 @@ in, and it is why the exit status is always on screen.
 
 Each row is `{"id", "title", "state": "open" or "answered", "waiting_on", "since", "due", "url"}`. `ol blocked` then lists them with the person and the days, `ol review` those to chase, and `ol needs-me` those that were answered or are past their date. They stay on this machine; `"publish": true` in a source puts it on the phone board and in the delivered weekly page too. Without this setting, nothing is read ([ADR-031](docs/adr/031-what-other-people-owe-comes-from-sources-outside.md)).
 
-Messages you still owe a send are listed too, when [correspond](https://github.com/addaix/correspond) keeps your drafts on this machine: `ol needs-me` shows an unsent draft only when its time to go out has passed or is within a day, when it went stale, when its send failed and may have gone out, or when it was made elsewhere and the rulebook would stop it. They are never put on the board.
+Messages you still owe a send are listed too, when [correspond](https://github.com/addaix/correspond) keeps your drafts on this machine: `ol needs-me` shows an unsent draft only when its time to go out has passed or is within a day, when it went stale, when its send failed and may have gone out, or when it was made elsewhere and the rulebook would stop it. They are never put on the board, nor in the delivered weekly page.
 
 ## `?` means nothing was checked — read this once
 

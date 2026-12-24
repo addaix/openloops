@@ -61,9 +61,9 @@ def _rows(*records):
         ),
         ({"stale_when": _at(days=-1)}, "decide", "its date has passed", ""),
         ({"state": "failed"}, "decide", "may have gone out already", ""),
-        ({"state": "failed", "stale_when": _at(days=-1)}, "decide", "in Sent", ""),
-        ({"state": "failed", "send_by": _at(days=-3)}, "escalated", "in Sent", ""),
-        ({"mailbox": {"copies": ["m1"]}}, "decide", "look in Sent", ""),
+        ({"state": "failed", "stale_when": _at(days=-1)}, "decide", "look there", ""),
+        ({"state": "failed", "send_by": _at(days=-3)}, "escalated", "look there", ""),
+        ({"mailbox": {"copies": ["m1"]}}, "decide", "look there", ""),
         ({"origin": "adopted", "check": BLOCKED}, "decide", "attachment.missing", ""),
         (
             {"origin": "adopted", "send_by": _at(days=-3)},
@@ -153,6 +153,16 @@ def test_the_source_asks_the_command(correspond):
     correspond(json.dumps({"ok": True, "drafts": records}))
     data = _asked()
     assert data["listed"] and [r["ref"] for r in data["rows"]] == ["d1"]
+
+
+def test_years_of_sent_messages_do_not_stop_it(monkeypatch, tmp_path):
+    sent = [_draft(id=f"s{n}", state="sent", intent="x" * 1500) for n in range(1500)]
+    path = tmp_path / "all.json"
+    path.write_text(json.dumps({"drafts": [*sent, _draft(send_by=_at(days=-3))]}))
+    show = f"print(open({str(path)!r}).read())"
+    monkeypatch.setattr(D, "COMMAND", (sys.executable, "-c", show))
+    assert path.stat().st_size > 2 << 20
+    assert [r["ref"] for r in _asked()["rows"]] == ["d1"]
 
 
 def test_without_the_command_it_is_not_installed(monkeypatch):

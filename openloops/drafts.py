@@ -41,6 +41,8 @@ DFLT_HORIZON = timedelta(hours=24)
 
 #: What is asked: the records as JSON, without any message's text.
 COMMAND = ("correspond", "drafts", "--json")
+#: As much of its answer as is read. It lists every message ever sent, about 1.5 KB each.
+MAX_BYTES = 64 << 20
 
 #: The states in which nothing is left to send.
 _ENDED = frozenset({"sent", "abandoned"})
@@ -100,7 +102,7 @@ def _symptom(
     by = _time(record.get("send_by"))
     late = bool(by and by < now)
     if _may_have_gone(record):
-        why = "it may have gone out already: look in Sent before sending it again"
+        why = "it may have gone out already: look there before sending it again"
         return _Symptom("escalated" if late else "decide", "high", why, can_send=False)
     held = record.get("state") == "held"
     unsent = "waits for your approval" if held else "is not sent"
@@ -176,7 +178,7 @@ def drafts_source(now: datetime) -> dict[str, Any]:
     """:func:`drafts_report` of this machine's records. Asks no mailbox."""
     if shutil.which(COMMAND[0]) is None:
         raise _nm.SourceMissing("not installed: correspond keeps the drafts")
-    heard = hear(COMMAND)
+    heard = hear(COMMAND, max_bytes=MAX_BYTES)
     if heard.problem or heard.cut:
         raise ValueError(heard.problem or "correspond listed too much to read")
     said = json.loads(heard.text)
