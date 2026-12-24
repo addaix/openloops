@@ -126,3 +126,89 @@ def test_the_cli_names_what_is_snoozed(monkeypatch, capsys):
     text = cli._owed_report(report)
     assert "snoozed (1), back at their time:" in text
     assert "until 2026-12-07T12:00 UTC  Me/r#1" in text and "(nothing owed)" in text
+
+
+def _snoozed_kit(days):
+    kit = dict(store={}, deliver=FakeDelivery(), settings=SETTINGS)
+    R.snooze_task("me/r#1", for_=f"{days}d", is_closed=Issues(), now=NOW, **kit)
+    return kit, next(iter(kit["store"]))
+
+
+def _aside_until(kit, now=NOW):
+    return R.snoozed_tasks(store=kit["store"], now=now).get("me/r#1")
+
+
+def test_a_snoozed_task_that_is_thawed_comes_back_with_its_reminder():
+    kit, _ = _snoozed_kit(20)
+    R.follow_issue("me/r#1", "2027-03-01T09:00", move="later", now=NOW, **kit)
+    assert _aside_until(kit) == "2026-12-26T12:00:00Z"  # moved later: the snooze stays
+    R.follow_issue("me/r#1", NOW + timedelta(days=1), move="earlier", now=NOW, **kit)
+    assert _aside_until(kit) == "2026-12-07T12:00:00Z"
+    after = NOW + timedelta(days=1, minutes=1)
+    R.tick(now=after, is_closed=Issues(), **kit)  # it rang, and repeats tomorrow
+    assert _aside_until(kit, after) is None
+
+
+def test_a_snoozed_task_whose_reminder_is_brought_forward_comes_back_with_it():
+    kit, loop = _snoozed_kit(20)
+    R.snooze(loop, for_="2h", now=NOW, **kit)
+    assert _aside_until(kit) == "2026-12-06T14:00:00Z"
+    R.snooze(loop, for_="3d", now=NOW, **kit)  # the reminder alone moves later
+    assert _aside_until(kit) == "2026-12-06T14:00:00Z"
+    R.snooze_task("me/r#1", for_="5d", is_closed=Issues(), now=NOW, **kit)
+    assert _aside_until(kit) == "2026-12-11T12:00:00Z"
+
+
+def test_a_thaw_brings_back_a_task_left_aside_past_its_own_reminder():
+    """As stored before the two moved together: the reminder early, the snooze late."""
+    from dataclasses import replace
+
+    kit, loop = _snoozed_kit(1)
+    stored = kit["store"][loop]
+    late = {**stored.extra, "snoozed_until": "2027-01-20T12:00:00Z"}
+    kit["store"][loop] = replace(stored, extra=late)
+    out = R.follow_issue(
+        "me/r#1", NOW + timedelta(days=2), move="earlier", now=NOW, **kit
+    )
+    assert out["kept"] == [loop] and out["moved"] == []
+    assert _aside_until(kit) == "2026-12-07T12:00:00Z"
+
+
+def test_a_task_left_aside_past_its_reminder_comes_back_when_it_rings():
+    from dataclasses import replace
+
+    kit, loop = _snoozed_kit(1)
+    stored = kit["store"][loop]
+    late = {**stored.extra, "snoozed_until": "2027-01-20T12:00:00Z"}
+    kit["store"][loop] = replace(stored, extra=late)
+    after = NOW + timedelta(days=1, minutes=1)
+    R.tick(now=after, is_closed=Issues(), **kit)
+    assert _aside_until(kit, after + timedelta(minutes=1)) is None
+
+
+def test_a_loop_that_cannot_be_saved_does_not_strand_the_others():
+    from dataclasses import replace
+
+    class Stuck(dict):
+        stuck = ""
+
+        def __setitem__(self, key, value):
+            if key == self.stuck:
+                raise OSError("disk full")
+            super().__setitem__(key, value)
+
+    kit = dict(store=Stuck(), deliver=FakeDelivery(), settings=SETTINGS)
+    R.snooze_task("me/r#1", for_="1d", is_closed=Issues(), now=NOW, **kit)
+    (first,) = kit["store"]
+    stored = kit["store"][first]
+    late = {**stored.extra, "snoozed_until": "2027-01-20T12:00:00Z"}
+    kit["store"][first] = replace(stored, extra=late)
+    far = R.remind(
+        "look", issue="me/r#1", in_="20d", is_closed=Issues(), now=NOW, **kit
+    )
+    kit["store"].stuck = first
+    out = R.follow_issue(
+        "me/r#1", NOW + timedelta(days=2), move="earlier", now=NOW, **kit
+    )
+    assert out["moved"] == [far["id"]] and "disk full" in out["failed"][first]
+    assert first not in out["kept"]
