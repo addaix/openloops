@@ -620,13 +620,18 @@ def gather_facts(
     """Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
     ``ssh``, for each folder it works in that is a git checkout, its status and remote, and
     the head of the help of a program it cannot know (else it judges a command by its
-    name), and the text of a script it starts. Reads only: nothing of the step is started
-    (:func:`openloops.command_syntax.help_text`)."""
+    name), and the text of a script it starts, which is read, not started
+    (:func:`openloops.command_syntax.help_text`). Reads only."""
 
     def _run(argv: list[str]) -> tuple[int, str]:
         try:
             done = subprocess.run(  # noqa: S603 - fixed read-only git commands
-                argv, capture_output=True, text=True, timeout=20, check=False
+                argv,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+                env={**os.environ, **_QUIET_GIT},
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return 1, str(exc)
@@ -646,6 +651,13 @@ def gather_facts(
             if status != 0 or top.strip() in checkouts:
                 continue  # not a checkout, or one already described
             checkouts.add(top.strip())
+            named = ["config", "--show-scope", "--get-regexp", r"^filter\."]
+            status, out = run(["git", "-C", path, *named])
+            if status == 0 and re.search(r"^(local|worktree)\s", out, re.MULTILINE):
+                rows.append(
+                    f"git status of {folder}: not asked, it has filters of its own"
+                )
+                continue
             status, out = run(["git", "-C", path, "status", "--porcelain", "-b"])
             if status != 0:
                 continue
@@ -667,6 +679,15 @@ def gather_facts(
             rows.append(_script_fact(name, text))
         facts[step.id] = rows
     return facts
+
+
+#: ``git status`` as a read alone: it starts no file-system monitor and writes no index.
+_QUIET_GIT = {
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "core.fsmonitor",
+    "GIT_CONFIG_VALUE_0": "false",
+}
 
 
 def _script_fact(name: str, text: str) -> str:
@@ -820,7 +841,6 @@ def claude_reviewer(
             )
         argv = [exe, "-p", "--model", model, "--tools", "", "--no-session-persistence"]
         argv += ["--system-prompt", _agent_prompt(), "--output-format", "text"]
-        argv.append(review_prompt(plan, facts))
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE_")}
         env.pop("CLAUDECODE", None)
         # A batch is judged in one call: the time allowed grows with its steps.
@@ -833,11 +853,13 @@ def claude_reviewer(
                 timeout=allowed,
                 check=False,
                 env=env,
-                stdin=subprocess.DEVNULL,
+                # not an argument: one is limited in length, and shown by `ps`
+                input=review_prompt(plan, facts),
+                encoding="utf-8",
             )
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"the reviewer gave no answer in {allowed:g}s") from None
-        except OSError as exc:  # e.g. the prompt is too long for one argument
+        except OSError as exc:
             raise RuntimeError(f"the reviewer could not be started: {exc}") from exc
         if done.returncode != 0:
             tail = (done.stderr or done.stdout).strip()[-300:]

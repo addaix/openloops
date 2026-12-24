@@ -6,7 +6,7 @@ time. The check is cheap and read-only: for every simple command that passes lon
 it asks the program for its help text (``<program> [<subcommand>...] --help``, no stdin,
 pagers off, a short timeout) and reports the long flags the help never mentions. A plan is
 checked before anyone has approved it, so only an installed program is asked, from an empty
-folder; a script of the task's own is read, never started (:func:`help_text`).
+folder; a script of the task's is read, not started (:func:`help_text`).
 
 It is a warning, not a proof. Help text that cannot be had (a program that does not
 answer ``--help``, BSD tools) is reported as such, and a program whose help omits some
@@ -21,12 +21,14 @@ One seam: ``help_of=``, ``(argv) -> str`` (empty when no help could be had), def
 
 from __future__ import annotations
 
+import ast
 import functools
 import os
 import posixpath
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -168,15 +170,33 @@ GLOBAL_FLAGS: dict[str, frozenset[str]] = {
 }
 #: Programs whose plain ``--help`` lists only some options.
 HELP_ARGS: dict[str, tuple[str, ...]] = {"curl": ("--help", "all")}
-#: What a script mentions when it spells its options out: only then does its text say which
-#: ones it knows. (A library that makes them from a function's arguments does not.)
-_SPELLS_OPTIONS = re.compile(r"\b(?:argparse|optparse|getopts?|click)\b|--help\b")
-_MAKES_OPTIONS = re.compile(r"^\s*(?:import|from)\s+(?:typer|argh|fire|cw)\b", re.M)
+#: The environment a program's help is asked with, beside :data:`_PAGERLESS`: the folders
+#: where it would find commands the person added, pointed at an empty one.
+OWN_COMMANDS_IN: dict[str, tuple[str, ...]] = {"gh": ("GH_CONFIG_DIR", "XDG_DATA_HOME")}
 #: How much of a script is read.
 MAX_SCRIPT_BYTES = 200_000
 SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish"})
-#: Folders of the home folder that hold installed programs, beside the hidden ones.
-_INSTALLED_AT_HOME = frozenset({"Library", "AppData", "Applications"})
+#: Where the system's and the package managers' programs are.
+SYSTEM_FOLDERS = tuple(
+    "/usr /bin /sbin /snap /nix /opt/homebrew /opt/local /System /Library "
+    "/Applications".split()
+) + tuple(
+    os.environ[name]
+    for name in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData")
+    if os.environ.get(name)
+)
+#: ... and where installers put them in the home folder. Any other folder may hold the
+#: person's own scripts: a program there is not started.
+HOME_FOLDERS = frozenset(
+    ".local .cargo .pyenv .rbenv .nvm .fnm .volta .asdf .bun .deno .npm-global .yarn "
+    ".linuxbrew .sdkman .pixi .rye .docker .claude .dotnet go Library AppData Applications "
+    "anaconda3 miniconda3 miniforge3".split()
+)
+#: What a Mac keeps there of the person's own files.
+_SYNCED = ("Library/CloudStorage", "Library/Mobile Documents")
+
+
+_SHELL_SCRIPT = re.compile(r"#![^\n]*sh\b")
 
 
 def _is_under(path: str, folder: str) -> bool:
@@ -202,17 +222,23 @@ def _task_folder(cwd: str | None) -> str | None:
 
 
 def _is_installed(program: str, cwd: str | None) -> bool:
-    """Whether the file *program* is an installed one: not in the task's folder, and not
-    among the person's own files (the home folder, but for its hidden folders, where
-    installers put programs, and a few more), where projects are."""
+    """Whether the file *program* is an installed one: in :data:`SYSTEM_FOLDERS` or
+    :data:`HOME_FOLDERS` once its links are followed, and not in the task's folder. A shell
+    script in the home folder is somebody's own, but for the shims of a version manager."""
     real, home = (os.path.realpath(p) for p in (program, os.path.expanduser("~")))
     task = _task_folder(cwd)
     if task and any(_is_under(p, task) for p in (real, os.path.abspath(program))):
         return False
-    if not _is_under(real, home):
-        return True
-    first = os.path.relpath(real, home).split(os.sep)[0]
-    return first.startswith(".") or first in _INSTALLED_AT_HOME
+    if _is_under(real, home):
+        kept = os.path.relpath(real, home)
+        synced = any(
+            _is_under(real, os.path.join(home, *s.split("/"))) for s in _SYNCED
+        )
+        written = "shims" not in kept.split(os.sep) and _SHELL_SCRIPT.match(
+            _read_script(real)
+        )
+        return kept.split(os.sep)[0] in HOME_FOLDERS and not synced and not written
+    return any(_is_under(real, os.path.realpath(f)) for f in SYSTEM_FOLDERS)
 
 
 def _on_path(name: str) -> str | None:
@@ -240,7 +266,7 @@ def _askable(program: str, cwd: str | None) -> str | None:
 
 def script_of(words: Sequence[str], cwd: str | None = None) -> str | None:
     """The file of the script a simple command starts (``./x.sh``, ``python x.py``, ``bash
-    x.sh``, a name the ``PATH`` finds among the person's own files), or ``None``."""
+    x.sh``, a name the ``PATH`` finds outside the installed programs), or ``None``."""
     program = words[0]
     base = os.path.basename(program)
     named: str | None
@@ -273,9 +299,43 @@ def _read_script(path: str) -> str:
     return "" if b"\0" in head else head.decode("utf-8", "replace")
 
 
-#: Programs whose ``SUBCOMMAND --help`` shows a page for any word, and lists only some.
-_HELPS_ANY = frozenset({"git", "brew", "cargo"})
 _HAS_COMMANDS = re.compile(r"\bcommands?\b|\bsubcommands?\b|\{\w", re.IGNORECASE)
+
+
+def _spelled_flags(text: str) -> frozenset[str] | None:
+    """The long flags of a Python script whose ``argparse`` options can all be read in its
+    text; ``None`` when they cannot (made in a loop, by an import, by another library).
+
+    >>> sorted(_spelled_flags("import argparse\\np.add_argument('-a', '--app')"))
+    ['--app', '--help']
+    >>> _spelled_flags("import argparse, mine") is None
+    True
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    roots, flags = set(), {"--help"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            roots.add("" if node.level else (node.module or "").split(".")[0])
+        elif isinstance(node, ast.Attribute) and node.attr in _HIDES_OPTIONS:
+            return None
+        elif isinstance(node, ast.Name) and node.id in _HIDES_OPTIONS:
+            return None
+        elif isinstance(node, ast.Call) and "add_argument" in ast.dump(node.func):
+            if not all(isinstance(a, ast.Constant) for a in node.args):
+                return None
+            flags |= {str(a.value) for a in node.args}
+    if "argparse" not in roots or not roots <= sys.stdlib_module_names:
+        return None
+    return frozenset(f for f in flags if f.startswith("--"))
+
+
+#: Names in a script that say its options are not all spelled out in it.
+_HIDES_OPTIONS = frozenset({"BooleanOptionalAction", "parse_known_args", "argv"})
 
 
 def _lists(help_page: str, word: str) -> bool:
@@ -300,10 +360,12 @@ def _lists(help_page: str, word: str) -> bool:
 def _ask(program: str, words: tuple[str, ...], timeout: float, era: int) -> str:
     """``program words --help``'s output, asked from an empty folder: a program that runs
     what it finds where it stands (a recipe, a project's own command) finds nothing."""
-    flag = HELP_ARGS.get(os.path.basename(program), ("--help",))
+    name = os.path.basename(program)
+    flag = HELP_ARGS.get(name, ("--help",))
     env = {**os.environ, **_PAGERLESS, "PYENV_DIR": os.path.expanduser("~")}
     try:
         with tempfile.TemporaryDirectory(prefix="ol-help-") as nowhere:
+            env |= dict.fromkeys(OWN_COMMANDS_IN.get(name, ()), nowhere)
             done = subprocess.run(
                 [program, *words, *flag],
                 cwd=nowhere,
@@ -329,25 +391,25 @@ def help_text(
 ) -> str:
     """What *argv* (a program, then subcommand words) says of its options, or ``""``.
 
-    **Nothing of the task's own is started** (#508): a script is read, and its text is the
-    answer when it spells its options out. Only an installed program is asked for its
-    ``--help`` (:func:`_askable`), from an empty folder, and it is given a word only when
-    its help lists that word as a subcommand: ``pkill server --help`` would act on
-    ``server`` where options end at the first word (BSD, macOS)."""
+    A script of the task's is not started (#508): it is read, and the answer is the flags
+    its text spells out (:func:`_spelled_flags`). Only an installed program is asked for its
+    ``--help`` (:func:`_is_installed`), from an empty folder, and it is given a word only
+    when its help lists that word as a subcommand: ``pkill server --help`` would act on
+    ``server`` where options end at the first word (BSD, macOS). git's help lists few of
+    its commands, and it answers for any one word itself."""
     if not argv:
         return ""
     if script := script_of(argv, cwd):
-        text = _read_script(script)
-        spelled = _SPELLS_OPTIONS.search(text) and not _MAKES_OPTIONS.search(text)
-        return text if spelled else ""
-    program = _askable(argv[0], cwd)
-    if program is None or _is_launcher(argv[0]):
+        return " ".join(sorted(_spelled_flags(_read_script(script)) or ()))
+    program, base = _askable(argv[0], cwd), os.path.basename(argv[0])
+    if program is None or _is_launcher(base) or base in SHELLS:
         return ""
     words, era = tuple(argv[1:]), int(time.monotonic() // 600)
-    if os.path.basename(argv[0]) not in _HELPS_ANY:
-        for n, word in enumerate(words):
-            if not _lists(_ask(program, words[:n], timeout, era), word):
-                return ""
+    if base == "git":
+        return _ask(program, words, timeout, era) if len(words) < 2 else ""
+    for n, word in enumerate(words):
+        if not _lists(_ask(program, words[:n], timeout, era), word):
+            return ""
     return _ask(program, words, timeout, era)
 
 
@@ -357,12 +419,16 @@ def _placed_commands(
     """Each simple command worth asking for help, with the folder it would be in: *cwd*,
     then each ``cd DIR`` met along the way (``None``: a computed path)."""
     here = cwd
-    for words in map(unwrapped, simple_commands(command)):
-        if words and words[0] == "cd":
-            target = words[1] if len(words) > 1 else "~"
+    for raw in simple_commands(command):
+        words = unwrapped(raw)
+        if words and words[0] in ("cd", "pushd", "popd"):
+            to = [
+                w for w in words[1:] if not re.fullmatch(r"-[-A-Za-z@]*", w) or w == "-"
+            ]
+            target = to[0] if to else "~"
             here = (
                 None
-                if "$" in target
+                if "$" in target or target[0] in "-+" or words[0] == "popd"
                 # the commands are bash: join the POSIX way on every platform
                 else posixpath.join(
                     os.path.expanduser(here or "~"), os.path.expanduser(target)
@@ -371,7 +437,8 @@ def _placed_commands(
             continue
         if not words or os.path.basename(words[0]) in skip:
             continue
-        yield words, here
+        moved = any(re.match(r"-C|--chdir", w) for w in raw[: len(raw) - len(words)])
+        yield words, None if moved else here  # env -C DIR
 
 
 def command_help(
