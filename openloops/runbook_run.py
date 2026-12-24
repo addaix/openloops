@@ -122,8 +122,19 @@ def _saved(plan_id: str, store: Mapping[str, str]) -> Plan | None:
     """The plan saved under *plan_id*, or ``None`` (none, or not readable)."""
     try:
         return Plan.from_mapping(json.loads(store[f"plans/{plan_id}.json"]))
-    except (KeyError, ValueError, TypeError, AttributeError):
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, RecursionError):
         return None
+
+
+def _damaged_kin(plan: Plan, store: Mapping[str, str]) -> list[str]:
+    """The ids of the plans *plan* is judged by (its halves, the plans it was split from)
+    that are saved and cannot be read. Without them it may look current when it is not."""
+    kin = [half.id for half in split(plan) if half.steps]
+    above: Plan | None = plan
+    while above and (parent := _parent_of(above)):
+        kin.append(parent)
+        above = _saved(parent, store)
+    return [k for k in kin if f"plans/{k}.json" in store and not _saved(k, store)]
 
 
 def _origin(half: Plan) -> tuple[str, str]:
@@ -248,12 +259,18 @@ def not_current(
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
-    half's would be in neither list, #444). A checks-only plan needs no approval and is
+    half's would be in neither list, #444), or one of them, or the plan it was split from,
+    cannot be read. A checks-only plan needs no approval and is
     always current.
     """
     if _checks_only(plan):
         return ""
     remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
+    if damaged := _damaged_kin(plan, store):
+        return (
+            f"stale: {', '.join(damaged)} cannot be read, and may have run or replaced its "
+            f"steps; look at it and move it away, then {remake}"
+        )
     halves, missing = _halves(plan, store)
     if missing:
         return (
@@ -404,7 +421,7 @@ def _is_a_report(row: Any) -> bool:
 
     if not isinstance(row, Mapping) or not isinstance(row.get("hash"), str):
         return False
-    steps, issues = row.get("steps", []), row.get("issues", [])
+    steps, issues = row.get("steps"), row.get("issues")
     if not (isinstance(steps, list) and isinstance(issues, list)):
         return False
     return (

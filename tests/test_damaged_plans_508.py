@@ -13,7 +13,7 @@ from openloops import __main__ as cli
 from openloops import remind as R
 from openloops import receiver_tick, runbook_run, tools
 from openloops.loops import Loop
-from openloops.runbook import Plan, Step, plan_hash
+from openloops.runbook import Plan, Step, plan_hash, split
 from openloops.receiver_tick import plan_receipts
 from openloops.runbook_run import approve, plans, run_plan, runbooks_store, save_plan
 
@@ -155,6 +155,47 @@ def test_a_plan_whose_report_is_damaged_does_not_run_its_step_again(tmp_path, te
     with pytest.raises(ValueError, match="may say what already ran"):
         run_plan(plan, **kw)
     assert ran == before
+
+
+HANDS = Step("s2", "o/r#2", "gh auth login", interactive=True)
+
+
+@pytest.mark.parametrize(
+    "steps, hurt",
+    [
+        ([Step(**STEP)], ["p-auto"]),
+        ([Step(**STEP), HANDS], ["p-auto", "p-terminal"]),
+        ([Step(**STEP), HANDS], ["p-auto"]),
+    ],
+)
+def test_a_damaged_half_does_not_bring_its_parent_back(tmp_path, steps, hurt):
+    store = runbooks_store(tmp_path / "runbooks")
+    plan = Plan("p", NOW.isoformat(), steps=steps)
+    for each in (plan, *(half for half in split(plan) if half.steps)):
+        save_plan(each, store=store)
+    states = {r["plan"]: r["state"] for r in plans(store=store, include_ran=True)}
+    assert states["p"] == "superseded"
+    for name in hurt:
+        store[f"plans/{name}.json"] = "null"
+    [row] = [r for r in plans(store=store) if r["plan"] == "p"]
+    assert row["state"] == "stale" and not row["approve"]
+    assert hurt[0] in row["why"] and "cannot be read" in row["why"]
+    with pytest.raises(ValueError, match="cannot be read"):
+        approve(plan, via="terminal", store=store)
+
+
+def test_a_damaged_parent_does_not_bring_its_old_halves_back(tmp_path):
+    store = runbooks_store(tmp_path / "runbooks")
+    plan = Plan("p", NOW.isoformat(), steps=[Step(**STEP), HANDS])
+    for half in split(plan):
+        save_plan(half, store=store)
+    store["plans/p.json"] = "{"
+    rows = plans(store=store)
+    assert {r["plan"]: r["state"] for r in rows} == {
+        "p-auto": "stale",
+        "p-terminal": "stale",
+    }
+    assert not any(r["approve"] for r in rows)
 
 
 def test_a_request_is_not_said_to_have_run_while_a_plan_cannot_be_read():

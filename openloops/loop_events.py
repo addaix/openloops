@@ -166,10 +166,9 @@ def apply(
     _settle(out, kit, now)
     for eid in todo:  # its target ran after all, or belongs to another loop
         if eid not in out:
-            target = (out.get(str(todo[eid].get("undoes"))) or {}).get("result") or {}
-            if target.get(
-                "transient"
-            ):  # not applied: it is taken back at the next pass
+            tap = str(todo[eid].get("undoes"))
+            target = (out.get(tap) or {}).get("result") or {}
+            if target.get("transient") and not _applied(todo[tap], tap, kit["store"]):
                 why = "what it takes back is tried again first"
                 out[eid] = _receipt("failed", now, error=why, transient=True)
             else:
@@ -198,6 +197,14 @@ def _ran(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bool:
     except (KeyError, ValueError, TypeError):
         return False
     return any(entry.get("tap") == eid for entry in loop.log)
+
+
+def _applied(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bool:
+    """:func:`_ran`, and no when the reminder cannot be read now."""
+    try:
+        return _ran(event, eid, store)
+    except Exception:  # what failed is said on the tap itself
+        return False
 
 
 def _moved_since(loop: _loops.Loop, made: datetime) -> bool:

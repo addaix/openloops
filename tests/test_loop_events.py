@@ -171,6 +171,23 @@ def test_an_undo_waits_with_the_tap_it_takes_back(monkeypatch):
     assert all(loop.open for loop in kit["store"].values())
 
 
+def test_an_undo_of_a_tap_that_ran_is_too_late_even_while_the_channel_is_away(
+    monkeypatch,
+):
+    kit = _kit()
+    until = L.iso(NOW + timedelta(days=1))
+    events = {"e1": _event("loop_snooze", until=until)}
+    monkeypatch.setattr(
+        R, "_settle", lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+    )
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert out["e1"]["result"]["transient"]
+    events["e2"] = _event("undo", undoes="e1")
+    out = E.apply(events, out, now=NOW, **kit)
+    assert "too late" in out["e2"]["result"]["error"]
+    assert out["e2"]["result"]["transient"] is False
+
+
 def test_a_newer_tap_that_could_not_be_written_is_not_overtaken():
     """The older Done would close the reminder, and the newer Snooze then find it closed."""
 
