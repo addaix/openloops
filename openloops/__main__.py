@@ -15,6 +15,7 @@ the useful thing.
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import sys
 from datetime import datetime, timezone
@@ -2856,7 +2857,8 @@ def _approve_and_run(row, *, what, via, confirm=None):
         return f"to run it at your terminal:\n  {row['run_line']}"
     approved, surface = (confirm or _terminal_yes)(row, what=what)
     if not approved:
-        return f"not run. Later:\n  {row['run_line']}"
+        again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
+        return f"not run. Later:\n  {row['run_line']}{again}"
     report = tools.runbook_run(
         row["plan"],
         tty=True,
@@ -2867,6 +2869,30 @@ def _approve_and_run(row, *, what, via, confirm=None):
         ask=_ask,
     )
     return _run_report_text(report)
+
+
+def _shell_word(ref):
+    """REF as the shell reads it: ``o/r#1`` as it is, anything odd quoted."""
+    return ref if re.fullmatch(r"[\w./:-]+(#\d+)?", ref) else shlex.quote(ref)
+
+
+def _page_again_line(
+    refs, *, from_owed=False, org=None, no_review=False, also=None, page_timeout=None
+):
+    """The command that opens a new page for what this run was asked.
+
+    >>> _page_again_line(["o/r#1"])
+    'cd ~ && ol runbook-issue o/r#1 --page'
+    >>> _page_again_line([], from_owed=True, org="o", also=["make all"])
+    "cd ~ && ol runbook-issue --page --from-owed --org o --also 'make all'"
+    """
+    words = ["ol", "runbook-issue", *map(_shell_word, refs), "--page"]
+    words += ["--from-owed"] if from_owed else []
+    words += ["--org", shlex.quote(org)] if org else []
+    words += ["--no-review"] if no_review else []
+    words += [] if page_timeout is None else ["--page-timeout", str(page_timeout)]
+    words += ["--also", *map(shlex.quote, also)] if also else []  # last: it takes many
+    return "cd ~ && " + " ".join(words)
 
 
 def _plan_page_line(row):
@@ -2931,8 +2957,9 @@ def runbook_issue(
 
     --page also shows the plan as a readable page in your browser, with Approve and
     Decline: served once from 127.0.0.1 behind a one-time token, bound to the plan's
-    hash. The first answer counts, the page's or a yes typed here; none within
-    --page-timeout seconds (default 600) declines. Over SSH, with no display, no terminal
+    hash. The first answer counts, the page's or a yes or no typed here; none within
+    --page-timeout seconds (default 600) declines, and the page then says it has expired
+    and gives the command for a new one. Over SSH, with no display, no terminal
     or on Windows it writes the page as a private file that can run nothing and prints its
     path (with --json-out: the row's "page"), and the yes is typed here.
     """
@@ -2954,6 +2981,15 @@ def runbook_issue(
     if page:
         from openloops.plan_approval import DFLT_TIMEOUT_S
 
+        again = _page_again_line(
+            refs if batch else [row["issue"]],
+            from_owed=from_owed,
+            org=org,
+            no_review=no_review,
+            also=also,
+            page_timeout=page_timeout,
+        )
+        row = {**row, "page_line": again}
         confirm = _live_page_confirm(
             row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
         )

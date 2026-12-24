@@ -25,12 +25,20 @@ What can answer, and why nothing else can:
 Responses forbid framing and caching; the referrer policy is ``same-origin`` because a
 ``no-referrer`` page makes a browser post ``Origin: null``, which is refused (found in
 Chromium, WebKit and Firefox). The token never reaches a process's arguments: the browser
-is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it, and
-the file is removed when the question ends. A dropped connection prints nothing; anything
-typed in the terminal while the page answered is discarded, so it cannot answer the first
-step's own prompt. The page itself has no script; the
-"answered" page has one nonced line, ``window.close()``, which browsers honour only for a
-tab a script opened, so it says to go back to the terminal either way.
+is opened on a 0600 launcher file that redirects to the page, the way Jupyter does it. When
+the question ends the file loses the token and becomes a page that says it has expired and
+how to get a new one (:func:`openloops.plan_page.ended_page`), since a browser may load it
+late, or again; a run never touches the file once another run of the same plan has taken
+it. A dropped connection prints nothing; anything typed in the terminal while the page
+answered is discarded, so it cannot answer the first step's own prompt. So is anything
+typed before the question was asked (an Enter pressed during the review used to decline at
+once, and the browser found no file), and an Enter alone is not an answer.
+
+Two scripts, each allowed by its response's nonce: the page's own asks ``GET .../state``
+(200 while the question is open, else 410) and swaps the buttons for the same "expired"
+note when nobody listens any more; it sends no answer by itself. The "answered" page has
+one line, ``window.close()``, which browsers honour only for a tab a script opened, so it
+says to go back to the terminal either way.
 
 This module opens a network socket: nothing in the core imports it; ``__main__`` loads it
 only for ``--page`` at a terminal.
@@ -49,6 +57,7 @@ import time
 from collections.abc import Callable, Mapping
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -56,6 +65,7 @@ from openloops.plan_page import (
     DFLT_PAGES_DIR,
     HASH_SHOWN,
     _e,
+    ended_page,
     page_file_name,
     plan_page,
     write_private,
@@ -151,23 +161,30 @@ class ApprovalServer:
 
     def close(self) -> None:
         """Stop listening (idempotent)."""
-        if self._closed:
-            return
-        self._closed = True
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
         if self._thread.is_alive():
             self._httpd.shutdown()
         self._httpd.server_close()
 
     def answer(self, decision: str, *, via: str) -> bool:
-        """Record *decision* if nothing answered yet; True if it was the first."""
+        """Record *decision* if the question is still open; True if it was the first."""
         if decision not in DECISIONS:
             raise ValueError(f"decision must be one of {DECISIONS}, not {decision!r}")
         with self._lock:
-            if self.decision is not None:
+            if self.decision is not None or self._closed:
                 return False
             self.decision, self.via = decision, via
         self._answered.set()
         return True
+
+    @property
+    def waiting(self) -> bool:
+        """Is the question still open? Not once it is answered, nor once the server is
+        closed: a connection a browser opened ahead of time outlives the listening."""
+        return self.decision is None and not self._closed
 
     def wait(self, timeout: float | None) -> bool:
         """Wait up to *timeout* seconds for an answer; True once there is one."""
@@ -200,6 +217,8 @@ class ApprovalServer:
                 self.wfile.write(data)
 
             def _send_answered(self, status: int) -> None:
+                if server.via in (None, "timeout"):  # closed, or out of time
+                    return self._send(status, ended_page(server.row))
                 nonce = secrets.token_urlsafe(16)
                 csp = (
                     f"default-src 'none'; style-src 'unsafe-inline'; "
@@ -215,12 +234,22 @@ class ApprovalServer:
                 return self.headers.get("Host", "") == f"{LOOPBACK}:{server.port}"
 
             def do_GET(self) -> None:
-                if not (self._host_ok() and server._is(self.path, server._path)):
+                if not self._host_ok():
                     return self._send(HTTPStatus.NOT_FOUND)
-                if server.decision is not None:
+                if server._is(self.path, server._path + "/state"):
+                    return self._send(
+                        HTTPStatus.OK if server.waiting else HTTPStatus.GONE
+                    )
+                if not server._is(self.path, server._path):
+                    return self._send(HTTPStatus.NOT_FOUND)
+                if not server.waiting:
                     return self._send_answered(HTTPStatus.OK)
-                page = plan_page(server.row, answer_action=server._path + "/answer")
-                return self._send(HTTPStatus.OK, page)
+                nonce = secrets.token_urlsafe(16)
+                page = plan_page(
+                    server.row, answer_action=server._path + "/answer", nonce=nonce
+                )
+                csp = f"{_PAGE_CSP}; script-src 'nonce-{nonce}'; connect-src 'self'"
+                return self._send(HTTPStatus.OK, page, csp=csp)
 
             def do_POST(self) -> None:
                 if not server._is(self.path, server._path + "/answer"):
@@ -289,6 +318,37 @@ def _launcher(url: str) -> str:
     )
 
 
+def _retire(launcher: Path, text: str, row: Mapping[str, Any]) -> None:
+    """Take the token out of *launcher*, a file this run wrote with *text*: it becomes
+    the page that says it has expired and how to get a new one, so a browser that loads
+    it late never finds it missing (removed when *row* does not say how). Left alone when
+    another run of the same plan has written its own since."""
+    with contextlib.suppress(OSError):
+        if launcher.read_text(encoding="utf-8") != text:
+            return
+        if row.get("page_line"):
+            try:
+                write_private(launcher.parent, launcher.name, ended_page(row))
+                return
+            except OSError:
+                pass
+        launcher.unlink()
+
+
+#: What a line typed at the terminal means; anything else is asked again.
+_TYPED = {"y": "approve", "yes": "approve", "n": "decline", "no": "decline"}
+
+
+def _typed_answer(line: str) -> str | None:
+    r"""The answer a typed *line* gives: None when it is not one (an Enter alone, a stray
+    word). The end of the input declines.
+
+    >>> [_typed_answer(t) for t in ("yes\n", "N\n", "\n", "what\n", "")]
+    ['approve', 'decline', None, None, 'decline']
+    """
+    return _TYPED.get(line.strip().lower()) if line else "decline"
+
+
 def confirm_on_page(
     row: Mapping[str, Any],
     *,
@@ -298,13 +358,16 @@ def confirm_on_page(
     read_ready: Callable[[float], bool] = _stdin_ready,
     read_line: Callable[[], str] = _stdin_line,
     flush: Callable[[], Any] = _flush_stdin,
+    drop_typed_ahead: Callable[[], Any] = _flush_stdin,
     say: Callable[[str], Any] = print,
     pages_dir: str | os.PathLike | None = None,
     poll: float = 0.2,
 ) -> tuple[bool, str]:
     """Serve *row*'s page with Approve and Decline, open it, and wait for the first
-    answer: the page's, or a line typed here (``yes`` approves, anything else declines).
-    No answer within *timeout* seconds declines. Returns ``(approved, via)``, *via* being
+    answer: the page's, or a line typed here (``yes`` approves, ``no`` or the end of the
+    input declines, anything else is asked again; what was typed before the question is
+    dropped). No answer within *timeout* seconds declines. *row* may carry ``page_line``,
+    the command that opens a new page, for the page to give once it has expired. Returns ``(approved, via)``, *via* being
     ``"page"``, ``"terminal"`` or ``"timeout"``: a ``confirm=`` strategy of
     ``ol runbook-issue``. Raises ``OSError`` when no server can listen (the caller asks in
     the terminal instead)."""
@@ -312,11 +375,13 @@ def confirm_on_page(
 
     short = str(row["hash"])[:HASH_SHOWN]
     folder = pages_dir or DFLT_PAGES_DIR
+    drop_typed_ahead()
     with ApprovalServer(row) as server:
         launcher = None
+        redirect = _launcher(server.url)
         try:
             name = page_file_name(row, suffix="-open")
-            launcher = write_private(folder, name, _launcher(server.url))
+            launcher = write_private(folder, name, redirect)
             opened = (opener or _open)(launcher.resolve().as_uri())
         except OSError:
             opened = False
@@ -338,14 +403,16 @@ def confirm_on_page(
                     server.answer("decline", via="timeout")
                     break
                 if read_ready(min(poll, left)):
-                    yes = read_line().strip().lower() in ("y", "yes")
-                    server.answer("approve" if yes else "decline", via="terminal")
+                    typed = _typed_answer(read_line())
+                    if typed is None:
+                        say("Type yes or no, or answer on the page.")
+                        continue
+                    server.answer(typed, via="terminal")
                     break
             decision, via = server.decision, str(server.via)
         finally:
             if launcher is not None:
-                with contextlib.suppress(OSError):
-                    launcher.unlink()  # it holds the token; the question is over
+                _retire(launcher, redirect, row)  # it holds the token
     if via in ("page", "timeout"):
         flush()
         said = (

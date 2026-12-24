@@ -46,7 +46,7 @@ Served live (`--page` at a terminal where a browser shows pages): one bar at the
 
 ## 6. Interaction rules
 
-- No script and no request; the only form is the live page's Approve and Decline, posted to its own server. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
+- The written file has no script and makes no request. The live page has one form, Approve and Decline, posted to its own server, and one script, which asks that server whether the question is still open and, when it is not, puts "This page has expired" and the command for a new page where the buttons were: a button that can only lead to a browser error is never left on screen. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
 - A step's level is said in words as well as colour ("discuss: needs your named yes").
 
 ## 7. Components
