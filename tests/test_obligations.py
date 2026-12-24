@@ -1166,6 +1166,18 @@ def test_a_row_carries_what_a_spoken_answer_needs():
     assert "do/decide" in row["task_labels"] and row["by_ear"] is True
 
 
+def test_a_row_carries_the_day_a_task_is_due():
+    from openloops.__main__ import _owed_report
+
+    due = issue(body="**Ask:** Sign it.\n**Due:** 2027-01-15\n**Verify:** `true`\n")
+    report = tools.owed(owners=["acme"], issues_source=[due], run_predicate=lambda c: 1)
+    (row,) = report["rows"]
+    assert row["due"] == "2027-01-15" and row["predicate"] == "true"
+    assert "[due 2027-01-15]" in _owed_report(report)
+    plain = only([issue(body="**Ask:** Sign it by 2027-01-15.\n")])
+    assert plain["due"] == ""
+
+
 def test_a_task_with_a_command_or_no_recommendation_is_not_by_ear():
     run = only(
         [issue(body="**Ask:** Run it.\n**Recommendation:** yes\n\n```bash\nls\n```\n")]

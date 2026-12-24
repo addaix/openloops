@@ -763,6 +763,54 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
     ]
 
 
+#: A date as people write one: ``2027-01-15``, ``15/1``, ``15 January``, ``Jan 15th``.
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+_A_DATE = (
+    rf"(?<!\d)(?:\d{{4}}-\d\d?-\d\d?|\d\d?[/.]\d\d?(?:[/.]\d{{2,4}})?"
+    rf"|\d\d?(?:st|nd|rd|th)?[ ]{_MONTH}|{_MONTH}[ ]\d\d?(?:st|nd|rd|th)?)(?!\w)"
+)
+#: A deadline written another way than ``**Due:**`` at the start of its own line. One that
+#: says there is none ("Deadline: none; valid to 2027-03-18") is no deadline.
+_DUE_LIKE = re.compile(
+    r"^[ ]{0,3}(?:(?:[-*+>]|\d+[.)]|#{1,6}|\[[ xX]\])[ \t]+)*[*_]{0,3}"
+    r"(?:due(?: date| by)?|deadline)\b(?:[ ]?[*_]{0,3}:|(?=[*_ ]{1,5}\d{4}-))[*_]{0,3}"
+    rf"(?![ \t]*(?:none|no|n/a|not)\b)[^\n]*?{_A_DATE}[^\n]*$",
+    re.IGNORECASE | re.MULTILINE | re.ASCII,
+)
+_ISO_DATE = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])", re.ASCII)
+
+
+def _due_findings(body: str) -> list[Finding]:
+    """A deadline no reader can use, so nothing would rank by it, or more than one."""
+    from openloops.task_body import due_date, due_lines, shown_text
+
+    lines = due_lines(body)
+    if not lines:
+        if not _DUE_LIKE.search(body):
+            return []
+        if not (like := _DUE_LIKE.search(shown_text(body))):
+            return []
+        message = "a deadline is read only from its own line, **Due:** YYYY-MM-DD"
+        return [
+            Finding(
+                "due-unreadable",
+                "warning",
+                message,
+                "author",
+                _ev(body[like.start() : like.end()]),
+            )
+        ]
+    if not due_date(lines[0]):
+        message = "the **Due:** line does not open with a date written YYYY-MM-DD"
+        return [Finding("due-unreadable", "warning", message, "author", _ev(lines[0]))]
+    shown = [shown_text(line) for line in lines]  # a date in a comment is not shown
+    if len({d for line in shown for d in _ISO_DATE.findall(line)}) > 1:
+        message = "more than one date on **Due:**; the first is the one that is read"
+        found = _ev(" / ".join(lines))
+        return [Finding("due-ambiguous", "warning", message, "author", found)]
+    return []
+
+
 def check_task(
     body: str, *, ref: str | None = None, labels: Iterable[str] | None = None
 ) -> tuple[Finding, ...]:
@@ -785,6 +833,7 @@ def check_task(
         *_runnable_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
+        *_due_findings(body),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]

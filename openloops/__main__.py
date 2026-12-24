@@ -238,6 +238,7 @@ def _owed_report(report: dict) -> str:
         where = f"{row['repo']}#{row['number']}"
         lines.append(f"{mark:<5}{row['age_days']:>4}d  {where:<26} {row['title']}")
         tags = [
+            *([f"due {row['due']}"] if row.get("due") else []),
             *(["attempted"] if row.get("attempted") else []),
             *([f"blocks {len(row['blocks'])}"] if row.get("blocks") else []),
             *(

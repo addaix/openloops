@@ -286,6 +286,9 @@ class Obligation:
     default: str = ""
     task_labels: tuple[str, ...] = ()
     by_ear: bool = False
+    #: The day it must be done by, from the body's ``**Due:**`` line, as ``YYYY-MM-DD``;
+    #: ``""`` when the body states none (or none that can be read: ``ol task-lint`` says so).
+    due: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -325,6 +328,7 @@ def voice_fields(
     watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only
     (:func:`_spoken`): the detail folded below it and bold marks are left out. With no
     ``**Ask:**`` line, ``title`` stands for the ask in these checks (it is what a reader shows).
+    ``due`` is the ``**Due:**`` date (:func:`openloops.task_body.due_date`).
 
     >>> v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")
     >>> v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]
@@ -350,6 +354,7 @@ def voice_fields(
         and not found & NOT_BY_EAR
         and not _LINK.search(f"{ask or title}\n{recommendation}")
         and not _LOOK_FIRST.match(ask or title),
+        "due": record.due,
     }
 
 

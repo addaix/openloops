@@ -205,6 +205,7 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **A real deadline goes on its own line, `**Due:** 2027-01-15`**, under `**Ask:**`: a date written YYYY-MM-DD first, then the reason if you like. It reaches the `due` of the row in `ol owed`, so a list can rank by it. No deadline, no line: never invent one.
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
 ## The procedure
