@@ -176,17 +176,17 @@ def test_a_classifiers_record_does_not_wipe_what_an_issue_needs():
     assert merged["ask"] == "Pick one" and merged["need"] == "decision"
 
 
-@pytest.mark.parametrize("what", ["(" * 60000, "`" * 60000], ids=["parens", "ticks"])
+@pytest.mark.parametrize("what", ["(", "`", "~"])
 def test_a_body_made_to_be_slow_to_judge_does_not_hold_the_sweep(what):
     """The checks are quadratic on unclosed parentheses, and anyone can file an issue."""
     import time
 
     run_line = "**Run it:** `cd ~ && ol runbook-issue acme/w#1`"
-    body = f"```bash\n{what}\n```\n**Verify:** `test -f x`\n{run_line}\n"
+    body = f"```bash\n{what * 60000}\n```\n**Verify:** `test -f x`\n{run_line}\n"
     start = time.monotonic()
     card = tasks.heuristic_classify(_gathered(body))
     assert time.monotonic() - start < 10  # minutes when all of it was judged
-    if "(" in what:
+    if what == "(":
         assert "too long to check" in card["not_runnable"]
         assert card["run_refused"] is True and card["run_line_missing"] is False
 

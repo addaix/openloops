@@ -1082,8 +1082,9 @@ def _first_command(body: str) -> str | None:
     return blocks[0] if blocks else None
 
 
-#: A run of backticks no fence needs: the readers of code spans are quadratic on it.
-_TICK_RUN = re.compile(r"`{40,}")
+#: A run of backticks or tildes no fence needs: the readers of fences and code spans are
+#: quadratic on it.
+_FENCE_RUN = re.compile(r"`{40,}|~{40,}")
 
 
 def body_facts(body: str, ref: str, *, whole: bool = True) -> dict[str, Any]:
@@ -1102,7 +1103,7 @@ def body_facts(body: str, ref: str, *, whole: bool = True) -> dict[str, Any]:
     """
     from openloops.obligations import command_blocks, has_run_line, parse_verify
 
-    body = _TICK_RUN.sub("`" * 40, body)
+    body = _FENCE_RUN.sub(lambda run: run[0][:40], body)
     record = parse_task_body(body)
     recommended = _RECOMMEND.search(body)
     blocks = command_blocks(body)
