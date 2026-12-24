@@ -362,40 +362,77 @@ def _saver(tmp_path, store_root):
     return save
 
 
-def test_a_plan_corrected_the_same_day_is_saved_before_its_halves(tmp_path):
-    """The dates do not tell which is later: hiding the corrected halves would leave the
-    old command as the one to approve."""
+LOCAL = (NOW + timedelta(hours=1)).replace(tzinfo=None).isoformat()  # now, at UTC+2
+AHEAD = (NOW + timedelta(hours=6)).isoformat()
+
+
+@pytest.mark.parametrize(
+    "first, then",
+    [
+        (NOW.date().isoformat(), NOW.date().isoformat()),
+        ((NOW - timedelta(days=9)).isoformat(), NOW.isoformat()),
+        (LOCAL, NOW.isoformat()),
+        (AHEAD, NOW.isoformat()),
+    ],
+)
+def test_a_corrected_plan_is_saved_before_its_halves(tmp_path, first, then):
+    """Dates do not tell which version is the later one: the saved plan does."""
     root = str(tmp_path / "runbooks")
     save, store = _saver(tmp_path, root), runbooks_store(root)
-    save(_plan(interactive=True))
-    fixed = _plan(interactive=True)
+    old = Plan("p", first, steps=_plan(interactive=True).steps)
+    with pytest.raises(ValueError, match="p-auto was split from p; save that one first"):
+        save(split(old)[0])
+    save(old)
+    for half in split(old):
+        save(half)
+    fixed = Plan("p", then, steps=_plan(interactive=True).steps)
     fixed.steps[0].command = "echo a, corrected"
     for half in split(fixed):
-        with pytest.raises(ValueError, match="save that one first"):
+        with pytest.raises(ValueError, match="another version of p"):
             save(half)
     save(fixed)
-    for half in split(fixed):
-        save(half)
+    assert _states(store) == {"p": "waiting"}
+    save(split(fixed)[1])
+    assert _states(store) == {"p": "stale", "p-terminal": "waiting"}
+    save(split(fixed)[0])
     assert _states(store) == {"p-auto": "waiting", "p-terminal": "waiting"}
 
 
-def test_halves_of_a_plan_made_later_replace_the_saved_one(tmp_path):
-    """Only the plan file was made again; the old plan is still the saved one."""
+def test_a_half_written_anew_without_its_origin_is_held_to_the_same_rules(tmp_path):
     root = str(tmp_path / "runbooks")
     save, store = _saver(tmp_path, root), runbooks_store(root)
-    old = _plan(interactive=True, days_old=DFLT_STALE_PLAN_DAYS + 2)
-    save_plan(old, store=store)
-    for half in split(old):
-        save_plan(half, store=store)
-    again = Plan("p", NOW.isoformat(timespec="seconds"), steps=old.steps)
-    again.steps[0].command = "echo a, corrected"
-    auto, term = split(again)
+    old = _plan(interactive=True)
+    save(old)
+    auto, term = split(old)
     save(auto)
-    states = _states(store, include_ran=True)
-    assert states == {"p": "stale", "p-auto": "waiting", "p-terminal": "superseded"}
-    assert "split from a later p" in not_current(old, store=store, now=NOW)
-    save(term)
-    assert _states(store) == {"p-auto": "waiting", "p-terminal": "waiting"}
+    fixed = _plan(interactive=True)
+    fixed.steps[0].command = "echo a, corrected"
+    save(fixed)
+    anew = Plan("p-auto", NOW.isoformat(), steps=split(fixed)[0].steps)
+    with pytest.raises(ValueError, match="another version of p"):
+        save(anew)
+
+
+def test_a_step_moved_to_the_other_half_leaves_the_old_half_behind(tmp_path):
+    store = _store(tmp_path)
+    old = _plan(interactive=True)
+    for plan in (old, *split(old)):
+        save_plan(plan, store=store)
+    moved = _plan(interactive=True)
+    moved.steps[0].interactive = True
+    auto, term = split(moved)
+    assert not auto.steps
+    save_plan(moved, store=store)
+    save_plan(term, store=store)
+    assert _states(store) == {"p-terminal": "waiting"}
+
+
+def test_a_half_whose_origin_is_no_text_does_not_break_the_listing(tmp_path):
+    store = _store(tmp_path)
+    save_plan(_plan("q"), store=store)
+    record = split(_plan(interactive=True))[0].to_dict() | {"split_from": None}
+    store["plans/p-auto.json"] = json.dumps(record)
+    assert _states(store) == {"q": "waiting", "p-auto": "waiting"}
 
 
 @pytest.mark.parametrize("keeps_origin", [True, False])

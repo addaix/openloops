@@ -139,6 +139,8 @@ class Plan:
         known = {f.name for f in fields(cls)}
         values = {k: v for k, v in record.items() if k in known}
         values["steps"] = [Step.from_mapping(s) for s in values.get("steps") or ()]
+        if not isinstance(values.get("split_from", ""), str):
+            values["split_from"] = ""
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:

@@ -2103,8 +2103,7 @@ def runbook_save(
     of some programs omits flags they take, and the planner then says so on the page.
     Refuses a stale plan saved again with nothing new but its date (#444): the date says
     when its issues were read, and only a plan made again has read them. Refuses a half
-    split from another version of the saved plan, unless that one is older: save the plan
-    first.
+    whose plan is not saved, or saved in another version: save the plan first.
     Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
     give it, or hold the step until its prerequisite exists.
     """
@@ -2126,7 +2125,8 @@ def runbook_save(
             "--allow-unknown-flags if the help is the one that is wrong)"
         )
     kept = rr.runbooks_store(store)
-    if why := rr.only_redated(p, store=kept) or rr.saved_plan_differs(p, store=kept):
+    p = rr.with_origin(p, store=kept)
+    if why := rr.only_redated(p, store=kept) or rr.plan_not_saved(p, store=kept):
         raise ValueError(f"not saved: {why}")
     out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
     return {**out, "syntax": syntax} if syntax else out

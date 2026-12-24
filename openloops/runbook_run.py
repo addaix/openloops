@@ -136,17 +136,6 @@ def _version(plan: Plan) -> tuple[str, str]:
     return plan_hash(plan), plan.created
 
 
-def _later(one: str, other: str) -> int:
-    """1 when the date *one* is after *other*, -1 when before, 0 when it cannot be told:
-    the same, one not readable, or the same day and one of them without a time."""
-    a, b = _instant(one), _instant(other)
-    if a is None or b is None:
-        return 0
-    if "T" not in one.replace(" ", "T") or "T" not in other.replace(" ", "T"):
-        a, b = a.date(), b.date()
-    return (a > b) - (a < b)
-
-
 def _halves(plan: Plan, store: Mapping[str, str]) -> tuple[list[str], list[str]]:
     """The ids of *plan*'s halves that are saved, and of those that are not though they
     would have steps. A plan split from another version, or never a half (another plan
@@ -170,53 +159,49 @@ def _halves(plan: Plan, store: Mapping[str, str]) -> tuple[list[str], list[str]]
     return [], []
 
 
-def _newer_halves(plan: Plan, store: Mapping[str, str]) -> list[str]:
-    """The saved halves split from a version of *plan* made later than this one (the plan
-    file was made again and split, and only its halves were saved)."""
-    return [
-        half.id
-        for suffix in HALF_SUFFIXES
-        if (half := _saved(f"{plan.id}-{suffix}", store))
-        and half.split_from
-        and _later(_origin(half)[1], plan.created) > 0
-    ]
+def _parent_of(half: Plan) -> str:
+    """The id of the plan *half* was split from, or ``""`` when it is not a half."""
+    parent_id, _, suffix = half.id.rpartition("-")
+    return parent_id if half.split_from and suffix in HALF_SUFFIXES else ""
 
 
 def _made_again(half: Plan, store: Mapping[str, str]) -> str:
-    """The id of the plan *half* was split from, when a version made since is saved (that
-    plan itself, or the other half of a later split), or when that plan was left behind
-    this way itself: *half* still holds the old commands. Else ``""``. Of two versions
-    whose dates do not tell, the plan's own is the later one
-    (:func:`saved_plan_differs` keeps such a half from being saved after it)."""
-    parent_id, _, suffix = half.id.rpartition("-")
-    if not half.split_from or suffix not in HALF_SUFFIXES:
+    """The id of the plan *half* was split from, when the one saved under it is another
+    version (made again or changed since), or was left behind this way itself: *half* still
+    holds the old commands. Else ``""``."""
+    parent = _saved(_parent_of(half), store) if _parent_of(half) else None
+    if parent is None:
         return ""
-    origin = _origin(half)
-    parent = _saved(parent_id, store)
-    if parent and _version(parent) != origin and _later(parent.created, origin[1]) >= 0:
-        return parent_id
-    for other in HALF_SUFFIXES:
-        sibling = _saved(f"{parent_id}-{other}", store)
-        if sibling and sibling.split_from:
-            if _later(_origin(sibling)[1], origin[1]) > 0:
-                return parent_id
-    return _made_again(parent, store) if parent else ""
+    if _version(parent) != _origin(half):
+        return parent.id
+    return _made_again(parent, store)
 
 
-def saved_plan_differs(half: Plan, *, store: Mapping[str, str]) -> str:
-    """Why *half* must not be saved: the saved plan of its parent's id is another version
-    and not an older one, so this half would only be hidden. ``""`` when it may."""
-    parent_id, _, suffix = half.id.rpartition("-")
-    if not half.split_from or suffix not in HALF_SUFFIXES:
+def with_origin(plan: Plan, *, store: Mapping[str, str]) -> Plan:
+    """*plan*, with the ``split_from`` of the half saved under its id when it has none: a
+    writer that made the file anew dropped it."""
+    if plan.split_from:
+        return plan
+    before = _saved(plan.id, store)
+    return replace(plan, split_from=before.split_from) if before else plan
+
+
+def plan_not_saved(half: Plan, *, store: Mapping[str, str]) -> str:
+    """Why *half* must not be saved: the plan it was split from is not the saved one. The
+    saved plan is what tells the halves in use from those left behind. ``""`` when it may."""
+    parent_id = _parent_of(half)
+    if not parent_id:
         return ""
     parent = _saved(parent_id, store)
-    if not parent or _version(parent) == _origin(half):
+    if parent and _version(parent) == _origin(half):
         return ""
-    if _later(parent.created, _origin(half)[1]) < 0:
-        return ""
+    if parent:
+        return (
+            f"{half.id} was split from another version of {parent_id} than the saved one; "
+            "save that one first (ol runbook-save), or split the saved one again"
+        )
     return (
-        f"the saved plan {parent_id} is not the one {half.id} was split from; save that "
-        f"one first (ol runbook-save), or split the saved one again"
+        f"{half.id} was split from {parent_id}; save that one first (ol runbook-save)"
     )
 
 
@@ -257,8 +242,8 @@ def not_current(
 ) -> str:
     """Why *plan* is no longer the plan to approve or run ('' when it is).
 
-    ``superseded``: it was split into halves saved on their own (this version, or one made
-    later), or it is a half of a plan made again since. ``stale``: it is over ``stale_days`` old (its
+    ``superseded``: it was split into halves saved on their own, or it is a half of a plan
+    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
@@ -268,13 +253,6 @@ def not_current(
     if _checks_only(plan):
         return ""
     remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
-    if newer := _newer_halves(plan, store):
-        if len(newer) == len(HALF_SUFFIXES):
-            return f"superseded: made again and split into {', '.join(newer)}; approve those"
-        return (
-            f"stale: {newer[0]} was split from a later {plan.id}; save that {plan.id}, or "
-            "its other half too"
-        )
     halves, missing = _halves(plan, store)
     if missing:
         return (
@@ -286,7 +264,7 @@ def not_current(
     if parent := _made_again(plan, store):
         return (
             f"superseded: {parent} was made again since this half was split from it; "
-            "approve what was made since, or split it again"
+            f"approve {parent}, or split it again"
         )
     age = plan_age_days(plan, now=now)
     if age is None:
@@ -308,10 +286,7 @@ def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
     writer that dropped its ``split_from`` keeps the one it had, whatever its new date."""
     if not re.fullmatch(r"[\w.-]+", plan.id or ""):
         raise ValueError(f"plan id {plan.id!r}: use letters, digits, '.', '_' or '-'")
-    if not plan.split_from:
-        before = _saved(plan.id, store)
-        if before and before.split_from:
-            plan = replace(plan, split_from=before.split_from)
+    plan = with_origin(plan, store=store)
     store[f"plans/{plan.id}.json"] = json.dumps(
         plan.to_dict(), indent=1, ensure_ascii=False
     )
