@@ -384,9 +384,9 @@ def command_help(
     """What each program in *command* says of itself: ``{"<program subcommand>": help}``,
     the ones with no help to be had left out.
 
-    >>> helps = {('ol', 'done'): 'usage: ol done REF'}
-    >>> command_help('cd ~ && ol done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
-    {'ol done': 'usage: ol done REF'}
+    >>> helps = {('fleetcli', 'done'): 'usage: fleetcli done REF'}
+    >>> command_help('cd ~ && fleetcli done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
+    {'fleetcli done': 'usage: fleetcli done REF'}
     """
     out: dict[str, str] = {}
     for words, here in _placed_commands(command, cwd=cwd, skip=skip):
