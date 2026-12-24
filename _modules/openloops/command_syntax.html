@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d8556570"></script>
+    <script src="../../_static/documentation_options.js?v=3b710222"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.289" />
+  <meta name="docsearch:version" content="0.1.290" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -718,7 +718,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">(``unrecognized arguments: --trust``) is caught by the planner, not by the owner at run</span>
 <span class="sd">time. The check is cheap and read-only: for every simple command that passes long flags,</span>
 <span class="sd">it asks the program for its help text (``&lt;program&gt; [&lt;subcommand&gt;...] --help``, no stdin,</span>
-<span class="sd">pagers off, a short timeout) and reports the long flags the help never mentions.</span>
+<span class="sd">pagers off, a short timeout) and reports the long flags the help never mentions. A plan is</span>
+<span class="sd">checked before anyone has approved it, so only an installed program is asked, from an empty</span>
+<span class="sd">folder; a script of the task's is read, not started (:func:`help_text`).</span>
 
 <span class="sd">It is a warning, not a proof. Help text that cannot be had (a program that does not</span>
 <span class="sd">answer ``--help``, BSD tools) is reported as such, and a program whose help omits some</span>
@@ -733,10 +735,17 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -749,6 +758,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"command_help"</span><span class="p">,</span>
     <span class="s2">"help_text"</span><span class="p">,</span>
     <span class="s2">"long_flags"</span><span class="p">,</span>
+    <span class="s2">"scripts_in"</span><span class="p">,</span>
     <span class="s2">"subcommand_path"</span><span class="p">,</span>
     <span class="s2">"unknown_flags"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -881,25 +891,252 @@ window.runMermaid = runMermaid;</script>
 <span class="p">}</span>
 <span class="c1">#: Programs whose plain ``--help`` lists only some options.</span>
 <span class="n">HELP_ARGS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"curl"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"--help"</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">)}</span>
-<span class="c1">#: What a script must mention for ``--help`` to be safe to ask: a script that ignores</span>
-<span class="c1">#: the flag would simply run.</span>
-<span class="n">_CLI_MARKERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"argparse"</span><span class="p">,</span> <span class="s2">"click"</span><span class="p">,</span> <span class="s2">"typer"</span><span class="p">,</span> <span class="s2">"argh"</span><span class="p">,</span> <span class="s2">"fire"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span>
+<span class="c1">#: The environment a program's help is asked with, beside :data:`_PAGERLESS`: the folders</span>
+<span class="c1">#: where it would find commands the person added, pointed at an empty one.</span>
+<span class="n">OWN_COMMANDS_IN</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"gh"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"GH_CONFIG_DIR"</span><span class="p">,</span> <span class="s2">"XDG_DATA_HOME"</span><span class="p">),</span>
+    <span class="s2">"docker"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"DOCKER_CONFIG"</span><span class="p">,),</span>
+    <span class="s2">"helm"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"HELM_PLUGINS"</span><span class="p">,),</span>
+<span class="p">}</span>
+<span class="c1">#: What runs the program named after it: the flags may be that program's.</span>
+<span class="n">RUN_ANOTHER</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="nb">tuple</span><span class="p">(</span><span class="n">words</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="s2">"uvx,npx,uv run,uv tool run,npm exec,npm x,pnpm exec,pnpm dlx,yarn exec,"</span>
+    <span class="s2">"yarn dlx,bun x,pipx run,poetry run,pdm run,hatch run,docker run,docker exec,"</span>
+    <span class="s2">"docker compose run,docker compose exec,kubectl exec,sudo,doas,su,runuser,timeout,"</span>
+    <span class="s2">"ssh,watch,setsid,stdbuf,chroot,flock,systemd-run,parallel"</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="c1">#: How much of a script is read.</span>
+<span class="n">MAX_SCRIPT_BYTES</span> <span class="o">=</span> <span class="mi">200_000</span>
+<span class="n">SHELLS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"bash"</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"zsh"</span><span class="p">,</span> <span class="s2">"dash"</span><span class="p">,</span> <span class="s2">"ksh"</span><span class="p">,</span> <span class="s2">"fish"</span><span class="p">})</span>
+<span class="c1">#: Where the system's and the package managers' programs are.</span>
+<span class="n">SYSTEM_FOLDERS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="s2">"/usr /bin /sbin /snap /nix /opt/homebrew /opt/local /System /Library "</span>
+    <span class="s2">"/Applications"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"SystemRoot"</span><span class="p">,</span> <span class="s2">"ProgramFiles"</span><span class="p">,</span> <span class="s2">"ProgramFiles(x86)"</span><span class="p">,</span> <span class="s2">"ProgramData"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="c1">#: Of these, the ones a machine's owner adds scripts to by hand.</span>
+<span class="n">ADMIN_FOLDERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"/usr/local"</span><span class="p">,)</span>
+<span class="c1">#: ... and where installers put them in the home folder. Any other folder may hold the</span>
+<span class="c1">#: person's own scripts: a program there is not started.</span>
+<span class="n">HOME_FOLDERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">".local .cargo .pyenv .rbenv .nvm .fnm .volta .asdf .bun .deno .npm-global .yarn "</span>
+    <span class="s2">".linuxbrew .sdkman .pixi .rye .docker .claude .dotnet go Library AppData Applications "</span>
+    <span class="s2">"anaconda3 miniconda3 miniforge3"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="c1">#: What a Mac keeps there of the person's own files.</span>
+<span class="n">_SYNCED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Library/CloudStorage"</span><span class="p">,</span> <span class="s2">"Library/Mobile Documents"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_answers_help</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether asking *argv* for help cannot run it: a launcher (``python x.py``) only</span>
-<span class="sd">    when the script reads its arguments with a CLI library; ``python -m mod`` never."""</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_launcher</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-        <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-m"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">script</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cwd</span> <span class="ow">or</span> <span class="s2">"."</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+<span class="c1">#: Folders a version or package manager keeps its own scripts in.</span>
+<span class="n">_MANAGED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"shims"</span><span class="p">,</span> <span class="s2">"Cellar"</span><span class="p">,</span> <span class="s2">"Caskroom"</span><span class="p">,</span> <span class="s2">"Homebrew"</span><span class="p">,</span> <span class="s2">"node_modules"</span><span class="p">})</span>
+<span class="n">_SHELL_SCRIPT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"#![^\n]*sh\b"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_under</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">script</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-            <span class="n">head</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">200_000</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">commonpath</span><span class="p">([</span><span class="n">path</span><span class="p">,</span> <span class="n">folder</span><span class="p">])</span> <span class="o">==</span> <span class="n">folder</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># another drive</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">marker</span> <span class="ow">in</span> <span class="n">head</span> <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">_CLI_MARKERS</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_task_folder</span><span class="p">(</span><span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The folder a task works in: the git checkout around *cwd*, else *cwd* itself; none</span>
+<span class="sd">    when that is the home folder, or one above it."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cwd</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">top</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cwd</span><span class="p">))</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">top</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">top</span><span class="p">):</span>
+            <span class="n">top</span> <span class="o">=</span> <span class="n">folder</span>
+            <span class="k">break</span>
+        <span class="n">top</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
+    <span class="n">home</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="n">folder</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_under</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">f</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_installed</span><span class="p">(</span><span class="n">program</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the file *program* is an installed one: in :data:`SYSTEM_FOLDERS` or</span>
+<span class="sd">    :data:`HOME_FOLDERS` once its links are followed, and not in the task's folder. A shell</span>
+<span class="sd">    script in the home folder or :data:`ADMIN_FOLDERS` is somebody's own, unless a version or</span>
+<span class="sd">    package manager put it there."""</span>
+    <span class="n">real</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">)))</span>
+    <span class="n">task</span> <span class="o">=</span> <span class="n">_task_folder</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">task</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_under</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">task</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">program</span><span class="p">))):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">_is_under</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">home</span><span class="p">):</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">relpath</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">home</span><span class="p">)</span>
+        <span class="n">synced</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">_is_under</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="o">*</span><span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)))</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_SYNCED</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">synced</span> <span class="ow">or</span> <span class="n">kept</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">HOME_FOLDERS</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_under</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">f</span><span class="p">))</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">SYSTEM_FOLDERS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_under</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">f</span><span class="p">))</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">ADMIN_FOLDERS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">managed</span> <span class="o">=</span> <span class="n">_MANAGED</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">real</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">managed</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_SHELL_SCRIPT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">_read_script</span><span class="p">(</span><span class="n">real</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_on_path</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The file a bare program name means, by an absolute ``PATH`` entry; else ``None``."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_askable</span><span class="p">(</span><span class="n">program</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The file to start when *program* is asked for its help, or ``None``: only what the</span>
+<span class="sd">    ``PATH`` finds under that name, and only when it is installed. A path is the same</span>
+<span class="sd">    program when it leads to the same file."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_on_path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">program</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_is_installed</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">program</span><span class="p">)</span> <span class="o">!=</span> <span class="n">program</span><span class="p">:</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="n">_placed</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">named</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">samefile</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">found</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">script_of</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The file of the script a simple command starts (``./x.sh``, ``python x.py``, ``bash</span>
+<span class="sd">    x.sh``, a name the ``PATH`` finds outside the installed programs), or ``None``."""</span>
+    <span class="n">program</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">program</span><span class="p">)</span>
+    <span class="n">named</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">_is_launcher</span><span class="p">(</span><span class="n">program</span><span class="p">)</span> <span class="ow">or</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">SHELLS</span><span class="p">:</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"--?[^mc]*$"</span><span class="p">,</span> <span class="n">w</span><span class="p">)),</span> <span class="s2">"-"</span><span class="p">)</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">first</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">else</span> <span class="n">first</span>  <span class="c1"># not -m MODULE, nor -c CODE</span>
+    <span class="k">elif</span> <span class="n">_askable</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="n">program</span> <span class="k">if</span> <span class="n">base</span> <span class="o">!=</span> <span class="n">program</span> <span class="k">else</span> <span class="n">_on_path</span><span class="p">(</span><span class="n">program</span><span class="p">)</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">_placed</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">named</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">path</span> <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_placed</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*name* as a path from *cwd*; ``None`` when it is relative and the folder unknown."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cwd</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cwd</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">path</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_script</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A script's text, its first :data:`MAX_SCRIPT_BYTES`; ``""`` for a program."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+            <span class="n">head</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">MAX_SCRIPT_BYTES</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">head</span> <span class="k">else</span> <span class="n">head</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
+
+
+<span class="n">_HAS_COMMANDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bcommands?\b|\bsubcommands?\b|\{\w"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_spelled_flags</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The long flags of a Python script whose ``argparse`` options can all be read in its</span>
+<span class="sd">    text; ``None`` when they cannot (made in a loop, by an import, by another library).</span>
+
+<span class="sd">    &gt;&gt;&gt; sorted(_spelled_flags("import argparse\\np.add_argument('-a', '--app')"))</span>
+<span class="sd">    ['--app', '--help']</span>
+<span class="sd">    &gt;&gt;&gt; _spelled_flags("import argparse, mine") is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
+            <span class="n">tree</span> <span class="o">=</span> <span class="n">ast</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">SyntaxError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">,</span> <span class="ne">MemoryError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">roots</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">named</span><span class="p">,</span> <span class="n">called</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="p">{</span><span class="s2">"--help"</span><span class="p">},</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">ast</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="n">tree</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Import</span><span class="p">):</span>
+            <span class="n">roots</span> <span class="o">|=</span> <span class="p">{</span><span class="n">alias</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">alias</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">names</span><span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">ImportFrom</span><span class="p">):</span>
+            <span class="n">roots</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">level</span> <span class="k">else</span> <span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">module</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">(</span><span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Name</span><span class="p">)):</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">attr</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">)</span> <span class="k">else</span> <span class="n">node</span><span class="o">.</span><span class="n">id</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_HIDES_OPTIONS</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">named</span> <span class="o">+=</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"add_argument"</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Call</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"attr"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"add_argument"</span><span class="p">:</span>
+                <span class="n">called</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Constant</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">args</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="kc">None</span>
+                <span class="n">flags</span> <span class="o">|=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">args</span><span class="p">}</span>
+    <span class="k">if</span> <span class="s2">"argparse"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">roots</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">roots</span> <span class="o">&lt;=</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdlib_module_names</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">named</span> <span class="o">!=</span> <span class="n">called</span><span class="p">:</span>  <span class="c1"># handed on under another name</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"--"</span><span class="p">))</span>
+
+
+<span class="c1">#: Names in a script that say its options are not all spelled out in it.</span>
+<span class="n">_HIDES_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">"BooleanOptionalAction parse_known_args argv importlib runpy exec eval getattr "</span>
+    <span class="s2">"__import__ _add_action register"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lists</span><span class="p">(</span><span class="n">help_page</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a help text names *word* as a subcommand, in one of the usual lists.</span>
+
+<span class="sd">    &gt;&gt;&gt; _lists("usage: ol [-h] {ls,done}", "done"), _lists("Commands:\\n  run   Run it", "run")</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; _lists("usage: pkill [-signal] pattern", "pattern"), _lists("  build the app", "build")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">"(?:^[ \t]+|[</span><span class="se">{{</span><span class="s2">,|][ \t]*)</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">word</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">r</span><span class="s2">"(?=[ \t]*(?:[,:|}]|$)|[ \t]</span><span class="si">{2}</span><span class="s2">|\t| [\[&lt;])"</span><span class="p">,</span>
+            <span class="n">help_page</span><span class="p">,</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@functools</span><span class="o">.</span><span class="n">lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_ask</span><span class="p">(</span><span class="n">program</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">words</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">era</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``program words --help``'s output, asked from an empty folder: a program that runs</span>
+<span class="sd">    what it finds where it stands (a recipe, a project's own command) finds nothing."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">program</span><span class="p">)</span>
+    <span class="n">flag</span> <span class="o">=</span> <span class="n">HELP_ARGS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="s2">"--help"</span><span class="p">,))</span>
+    <span class="c1"># a program finds its plugins on the PATH: only installed ones</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">get_exec_path</span><span class="p">()</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_installed</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="n">_PAGERLESS</span><span class="p">,</span> <span class="s2">"PYENV_DIR"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">)}</span>
+    <span class="n">env</span><span class="p">[</span><span class="s2">"PATH"</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">pathsep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"ol-help-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">nowhere</span><span class="p">:</span>
+            <span class="n">env</span> <span class="o">|=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">OWN_COMMANDS_IN</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">()),</span> <span class="n">nowhere</span><span class="p">)</span>
+            <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="n">program</span><span class="p">,</span> <span class="o">*</span><span class="n">words</span><span class="p">,</span> <span class="o">*</span><span class="n">flag</span><span class="p">],</span>
+                <span class="n">cwd</span><span class="o">=</span><span class="n">nowhere</span><span class="p">,</span>
+                <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+                <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_OVERSTRIKE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="n">answered</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="s2">"usage:"</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">answered</span> <span class="ow">and</span> <span class="s2">"--"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="s2">""</span>
 
 
 <div class="viewcode-block" id="help_text">
@@ -910,30 +1147,31 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_HELP_TIMEOUT</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""``argv --help``'s output (run in *cwd*), or ``""`` when the program gives none</span>
-<span class="sd">    (missing, an error without a usage line, a timeout, no option named) or when asking</span>
-<span class="sd">    could run it (:func:`_answers_help`)."""</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_answers_help</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""What *argv* (a program, then subcommand words) says of its options, or ``""``.</span>
+
+<span class="sd">    A script of the task's is not started (#508): it is read, and the answer is the flags</span>
+<span class="sd">    its text spells out (:func:`_spelled_flags`). Only an installed program is asked for its</span>
+<span class="sd">    ``--help`` (:func:`_is_installed`), from an empty folder, and it is given a word only</span>
+<span class="sd">    when its help lists that word as a subcommand: ``pkill server --help`` would act on</span>
+<span class="sd">    ``server`` where options end at the first word (BSD, macOS). git's help lists few of</span>
+<span class="sd">    its commands, and it answers for any one word itself."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
-    <span class="n">where</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">where</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">where</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">script</span> <span class="o">:=</span> <span class="n">script_of</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_spelled_flags</span><span class="p">(</span><span class="n">_read_script</span><span class="p">(</span><span class="n">script</span><span class="p">))</span> <span class="ow">or</span> <span class="p">()))</span>
+    <span class="n">program</span><span class="p">,</span> <span class="n">base</span> <span class="o">=</span> <span class="n">_askable</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cwd</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">program</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_is_launcher</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="ow">or</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">SHELLS</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
-    <span class="n">flag</span> <span class="o">=</span> <span class="n">HELP_ARGS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="p">(</span><span class="s2">"--help"</span><span class="p">,))</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-            <span class="p">[</span><span class="o">*</span><span class="n">argv</span><span class="p">,</span> <span class="o">*</span><span class="n">flag</span><span class="p">],</span>
-            <span class="n">cwd</span><span class="o">=</span><span class="n">where</span><span class="p">,</span>
-            <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
-            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-            <span class="n">env</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="n">_PAGERLESS</span><span class="p">},</span>
-        <span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">""</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">_OVERSTRIKE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-    <span class="n">answered</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="s2">"usage:"</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">answered</span> <span class="ow">and</span> <span class="s2">"--"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="s2">""</span></div>
+    <span class="n">words</span><span class="p">,</span> <span class="n">era</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">:]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">//</span> <span class="mi">600</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">base</span> <span class="o">==</span> <span class="s2">"git"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_ask</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">words</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">era</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="n">plugin</span> <span class="o">=</span> <span class="n">_on_path</span><span class="p">(</span><span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="n">base</span><span class="p">,</span> <span class="o">*</span><span class="n">words</span><span class="p">[:</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])))</span>
+        <span class="k">if</span> <span class="n">plugin</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_installed</span><span class="p">(</span><span class="n">plugin</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_lists</span><span class="p">(</span><span class="n">_ask</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">words</span><span class="p">[:</span><span class="n">n</span><span class="p">],</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">era</span><span class="p">),</span> <span class="n">word</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">_ask</span><span class="p">(</span><span class="n">program</span><span class="p">,</span> <span class="n">words</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">era</span><span class="p">)</span></div>
 
 
 
@@ -943,12 +1181,16 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Each simple command worth asking for help, with the folder it would be in: *cwd*,</span>
 <span class="sd">    then each ``cd DIR`` met along the way (``None``: a computed path)."""</span>
     <span class="n">here</span> <span class="o">=</span> <span class="n">cwd</span>
-    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">unwrapped</span><span class="p">,</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">)):</span>
-        <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
-            <span class="n">target</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"~"</span>
+    <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">simple_commands</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="n">unwrapped</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">words</span> <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"cd"</span><span class="p">,</span> <span class="s2">"pushd"</span><span class="p">,</span> <span class="s2">"popd"</span><span class="p">):</span>
+            <span class="n">to</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-[-A-Za-z@]*"</span><span class="p">,</span> <span class="n">w</span><span class="p">)</span> <span class="ow">or</span> <span class="n">w</span> <span class="o">==</span> <span class="s2">"-"</span>
+            <span class="p">]</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">to</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">to</span> <span class="k">else</span> <span class="s2">"~"</span>
             <span class="n">here</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="kc">None</span>
-                <span class="k">if</span> <span class="s2">"$"</span> <span class="ow">in</span> <span class="n">target</span>
+                <span class="k">if</span> <span class="s2">"$"</span> <span class="ow">in</span> <span class="n">target</span> <span class="ow">or</span> <span class="n">target</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"+"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"popd"</span>
                 <span class="c1"># the commands are bash: join the POSIX way on every platform</span>
                 <span class="k">else</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
                     <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">here</span> <span class="ow">or</span> <span class="s2">"~"</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
@@ -957,7 +1199,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">skip</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">yield</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span>
+        <span class="n">moved</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-C|--chdir"</span><span class="p">,</span> <span class="n">w</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)])</span>
+        <span class="k">yield</span> <span class="n">words</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="n">here</span>  <span class="c1"># env -C DIR</span>
 
 
 <div class="viewcode-block" id="command_help">
@@ -972,17 +1215,39 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""What each program in *command* says of itself: ``{"&lt;program subcommand&gt;": help}``,</span>
 <span class="sd">    the ones with no help to be had left out.</span>
 
-<span class="sd">    &gt;&gt;&gt; helps = {('ol', 'done'): 'usage: ol done REF'}</span>
-<span class="sd">    &gt;&gt;&gt; command_help('cd ~ &amp;&amp; ol done x &amp;&amp; ls', help_of=lambda a, c: helps.get(tuple(a), ''))</span>
-<span class="sd">    {'ol done': 'usage: ol done REF'}</span>
+<span class="sd">    &gt;&gt;&gt; helps = {('fleetcli', 'done'): 'usage: fleetcli done REF'}</span>
+<span class="sd">    &gt;&gt;&gt; command_help('cd ~ &amp;&amp; fleetcli done x &amp;&amp; ls', help_of=lambda a, c: helps.get(tuple(a), ''))</span>
+<span class="sd">    {'fleetcli done': 'usage: fleetcli done REF'}</span>
 <span class="sd">    """</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span> <span class="ow">in</span> <span class="n">_placed_commands</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">script_of</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">here</span><span class="p">):</span>
+            <span class="k">continue</span>  <span class="c1"># :func:`scripts_in`</span>
         <span class="n">answered</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_deepest_help</span><span class="p">(</span><span class="n">subcommand_path</span><span class="p">(</span><span class="n">words</span><span class="p">),</span> <span class="n">here</span><span class="p">,</span> <span class="n">help_of</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">text</span><span class="p">:</span>
             <span class="n">out</span><span class="p">[</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">answered</span><span class="p">)]</span> <span class="o">=</span> <span class="n">text</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
+
+
+<div class="viewcode-block" id="scripts_in">
+<a class="viewcode-back" href="../../_autosummary/openloops.command_syntax.html#openloops.command_syntax.scripts_in">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">scripts_in</span><span class="p">(</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">skip</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SKIP_PROGRAMS</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The text of each script *command* starts, by the name it gives it (``""`` for one</span>
+<span class="sd">    that is not text). Read, never started."""</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">_named</span><span class="p">(</span><span class="n">words</span><span class="p">):</span> <span class="n">_read_script</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">words</span><span class="p">,</span> <span class="n">here</span> <span class="ow">in</span> <span class="n">_placed_commands</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="n">skip</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">path</span> <span class="o">:=</span> <span class="n">script_of</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">here</span><span class="p">))</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_named</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">runs_next</span> <span class="o">=</span> <span class="n">_is_launcher</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">SHELLS</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"-"</span><span class="p">)</span> <span class="k">if</span> <span class="n">runs_next</span> <span class="k">else</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="unknown_flags">
@@ -996,8 +1261,8 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Per simple command with long flags: the flags its help text never mentions.</span>
 
-<span class="sd">    Help is asked in the folder the command would be in: *cwd*, then each ``cd DIR``</span>
-<span class="sd">    met along the way (a ``cd`` to a computed path leaves the folder unknown).</span>
+<span class="sd">    Which file a command means depends on the folder it would be in: *cwd*, then each</span>
+<span class="sd">    ``cd DIR`` met along the way (a ``cd`` to a computed path leaves the folder unknown).</span>
 
 <span class="sd">    Each finding is ``{"command": "&lt;program subcommand&gt;", "unknown": [...]}``, or</span>
 <span class="sd">    ``{"command": ..., "unknown": [], "no_help": True}`` when no help could be had.</span>
@@ -1018,9 +1283,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">flags</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">path</span> <span class="o">=</span> <span class="n">subcommand_path</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
-        <span class="n">text</span> <span class="o">=</span> <span class="n">_help_for</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">here</span><span class="p">,</span> <span class="n">help_of</span><span class="p">)</span>
+        <span class="n">answered</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">_deepest_help</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">here</span><span class="p">,</span> <span class="n">help_of</span><span class="p">)</span>
         <span class="n">label</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+        <span class="c1"># its help lists commands and not this one: whose the flags are is not known</span>
+        <span class="n">unlisted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">answered</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_HAS_COMMANDS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">unlisted</span> <span class="ow">or</span> <span class="n">_runs_another</span><span class="p">(</span><span class="n">answered</span><span class="p">):</span>
             <span class="n">findings</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"no_help"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
             <span class="k">continue</span>
         <span class="n">known</span> <span class="o">=</span> <span class="n">GLOBAL_FLAGS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">frozenset</span><span class="p">())</span>
@@ -1044,6 +1311,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">findings</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"unknown"</span><span class="p">:</span> <span class="n">missing</span><span class="p">})</span>
     <span class="k">return</span> <span class="n">findings</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_runs_another</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="o">*</span><span class="n">path</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="ow">in</span> <span class="n">RUN_ANOTHER</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deepest_help</span><span class="p">(</span>

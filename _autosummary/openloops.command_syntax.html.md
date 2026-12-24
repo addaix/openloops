@@ -6,7 +6,9 @@ A plan is checked before it is saved, so a step that would die on its first word
 (`unrecognized arguments: --trust`) is caught by the planner, not by the owner at run
 time. The check is cheap and read-only: for every simple command that passes long flags,
 it asks the program for its help text (`<program> [<subcommand>...] --help`, no stdin,
-pagers off, a short timeout) and reports the long flags the help never mentions.
+pagers off, a short timeout) and reports the long flags the help never mentions. A plan is
+checked before anyone has approved it, so only an installed program is asked, from an empty
+folder; a script of the task’s is read, not started ([`help_text()`](#openloops.command_syntax.help_text)).
 
 It is a warning, not a proof. Help text that cannot be had (a program that does not
 answer `--help`, BSD tools) is reported as such, and a program whose help omits some
@@ -27,12 +29,13 @@ One seam: `help_of=`, `(argv) -> str` (empty when no help could be had), default
 
 ### Functions
 
-| [`command_help`](#openloops.command_syntax.command_help)(command, \*[, cwd, help_of, skip])   | What each program in *command* says of itself: `{"<program subcommand>": help}`, the ones with no help to be had left out.                                                                       |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`help_text`](#openloops.command_syntax.help_text)(argv[, cwd, timeout])                   | `argv --help`'s output (run in *cwd*), or `""` when the program gives none (missing, an error without a usage line, a timeout, no option named) or when asking could run it (`_answers_help()`). |
-| [`long_flags`](#openloops.command_syntax.long_flags)(words)                                 | The `--long` options in *words* (values after `=` dropped), in order, once each.                                                                                                                 |
-| [`subcommand_path`](#openloops.command_syntax.subcommand_path)(words, \*[, depth])               | The program and up to *depth* subcommand-looking words after it.                                                                                                                                 |
-| [`unknown_flags`](#openloops.command_syntax.unknown_flags)(command, \*[, cwd, help_of, skip])  | Per simple command with long flags: the flags its help text never mentions.                                                                                                                      |
+| [`command_help`](#openloops.command_syntax.command_help)(command, \*[, cwd, help_of, skip])   | What each program in *command* says of itself: `{"<program subcommand>": help}`, the ones with no help to be had left out.   |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`help_text`](#openloops.command_syntax.help_text)(argv[, cwd, timeout])                   | What *argv* (a program, then subcommand words) says of its options, or `""`.                                                 |
+| [`long_flags`](#openloops.command_syntax.long_flags)(words)                                 | The `--long` options in *words* (values after `=` dropped), in order, once each.                                             |
+| [`scripts_in`](#openloops.command_syntax.scripts_in)(command, \*[, cwd, skip])              | The text of each script *command* starts, by the name it gives it (`""` for one that is not text).                           |
+| [`subcommand_path`](#openloops.command_syntax.subcommand_path)(words, \*[, depth])               | The program and up to *depth* subcommand-looking words after it.                                                             |
+| [`unknown_flags`](#openloops.command_syntax.unknown_flags)(command, \*[, cwd, help_of, skip])  | Per simple command with long flags: the flags its help text never mentions.                                                  |
 
 ### openloops.command_syntax.LAUNCHERS *= frozenset({'bun', 'deno', 'node', 'python', 'python3'})*
 
@@ -53,9 +56,9 @@ What each program in *command* says of itself: `{"<program subcommand>": help}`,
 the ones with no help to be had left out.
 
 ```pycon
->>> helps = {('ol', 'done'): 'usage: ol done REF'}
->>> command_help('cd ~ && ol done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
-{'ol done': 'usage: ol done REF'}
+>>> helps = {('fleetcli', 'done'): 'usage: fleetcli done REF'}
+>>> command_help('cd ~ && fleetcli done x && ls', help_of=lambda a, c: helps.get(tuple(a), ''))
+{'fleetcli done': 'usage: fleetcli done REF'}
 ```
 
 * **Return type:**
@@ -63,9 +66,14 @@ the ones with no help to be had left out.
 
 ### openloops.command_syntax.help_text(argv, cwd=None, `*`, timeout=20.0)
 
-`argv --help`’s output (run in *cwd*), or `""` when the program gives none
-(missing, an error without a usage line, a timeout, no option named) or when asking
-could run it (`_answers_help()`).
+What *argv* (a program, then subcommand words) says of its options, or `""`.
+
+A script of the task’s is not started (#508): it is read, and the answer is the flags
+its text spells out (`_spelled_flags()`). Only an installed program is asked for its
+`--help` (`_is_installed()`), from an empty folder, and it is given a word only
+when its help lists that word as a subcommand: `pkill server --help` would act on
+`server` where options end at the first word (BSD, macOS). git’s help lists few of
+its commands, and it answers for any one word itself.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -81,6 +89,14 @@ The `--long` options in *words* (values after `=` dropped), in order, once each.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.command_syntax.scripts_in(command, `*`, cwd=None, skip=frozenset({'.', '[', '[[', 'awk', 'basename', 'cat', 'cd', 'chmod', 'command', 'cp', 'cut', 'date', 'dirname', 'echo', 'env', 'eval', 'exec', 'exit', 'export', 'false', 'find', 'grep', 'head', 'ln', 'ls', 'mkdir', 'mv', 'printf', 'read', 'return', 'rmdir', 'sed', 'seq', 'set', 'shift', 'sleep', 'sort', 'source', 'stat', 'tail', 'tee', 'test', 'touch', 'tr', 'true', 'type', 'uniq', 'unset', 'wait', 'wc', 'xargs'}))
+
+The text of each script *command* starts, by the name it gives it (`""` for one
+that is not text). Read, never started.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.command_syntax.subcommand_path(words, `*`, depth=2)
 
@@ -106,8 +122,8 @@ The program and up to *depth* subcommand-looking words after it.
 
 Per simple command with long flags: the flags its help text never mentions.
 
-Help is asked in the folder the command would be in: *cwd*, then each `cd DIR`
-met along the way (a `cd` to a computed path leaves the folder unknown).
+Which file a command means depends on the folder it would be in: *cwd*, then each
+`cd DIR` met along the way (a `cd` to a computed path leaves the folder unknown).
 
 Each finding is `{"command": "<program subcommand>", "unknown": [...]}`, or
 `{"command": ..., "unknown": [], "no_help": True}` when no help could be had.

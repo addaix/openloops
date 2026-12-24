@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d8556570"></script>
+    <script src="../_static/documentation_options.js?v=3b710222"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.289" />
+  <meta name="docsearch:version" content="0.1.290" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -505,7 +505,7 @@ the one place openloops asks a model, and only when the owner runs this command.
 <td><p>One plan from several one-issue plans, run one after another.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.gather_facts" title="openloops.runbook_issue.gather_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gather_facts</span></code></a>(plan, *[, run, help_of])</p></td>
-<td><p>Facts a tool gathered for each step, for the reviewer: the hosts it reaches by <code class="docutils literal notranslate"><span class="pre">ssh</span></code>, for each folder it works in that is a git checkout, its status and remote, and the head of the help of a program it cannot know (else it judges a command by its name).</p></td>
+<td><p>Facts a tool gathered for each step, for the reviewer: the hosts it reaches by <code class="docutils literal notranslate"><span class="pre">ssh</span></code>, for each folder it works in that is a git checkout, its status and remote, and the head of the help of a program it cannot know (else it judges a command by its name), and the text of a script it starts, which is read, not started (<a class="reference internal" href="openloops.command_syntax.html#openloops.command_syntax.help_text" title="openloops.command_syntax.help_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.command_syntax.help_text()</span></code></a>).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.review_prompt" title="openloops.runbook_issue.review_prompt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review_prompt</span></code></a>(plan, facts)</p></td>
 <td><p>What the reviewer is given: each step's command, folder and check, and the facts.</p></td>
@@ -698,7 +698,8 @@ deleted account reads as <code class="docutils literal notranslate"><span class=
 <dd><p>Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
 <code class="docutils literal notranslate"><span class="pre">ssh</span></code>, for each folder it works in that is a git checkout, its status and remote, and
 the head of the help of a program it cannot know (else it judges a command by its
-name). Reads only.</p>
+name), and the text of a script it starts, which is read, not started
+(<a class="reference internal" href="openloops.command_syntax.html#openloops.command_syntax.help_text" title="openloops.command_syntax.help_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.command_syntax.help_text()</span></code></a>). Reads only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>

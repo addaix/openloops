@@ -19,6 +19,7 @@ openloops.command\_syntax
       command_help
       help_text
       long_flags
+      scripts_in
       subcommand_path
       unknown_flags
    
