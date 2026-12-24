@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "What is at stake in one command, and how it looks. Read by openloops/stakes.py; any other approval surface may read this file as it is. ADR-029.",
+  "about": "What is at stake in one command, and how it looks. Read by openloops/stakes.py; any other approval surface may read this file as it is. ADR-030.",
   "dimensions": {
     "undo": {
       "asks": "Can it be undone?",

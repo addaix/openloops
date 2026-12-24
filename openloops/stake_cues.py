@@ -1,4 +1,4 @@
-"""The stakes of a plan drawn as HTML: a component any approval page can use (ADR-029).
+"""The stakes of a plan drawn as HTML: a component any approval page can use (ADR-030).
 
 :mod:`openloops.stakes` says what is at stake and which of three looks it gets; this
 module draws it, from the words, colours and icons in ``data/stakes.json``:

@@ -1,4 +1,4 @@
-"""What is at stake in a step, its look, and how the page shows it (ADR-029).
+"""What is at stake in a step, its look, and how the page shows it (ADR-030).
 
 Every command here is invented.
 """
@@ -337,9 +337,7 @@ def test_a_calm_page_still_says_what_matters():
         "</strong>." in pp.plan_page(row)
     )
     release = pp.plan_page(_row(_step(undo="none", reach="public", harm=["access"])))
-    assert (
-        "Routine, but <strong>no undo, touches keys or access</strong>." in release
-    )
+    assert "Routine, but <strong>no undo, touches keys or access</strong>." in release
     partly = pp.plan_page(_row(_step(sure="partly")))  # said in the step, not up here
     assert "Routine: can be undone, a nuisance at worst." in partly
     assert "Part of it could not be read" in partly

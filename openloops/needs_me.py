@@ -797,7 +797,7 @@ def _scrubbed(value: Any, scrub: Callable[[str], str]) -> Any:
 
 def _looks() -> list[dict[str, Any]]:
     """The weekly section that says a strong look of the approval page has become common
-    (ADR-029); none while each keeps to its budget, or when the plans cannot be read."""
+    (ADR-030); none while each keeps to its budget, or when the plans cannot be read."""
     from openloops import tools
 
     try:

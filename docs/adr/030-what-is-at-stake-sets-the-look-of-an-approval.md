@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-24
 ---
 
-# ADR-029 — What is at stake sets the look of an approval
+# ADR-030 — What is at stake sets the look of an approval
 
 ## Context
 
@@ -12,7 +12,7 @@ The run-plan page coloured each step by its level (run, show, discuss, refuse). 
 ## Decision
 
 1. **Five dimensions per step, apart from the level**: can it be undone, how far it reaches, what it could hurt, how bad it would be at worst, how sure the reading is (`openloops.stakes`). The independent reviewer judges them as fixed words (`review.stakes`); the deterministic floor's reasons bound them.
-2. **What is not known is said, and is never calm.** A missing or unreadable value is `unknown`. Where the floor reads a step worse than the reviewer, the worse value stands and the reading is `disputed`, which is not calm either, and the page says what they disagree on: a reviewer cannot talk a rule down to an everyday look. One thing short of certain can be calm: `partly` sure (a script the reviewer was not shown): that is an ordinary limit of any review, so the step says it and it gets no look of its own. A calm page whose facts still matter says the two that matter most: "Routine, but no undo".
+2. **What is not known is said, and is never calm.** A missing or unreadable value is `unknown`. What the floor sees is the least it could be, so it never answers for a reviewer's `unknown`. Where it reads a step worse than the reviewer, the worse value stands and the reading is `disputed`, which is not calm either, and the page says what they disagree on: a reviewer cannot talk a rule down to an everyday look. One thing short of certain can be calm: `partly` sure (a script the reviewer was not shown): that is an ordinary limit of any review, so the step says it and it gets no look of its own. A calm page whose facts still matter says the two that matter most: "Routine, but no undo".
 3. **Three looks, far apart**: calm (neutral, not green, never "safe"), careful (amber, triangle), grave (red, octagon, another silhouette). Colour never stands alone: each look has its own word and shape, each fact its words.
 4. **Which facts give which look is data in one file** (`openloops/data/stakes.json`), with the words, colours, icons, the cost of each error and the budget. The first rule that matches wins; a plan wears its gravest step's look. There is no override file: what an approval looks like changes as code does, with a review, not by any process that can write a settings file.
 5. **The errors do not cost the same, and the file says so.** A grave step that looks calm costs far more than a calm one that looks grave, but the second happens more often and causes the first over time. Rule sets are compared by expected cost (`expected_cost`), not by how often they are right. The numbers are a proposal for the person who approves to change. The budget is a constraint: expected cost ranks only the rule sets that keep the calm look the usual one.

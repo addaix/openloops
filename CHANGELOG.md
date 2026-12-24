@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- `ol browser-ask` and `tools.browser_ask` — does a text (a reply, a comment, an issue, a page, a note) hand a person steps in a browser with no prompt to paste into a browsing agent? One detector for every surface; `ol task-lint` uses it too, as a warning. `ol browser-prompt` writes the prompt from the one template (ADR-029).
 - `openloops.published()` and `ol published` — recently published annals documents per session (#22). Read through one seam, `source=`; without annals on PATH the report says `listed=False` instead of listing nothing.
 - `openloops.owed()` and `ol owed` — the obligation reader. Lists the open
   `manual-task` issues across the owners you configured, runs the `**Verify:**` shell
@@ -50,6 +51,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.266] - 2026-12-24
+
+- ol browser-ask and browser-prompt: steps in a browser come with a prompt, wherever they are written (ADR-029) ([#475](https://github.com/addaix/openloops/pull/475))
 
 ## [0.1.265] - 2026-12-24
 

@@ -312,7 +312,7 @@ def _changes(row: Mapping[str, Any]) -> dict[str, str]:
 
 
 def approve_phrase(row: Mapping[str, Any]) -> str:
-    """What must be typed on *row*'s page before Approve, or ``""`` (ADR-029). It is a
+    """What must be typed on *row*'s page before Approve, or ``""`` (ADR-030). It is a
     step more than before, only for the gravest look; Decline never asks for it."""
     return gesture_phrase(read_plan(row.get("steps") or ()))
 

@@ -134,6 +134,8 @@ def test_the_dispatch_list_is_the_public_surface():
         "vetoes",
         "lint_body",
         "task_lint",
+        "browser_ask",
+        "browser_prompt",
         "board_gather",
         "board_classify",
         "board_build",

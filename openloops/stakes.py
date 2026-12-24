@@ -2,7 +2,7 @@
 
 An approval page that looks the same for a dry run and for an overwritten key gets the
 same click. This module reads each step's stakes on five dimensions and gives it one of
-three looks, so that the difference is seen before anything is read (ADR-029):
+three looks, so that the difference is seen before anything is read (ADR-030):
 
 ``undo``   can it be undone: easy, partial, none.
 ``reach``  how far it goes: this machine, the person's own accounts, the public, others.

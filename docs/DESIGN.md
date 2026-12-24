@@ -28,7 +28,7 @@ motion: none
 icons: Lucide (ISC), inline svg, always beside a word
 ```
 
-**The three looks (ADR-029).** The everyday page is neutral on purpose, so that a strong look still means something:
+**The three looks (ADR-030).** The everyday page is neutral on purpose, so that a strong look still means something:
 
 | Look | When | What is seen at a glance | Beside the buttons |
 |---|---|---|---|
@@ -36,7 +36,7 @@ icons: Lucide (ISC), inline svg, always beside a word
 | careful, "Look first" | a fact worth checking, or one that is not known | an amber band with a triangle under the header, an amber edge on the step | the band again, with what the plan changes |
 | grave, "Stop and read" | rare: lasting harm that cannot be fully undone, a refused step, harm to others that cannot be taken back | a filled red block with an octagon before the title, a tinted page, a thick red frame on the step: another silhouette, also in greyscale | the block again, with what the plan changes; Decline is the solid button; Approve needs a few words typed (`no undo, data`) |
 
-At a second look, each step has a line of facts with an icon and words: undo, reach, what it could hurt, how bad at worst, and how sure the reading is when it is not sure. The facts that gave the look are bold and coloured, the rest muted.
+At a second look, each step has a line of facts with an icon and words: undo, reach, what it could hurt, how bad at worst, and how sure the reading is when it is not sure. The facts that gave the look are bold in its colour, the others worth knowing are in the text's colour, the mild ones muted.
 
 ## 3. Layout
 
@@ -86,7 +86,7 @@ Run the design-lead skill's `ui_probe.py` on the served page (and again with `--
 | 2026-12-07 | Direction `quiet-pro`, layout `reader`, system fonts | A reading page beside a terminal; no request allowed, so no web font |
 | 2026-12-07 | Approval stays in the terminal | A page that approves needs a local server: the owner's call (addaix/openloops#254) |
 | 2026-12-07 | Approve and Decline on the served page | Decided on addaix/openloops#254; the written file stays control-free |
-| 2026-12-24 | Three looks from what is at stake replace the level's four colours; a grave plan is approved by typing a few words | ADR-029: the same orange covered a grant one command takes back and data gone for good, so it said nothing |
+| 2026-12-24 | Three looks from what is at stake replace the level's four colours; a grave plan is approved by typing a few words | ADR-030: the same orange covered a grant one command takes back and data gone for good, so it said nothing |
 
 ---
 
