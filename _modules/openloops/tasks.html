@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9f09863b"></script>
+    <script src="../../_static/documentation_options.js?v=a8f10c51"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.291" />
+  <meta name="docsearch:version" content="0.1.292" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1820,8 +1820,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">blocks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">blocks</span> <span class="k">else</span> <span class="kc">None</span>
 
 
-<span class="c1">#: A run of backticks or tildes no fence needs: the readers of fences and code spans are</span>
-<span class="c1">#: quadratic on it.</span>
+<span class="c1">#: A run of backticks or tildes no fence needs: the readers of code spans are quadratic</span>
+<span class="c1">#: on it.</span>
 <span class="n">_FENCE_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`{40,}|~{40,}"</span><span class="p">)</span>
 
 

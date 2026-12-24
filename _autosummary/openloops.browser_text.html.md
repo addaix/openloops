@@ -15,7 +15,7 @@ stop rule from here, so the two cannot disagree about them.
 | [`CONSOLE_NAMES`](#openloops.browser_text.CONSOLE_NAMES)   | Console products named in words (a step with a verb and one of these is a step).                       |
 | [`EVIDENCE_URLS`](#openloops.browser_text.EVIDENCE_URLS)   | an issue, a pull request, a commit, a run, a blob, a local address, an example host, a published page. |
 | [`DEVICE_WORDS`](#openloops.browser_text.DEVICE_WORDS)    | Claude in Chrome cannot hold a phone.                                                                  |
-| [`FENCE_LINE`](#openloops.browser_text.FENCE_LINE)      | no backtick may follow backticks.)                                                                     |
+| [`FENCE_LINE`](#openloops.browser_text.FENCE_LINE)      | no backtick may follow backticks.                                                                      |
 
 ### Functions
 
@@ -25,6 +25,7 @@ stop rule from here, so the two cannot disagree about them.
 | `fence_for`(text)                                                           |                                                                                                                                                                                                                                                                                                     |
 | [`fence_left_open`](#openloops.browser_text.fence_left_open)(lines)     | Whether a fenced block runs to the end of *lines*: nothing closes it.                                                                                                                                                                                                                               |
 | [`fence_mask`](#openloops.browser_text.fence_mask)(lines)          | For each line, whether it is fenced code (a fence line or inside one).                                                                                                                                                                                                                              |
+| [`fenced_blocks`](#openloops.browser_text.fenced_blocks)(lines)       | The fenced code blocks of a text, in order: **the one reader of them** (#495), as GitHub shows them.                                                                                                                                                                                                |
 | [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text)        | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                                                                                                                                                                                                 |
 | `is_console_url`(url)                                                       |                                                                                                                                                                                                                                                                                                     |
 | `lf`(text)                                                                  |                                                                                                                                                                                                                                                                                                     |
@@ -32,6 +33,11 @@ stop rule from here, so the two cannot disagree about them.
 | [`prompt_field`](#openloops.browser_text.prompt_field)(body)         | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`.                                                                                                                                                                            |
 | [`prompt_line`](#openloops.browser_text.prompt_line)(lines)         | The index of the `**Browser prompt:**` line, outside fenced code.                                                                                                                                                                                                                                   |
 | [`prose_lines`](#openloops.browser_text.prose_lines)(body)          | `(line number, line)` outside fenced code and `<details>`.                                                                                                                                                                                                                                          |
+
+### Classes
+
+| [`Fence`](#openloops.browser_text.Fence)(start, end, stop, lang, bare, plain)   | One fenced code block, by line number.   |
+|-----------------------------------------------------------------------------------------------|------------------------------------------|
 
 ### openloops.browser_text.CONSOLE_HOSTS *= frozenset({'ap.www.namecheap.com', 'api.slack.com', 'app.netlify.com', 'appstoreconnect.apple.com', 'console.anthropic.com', 'console.aws.amazon.com', 'console.cloud.google.com', 'create.roblox.com', 'dash.cloudflare.com', 'dashboard.stripe.com', 'developer.apple.com', 'platform.openai.com', 'play.google.com', 'portal.azure.com'})*
 
@@ -63,12 +69,50 @@ address, an example host, a published page.
 * **Type:**
   Evidence, not a console
 
-### openloops.browser_text.FENCE_LINE *= re.compile('^[ \\\\t]\*(?P<fence>\`{3,}(?!.\*\`)|~{3,})[ \\\\t]\*(?P<lang>[\\\\w+-]\*)')*
+### openloops.browser_text.FENCE_LINE *= re.compile('^[ \\\\t]\*(?=(?P<fence>\`{3,}|~{3,}))(?P=fence)(?!(?<=\`).\*\`)[ \\\\t]\*(?P<lang>[\\\\w+-]\*)')*
 
-no backtick may follow backticks.)
+no backtick may follow backticks. The
+lookahead takes the whole run at once: a long one is not tried at every shorter length.)
 
 * **Type:**
   (A line such as “``npm login``” is inline code
+
+### *class* openloops.browser_text.Fence(start, end, stop, lang, bare, plain)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One fenced code block, by line number.
+
+#### bare *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+nothing follows that word
+
+#### code(lines)
+
+The lines between its two fences, as written.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### end *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+the line that closes it; `None` when no fence line does
+
+#### lang *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the first word after the opening fence, as written
+
+#### plain *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+not in a quote, nor on the line of a list marker
+
+#### start *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+the line that opens it
+
+#### stop *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+the first line after it
 
 ### openloops.browser_text.block_end(lines, start)
 
@@ -119,6 +163,27 @@ For each line, whether it is fenced code (a fence line or inside one).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### openloops.browser_text.fenced_blocks(lines)
+
+The fenced code blocks of a text, in order: **the one reader of them** (#495), as
+GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
+or list item on whose line it was opened. Four columns in, outside a list, a fence line
+is text of an indented block. Not followed: a list item’s end for a block opened further
+down in it, a quote on a list marker’s line, a run of code four columns in under a line
+of text, and what an HTML tag or comment holds.
+
+```pycon
+>>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
+[(0, 2, 'sh'), (3, None, '')]
+>>> fenced_blocks(["```npm login``` is code in a line"])
+[]
+>>> [(b.start, b.stop) for b in fenced_blocks(["> ```", "> a", "b", "- ```", "  c", "d"])]
+[(0, 2), (3, 5)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Fence`](#openloops.browser_text.Fence)]
 
 ### openloops.browser_text.has_stop_rule(text)
 

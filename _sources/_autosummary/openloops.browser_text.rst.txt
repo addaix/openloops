@@ -24,6 +24,7 @@ openloops.browser\_text
       fence_for
       fence_left_open
       fence_mask
+      fenced_blocks
       has_stop_rule
       is_console_url
       lf
@@ -31,4 +32,10 @@ openloops.browser\_text
       prompt_field
       prompt_line
       prose_lines
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Fence
    
