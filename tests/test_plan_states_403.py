@@ -342,6 +342,105 @@ def test_a_plan_corrected_the_same_day_is_not_its_old_halves(tmp_path):
     assert _states(store) == {"p": "waiting"}
 
 
+def _saver(tmp_path, store_root):
+    """`ol runbook-save`, on fakes: a function of a plan."""
+    mine = {
+        "body": "",
+        "author": {"login": "me"},
+        "userContentEdits": {"totalCount": 0, "nodes": []},
+        "comments": {"totalCount": 0, "nodes": []},
+    }
+
+    def save(plan):
+        file = tmp_path / "saved.json"
+        file.write_text(json.dumps(plan.to_dict()))
+        return tools.runbook_save(
+            str(file), store=store_root, help_of=lambda *a, **k: "",
+            history_of=lambda ref: mine, login="me",
+        )  # fmt: skip
+
+    return save
+
+
+def test_a_plan_corrected_the_same_day_is_saved_before_its_halves(tmp_path):
+    """The dates do not tell which is later: hiding the corrected halves would leave the
+    old command as the one to approve."""
+    root = str(tmp_path / "runbooks")
+    save, store = _saver(tmp_path, root), runbooks_store(root)
+    save(_plan(interactive=True))
+    fixed = _plan(interactive=True)
+    fixed.steps[0].command = "echo a, corrected"
+    for half in split(fixed):
+        with pytest.raises(ValueError, match="save that one first"):
+            save(half)
+    save(fixed)
+    for half in split(fixed):
+        save(half)
+    assert _states(store) == {"p-auto": "waiting", "p-terminal": "waiting"}
+
+
+def test_halves_of_a_plan_made_later_replace_the_saved_one(tmp_path):
+    """Only the plan file was made again; the old plan is still the saved one."""
+    root = str(tmp_path / "runbooks")
+    save, store = _saver(tmp_path, root), runbooks_store(root)
+    old = _plan(interactive=True, days_old=DFLT_STALE_PLAN_DAYS + 2)
+    save_plan(old, store=store)
+    for half in split(old):
+        save_plan(half, store=store)
+    again = Plan("p", NOW.isoformat(timespec="seconds"), steps=old.steps)
+    again.steps[0].command = "echo a, corrected"
+    auto, term = split(again)
+    save(auto)
+    states = _states(store, include_ran=True)
+    assert states == {"p": "stale", "p-auto": "waiting", "p-terminal": "superseded"}
+    assert "split from a later p" in not_current(old, store=store, now=NOW)
+    save(term)
+    assert _states(store) == {"p-auto": "waiting", "p-terminal": "waiting"}
+
+
+@pytest.mark.parametrize("keeps_origin", [True, False])
+def test_a_half_given_a_new_date_is_still_a_half(tmp_path, keeps_origin):
+    store = _store(tmp_path)
+    parent = _plan(interactive=True, days_old=DFLT_STALE_PLAN_DAYS + 1)
+    save_plan(parent, store=store)
+    for half in split(parent):
+        save_plan(half, store=store)
+        half.created = NOW.isoformat(timespec="seconds")
+        half.steps[0].command += " again"
+        if not keeps_origin:
+            half.split_from = ""
+        save_plan(half, store=store)
+    assert _states(store) == {"p-auto": "waiting", "p-terminal": "waiting"}
+
+
+def test_the_halves_of_a_half_are_left_behind_with_it(tmp_path):
+    store = _store(tmp_path)
+    old = _plan(interactive=True, days_old=1)
+    save_plan(old, store=store)
+    auto, term = split(old)
+    auto.steps.append(Step("s9", "o/r#9", "npm login", interactive=True))
+    for half in (auto, term, *split(auto)):
+        save_plan(half, store=store)
+    assert _states(store) == dict.fromkeys(
+        ["p-auto-auto", "p-auto-terminal", "p-terminal"], "waiting"
+    )
+    save_plan(Plan("p", NOW.isoformat(timespec="seconds"), steps=old.steps), store=store)
+    assert _states(store) == {"p": "waiting"}
+
+
+def test_a_stale_plan_reviewed_again_is_not_only_redated(tmp_path):
+    root = str(tmp_path / "runbooks")
+    save, store = _saver(tmp_path, root), runbooks_store(root)
+    old = _plan(days_old=DFLT_STALE_PLAN_DAYS + 1)
+    old.created = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+    save_plan(old, store=store)
+    again = Plan("p", datetime.now(timezone.utc).isoformat(), steps=old.steps)
+    with pytest.raises(ValueError, match="only its date is new"):
+        save(again)
+    again.steps[0].note = "its issue was read again"
+    save(again)
+
+
 def test_halves_saved_before_the_origin_was_kept_are_read_as_before(tmp_path):
     store = _store(tmp_path)
     parent = _plan(interactive=True)

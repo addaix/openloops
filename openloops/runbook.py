@@ -113,8 +113,8 @@ class Plan:
     ``discuss`` holds what is not in ``steps`` because it needs the owner's word
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
     (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
-    it (a link). ``split_from`` is, in a half :func:`split` made, the :func:`plan_hash` of
-    the plan it was made from. Only ``steps`` is hashed: the approval binds to what runs.
+    it (a link). ``split_from`` is, in a half :func:`split` made, the version of the plan
+    it was made from (:func:`version_of`). Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -508,6 +508,16 @@ def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
 HALF_SUFFIXES = ("auto", "terminal")
 
 
+def version_of(plan: Plan) -> str:
+    """Which version of its id *plan* is: ``<plan_hash>@<created>``. The hash alone does not
+    tell a plan made again with the same commands, nor the date one corrected the same day.
+
+    >>> version_of(Plan('p', '2026-12-03')).endswith('@2026-12-03')
+    True
+    """
+    return f"{plan_hash(plan)}@{plan.created}"
+
+
 def split(plan: Plan) -> tuple[Plan, Plan]:
     """The plan as two: what runs without the owner, then what needs him at the terminal.
 
@@ -517,7 +527,8 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
     satisfied by that order and is dropped from the terminal plan, and its ``note`` says
     so. ``discuss`` and ``skipped`` stay with the unattended plan. Ids are the plan's
     with ``-auto`` and ``-terminal`` (:data:`HALF_SUFFIXES`); each half is hashed and
-    approved on its own, and ``split_from`` names the plan it was made from.
+    approved on its own, and ``split_from`` keeps the version it was made from
+    (:func:`version_of`), whatever is changed in the half afterwards.
 
     >>> p = Plan('p', '2026-12-03', steps=[
     ...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),
@@ -528,7 +539,6 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
     >>> auto.id, term.id
     ('p-auto', 'p-terminal')
     """
-    digest = plan_hash(plan)
     attended: set[str] = set()
     changed = True
     while changed:  # the closure of "waits on a step that needs him"
@@ -563,7 +573,7 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
             title=f"{plan.title} ({'without you' if suffix == 'auto' else 'at your terminal'})"
             if plan.title
             else "",
-            split_from=digest,
+            split_from=version_of(plan),
             **extra,
         )
 

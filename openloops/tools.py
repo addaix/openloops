@@ -1959,9 +1959,9 @@ def runbook_plans(
 
     Each row: ``{plan, title, hash12, state, counts, page, created, issues, held,
     approve, why}``; ``state`` is ``waiting`` (needs the owner's approval), ``approved``,
-    or ``stale`` (too old to approve or run: ``why`` says to make it again, #403);
-    ``include_ran`` adds the ones that ran and the ``superseded`` ones (split into
-    halves). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention
+    or ``stale`` (too old to approve or run, or split with only one half saved: ``why``
+    says what to do, #403, #444); ``include_ran`` adds the ones that ran and the
+    ``superseded`` ones (split into halves, or a half of a plan made again since). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention
     surface: its issues still wait.
     """
     rr = _runbook_run_module()
@@ -1978,6 +1978,8 @@ def _was_split(plan: dict[str, Any], kept: Any, rr: Any) -> bool:
     """Was *plan* split into halves saved on their own, or is it a half left behind?"""
     from openloops.runbook import Plan
 
+    if len(plan.get("steps") or ()) < 2 and not plan.get("split_from"):
+        return False
     return rr.not_current(Plan.from_mapping(plan), store=kept).startswith("superseded")
 
 
@@ -1999,8 +2001,8 @@ def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
             continue
         try:
             plan = json.loads(kept[key])
-            if len(plan.get("steps") or ()) > 1 and _was_split(plan, kept, rr):
-                continue  # its halves are counted, and it cannot be approved
+            if _was_split(plan, kept, rr):
+                continue  # what replaced it is counted, and it cannot be approved
             steps = [s for s in plan["steps"] if isinstance(s, dict)]
             if any((s.get("review") or {}).get("stakes") for s in steps):
                 dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
@@ -2100,7 +2102,9 @@ def runbook_save(
     (a step that would die on its first word), unless ``allow_unknown_flags``: the help
     of some programs omits flags they take, and the planner then says so on the page.
     Refuses a stale plan saved again with nothing new but its date (#444): the date says
-    when its issues were read, and only a plan made again has read them.
+    when its issues were read, and only a plan made again has read them. Refuses a half
+    split from another version of the saved plan, unless that one is older: save the plan
+    first.
     Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
     give it, or hold the step until its prerequisite exists.
     """
@@ -2122,7 +2126,7 @@ def runbook_save(
             "--allow-unknown-flags if the help is the one that is wrong)"
         )
     kept = rr.runbooks_store(store)
-    if why := rr.only_redated(p, store=kept):
+    if why := rr.only_redated(p, store=kept) or rr.saved_plan_differs(p, store=kept):
         raise ValueError(f"not saved: {why}")
     out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
     return {**out, "syntax": syntax} if syntax else out

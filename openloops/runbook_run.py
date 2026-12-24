@@ -126,23 +126,37 @@ def _saved(plan_id: str, store: Mapping[str, str]) -> Plan | None:
         return None
 
 
-def _is_half_of(half: Plan, plan: Plan) -> bool:
-    """Was *half* split from this very *plan*: these steps (its hash, which a bare date
-    made again the same day does not tell) and this date (which a plan made again with the
-    same commands does not keep)? What was changed in the half since does not matter."""
-    return half.split_from == plan_hash(plan) and half.created == plan.created
+def _origin(half: Plan) -> tuple[str, str]:
+    """The version *half* was split from, as (hash, date); ``("", "")`` when not known."""
+    digest, _, made = half.split_from.partition("@")
+    return digest, made
+
+
+def _version(plan: Plan) -> tuple[str, str]:
+    return plan_hash(plan), plan.created
+
+
+def _later(one: str, other: str) -> int:
+    """1 when the date *one* is after *other*, -1 when before, 0 when it cannot be told:
+    the same, one not readable, or the same day and one of them without a time."""
+    a, b = _instant(one), _instant(other)
+    if a is None or b is None:
+        return 0
+    if "T" not in one.replace(" ", "T") or "T" not in other.replace(" ", "T"):
+        a, b = a.date(), b.date()
+    return (a > b) - (a < b)
 
 
 def _halves(plan: Plan, store: Mapping[str, str]) -> tuple[list[str], list[str]]:
     """The ids of *plan*'s halves that are saved, and of those that are not though they
-    would have steps. A plan that is not its half (:func:`_is_half_of`) counts for neither:
-    another plan named ``<id>-auto``, or a half of what this plan was before.
+    would have steps. A plan split from another version, or never a half (another plan
+    named ``<id>-auto``), counts for neither.
 
     Halves saved before ``split_from`` was kept are known by their date and step ids, and
     only together."""
     expected = [half for half in split(plan) if half.steps]
     saved = {half.id: _saved(half.id, store) for half in expected}
-    ours = [k for k, half in saved.items() if half and _is_half_of(half, plan)]
+    ours = [k for k, half in saved.items() if half and _origin(half) == _version(plan)]
     if ours:
         return ours, [k for k in saved if k not in ours]
     if all(
@@ -156,14 +170,54 @@ def _halves(plan: Plan, store: Mapping[str, str]) -> tuple[list[str], list[str]]
     return [], []
 
 
+def _newer_halves(plan: Plan, store: Mapping[str, str]) -> list[str]:
+    """The saved halves split from a version of *plan* made later than this one (the plan
+    file was made again and split, and only its halves were saved)."""
+    return [
+        half.id
+        for suffix in HALF_SUFFIXES
+        if (half := _saved(f"{plan.id}-{suffix}", store))
+        and half.split_from
+        and _later(_origin(half)[1], plan.created) > 0
+    ]
+
+
 def _made_again(half: Plan, store: Mapping[str, str]) -> str:
-    """The id of the plan *half* was split from, when that plan was changed or made again
-    since: the half still holds the old commands. Else ``""``."""
+    """The id of the plan *half* was split from, when a version made since is saved (that
+    plan itself, or the other half of a later split), or when that plan was left behind
+    this way itself: *half* still holds the old commands. Else ``""``. Of two versions
+    whose dates do not tell, the plan's own is the later one
+    (:func:`saved_plan_differs` keeps such a half from being saved after it)."""
+    parent_id, _, suffix = half.id.rpartition("-")
+    if not half.split_from or suffix not in HALF_SUFFIXES:
+        return ""
+    origin = _origin(half)
+    parent = _saved(parent_id, store)
+    if parent and _version(parent) != origin and _later(parent.created, origin[1]) >= 0:
+        return parent_id
+    for other in HALF_SUFFIXES:
+        sibling = _saved(f"{parent_id}-{other}", store)
+        if sibling and sibling.split_from:
+            if _later(_origin(sibling)[1], origin[1]) > 0:
+                return parent_id
+    return _made_again(parent, store) if parent else ""
+
+
+def saved_plan_differs(half: Plan, *, store: Mapping[str, str]) -> str:
+    """Why *half* must not be saved: the saved plan of its parent's id is another version
+    and not an older one, so this half would only be hidden. ``""`` when it may."""
     parent_id, _, suffix = half.id.rpartition("-")
     if not half.split_from or suffix not in HALF_SUFFIXES:
         return ""
     parent = _saved(parent_id, store)
-    return parent_id if parent and not _is_half_of(half, parent) else ""
+    if not parent or _version(parent) == _origin(half):
+        return ""
+    if _later(parent.created, _origin(half)[1]) < 0:
+        return ""
+    return (
+        f"the saved plan {parent_id} is not the one {half.id} was split from; save that "
+        f"one first (ol runbook-save), or split the saved one again"
+    )
 
 
 def plan_age_days(plan: Plan, *, now: datetime | None = None) -> float | None:
@@ -176,22 +230,22 @@ def plan_age_days(plan: Plan, *, now: datetime | None = None) -> float | None:
     >>> plan_age_days(Plan('p', 'soon')) is None
     True
     """
-    made = _made(plan)
-    if made is None:
-        return None
-    if made.tzinfo is None:
-        made = made.replace(tzinfo=timezone.utc)
-    return ((now or _now()) - made).total_seconds() / 86400
+    made = _instant(plan.created)
+    return None if made is None else ((now or _now()) - made).total_seconds() / 86400
 
 
-def _made(plan: Plan) -> datetime | None:
-    """*plan*'s ``created`` as written (no zone when it names none), or ``None``."""
+def _as_written(created: str) -> datetime | None:
+    """A plan's ``created`` as written (no zone when it names none), or ``None``."""
     try:
-        return datetime.fromisoformat(
-            (plan.created or "").strip().replace("Z", "+00:00")
-        )
+        return datetime.fromisoformat((created or "").strip().replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def _instant(created: str) -> datetime | None:
+    """A plan's ``created`` as a time (UTC when it names no zone), or ``None``."""
+    made = _as_written(created)
+    return made.replace(tzinfo=timezone.utc) if made and not made.tzinfo else made
 
 
 def not_current(
@@ -203,8 +257,8 @@ def not_current(
 ) -> str:
     """Why *plan* is no longer the plan to approve or run ('' when it is).
 
-    ``superseded``: it was split into halves saved on their own, or it is a half of a plan
-    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its
+    ``superseded``: it was split into halves saved on their own (this version, or one made
+    later), or it is a half of a plan made again since. ``stale``: it is over ``stale_days`` old (its
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
@@ -214,6 +268,13 @@ def not_current(
     if _checks_only(plan):
         return ""
     remake = f"make it again: ol runbook-issue {' '.join(_issues_of(plan))}"
+    if newer := _newer_halves(plan, store):
+        if len(newer) == len(HALF_SUFFIXES):
+            return f"superseded: made again and split into {', '.join(newer)}; approve those"
+        return (
+            f"stale: {newer[0]} was split from a later {plan.id}; save that {plan.id}, or "
+            "its other half too"
+        )
     halves, missing = _halves(plan, store)
     if missing:
         return (
@@ -225,12 +286,12 @@ def not_current(
     if parent := _made_again(plan, store):
         return (
             f"superseded: {parent} was made again since this half was split from it; "
-            f"approve {parent}, or split it again"
+            "approve what was made since, or split it again"
         )
     age = plan_age_days(plan, now=now)
     if age is None:
         return f"stale: its date ({plan.created!r}) cannot be read; {remake}"
-    zoneless = _made(plan).tzinfo is None
+    zoneless = _as_written(plan.created).tzinfo is None
     skew = DFLT_CLOCK_SKEW_MINUTES + (DFLT_ZONELESS_SKEW_MINUTES if zoneless else 0)
     if age * 24 * 60 < -skew:
         return f"stale: it is dated in the future ({plan.created}); {remake}"
@@ -244,12 +305,12 @@ def not_current(
 
 def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
     """Write *plan* under ``plans/<id>.json``; returns its hash. A half saved again by a
-    writer that dropped its ``split_from`` keeps the one it had."""
+    writer that dropped its ``split_from`` keeps the one it had, whatever its new date."""
     if not re.fullmatch(r"[\w.-]+", plan.id or ""):
         raise ValueError(f"plan id {plan.id!r}: use letters, digits, '.', '_' or '-'")
     if not plan.split_from:
         before = _saved(plan.id, store)
-        if before and before.split_from and before.created == plan.created:
+        if before and before.split_from:
             plan = replace(plan, split_from=before.split_from)
     store[f"plans/{plan.id}.json"] = json.dumps(
         plan.to_dict(), indent=1, ensure_ascii=False
@@ -257,13 +318,24 @@ def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
     return plan_hash(plan)
 
 
+def _undated(plan: Plan) -> dict[str, Any]:
+    """All of *plan* but its date, the date in the version it was split from, and its page
+    (where it is shown says nothing of when its issues were read)."""
+    return {
+        **plan.to_dict(),
+        "created": "",
+        "page": "",
+        "split_from": _origin(plan)[0],
+    }
+
+
 def only_redated(
     plan: Plan, *, store: Mapping[str, str], now: datetime | None = None
 ) -> str:
     """Why *plan* must not replace the saved one of its id: that one is stale, and only the
-    date is new (the steps are the same). ``""`` when it may."""
+    date is new. ``""`` when it may."""
     before = _saved(plan.id, store)
-    if before is None or plan_hash(before) != plan_hash(plan):
+    if before is None or _checks_only(plan) or _undated(before) != _undated(plan):
         return ""
     old, new = plan_age_days(before, now=now), plan_age_days(plan, now=now)
     if old is None or old <= DFLT_STALE_PLAN_DAYS or (new is not None and new >= old):

@@ -160,16 +160,21 @@ A step may have no issue (`issue = ""`): `ol runbook-issue A#1 B#2 --also 'CMD'`
 
 ## Amendment (2026-12-24): a plan and its halves are never both current
 
-A split plan and its two halves are three saved plans, and each could be approved and run. Of a plan and its halves, only one side is current now:
+A split plan and its two halves are three saved plans, and each could be approved and run. Now the latest version is the one to approve, and of that version only one side: the plan, or its halves.
 
 | what is saved | the plan | its halves |
 |---|---|---|
 | the plan and both halves | superseded | current |
 | the plan and one half | stale: listed, cannot run, and `why` names the missing half | the saved one is current |
-| the halves, then the plan made again or changed | current | superseded |
+| the halves, then the plan made again or changed | current | superseded, and so are the halves of a half |
+| the plan, then both halves of one made later (that one not saved) | superseded | current |
+| the plan, then one half of one made later | stale, and `why` says what to save | that half is current, one left from an earlier split is superseded |
 
-- A half carries `split_from`, the hash of the plan it was split from; with the same `created`, that plan is its parent, whatever was edited in the half since. Halves saved before this are known by their date and step ids, as before.
+- A version is a plan's hash and its `created`. A half carries the version it was split from in `split_from`, whatever is changed in the half since (its date too), and a half saved again without the field keeps it.
+- Two versions with the same date, or on the same day when one names no time, cannot be put in order. The plan's own is then taken as the later one, and `ol runbook-save` refuses a half split from the other: save that plan first.
 - An approval records the plan's `created`: a plan made again with the same commands is approved again.
-- `ol runbook-save` refuses a stale plan whose only change is its date. `created` stays outside the hash, since the hash is also how a run knows which steps already ran.
+- `ol runbook-save` refuses a stale plan with nothing new but its date (or its page). `created` stays outside the hash, since the hash is also how a run knows which steps already ran.
 - A date or time that names no zone may be up to 14 hours ahead of UTC.
-- On the board, a request whose plans are all stale reads "Out of date: ask for it again" (receipt status `stale`), and its tasks can be asked for again.
+- On the board, a request reads "Out of date: ask for it again" (receipt status `stale`) when what is left of its work has only stale plans, also when another part ran, and its tasks can be asked for again.
+
+Known limits. Halves saved before `split_from` was kept are known by their date and step ids, and only together; made again beside them, a plan does not mark them left behind (they turn stale after seven days). A plan that ran in part and is then split runs those steps again in its half when their checks do not pass: reports are kept by plan id.

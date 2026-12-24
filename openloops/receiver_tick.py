@@ -213,9 +213,21 @@ def pending_work(
 PLAN_STATUS = {
     "waiting": "ready",
     "approved": "approved",
-    "ran": "ran",
     "stale": "stale",
+    "ran": "ran",
 }
+
+
+def _done_since(plan: Mapping[str, Any], others: Sequence[Mapping[str, Any]]) -> bool:
+    """Is *plan* a stale one whose every issue is in a plan made later that ran?"""
+    return plan.get("state") == "stale" and any(
+        p.get("state") == "ran"
+        and str(p.get("created") or "") > str(plan.get("created") or "")
+        and set(plan.get("issues") or ()) <= set(p.get("issues") or ())
+        for p in others
+    )
+
+
 #: Receipt statuses a planner's plan may move on (never a failed or cancelled one).
 _PLANNABLE = {"dispatched", "ready", "approved", "ran", "stale"}
 
@@ -230,7 +242,9 @@ def plan_receipts(
     A plan answers the board's ``runbook`` event it shares an issue with and was made
     after, the latest such event (the receiver dispatched a planner for it). The receipt
     becomes ``ready`` while a plan waits for the owner, ``approved`` once approved,
-    ``ran`` once run and ``stale`` when its plans must all be made again, and carries each plan's id, page, state and approve line in
+    ``stale`` when what is left of its work must be planned again (a stale plan beside one
+    that ran too, unless that one was made later for the same issues) and ``ran`` once all
+    of it ran, and carries each plan's id, page, state and approve line in
     ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged
     one is left out. Pure: the caller reads and writes the store.
 
@@ -264,7 +278,7 @@ def plan_receipts(
         old = receipts.get(eid) or {}
         if old.get("status") not in _PLANNABLE:
             continue
-        states = {p.get("state") for p in found}
+        states = {p.get("state") for p in found if not _done_since(p, found)}
         # with only stale plans the request is out of date (#444); with only superseded
         # ones (#403) the status stays. The rows say why.
         status = next(
