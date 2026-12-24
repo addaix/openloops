@@ -1095,6 +1095,7 @@ def _flaky(*actions):
     calls, left = [], list(actions)
 
     def close(ref, **kw):
+        kw["attempt"] = kw["attempt"]("closed")  # as if each check passed
         calls.append({"ref": ref, **kw})
         return {"ref": ref, "action": left.pop(0) if left else "closed"}
 
@@ -1208,3 +1209,67 @@ def test_a_report_stored_before_the_steps_were_named_on_it_is_made_again(tmp_pat
     store[key] = json.dumps(old)
     _run(plan, store, close, minutes=5, runner=FakeRunner())
     assert calls[-1]["attempt"] == calls[0]["attempt"] and calls[-1]["ran"] == "echo a"
+
+
+def test_a_plan_whose_check_was_not_reported_is_done_once_the_issue_is_closed(tmp_path):
+    """Nothing ran, so nothing is left to tell: it does not stay listed for ever."""
+    from openloops.runbook_run import plans
+
+    store = _store(tmp_path)
+    plan = Plan("p-c", MADE, steps=[Step("s1", "o/r#1", "true", check="c1")])
+    save_plan(plan, store=store)
+    _, close = _flaky("error", "refused")  # gh was down, then he closed it by hand
+    done = {"run_check": _checks({"c1"}), "only_checks": True}
+    _run(plan, store, close, **done)
+    _run(plan, store, close, minutes=5, **done)
+    assert plans(store=store, now=NOW) == []
+
+
+def _one_issue(**second):
+    return Plan(
+        "p1",
+        MADE,
+        steps=[
+            Step("s1", "o/r#1", "echo a", check="c1"),
+            Step("s2", "o/r#1", "echo b", **second),
+        ],
+    )
+
+
+def test_a_report_that_failed_is_made_again_when_a_step_was_done_before(tmp_path):
+    store, plan, runner = _store(tmp_path), _one_issue(), FakeRunner()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error")
+    kw = {"runner": runner, "run_check": _checks({"c1"})}
+    _run(plan, store, close, **kw)
+    _run(plan, store, close, minutes=5, **kw)
+    first, retry = calls
+    assert runner.ran == ["echo b"]
+    for key in ("attempt", "outcome", "ran"):
+        assert retry[key] == first[key], key
+
+
+def test_a_failure_nobody_heard_of_is_told_as_done_once_its_check_passes(tmp_path):
+    store, plan = _store(tmp_path), _one_issue(check="c2", after=["s1"])
+    approve(plan, via="session: yes", store=store, now=NOW)
+    calls, close = _flaky("error")
+    _run(plan, store, close, runner=FakeRunner({"echo a": (1, "no\n")}))
+    _run(plan, store, close, minutes=5, run_check=_checks({"c1", "c2"}))
+    assert [c["outcome"] for c in calls] == ["failed", "done"]
+    assert calls[1]["ran"] == "echo a"
+
+
+def test_a_closing_comment_does_not_stand_for_a_check_that_fails_since(tmp_path):
+    """The comment went out, the close failed: the next report may say something else."""
+    store, plan = _store(tmp_path), _one_issue()
+    approve(plan, via="session: yes", store=store, now=NOW)
+    said = []
+
+    def close(ref, *, attempt, **kw):
+        action = "closed" if not said else "attempted"
+        said.append(attempt(action))
+        return {"ref": ref, "action": "error"}
+
+    for n in range(2):
+        _run(plan, store, close, minutes=n, runner=FakeRunner())
+    assert len(set(said)) == 2

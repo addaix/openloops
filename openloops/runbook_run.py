@@ -283,7 +283,8 @@ def _reports(
     return rows
 
 
-#: What a report to GitHub ends as when nothing was written: the next run makes it again.
+#: What a report ends as when GitHub did not take it, or not all of it (the comment can be
+#: posted and the close fail): the next run makes it again.
 _NOT_TAKEN = frozenset({"error", "refused"})
 
 
@@ -303,6 +304,7 @@ def _last_said(reports: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]
             before = last.get(row.get("ref", ""), {})
             if (
                 before.get("action") in _NOT_TAKEN
+                and before["ran"]
                 and told["outcome"] == "check-only"
                 and told["action"] != "closed"
             ):
@@ -790,7 +792,8 @@ def run_plan(
     ``only_checks`` runs no command, needs no approval, and closes only on the issue's
     **own** Verify line (a check the planner wrote needs the owner's approval of the plan).
     An issue whose steps all succeeded in an earlier run is reported again only when
-    GitHub did not take that report, with the same words under the same attempt id.
+    GitHub did not take that report, with the same words under the same attempt id
+    (``only`` does not hold it back: no step runs for it).
     ``dry_run`` runs nothing and writes nothing. ``close`` defaults to
     :func:`openloops.closer.report` with the owners and login resolved once per run;
     ``log_dir`` to ``~/.local/share/openloops/runbooks/logs``.
@@ -1010,6 +1013,20 @@ def _result_line(row: Mapping[str, Any]) -> str:
     return f"   → {row['step']} {words}{why}"
 
 
+def _attempt_id(digest: str, issue: str, kind: str, action: str) -> str:
+    """The id of one report's comment: the same report made again posts no second one, and
+    a report that says something else (the check no longer passes) is not taken for it.
+
+    >>> _attempt_id("0123456789abcdef", "o/r#7", "done", "closed")
+    '0123456789ab-7-done'
+    >>> _attempt_id("0123456789abcdef", "o/r#7", "done", "attempted")
+    '0123456789ab-7-done-attempted'
+    """
+    usual = "attempted" if kind == "failed" else "closed"
+    said = kind if action == usual else f"{kind}-{action}"
+    return f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}-{said}"
+
+
 def _report_issues(
     plan: Plan,
     outcome: Mapping[str, str],
@@ -1033,19 +1050,19 @@ def _report_issues(
             continue  # a pilot ran part of it, or the plan says this issue stays open
         ran = [s for s in steps if outcome.get(s.id) in ("ok", "failed")]
         failed = any(r in ("failed", "skipped", "needs-terminal") for r in results)
+        last = said.get(issue, {})
+        untold = last.get("action") in _NOT_TAKEN and set(results) <= {
+            "done-earlier",
+            "already-done",
+        }
         if ran:
             kind = "failed" if failed else "done"
-        elif any(r == "already-done" for r in results):
-            kind = "check-only"
-        elif (
-            set(results) == {"done-earlier"}
-            and (last := said.get(issue))
-            and last.get("action") in _NOT_TAKEN
-        ):
-            kind = last["outcome"]
+        elif untold and last["ran"]:
+            # a failure too is done by now: its step's check passes
+            kind = "done" if last["outcome"] == "failed" else last["outcome"]
             ran = [s for s in steps if s.id in last["ran"]]
-            if kind == "failed":  # every step has succeeded since
-                kind, ran = "done", steps
+        elif untold or "already-done" in results:
+            kind = "check-only"
         else:
             continue  # nothing ran and nothing is done: nothing to say
         if close is None:
@@ -1057,7 +1074,7 @@ def _report_issues(
         check = None if only_checks else check_command(final)
         row = close(
             issue,
-            attempt=f"{digest[:12]}-{issue.rsplit('#', 1)[-1]}-{kind}",
+            attempt=functools.partial(_attempt_id, digest, issue, kind),
             ran=" && ".join(s.command for s in ran),
             ran_label=f"step {', '.join(s.id for s in ran)} of run plan "
             f"{plan.id} ({digest[:8]})"
