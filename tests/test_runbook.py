@@ -1249,13 +1249,14 @@ def test_a_report_that_failed_is_made_again_when_a_step_was_done_before(tmp_path
         assert retry[key] == first[key], key
 
 
-def test_a_failure_nobody_heard_of_is_told_as_done_once_its_check_passes(tmp_path):
+def test_a_failure_nobody_heard_of_is_told_as_it_was_though_its_check_passes(tmp_path):
+    """The command did fail; the close rests on the check."""
     store, plan = _store(tmp_path), _one_issue(check="c2", after=["s1"])
     approve(plan, via="session: yes", store=store, now=NOW)
     calls, close = _flaky("error")
     _run(plan, store, close, runner=FakeRunner({"echo a": (1, "no\n")}))
     _run(plan, store, close, minutes=5, run_check=_checks({"c1", "c2"}))
-    assert [c["outcome"] for c in calls] == ["failed", "done"]
+    assert [c["outcome"] for c in calls] == ["failed", "failed"]
     assert calls[1]["ran"] == "echo a"
 
 
