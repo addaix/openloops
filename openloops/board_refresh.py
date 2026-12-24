@@ -615,20 +615,59 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-#: The packaged files a board is built from, beside its items: a release that changes
-#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).
-PAGE_FILES = (*_board.TEMPLATE_FILES, "runs.json")
-
-
-def packaged_page_hash() -> str:
-    """One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in
-    ``refresh.json`` when a board is built from them."""
+def packaged_page_hash(
+    *, run_specs: str | Path | None = None, run_extras: str | Path | None = None
+) -> str:
+    """One hash over what a board is built from beside its items: the packaged page and
+    kit, the run specs and extras it uses (*run_specs*, the owner's own file, replaces the
+    packaged one), and what the code makes of them, read from a small sample board
+    (#445: a release may change the facets, a card's fields or how runs are grouped and
+    no packaged file). Recorded as ``page_hash`` in ``refresh.json`` when a board is
+    built; another value there rebuilds the board, items unchanged or not (#398)."""
+    specs_path = Path(run_specs or _board.board_dir() / "runs.json").expanduser()
     h = hashlib.sha256()
-    for name in PAGE_FILES:
-        path = _board.board_dir() / name
+
+    def add(name: str, path: Path) -> None:
         h.update(name.encode() + b"\0")
-        h.update(path.read_bytes() if path.exists() else b"")
+        h.update((_sha256(path) or "").encode())
+
+    for name in _board.TEMPLATE_FILES:
+        add(name, _board.board_dir() / name)
+    add("run specs", specs_path)
+    if run_extras:
+        add("run extras", Path(run_extras).expanduser())
+    with tempfile.TemporaryDirectory(prefix="openloops-sample-") as tmp:
+        _board.build_board(
+            _sample_records(),
+            tmp,
+            specs=_board.run_specs(specs_path),
+            extras=_board.run_extras(run_extras),
+            store="http",
+            api="/sample",
+            links=[{"name": "sample", "url": "https://example.org/"}],
+        )
+        for name in _board.BOARD_FILES:
+            add(f"sample {name}", Path(tmp) / name)
     return h.hexdigest()
+
+
+def _sample_records() -> list[dict[str, Any]]:
+    """Invented records, always the same: enough of each pattern to make its run, and one
+    of each status, so a change in the code that builds a board shows in what it builds."""
+    return [
+        {
+            "id": f"sample/{kind}#{n}",
+            "url": f"https://github.com/sample/{kind}/issues/{n}",
+            "repo": f"sample/{kind}",
+            "title": f"Sample {kind} {n}",
+            "pattern": kind if kind in _tasks.PATTERNS else "other",
+            "status": kind if kind in _tasks.STATUSES else "open",
+            "command": f"gh issue view {n} -R sample/{kind}",
+            "minutes": n,
+        }
+        for kind in (*_tasks.PATTERNS, *_tasks.STATUSES)
+        for n in range(1, _board.DFLT_MIN_ITEMS + 1)
+    ]
 
 
 def _install_board(
@@ -820,6 +859,13 @@ def _locked(func):
     return wrapper
 
 
+def _page_hash(scope: Mapping[str, Any]) -> str:
+    """:func:`packaged_page_hash` for the run specs and extras *scope* names."""
+    return packaged_page_hash(
+        run_specs=scope["run_specs"], run_extras=scope["run_extras"]
+    )
+
+
 def _rebuild_board(
     work: Path,
     records: Sequence[Mapping[str, Any]],
@@ -955,6 +1001,7 @@ def enrich_board(
     candidates = _read_json(work / CANDIDATES_FILE, default={}, kind=dict).get(
         "candidates", []
     )
+    before = _board_digest(board_dir)
     built, installed = _rebuild_board(
         work, records, candidates, scope=scope, config=config
     )
@@ -967,7 +1014,7 @@ def enrich_board(
     state = {
         **load_state(work),
         "kit_hash": installed["kit_hash"],
-        "page_hash": packaged_page_hash(),  # it installed the packaged page too (#398)
+        "page_hash": _page_hash(scope),  # it installed the packaged page too (#398)
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
     outcome: dict[str, Any] = {
@@ -976,7 +1023,8 @@ def enrich_board(
         "remaining": len(waiting),
         "tasks": built["tasks"],
         "published": False,
-        "needs_republish": store.get("kind", "artifact") == "artifact",
+        "needs_republish": store.get("kind", "artifact") == "artifact"
+        and _board_digest(board_dir) != before,
     }
     _publish_board(
         work, board_dir, publish, destination, state, _board_digest(board_dir), outcome
@@ -1156,7 +1204,7 @@ def refresh_board(
         _record_refusal(work, refused)
         # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
         # A packaged page that changed since the last build does (#398): a release ships it.
-        page_hash = packaged_page_hash()
+        page_hash = _page_hash(scope)
         page_changed = load_state(work).get("page_hash") != page_hash
         rebuild = bool(plan.added or plan.closed or plan.updated or page_changed)
         if not rebuild and not force and tasks_path.exists():
@@ -1195,6 +1243,7 @@ def refresh_board(
             )
             _with_edges(records, edges or _blockers.blocked_edges, scope["owners"])
             work.mkdir(parents=True, exist_ok=True)
+            before = _board_digest(board_dir)
             built, installed = _rebuild_board(
                 work, records, candidates, scope=scope, config=config
             )
@@ -1216,11 +1265,13 @@ def refresh_board(
                 needs_enrichment=len(new_items),
                 new_items=str(work / NEW_ITEMS_FILE),
                 kit=installed["kit"],
-                needs_republish=store.get("kind", "artifact") == "artifact",
+                needs_republish=store.get("kind", "artifact") == "artifact"
+                and _board_digest(board_dir) != before,
             )
             if page_changed and not (plan.added or plan.closed or plan.updated):
                 outcome["reason"] = (
-                    "the packaged page changed: rebuilt with the same items"
+                    "the packaged page changed, or the run specs, or the code that "
+                    "builds them: rebuilt with the same items"
                 )
             if refusal:
                 outcome["reason"] = refusal

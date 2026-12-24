@@ -769,7 +769,9 @@ def install_refresh_job(
     excluded repos not given as flags are resolved now (OPENLOOPS_OWNERS or the default
     owners, OPENLOOPS_EXCLUDE_REPOS) and saved as explicit lists, because the job does
     not get the shell's environment. No model is called. The job needs `gh` logged in
-    for the same user. `--dry-run` prints the plist and saves nothing.
+    for the same user. `--dry-run` prints the plist and saves nothing. Keep one install of
+    openloops on a WORK_DIR: two with different pages rebuild it at every run, each
+    undoing the other.
     """
     if not dry_run:
         from openloops.board_refresh import pin_env_scope, remember_scope
