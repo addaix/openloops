@@ -52,6 +52,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.273] - 2026-12-24
+
+- Approval page: a refused request is read before the connection closes ([#491](https://github.com/addaix/openloops/pull/491))
+
 ## [0.1.272] - 2026-12-24
 
 - A transcript line ends at a newline only ([#485](https://github.com/addaix/openloops/pull/485))
