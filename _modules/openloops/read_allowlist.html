@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5fbed266"></script>
+    <script src="../../_static/documentation_options.js?v=fbc6567f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.280" />
+  <meta name="docsearch:version" content="0.1.281" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -892,6 +892,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_HELP</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">})</span>
 <span class="c1">#: A machine or a variable name, as `priv secrets` takes them: no path, no `local:`.</span>
 <span class="n">_BARE_NAME</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z_][A-Za-z0-9_-]{0,63}"</span>
+<span class="c1">#: ... and as `priv secrets check` takes them: its source `prompt` waits at the terminal</span>
+<span class="c1">#: for a pasted value (#443), so a check with it is no read a program can make alone.</span>
+<span class="n">_BARE_NAME_NOT_PROMPT</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?!prompt\Z)</span><span class="si">{</span><span class="n">_BARE_NAME</span><span class="si">}</span><span class="s2">"</span>
 <span class="c1">#: How many machines (after `--on`'s first) and names a `priv secrets` read may list.</span>
 <span class="n">_PRIV_MACHINES</span><span class="p">,</span> <span class="n">_PRIV_NAMES</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">32</span>
 <span class="n">_RUFF_WRITES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
@@ -1035,7 +1038,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">operands</span><span class="o">=</span><span class="n">_PRIV_MACHINES</span> <span class="o">+</span> <span class="n">_PRIV_NAMES</span><span class="p">,</span>
             <span class="n">flags</span><span class="o">=</span><span class="n">_HELP</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"--no-compare"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">},</span>
             <span class="n">values</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"--on"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"--source"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">}),</span>
-            <span class="n">operand_pattern</span><span class="o">=</span><span class="n">_BARE_NAME</span><span class="p">,</span>
+            <span class="n">operand_pattern</span><span class="o">=</span><span class="n">_BARE_NAME_NOT_PROMPT</span><span class="p">,</span>
         <span class="p">),</span>
         <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"--help"</span><span class="p">,)),</span>
         <span class="n">ReadForm</span><span class="p">((</span><span class="s2">"-h"</span><span class="p">,)),</span>

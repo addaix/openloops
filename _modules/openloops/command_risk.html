@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5fbed266"></script>
+    <script src="../../_static/documentation_options.js?v=fbc6567f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.280" />
+  <meta name="docsearch:version" content="0.1.281" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -991,6 +991,18 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="p">(</span><span class="s2">"reads from the terminal"</span><span class="p">,</span> <span class="n">_rx</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bread\s+-|&lt;/dev/tty"</span><span class="p">)),</span>
+    <span class="p">(</span>
+        <span class="c1"># ``--source prompt`` waits for the value to be pasted, echo off (#443). The flag</span>
+        <span class="c1"># may be shortened, joined, grouped or quoted, and any space may be a continued</span>
+        <span class="c1"># line. The scan stops at the next ``priv secrets``, so a long run stays linear.</span>
+        <span class="s2">"credentials: waits for a pasted secret (priv secrets --source prompt)"</span><span class="p">,</span>
+        <span class="n">_rx</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"\bpriv(?:\s|</span><span class="se">\\</span><span class="s2">\n)+secrets(?:\s|</span><span class="se">\\</span><span class="s2">\n)+(?:check|push)\b"</span>
+            <span class="sa">r</span><span class="s2">"(?:</span><span class="se">\\</span><span class="s2">\n|(?!\bpriv\s+secrets\b)[^\n|;&amp;])*\s['</span><span class="se">\"</span><span class="s2">]?"</span>
+            <span class="sa">r</span><span class="s2">"(?:--s[a-z]*['</span><span class="se">\"</span><span class="s2">]?(?:=|(?:\s|</span><span class="se">\\</span><span class="s2">\n)+)|-[a-z]*s['</span><span class="se">\"</span><span class="s2">]?(?:=|(?:\s|</span><span class="se">\\</span><span class="s2">\n)*))"</span>
+            <span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">?['</span><span class="se">\"</span><span class="s2">]?prompt(?![\w-])"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
     <span class="p">(</span>
         <span class="c1"># sign-here writes ``ssh -t host '...'`` exactly when the step reads from the</span>
         <span class="c1"># terminal: the flag is the filer's own mark. Only ssh's flag letters may share</span>
