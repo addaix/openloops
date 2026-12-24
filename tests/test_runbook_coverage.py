@@ -60,13 +60,14 @@ def test_approving_twice_does_not_stretch_the_window(tmp_path):
     assert again == first
 
 
-def test_an_unreadable_plan_or_report_in_the_store_is_skipped_not_fatal(tmp_path):
+def test_an_unreadable_plan_is_skipped_and_an_unreadable_report_is_said(tmp_path):
     store = rr.runbooks_store(tmp_path)
     rr.save_plan(_plan(), store=store)
     store["plans/broken.json"] = "{not json"
     store["reports/p1-20261206T120000.json"] = "{not json"
     assert [row["plan"] for row in rr.plans(store=store, now=NOW)] == ["p1"]
-    assert rr._reports(store, _plan(), digest="x") == []
+    with pytest.raises(ValueError, match="may say what already ran"):
+        rr._reports(store, _plan(), digest="x")
 
 
 # ------------------------------------------------------------------------- the steps

@@ -166,7 +166,14 @@ def apply(
     _settle(out, kit, now)
     for eid in todo:  # its target ran after all, or belongs to another loop
         if eid not in out:
-            out[eid] = _refused(now, "too late: it was already applied")
+            target = (out.get(str(todo[eid].get("undoes"))) or {}).get("result") or {}
+            if target.get(
+                "transient"
+            ):  # not applied: it is taken back at the next pass
+                why = "what it takes back is tried again first"
+                out[eid] = _receipt("failed", now, error=why, transient=True)
+            else:
+                out[eid] = _refused(now, "too late: it was already applied")
     return out
 
 

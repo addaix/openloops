@@ -235,6 +235,9 @@ def _done_since(plan: Mapping[str, Any], others: Sequence[Mapping[str, Any]]) ->
     )
 
 
+#: The state of a plan whose file, or a report of whose runs, is damaged.
+_UNREADABLE = "unreadable"
+
 #: Receipt statuses a planner's plan may move on (never a failed or cancelled one).
 _PLANNABLE = {"dispatched", "ready", "approved", "ran", "stale"}
 
@@ -252,7 +255,8 @@ def plan_receipts(
     ``stale`` when what is left of its work must be planned again (a stale plan beside one
     that ran too, unless that one was made later for the same issues) and ``ran`` once all
     of it ran, and carries each plan's id, page, state and approve line in
-    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged
+    ``result.plans``. While a plan is ``unreadable``, nobody knows which request it answers:
+    a receipt then becomes ``ready`` only, never ``ran``. Only receipts already ``dispatched`` (or later) move; an unchanged
     one is left out. Pure: the caller reads and writes the store.
 
     >>> ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}
@@ -273,6 +277,7 @@ def plan_receipts(
         ),
         reverse=True,
     )
+    damaged = any(p.get("state") == _UNREADABLE for p in plans)
     answered: dict[str, list[Mapping[str, Any]]] = {}
     for plan in plans:
         made, issues = str(plan.get("created") or ""), set(plan.get("issues") or ())
@@ -291,6 +296,8 @@ def plan_receipts(
         status = next(
             (PLAN_STATUS[s] for s in PLAN_STATUS if s in states), old.get("status")
         )
+        if damaged and status != PLAN_STATUS["waiting"]:
+            continue
         rows = [
             {
                 k: p.get(k)
@@ -317,10 +324,13 @@ def plan_receipts(
 
 
 def _local_plans() -> Sequence[Mapping[str, Any]]:
-    """This machine's run plans, ran ones included (runbook_run.plans)."""
+    """This machine's run plans, ran ones included (runbook_run.plans), and a row in state
+    ``unreadable`` for each that could not be read."""
     from openloops import runbook_run as rr
 
-    return rr.plans(store=rr.runbooks_store(), include_ran=True)
+    unreadable: list[dict[str, str]] = []
+    rows = rr.plans(store=rr.runbooks_store(), include_ran=True, unreadable=unreadable)
+    return [*rows, *({**bad, "state": _UNREADABLE} for bad in unreadable)]
 
 
 def _sync_plans(
@@ -343,7 +353,9 @@ def _sync_plans(
             "receipts", eid, {**data, "at": now.isoformat()}, version=doc.get("version")
         ):
             wrote += 1
-    return f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
+    said = f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
+    bad = [str(p.get("plan")) for p in rows if p.get("state") == _UNREADABLE]
+    return said + (f"; could not be read: {', '.join(bad)}" if bad else "")
 
 
 def _sync_loops(

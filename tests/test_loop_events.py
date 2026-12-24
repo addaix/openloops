@@ -155,6 +155,22 @@ def test_one_bad_document_does_not_hold_up_the_others():
     assert out["e2"]["status"] == "recorded"
 
 
+def test_an_undo_waits_with_the_tap_it_takes_back(monkeypatch):
+    kit = _kit()
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("undo", undoes="e1"),
+    }
+    find = R.find
+    monkeypatch.setattr(R, "find", lambda *a, **k: (_ for _ in ()).throw(OSError("io")))
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    monkeypatch.setattr(R, "find", find)
+    out = E.apply(events, out, now=NOW, **kit)
+    assert {r["status"] for r in out.values()} == {"cancelled"}
+    assert all(loop.open for loop in kit["store"].values())
+
+
 def test_a_newer_tap_that_could_not_be_written_is_not_overtaken():
     """The older Done would close the reminder, and the newer Snooze then find it closed."""
 

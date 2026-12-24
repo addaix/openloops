@@ -394,7 +394,7 @@ def test_files_must_be_plain_names(tmp_path, files, error):
         )
 
 
-@pytest.mark.parametrize("damage", [b"", b"x", b"\xff\xfe", b"3 4", b"9" * 5000])
+@pytest.mark.parametrize("damage", [b"", b"x", b"\xff\xfe", b"3 4", b"9" * 4300, b"9" * 5000])
 def test_a_damaged_counter_does_not_refuse_a_write(client, tmp_path, damage):
     """The document is saved before the counter: a 500 would have the page send for ever."""
     client.put("/board-store/outbox/e1", json={"a": 1}, headers=OWNER)

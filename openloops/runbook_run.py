@@ -396,18 +396,45 @@ def approval_of(
     return record
 
 
+def _is_a_report(row: Any) -> bool:
+    """Whether *row* has the shape of a run report, in the fields read here."""
+
+    def is_text(record: Mapping[str, Any], *names: str) -> bool:
+        return all(isinstance(record.get(name) or "", str) for name in names)
+
+    if not isinstance(row, Mapping) or not isinstance(row.get("hash"), str):
+        return False
+    steps, issues = row.get("steps", []), row.get("issues", [])
+    if not (isinstance(steps, list) and isinstance(issues, list)):
+        return False
+    return (
+        is_text(row, "started", "mode")
+        and all(isinstance(r, Mapping) for r in (*steps, *issues))
+        and all(is_text(r, "step", "issue", "result") for r in steps)
+        and all(is_text(r, "ref", "action") for r in issues)
+    )
+
+
 def _reports(
     store: MutableMapping[str, str], plan: Plan, *, digest: str
 ) -> list[dict[str, Any]]:
-    """This plan's stored run reports at hash *digest*, oldest first."""
+    """This plan's stored run reports at hash *digest*, oldest first. ``ValueError`` for
+    one that cannot be read: it may say what already ran, and no step runs twice."""
     key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
     rows = []
     for name in sorted(k for k in store if key.match(k)):
         try:
             row = json.loads(store[name])
-        except (ValueError, KeyError):
+            if not _is_a_report(row):
+                raise ValueError("it is not a report")
+        except KeyError:  # gone since
             continue
-        if row.get("hash") == digest:
+        except (ValueError, OSError, RecursionError) as exc:
+            raise ValueError(
+                f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
+                "what already ran: look at it, then move it away"
+            ) from exc
+        if row["hash"] == digest:
             rows.append(row)
     return rows
 

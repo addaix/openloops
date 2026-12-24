@@ -1160,9 +1160,10 @@ def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
     if not loop.remind_at:
         return "no time set: listed by `ol loops`, never pushed"
     if loop.proposed_by and loop.open:
+        place = "next" if loop.list == "in" else loop.list
         return (
             f"never pushed while it is a proposal by {loop.proposed_by}: "
-            f"`ol organise {loop.id} next --accept` makes it yours"
+            f"`ol organise {loop.id} {place} --accept` makes it yours"
         )
     when = _loops.to_utc(loop.remind_at)
     shown = local(when, settings.zone)

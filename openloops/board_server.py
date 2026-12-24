@@ -153,10 +153,10 @@ def mk_app(
 
     def bump(collection: str) -> None:
         try:
-            count = int(generation(collection)) + 1
+            count = str(int(generation(collection)) + 1)
         except ValueError:  # damaged: past every count it can have held before
-            count = time.time_ns()
-        atomic_write(root / f".gen-{collection}", str(count).encode())
+            count = str(time.time_ns())
+        atomic_write(root / f".gen-{collection}", count.encode())
 
     def listing_of(collection: str) -> tuple[dict, str]:
         if collection not in COLLECTIONS:
