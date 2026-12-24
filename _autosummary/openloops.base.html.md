@@ -17,6 +17,11 @@ rest of the package — that is what makes `transcript_source=` a one-argument s
 | [`ARCHIVE`](#openloops.base.ARCHIVE) | the session's own last word closed out.                     |
 | [`STATES`](#openloops.base.STATES)  | The two loop states, in the order they are shown.           |
 
+### Functions
+
+| [`record_lines`](#openloops.base.record_lines)(text)   | The lines of a text that holds one JSON record per line, blank ones left out.   |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------|
+
 ### Classes
 
 | [`Digest`](#openloops.base.Digest)(key, text, session_key, source, state)   | One rendered digest: its store key and its markdown text.                   |
@@ -176,3 +181,19 @@ moment is exactly the thing ADR-005 forbids.
 `"high"` when a rule actually fired, `"low"` when the state is the default
 and nothing in the transcript supported it. A classifier that hides which of the
 two it did is claiming knowledge it does not have.
+
+### openloops.base.record_lines(text)
+
+The lines of a text that holds one JSON record per line, blank ones left out. Only a
+newline ends a line: `str.splitlines` also breaks at characters JSON may carry as
+they are inside a string (U+0085, which `gh --jq` prints raw).
+
+```pycon
+>>> record_lines('{"a": "x\x85y"}\n\n{"a": 2}\r\n')
+['{"a": "x\x85y"}', '{"a": 2}\r']
+>>> record_lines(None)
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

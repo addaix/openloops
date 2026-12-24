@@ -12,6 +12,12 @@ openloops.base
       ARCHIVE
       STATES
    
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      record_lines
+   
    .. rubric:: Classes
 
    .. autosummary::
