@@ -9,6 +9,9 @@ stop rule from here, so the two cannot disagree about them.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from functools import lru_cache
 from html.parser import HTMLParser
 
 #: Hosts whose pages are consoles: a step that opens one is browser work.
@@ -69,8 +72,13 @@ BP_FIELD = re.compile(
     r"^[ \t]*\*\*Browser prompt:\*\*[ \t]*(?P<text>.*)$", re.IGNORECASE
 )
 BP_NONE = re.compile(r"^none\s*:\s*\S", re.IGNORECASE)
-#: (A line such as "```npm login```" is inline code: no backtick may follow backticks.)
-FENCE_LINE = re.compile(r"^[ \t]*(?P<fence>`{3,}(?!.*`)|~{3,})[ \t]*(?P<lang>[\w+-]*)")
+#: (A line such as "```npm login```" is inline code: no backtick may follow backticks. The
+#: lookahead takes the whole run at once: a long one is not tried at every shorter length.)
+FENCE_LINE = re.compile(
+    r"^[ \t]*(?=(?P<fence>`{3,}|~{3,}))(?P=fence)(?!(?<=`).*`)[ \t]*(?P<lang>[\w+-]*)"
+)
+_QUOTE_MARK = re.compile(r"[ \t]*>[ \t]?")
+_LIST_MARKS = re.compile(r"(?:[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$))*")
 #: One sentence that says to stop, and at what: "stop and hand over when it asks for a
 #: password". "Click Stop instance" and "do not stop for a password" are not stop rules.
 _STOP = re.compile(
@@ -117,7 +125,30 @@ def has_stop_rule(text: str) -> bool:
 
 def _indent(line: str) -> int:
     line = line.expandtabs(4)
-    return len(line) - len(line.lstrip())
+    return len(line) - len(line.lstrip(" "))
+
+
+def _closer(fence: str, column: int) -> Callable[[str], bool]:
+    """The test of a line that closes a block opened with *fence* at *column*."""
+
+    def closes(line: str) -> bool:
+        said = line.strip(" \t")  # any other space is text, and closes nothing
+        return (
+            said.startswith(fence)
+            and not said.strip(fence[0])
+            and _indent(line) <= column + 3
+        )
+
+    return closes
+
+
+def _never(line: str) -> bool:
+    return False
+
+
+def _closer_of(opener: str) -> Callable[[str], bool]:
+    m = FENCE_LINE.match(opener)
+    return _closer(m.group("fence"), _indent(opener)) if m else _never
 
 
 def closes_fence(line: str, opener: str) -> bool:
@@ -133,14 +164,86 @@ def closes_fence(line: str, opener: str) -> bool:
     >>> closes_fence("    ```", "```text")
     False
     """
-    if not (m := FENCE_LINE.match(opener)):
-        return False
-    fence, said = m.group("fence"), line.strip()
-    return (
-        said.startswith(fence)
-        and not said.strip(fence[0])
-        and _indent(line) <= _indent(opener) + 3
-    )
+    return _closer_of(opener)(line)
+
+
+@dataclass(frozen=True)
+class Fence:
+    """One fenced code block, by line number."""
+
+    start: int  #: the line that opens it
+    end: int | None  #: the line that closes it; ``None`` when no fence line does
+    stop: int  #: the first line after it
+    lang: str  #: the first word after the opening fence, as written
+    bare: bool  #: nothing follows that word
+    plain: bool  #: not in a quote, nor on the line of a list marker
+
+    def code(self, lines: Sequence[str]) -> str:
+        """The lines between its two fences, as written."""
+        last = self.stop if self.end is None else self.end
+        return "\n".join(lines[self.start + 1 : last])
+
+
+def _unquoted(line: str, most: int | None = None) -> tuple[int, str]:
+    """How many quote marks (``>``) *line* opens with, *most* at most, and what follows."""
+    depth = at = 0
+    while (most is None or depth < most) and (m := _QUOTE_MARK.match(line, at)):
+        depth, at = depth + 1, m.end()
+    return depth, line[at:]
+
+
+def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
+    """The fenced code blocks of a text, in order: **the one reader of them** (#495), as
+    GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
+    or list item on whose line it was opened. Four columns in, outside a list, a fence line
+    is text of an indented block. Not followed: a list item's end for a block opened further
+    down in it, a quote on a list marker's line, a run of code four columns in under a line
+    of text, and what an HTML tag or comment holds.
+
+    >>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
+    [(0, 2, 'sh'), (3, None, '')]
+    >>> fenced_blocks(["```npm login``` is code in a line"])
+    []
+    >>> [(b.start, b.stop) for b in fenced_blocks(["> ```", "> a", "b", "- ```", "  c", "d"])]
+    [(0, 2), (3, 5)]
+    """
+    return list(_blocks(tuple(lines)))
+
+
+@lru_cache(maxsize=16)  # one body is read by many readers, one after the other
+def _blocks(lines: tuple[str, ...]) -> tuple[Fence, ...]:
+    out, i = [], 0
+    listed, blank = False, True  # inside a list; the line before was empty
+    while i < len(lines):
+        depth, line = _unquoted(lines[i])
+        marks = _LIST_MARKS.match(line).end()
+        if marks:
+            listed = True
+        elif blank and line[:1] not in ("", " ", "\t"):
+            listed = False
+        blank = not line.strip(" \t")
+        opened = FENCE_LINE.match(line[marks:])
+        before = " " * len(line[:marks].expandtabs(4))
+        column = _indent(before + line[marks:]) if opened else 0
+        if not opened or (column > 3 and not listed):
+            i += 1
+            continue
+        closes = _closer(opened.group("fence"), column)
+        end, k = None, i + 1
+        while k < len(lines):
+            inside, line = _unquoted(lines[k], depth)
+            text = line.strip(" \t")
+            if inside < depth or (marks and text and _indent(line) < column):
+                break  # the quote, or the list item, ends here
+            k += 1
+            if closes(line):
+                end = k - 1
+                break
+        info = opened.string[opened.end() :].strip()
+        plain = not depth and not marks
+        out.append(Fence(i, end, k, opened.group("lang"), not info, plain))
+        i, blank = k, False
+    return tuple(out)
 
 
 def fence_mask(lines: list[str]) -> list[bool]:
@@ -149,17 +252,9 @@ def fence_mask(lines: list[str]) -> list[bool]:
     >>> fence_mask(["a", "```", "b", "```", "c"])
     [False, True, True, True, False]
     """
-    out, opener = [], ""
-    for line in lines:
-        if opener:
-            out.append(True)
-            if closes_fence(line, opener):
-                opener = ""
-        elif FENCE_LINE.match(line):
-            opener = line
-            out.append(True)
-        else:
-            out.append(False)
+    out = [False] * len(lines)
+    for block in fenced_blocks(lines):
+        out[block.start : block.stop] = [True] * (block.stop - block.start)
     return out
 
 
@@ -174,8 +269,8 @@ def fence_left_open(lines: list[str]) -> bool:
 
 def block_end(lines: list[str], start: int) -> int | None:
     """The index of the line that closes the block opened on line *start*."""
-    rest = range(start + 1, len(lines))
-    return next((k for k in rest if closes_fence(lines[k], lines[start])), None)
+    closes = _closer_of(lines[start])
+    return next((k for k in range(start + 1, len(lines)) if closes(lines[k])), None)
 
 
 def prompt_line(lines: list[str]) -> int | None:

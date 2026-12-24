@@ -139,6 +139,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any
 
+from openloops.browser_text import Fence, fence_mask, fenced_blocks
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
 from openloops.vacuous import cannot_fail
@@ -662,11 +663,6 @@ _SESSION_FIELD = re.compile(
 #: A markdown code span, with however many backticks it opened with.
 _CODE_SPAN = re.compile(r"(?P<ticks>`+)(?P<code>.+?)(?P=ticks)", re.DOTALL)
 
-#: A fenced block, ``` or ~~~, however many fence characters it opened with.
-_FENCED_BLOCK = re.compile(
-    r"^[ \t]*(?P<fence>```+|~~~+).*?^[ \t]*(?P=fence)[ \t]*$", re.DOTALL | re.MULTILINE
-)
-
 
 #: Text the capture skill's own documentation of the field is quoted in. An agent that
 #: pastes the spec into its `<details>What I found</details>` must not have the spec's
@@ -681,16 +677,12 @@ def _without_quoted_code(body: str) -> str:
     >>> _without_quoted_code(body).splitlines()
     ['', '', '', '**Verify:** `real`']
     """
-
-    def blank(match: re.Match) -> str:
-        return "\n" * match.group(0).count("\n")
-
-    body = _FENCED_BLOCK.sub(blank, _lf(body))
+    lines = _lf(body).split("\n")
     # An indented code block is four spaces or a tab at the start of a line. The field
     # itself is never indented that far in the documented format.
     return "\n".join(
-        "" if (line.startswith("    ") or line.startswith("\t")) else line
-        for line in body.split("\n")
+        "" if fenced or line.startswith(("    ", "\t")) else line
+        for line, fenced in zip(lines, fence_mask(lines))
     )
 
 
@@ -896,8 +888,6 @@ def verify_like_lines(body: str) -> list[str]:
     >>> verify_like_lines('Verify the domain, then tell me')
     []
     """
-    from openloops.task_lint import fence_mask
-
     lines = _lf(body).split("\n")
     mask = fence_mask([*lines, ""])
     left_open = mask[-1]
@@ -1565,12 +1555,7 @@ def owed(
 # --------------------------------------------------------------------------------
 # The command an issue asks for (ADR-018).
 
-_FENCE = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[^\n]*\n(?P<code>.*?)^(?P=indent)(?P=fence)[ \t]*$",
-    re.MULTILINE | re.DOTALL,
-)
 _SHELL_LANGS = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
-_DETAILS = re.compile(r"<details>.*?</details>", re.DOTALL | re.IGNORECASE)
 
 
 def _lf(text: str | None) -> str:
@@ -1582,18 +1567,29 @@ def _lf(text: str | None) -> str:
 def command_blocks(body: str) -> list[str]:
     """The shell code blocks of an issue body, outside any ``<details>`` section.
 
-    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...). What is
-    folded under "What I found" is evidence, not the ask.
+    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...) and a
+    fence closes it. What is folded under "What I found" is evidence, not the ask, and so is
+    what is quoted (``>``). A block on the line of a list marker (``- ```bash``) is not read.
 
     >>> body = "**Ask:** run it\\n\\n```bash\\necho hi\\n```\\n<details>\\n```bash\\nrm x\\n```\\n</details>"
     >>> command_blocks(body)
     ['echo hi']
     """
-    visible = _DETAILS.sub("", _lf(body))
+    lines = _lf(body).split("\n")
     return [
-        m.group("code").strip()
-        for m in _FENCE.finditer(visible)
-        if m.group("lang").lower() in _SHELL_LANGS and m.group("code").strip()
+        code
+        for block in _asked_blocks(lines)
+        if block.lang.lower() in _SHELL_LANGS and (code := block.code(lines).strip())
+    ]
+
+
+def _asked_blocks(lines: list[str]) -> list[Fence]:
+    """The code blocks that can hold what a body asks for: closed, in the open."""
+    folded = _details_mask(lines, fence_mask(lines), open_folds=True)
+    return [
+        block
+        for block in fenced_blocks(lines)
+        if block.plain and block.end is not None and not folded[block.start]
     ]
 
 
@@ -1623,30 +1619,17 @@ def untagged_command_fences(body: str) -> list[int]:
     >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
     []
     """
-    from openloops.browser_text import FENCE_LINE, block_end, fence_mask
-
     lines = _lf(body).split("\n")
-    folded = _details_mask(lines, fence_mask(lines))
-    out, i = [], 0
-    while i < len(lines):
-        if not FENCE_LINE.match(lines[i]):
-            i += 1
+    out = []
+    for block in _asked_blocks(lines):
+        if block.lang or not block.bare:  # a language, a title or attributes
             continue
-        close = block_end(lines, i)
-        if close is None:
-            break
-        bare = _FENCE_OPEN.match(lines[i])  # no title or attributes after it
-        first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
+        first = next(
+            (x.strip() for x in block.code(lines).split("\n") if x.strip()), ""
+        )
         word = _FIRST_WORD.match(first)
-        if (
-            bare
-            and not bare.group("lang")
-            and not folded[i]
-            and word
-            and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first))
-        ):
-            out.append(i)
-        i = close + 1
+        if word and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first)):
+            out.append(block.start)
     return out
 
 
@@ -1738,7 +1721,6 @@ RUN_FENCE_LANG = "text"
 _RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
 #: A ``**Run it:**`` field: a line that opens with it.
 _RUN_FIELD_LINE = re.compile(r"^[ \t]*\*\*Run it:\*\*", re.IGNORECASE)
-_FENCE_OPEN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[ \t]*$")
 #: The one line a Run it block may hold: the runbook command, with its flags.
 _RUN_BLOCK_LINE = re.compile(
     r"^[ \t]*(?:cd ~ && )?ol\s+runbook-issue\s+[\w.-]+/[\w.-]+#\d+(?:\s+--?[\w-]+)*[ \t]*$",
@@ -1770,11 +1752,14 @@ def run_line_text(ref: str, *, by_hand: bool = False) -> str:
     return f"{lead}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)} --page\n```{tail}"
 
 
-def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
+def _details_mask(
+    lines: list[str], fenced: list[bool], *, open_folds: bool = False
+) -> list[bool]:
     """For each line, whether it is inside a closed ``<details>...</details>`` section
-    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""
+    (tags outside fenced code; a quoted tag hides nothing, and an unclosed one only with
+    *open_folds*: everything to the end, as GitHub shows it)."""
     out = [False] * len(lines)
-    tag = re.compile(r"<(/?)details\b[^>]*>", re.IGNORECASE)
+    tag = re.compile(r"<(/?)details\b[^<>]*>", re.IGNORECASE)
     stack: list[int] = []
     for i, line in enumerate(lines):
         if fenced[i]:
@@ -1786,6 +1771,8 @@ def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
                 start = stack.pop()
                 if not stack:
                     out[start : i + 1] = [True] * (i + 1 - start)
+    if open_folds and stack:
+        out[stack[0] :] = [True] * (len(lines) - stack[0])
     return out
 
 
@@ -1802,11 +1789,10 @@ def run_sections(body: str) -> list[dict[str, Any]]:
     >>> run_sections("**Run it:** `cd ~ && ol runbook-issue a/b#3` (...)")[0]["refs"]
     {'a/b#3'}
     """
-    from openloops.task_lint import fence_mask
-
     lines = _lf(body).split("\n")
     fenced = fence_mask(lines)
     folded = _details_mask(lines, fenced)
+    blocks = {block.start: block for block in fenced_blocks(lines)}
     out, i = [], 0
 
     def skip_blank(k: int) -> int:
@@ -1820,15 +1806,13 @@ def run_sections(body: str) -> list[dict[str, Any]]:
             continue
         start, texts, end = i, [lines[i]], i + 1
         k = skip_blank(end)
-        m = _FENCE_OPEN.match(lines[k]) if k < len(lines) else None
+        block = blocks.get(k)
         # only a text (or unlabelled) block holding the runbook command alone is the
         # section's: any other block after the field is the owner's, and stays theirs
-        if m and m.group("lang").lower() in ("", RUN_FENCE_LANG):
-            fence, e = m.group("fence"), k + 2
-            closes = e < len(lines) and lines[e].strip() == fence
-            if closes and _RUN_BLOCK_LINE.match(lines[k + 1]):
+        if block and block.bare and block.lang.lower() in ("", RUN_FENCE_LANG):
+            if block.end == k + 2 and _RUN_BLOCK_LINE.match(lines[k + 1]):
                 texts.append(lines[k + 1])
-                end = e + 1
+                end = block.stop
                 k = skip_blank(end)
                 if k < len(lines) and lines[k].strip() == RUN_LINE_TAIL:
                     end = k + 1

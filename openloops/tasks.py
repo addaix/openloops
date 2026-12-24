@@ -1082,8 +1082,8 @@ def _first_command(body: str) -> str | None:
     return blocks[0] if blocks else None
 
 
-#: A run of backticks or tildes no fence needs: the readers of fences and code spans are
-#: quadratic on it.
+#: A run of backticks or tildes no fence needs: the readers of code spans are quadratic
+#: on it.
 _FENCE_RUN = re.compile(r"`{40,}|~{40,}")
 
 

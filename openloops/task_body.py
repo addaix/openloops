@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from openloops.browser_text import fence_mask, fenced_blocks
 from openloops.command_risk import interactive_reasons, risk_floor
 
 __all__ = [
@@ -89,10 +90,6 @@ _FIELDS = {
 _FIELD_LINE = re.compile(
     r"^\*\*(?P<name>[A-Za-z][A-Za-z ]*?):\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE
 )
-_FENCED = re.compile(
-    r"^(?P<fence>`{3,}|~{3,})[^\n]*\n(?P<code>.*?)^(?P=fence)[ \t]*$",
-    re.DOTALL | re.MULTILINE,
-)
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<item>.+?)\s*$")
 _DUE_LINE = re.compile(
     r"^\*\*due:\*\*[ \t]*(?P<rest>[^\n]*)\n?", re.IGNORECASE | re.MULTILINE
@@ -130,8 +127,10 @@ class TaskBody:
 def _fenced_or_inline(value: str) -> str:
     """A field's text without its code fence or backticks: the code itself."""
     value = value.strip()
-    if fenced := _FENCED.search(value):
-        return fenced.group("code").strip("\n")
+    lines = value.split("\n")
+    for block in fenced_blocks(lines):
+        if block.end is not None and block.plain:
+            return block.code(lines).strip("\n")
     if len(value) > 1 and value.startswith("`") and value.endswith("`"):
         return value.strip("`").strip()
     return value
@@ -168,7 +167,11 @@ def _lf(body: str) -> str:
 
 def _blank_fences(text: str) -> str:
     """*text*, as long, with each fenced block blanked: nothing in one is a field."""
-    return _FENCED.sub(lambda m: "\x00" * len(m.group(0)), text)
+    lines = text.split("\n")
+    return "\n".join(
+        "\x00" * len(line) if fenced else line
+        for line, fenced in zip(lines, fence_mask(lines))
+    )
 
 
 def _blank_comments(text: str) -> str:
@@ -241,7 +244,10 @@ def parse_task_body(body: str) -> TaskBody:
     values: dict[str, object] = {"due": due_date(due[0])} if due else {}
     for attr, value in raw.items():
         if attr in ("command", "browser_prompt"):
-            values[attr] = _fenced_or_inline(value)
+            code = _fenced_or_inline(value)
+            unread = code == value.strip() and any(fence_mask(code.split("\n")))
+            # a block that is quoted, or left open, is no command
+            values[attr] = "" if unread and attr == "command" else code
         elif attr == "options":
             items = [
                 m.group("item")
