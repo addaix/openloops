@@ -12,9 +12,9 @@ holds no script, form or control, and its Content-Security-Policy is ``default-s
 Every text is also passed through :func:`openloops.runbook.visible`, so a bidi override
 or a terminal escape in a command shows as ``⟨U+202E⟩`` instead of reordering what is
 read; the terminal shows the same text. The yes is still typed in the terminal, whose
-question names the plan and the same 12 characters of hash the page shows. (Approving
-from the page needs a local server: addaix/openloops#254, option C, waits for the
-owner's decision.)
+question names the plan and the same 12 characters of hash the page shows. (The page
+with Approve and Decline is :mod:`openloops.plan_approval`'s; :func:`ended_page` is what
+its file turns into once its question is over.)
 
 :func:`write_plan_page` writes it where only its owner reads it (mode 0600, under
 :data:`DFLT_PAGES_DIR`, one file per plan version; POSIX permissions: on Windows the
@@ -47,7 +47,13 @@ from typing import Any
 
 from openloops.runbook import visible
 
-__all__ = ["plan_page", "write_plan_page", "can_open_browser", "show_plan_page"]
+__all__ = [
+    "plan_page",
+    "ended_page",
+    "write_plan_page",
+    "can_open_browser",
+    "show_plan_page",
+]
 
 #: Where plan pages are written: openloops' own data folder, never a shared one.
 DFLT_PAGES_DIR = Path("~/.local/share/openloops/plan-pages").expanduser()
@@ -118,6 +124,8 @@ border-radius:var(--radius);border:1px solid var(--border);cursor:pointer}
 form.answer button.approve{background:var(--brand);color:#fff;border-color:var(--brand)}
 @media (prefers-color-scheme:dark){form.answer button.approve{color:#0e0e10}}
 form.answer button.decline{background:var(--card);color:var(--fg)}
+form.answer button[aria-busy]{opacity:.6}
+[hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 """
 
@@ -272,13 +280,108 @@ def _answer_form(row: Mapping[str, Any], action: str) -> str:
     )
 
 
-def plan_page(row: Mapping[str, Any], *, answer_action: str | None = None) -> str:
+def _ended_note(row: Mapping[str, Any]) -> str:
+    """What a page says once its question is over, and the command for a new one (the
+    row's ``page_line``, which ``ol runbook-issue --page`` puts there)."""
+    again = str(row.get("page_line") or "")
+    how = (
+        f"To get a new page, run this in a terminal:</p><pre>{_e(again)}</pre>"
+        if again
+        else "To get a new page, run the command that opened it again.</p>"
+    )
+    return (
+        "<h2>This page has expired</h2><p>It can no longer approve or decline anything: "
+        "its question was answered, ran out of time, or the command was stopped. "
+        f"{how}<p>It first checks whether the task is already done.</p>"
+    )
+
+
+def ended_page(row: Mapping[str, Any]) -> str:
+    """The page that takes the place of *row*'s live one when its question is over: it
+    says so and gives the command for a new one. No script, no form, no token. Pure."""
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta http-equiv="Content-Security-Policy" content="{_CSP}">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="referrer" content="no-referrer">'
+        f"<title>Expired: plan {_e(row.get('plan'))}</title><style>{_CSS}</style></head>"
+        f'<body><main><p class="ref">Plan {_e(row.get("plan"))}</p>{_ended_note(row)}'
+        "</main></body></html>"
+    )
+
+
+#: What the page's server answers while the question is open. Anything else that answers
+#: on the same port later is not it.
+STATE_OPEN = "open"
+#: The live page's one script (it runs only with the response's nonce). It asks the
+#: page's own server whether its question is still open, every few seconds, when the tab
+#: is looked at again and before an answer is sent, and shows the buttons or the "expired"
+#: note accordingly: a post to a server that has stopped is only a browser error. It
+#: sends no answer by itself. Nothing is put into it: it reads the page's own address.
+_LIVE_SCRIPT = """(() => {
+const form = document.querySelector('form.answer');
+const live = document.getElementById('live'), ended = document.getElementById('ended');
+let sure = false, busy = false, over = false, missed = 0, pressed = null;
+const open = async () => {
+  if (over) return false;
+  try {
+    const signal = AbortSignal.timeout(5000);
+    const url = location.pathname + '/state';
+    const answer = await fetch(url, {cache: 'no-store', signal});
+    missed = 0;
+    over = answer.status !== 200 || (await answer.text()) !== '@OPEN@';
+    return !over;
+  } catch { missed += 1; return false; }
+};
+const show = (yes) => {
+  form.hidden = live.hidden = !yes;
+  if (ended.hidden !== yes) ended.hidden = yes;
+};
+const look = async () => { if (!busy) show(await open()); };
+form.addEventListener('submit', async (event) => {
+  if (sure) return;
+  event.preventDefault();
+  const button = event.submitter;
+  if (pressed) {  // still asking: a Decline replaces an Approve, never the reverse
+    if (button.value === 'decline') pressed = button;
+    return;
+  }
+  if (busy) return;
+  busy = true;
+  pressed = button;
+  button.setAttribute('aria-busy', 'true');
+  const yes = await open();
+  button.removeAttribute('aria-busy');
+  const chosen = pressed;
+  pressed = null;
+  busy = false;
+  show(yes);
+  if (!yes) return;
+  busy = sure = true;
+  form.requestSubmit(chosen);  // comes back here at once, and goes through
+  sure = false;
+  setTimeout(() => { busy = false; look(); }, 5000);  // still here: it did not arrive
+});
+let turn = 0;  // every 3 s; after 20 refused in a row, every 30 s
+setInterval(() => { turn += 1; if (!over && (missed < 20 || turn % 10 === 0)) look(); }, 3000);
+document.addEventListener('visibilitychange', look);
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) { busy = false; look(); }
+});
+})();""".replace("@OPEN@", STATE_OPEN)
+
+
+def plan_page(
+    row: Mapping[str, Any], *, answer_action: str | None = None, nonce: str = ""
+) -> str:
     """The plan *row* of ``ol runbook-issue`` (one issue, or a batch with ``issues``) as
-    one HTML page with no script. Pure.
+    one HTML page. Pure. It has no script, but for the live page's own (below).
 
     With *answer_action* (the one-time path of :mod:`openloops.plan_approval`'s server)
     the page also carries Approve and Decline, a form posted there with the plan's full
-    hash; without it, the page has no form and no control at all."""
+    hash; without it, the page has no form and no control at all. With a *nonce* too (the
+    one in that response's own policy) it carries :data:`_LIVE_SCRIPT`, which shows that
+    the page has expired when its server is gone (as long as the tab stays loaded)."""
     title = f"Plan {row.get('plan', '')}"
     body = _batch(row) if "issues" in row else _single(row)
     csp = (
@@ -286,12 +389,15 @@ def plan_page(row: Mapping[str, Any], *, answer_action: str | None = None) -> st
         if answer_action
         else _CSP
     )
+    if answer_action and nonce:
+        csp += f"; script-src 'nonce-{nonce}'; connect-src 'self'"
     short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
     # no-referrer would make a browser send ``Origin: null`` on the form's post, which the
     # server refuses; same-origin sends the page's own origin and nothing elsewhere.
     referrer = "same-origin" if answer_action else "no-referrer"
     if answer_action:
         body += _answer_form(row, answer_action)
+        body += f'<section id="ended" role="alert" hidden>{_ended_note(row)}</section>'
         footer = (
             "Approve or Decline here, or answer in the terminal that opened this page: "
             f"the first answer counts, for plan <b>{_e(row.get('plan'))}</b> at hash "
@@ -304,13 +410,18 @@ def plan_page(row: Mapping[str, Any], *, answer_action: str | None = None) -> st
             "check that its question names this hash. A page of an older version of "
             "the plan has another hash."
         )
+    script = (
+        f'<script nonce="{_e(nonce)}">{_LIVE_SCRIPT}</script>'
+        if answer_action and nonce
+        else ""
+    )
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<meta name="referrer" content="{referrer}">'
         f"<title>{_e(title)}</title><style>{_CSS}</style></head><body><main>"
-        f"{body}<footer>{footer}</footer></main></body></html>"
+        f'{body}<footer id="live">{footer}</footer></main>{script}</body></html>'
     )
 
 

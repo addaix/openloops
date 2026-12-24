@@ -14,7 +14,7 @@
 - **Direction:** Quiet pro (`quiet-pro`). Near-neutral surfaces, hairline borders, one restrained accent. Competent and out of the way.
 - **Chosen by:** the lead, as the default for a devtool's reading screen. `terminal` (the first pick for the kind) was set aside on purpose: the page exists because the terminal rendering is hard to read.
 - **What makes it this app's and not the template's:** the risk level is the one coloured element of each step (run, show, discuss, refuse), and the plan's hash is set large in monospace at the top, the same 12 characters the terminal prints.
-- **Default mode:** follows the system (`prefers-color-scheme`): the page carries no script, so there is no class to toggle. Both modes ship.
+- **Default mode:** follows the system (`prefers-color-scheme`): no script sets it, so there is no class to toggle. Both modes ship.
 - **Typeface (a deliberate deviation):** the system UI stack and the system monospace. The page must make no request at all (its Content-Security-Policy is `default-src 'none'`), and embedding Geist would put fonts in the wheel for one page.
 
 ```yaml
@@ -46,7 +46,7 @@ Served live (`--page` at a terminal where a browser shows pages): one bar at the
 
 ## 6. Interaction rules
 
-- No script and no request; the only form is the live page's Approve and Decline, posted to its own server. Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
+- The written file has no script and makes no request. The live page has one form, Approve and Decline, posted to its own server, and one script, which asks that server whether the question is still open and, when it is not, puts "This page has expired" and the command for a new page where the buttons were (as long as the tab stays loaded; reloaded after the command has ended, it gets the browser's own connection error). Everything from an issue is escaped text, and every control or format character (a bidi override, a terminal escape) is shown as `⟨U+XXXX⟩`, as in the terminal.
 - A step's level is said in words as well as colour ("discuss: needs your named yes").
 
 ## 7. Components
@@ -65,7 +65,7 @@ Run the design-lead skill's `ui_probe.py` on the served page (and again with `--
 - [ ] First step within the top 30% of the phone screen; no horizontal overflow; every command is fully visible without scrolling sideways.
 - [ ] Text at 4.5:1 or better in both modes, including the level labels.
 - [ ] At 1440 px the column is 960 px wide.
-- [ ] The page makes no request (CSP `default-src 'none'`) and contains no `<script`.
+- [ ] The written file and the expired page make no request (CSP `default-src 'none'`) and contain no `<script`; the live page has only its own nonced script, which talks only to its own server.
 
 ## 10. Decisions
 
