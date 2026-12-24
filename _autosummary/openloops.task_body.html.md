@@ -5,9 +5,9 @@ The body of a `manual-task` issue as a record, and the labels that index it (ADR
 A body is written from one template (`**Ask:**`, `**Verify:**`, `**Evidence:**`,
 `**Blocks:**` and, for a task with more to it, `**Options:**`, `**Recommendation:**`,
 `**Default if no answer:**`, `**Confidence:**`, `**Impact:**`, `**Command:**`,
-`**Risk:**`, `**Browser prompt:**`). [`parse_task_body()`](#openloops.task_body.parse_task_body) reads those fields and
-[`labels_of()`](#openloops.task_body.labels_of) maps them to the labels agents file under, so two of them cannot
-disagree about a task. Both are pure: no model, no network, no write. Applying a label
+`**Risk:**`, `**Browser prompt:**`, `**Due:**`). [`parse_task_body()`](#openloops.task_body.parse_task_body) reads those
+fields and [`labels_of()`](#openloops.task_body.labels_of) maps them to the labels agents file under, so two of them
+cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
 is the caller’s; this module only says which.
 
 ```pycon
@@ -26,9 +26,12 @@ is the caller’s; this module only says which.
 
 ### Functions
 
-| [`labels_of`](#openloops.task_body.labels_of)(record)     | The labels a task's fields give it, in [`LABELS`](#openloops.task_body.LABELS) order; total and deterministic.   |
-|------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| [`parse_task_body`](#openloops.task_body.parse_task_body)(body) | Read the template's fields out of an issue body.                                                                                 |
+| [`due_date`](#openloops.task_body.due_date)(value)       | The date a `**Due:**` field opens with, as `YYYY-MM-DD`, or `""`: only that form is read, so no reader has to guess a year or an order of day and month.   |
+|------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`due_lines`](#openloops.task_body.due_lines)(body)       | What each `**Due:**` line of a body says, in order, outside code and comments.                                                                             |
+| [`labels_of`](#openloops.task_body.labels_of)(record)     | The labels a task's fields give it, in [`LABELS`](#openloops.task_body.LABELS) order; total and deterministic.                             |
+| [`parse_task_body`](#openloops.task_body.parse_task_body)(body) | Read the template's fields out of an issue body.                                                                                                           |
+| [`shown_text`](#openloops.task_body.shown_text)(body)      | The body as long as it is, with code blocks and HTML comments blanked: where a field, or a line that should have been one, can stand.                      |
 
 ### Classes
 
@@ -50,11 +53,38 @@ read, so a body that seems to run unattended proves little).
 
 Every label [`labels_of()`](#openloops.task_body.labels_of) can return, in the order it returns them.
 
-### *class* openloops.task_body.TaskBody(ask='', verify='', evidence='', blocks='', options=list(), recommendation='', default='', confidence='', impact='', command='', risk='', browser_prompt='')
+### *class* openloops.task_body.TaskBody(ask='', verify='', evidence='', blocks='', options=list(), recommendation='', default='', confidence='', impact='', command='', risk='', browser_prompt='', due='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What a body says, field by field; an absent field is `""` (`[]` for options).
+
+### openloops.task_body.due_date(value)
+
+The date a `**Due:**` field opens with, as `YYYY-MM-DD`, or `""`: only that
+form is read, so no reader has to guess a year or an order of day and month.
+
+```pycon
+>>> due_date("2027-01-15 (the offer ends)"), due_date("by 2027-01-15"), due_date("15 Jan")
+('2027-01-15', '2027-01-15', '')
+>>> due_date("2027-02-30"), due_date("not before 2027-01-15")
+('', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.task_body.due_lines(body)
+
+What each `**Due:**` line of a body says, in order, outside code and comments.
+
+```pycon
+>>> due_lines("**Ask:** x\n**Due:** next week\n\n2027-01-15 was a Friday")
+['next week']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.task_body.labels_of(record)
 
@@ -88,7 +118,8 @@ the newer fields, gives the same record it always did (those fields empty).
 `Command` is the one fenced (or inline) command, else the first shell block of the body
 (`openloops.obligations.command_blocks()`, what `tasks.command` reads); `Browser prompt` the one fenced
 block; `Options` the bullets under it (or one line); `Confidence` and `Impact`
-only if their first word is one of [`CONFIDENCES`](#openloops.task_body.CONFIDENCES) and `IMPACTS`.
+only if their first word is one of [`CONFIDENCES`](#openloops.task_body.CONFIDENCES) and `IMPACTS`; `Due`
+only if its line opens with a date ([`due_date()`](#openloops.task_body.due_date)), wherever that line is.
 
 ```pycon
 >>> r = parse_task_body("**Ask:** pick\n**Options:**\n- A\n- B\n**Confidence:** High")
@@ -100,3 +131,11 @@ True
 
 * **Return type:**
   [`TaskBody`](#openloops.task_body.TaskBody)
+
+### openloops.task_body.shown_text(body)
+
+The body as long as it is, with code blocks and HTML comments blanked: where a
+field, or a line that should have been one, can stand.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

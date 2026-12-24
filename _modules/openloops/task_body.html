@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=304fc6b2"></script>
+    <script src="../../_static/documentation_options.js?v=943742ab"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.286" />
+  <meta name="docsearch:version" content="0.1.287" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,9 +717,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A body is written from one template (``**Ask:**``, ``**Verify:**``, ``**Evidence:**``,</span>
 <span class="sd">``**Blocks:**`` and, for a task with more to it, ``**Options:**``, ``**Recommendation:**``,</span>
 <span class="sd">``**Default if no answer:**``, ``**Confidence:**``, ``**Impact:**``, ``**Command:**``,</span>
-<span class="sd">``**Risk:**``, ``**Browser prompt:**``). :func:`parse_task_body` reads those fields and</span>
-<span class="sd">:func:`labels_of` maps them to the labels agents file under, so two of them cannot</span>
-<span class="sd">disagree about a task. Both are pure: no model, no network, no write. Applying a label</span>
+<span class="sd">``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``). :func:`parse_task_body` reads those</span>
+<span class="sd">fields and :func:`labels_of` maps them to the labels agents file under, so two of them</span>
+<span class="sd">cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label</span>
 <span class="sd">is the caller's; this module only says which.</span>
 
 <span class="sd">&gt;&gt;&gt; body = "**Ask:** Publish v1\\n\\n**Verify:** `true`\\n\\n**Command:**\\n```bash\\nnpm publish\\n```\\n"</span>
@@ -733,6 +733,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
 
@@ -742,8 +743,11 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"IMPACTS"</span><span class="p">,</span>
     <span class="s2">"LABELS"</span><span class="p">,</span>
     <span class="s2">"TaskBody"</span><span class="p">,</span>
+    <span class="s2">"due_date"</span><span class="p">,</span>
+    <span class="s2">"due_lines"</span><span class="p">,</span>
     <span class="s2">"labels_of"</span><span class="p">,</span>
     <span class="s2">"parse_task_body"</span><span class="p">,</span>
+    <span class="s2">"shown_text"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The ordinal words of a decision's recommendation, lowest first (ADR-015 §7).</span>
@@ -804,6 +808,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_BULLET</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(?:[-*+]|\d+[.)])\s+(?P&lt;item&gt;.+?)\s*$"</span><span class="p">)</span>
+<span class="n">_DUE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\*\*due:\*\*[ \t]*(?P&lt;rest&gt;[^\n]*)\n?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span>
+<span class="p">)</span>
+<span class="n">_DUE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"[*_`]*(?:(?:by|before|on)\s+[*_`]*)?(?P&lt;date&gt;\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">)(?![\d-])"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">ASCII</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">_SECRET_ASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(api[ -]?key|secret|token|password|passphrase)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
 <span class="n">_MONEY_ASK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"\b(pay|purchase|buy|subscribe|subscription|billing|invoice|upgrade (?:the )?plan)\b"</span><span class="p">,</span>
@@ -828,7 +839,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">impact</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">risk</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="n">browser_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+    <span class="n">browser_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
 
 
 
@@ -848,6 +860,82 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">word</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">word</span> <span class="ow">and</span> <span class="n">word</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">allowed</span> <span class="k">else</span> <span class="s2">""</span>
 
 
+<div class="viewcode-block" id="due_date">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_body.html#openloops.task_body.due_date">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">due_date</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The date a ``**Due:**`` field opens with, as ``YYYY-MM-DD``, or ``""``: only that</span>
+<span class="sd">    form is read, so no reader has to guess a year or an order of day and month.</span>
+
+<span class="sd">    &gt;&gt;&gt; due_date("2027-01-15 (the offer ends)"), due_date("by 2027-01-15"), due_date("15 Jan")</span>
+<span class="sd">    ('2027-01-15', '2027-01-15', '')</span>
+<span class="sd">    &gt;&gt;&gt; due_date("2027-02-30"), due_date("not before 2027-01-15")</span>
+<span class="sd">    ('', '')</span>
+<span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_DUE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">date</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"date"</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># a day that does not exist</span>
+        <span class="k">return</span> <span class="s2">""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The body with LF line ends: one saved in the web editor has CRLF."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_blank_fences</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text*, as long, with each fenced block blanked: nothing in one is a field."""</span>
+    <span class="k">return</span> <span class="n">_FENCED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span> <span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_blank_comments</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text*, as long, with each HTML comment blanked (line ends kept): a page shows none."""</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="p">(</span><span class="n">start</span> <span class="o">:=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"&lt;!--"</span><span class="p">,</span> <span class="n">at</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"--&gt;"</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">3</span>
+        <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">text</span><span class="p">[</span><span class="n">at</span><span class="p">:</span><span class="n">start</span><span class="p">],</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\n]"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">])]</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">end</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="n">out</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">at</span><span class="p">:]])</span>
+
+
+<div class="viewcode-block" id="shown_text">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_body.html#openloops.task_body.shown_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shown_text</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The body as long as it is, with code blocks and HTML comments blanked: where a</span>
+<span class="sd">    field, or a line that should have been one, can stand."""</span>
+    <span class="k">return</span> <span class="n">_blank_comments</span><span class="p">(</span><span class="n">_blank_fences</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_take_due</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""*text* without its ``**Due:**`` lines, and what each says: the field is one line, so</span>
+<span class="sd">    one written in the middle of another field does not cut it short."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_DUE_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>  <span class="c1"># most bodies: nothing to look for outside code</span>
+        <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="p">[]</span>
+    <span class="n">kept</span><span class="p">,</span> <span class="n">said</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">_DUE_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">shown_text</span><span class="p">(</span><span class="n">text</span><span class="p">)):</span>
+        <span class="n">said</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"rest"</span><span class="p">)</span> <span class="p">:</span> <span class="n">line</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"rest"</span><span class="p">)]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">at</span> <span class="p">:</span> <span class="n">line</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="n">kept</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">at</span><span class="p">:]]),</span> <span class="n">said</span>
+
+
+<div class="viewcode-block" id="due_lines">
+<a class="viewcode-back" href="../../_autosummary/openloops.task_body.html#openloops.task_body.due_lines">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">due_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What each ``**Due:**`` line of a body says, in order, outside code and comments.</span>
+
+<span class="sd">    &gt;&gt;&gt; due_lines("**Ask:** x\\n**Due:** next week\\n\\n2027-01-15 was a Friday")</span>
+<span class="sd">    ['next week']</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_take_due</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
 <div class="viewcode-block" id="parse_task_body">
 <a class="viewcode-back" href="../../_autosummary/openloops.task_body.html#openloops.task_body.parse_task_body">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TaskBody</span><span class="p">:</span>
@@ -857,7 +945,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``Command`` is the one fenced (or inline) command, else the first shell block of the body</span>
 <span class="sd">    (:func:`openloops.obligations.command_blocks`, what ``tasks.command`` reads); ``Browser prompt`` the one fenced</span>
 <span class="sd">    block; ``Options`` the bullets under it (or one line); ``Confidence`` and ``Impact``</span>
-<span class="sd">    only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`.</span>
+<span class="sd">    only if their first word is one of :data:`CONFIDENCES` and :data:`IMPACTS`; ``Due``</span>
+<span class="sd">    only if its line opens with a date (:func:`due_date`), wherever that line is.</span>
 
 <span class="sd">    &gt;&gt;&gt; r = parse_task_body("**Ask:** pick\\n**Options:**\\n- A\\n- B\\n**Confidence:** High")</span>
 <span class="sd">    &gt;&gt;&gt; r.options, r.confidence, r.impact</span>
@@ -865,11 +954,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; parse_task_body("") == TaskBody()</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-    <span class="p">)</span>  <span class="c1"># web-editor bodies are CRLF</span>
+    <span class="n">text</span><span class="p">,</span> <span class="n">due</span> <span class="o">=</span> <span class="n">_take_due</span><span class="p">(</span><span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
     <span class="c1"># Fields are read outside fenced code: a `**Ask:**` inside a block is not a field.</span>
-    <span class="n">shadow</span> <span class="o">=</span> <span class="n">_FENCED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span> <span class="n">text</span><span class="p">)</span>
+    <span class="n">shadow</span> <span class="o">=</span> <span class="n">_blank_fences</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="n">marks</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FIELD_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">shadow</span><span class="p">)</span> <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_FIELDS</span>
     <span class="p">]</span>
@@ -879,7 +966,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">start</span> <span class="o">=</span> <span class="n">mark</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"rest"</span><span class="p">)</span>
         <span class="n">attr</span> <span class="o">=</span> <span class="n">_FIELDS</span><span class="p">[</span><span class="n">mark</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span>
         <span class="n">raw</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">attr</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
-    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"due"</span><span class="p">:</span> <span class="n">due_date</span><span class="p">(</span><span class="n">due</span><span class="p">[</span><span class="mi">0</span><span class="p">])}</span> <span class="k">if</span> <span class="n">due</span> <span class="k">else</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">attr</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">raw</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"command"</span><span class="p">,</span> <span class="s2">"browser_prompt"</span><span class="p">):</span>
             <span class="n">values</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="o">=</span> <span class="n">_fenced_or_inline</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>

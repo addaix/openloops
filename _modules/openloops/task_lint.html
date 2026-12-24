@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=304fc6b2"></script>
+    <script src="../../_static/documentation_options.js?v=943742ab"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.286" />
+  <meta name="docsearch:version" content="0.1.287" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1492,6 +1492,54 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
 
 
+<span class="c1">#: A date as people write one: ``2027-01-15``, ``15/1``, ``15 January``, ``Jan 15th``.</span>
+<span class="n">_MONTH</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"</span>
+<span class="n">_A_DATE</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?&lt;!\d)(?:\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">-\d\d?-\d\d?|\d\d?[/.]\d\d?(?:[/.]\d</span><span class="se">{{</span><span class="s2">2,4</span><span class="se">}}</span><span class="s2">)?"</span>
+    <span class="sa">rf</span><span class="s2">"|\d\d?(?:st|nd|rd|th)?[ ]</span><span class="si">{</span><span class="n">_MONTH</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">_MONTH</span><span class="si">}</span><span class="s2">[ ]\d\d?(?:st|nd|rd|th)?)(?!\w)"</span>
+<span class="p">)</span>
+<span class="c1">#: A deadline written another way than ``**Due:**`` at the start of its own line. One that</span>
+<span class="c1">#: says there is none ("Deadline: none; valid to 2027-03-18") is no deadline.</span>
+<span class="n">_DUE_LIKE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^[ ]{0,3}(?:(?:[-*+&gt;]|\d+[.)]|#{1,6}|\[[ xX]\])[ \t]+)*[*_]{0,3}"</span>
+    <span class="sa">r</span><span class="s2">"(?:due(?: date| by)?|deadline)\b(?:[ ]?[*_]{0,3}:|(?=[*_ ]{1,5}\d</span><span class="si">{4}</span><span class="s2">-))[*_]{0,3}"</span>
+    <span class="sa">rf</span><span class="s2">"(?![ \t]*(?:none|no|n/a|not)\b)[^\n]*?</span><span class="si">{</span><span class="n">_A_DATE</span><span class="si">}</span><span class="s2">[^\n]*$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">ASCII</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_ISO_DATE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\d-])\d</span><span class="si">{4}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">-\d</span><span class="si">{2}</span><span class="s2">(?![\d-])"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">ASCII</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_due_findings</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Finding</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A deadline no reader can use, so nothing would rank by it, or more than one."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">due_date</span><span class="p">,</span> <span class="n">due_lines</span><span class="p">,</span> <span class="n">shown_text</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">due_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_DUE_LIKE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">like</span> <span class="o">:=</span> <span class="n">_DUE_LIKE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">shown_text</span><span class="p">(</span><span class="n">body</span><span class="p">))):</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="s2">"a deadline is read only from its own line, **Due:** YYYY-MM-DD"</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">Finding</span><span class="p">(</span>
+                <span class="s2">"due-unreadable"</span><span class="p">,</span>
+                <span class="s2">"warning"</span><span class="p">,</span>
+                <span class="n">message</span><span class="p">,</span>
+                <span class="s2">"author"</span><span class="p">,</span>
+                <span class="n">_ev</span><span class="p">(</span><span class="n">body</span><span class="p">[</span><span class="n">like</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:</span> <span class="n">like</span><span class="o">.</span><span class="n">end</span><span class="p">()]),</span>
+            <span class="p">)</span>
+        <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">due_date</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="s2">"the **Due:** line does not open with a date written YYYY-MM-DD"</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">Finding</span><span class="p">(</span><span class="s2">"due-unreadable"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="n">_ev</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]))]</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="p">[</span><span class="n">shown_text</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">]</span>  <span class="c1"># a date in a comment is not shown</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="n">d</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">shown</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">_ISO_DATE</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">line</span><span class="p">)})</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="s2">"more than one date on **Due:**; the first is the one that is read"</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_ev</span><span class="p">(</span><span class="s2">" / "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">Finding</span><span class="p">(</span><span class="s2">"due-ambiguous"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="n">found</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[]</span>
+
+
 <div class="viewcode-block" id="check_task">
 <a class="viewcode-back" href="../../_autosummary/openloops.task_lint.html#openloops.task_lint.check_task">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">check_task</span><span class="p">(</span>
@@ -1516,6 +1564,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="n">_runnable_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_inline_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_browser_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">ref</span><span class="p">),</span>
+        <span class="o">*</span><span class="n">_due_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="n">_marker_findings</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
         <span class="o">*</span><span class="p">(</span><span class="n">_label_findings</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]),</span>
     <span class="p">]</span>

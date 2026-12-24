@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=304fc6b2"></script>
+    <script src="../../_static/documentation_options.js?v=943742ab"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.286" />
+  <meta name="docsearch:version" content="0.1.287" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1011,6 +1011,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">task_labels</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">by_ear</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: The day it must be done by, from the body's ``**Due:**`` line, as ``YYYY-MM-DD``;</span>
+    <span class="c1">#: ``""`` when the body states none (or none that can be read: ``ol task-lint`` says so).</span>
+    <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Obligation.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.obligations.html#openloops.Obligation.as_dict">[docs]</a>
@@ -1054,6 +1057,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only</span>
 <span class="sd">    (:func:`_spoken`): the detail folded below it and bold marks are left out. With no</span>
 <span class="sd">    ``**Ask:**`` line, ``title`` stands for the ask in these checks (it is what a reader shows).</span>
+<span class="sd">    ``due`` is the ``**Due:**`` date (:func:`openloops.task_body.due_date`).</span>
 
 <span class="sd">    &gt;&gt;&gt; v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")</span>
 <span class="sd">    &gt;&gt;&gt; v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]</span>
@@ -1079,6 +1083,7 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">found</span> <span class="o">&amp;</span> <span class="n">NOT_BY_EAR</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LINK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ask</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">recommendation</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LOOK_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ask</span> <span class="ow">or</span> <span class="n">title</span><span class="p">),</span>
+        <span class="s2">"due"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">due</span><span class="p">,</span>
     <span class="p">}</span>
 
 

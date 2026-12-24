@@ -377,7 +377,7 @@ JSON-ready form.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='', ask='', recommendation='', default='', task_labels=(), by_ear=False)
+### *class* openloops.Obligation(repo, number, title, url, created, age_days, state='open', verify='', predicate='', evidence='', documents=(), session='', run='', attempted=False, blocks=(), run_line_missing=False, not_runnable='', ask='', recommendation='', default='', task_labels=(), by_ear=False, due='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -419,6 +419,11 @@ a check was run and did not pass.
 #### blocks *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The issues the body’s `**Blocks:**` line names (`owner/repo#N`), unverified.
+
+#### due *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+The day it must be done by, from the body’s `**Due:**` line, as `YYYY-MM-DD`;
+`""` when the body states none (or none that can be read: `ol task-lint` says so).
 
 #### not_runnable *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 

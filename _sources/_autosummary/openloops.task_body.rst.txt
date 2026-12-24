@@ -16,8 +16,11 @@ openloops.task\_body
 
    .. autosummary::
    
+      due_date
+      due_lines
       labels_of
       parse_task_body
+      shown_text
    
    .. rubric:: Classes
 

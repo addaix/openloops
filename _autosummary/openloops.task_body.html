@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=304fc6b2"></script>
+    <script src="../_static/documentation_options.js?v=943742ab"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.286" />
+  <meta name="docsearch:version" content="0.1.287" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -459,9 +459,9 @@
 <p>A body is written from one template (<code class="docutils literal notranslate"><span class="pre">**Ask:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Verify:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Evidence:**</span></code>,
 <code class="docutils literal notranslate"><span class="pre">**Blocks:**</span></code> and, for a task with more to it, <code class="docutils literal notranslate"><span class="pre">**Options:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Recommendation:**</span></code>,
 <code class="docutils literal notranslate"><span class="pre">**Default</span> <span class="pre">if</span> <span class="pre">no</span> <span class="pre">answer:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Confidence:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Impact:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Command:**</span></code>,
-<code class="docutils literal notranslate"><span class="pre">**Risk:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code>). <a class="reference internal" href="#openloops.task_body.parse_task_body" title="openloops.task_body.parse_task_body"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_task_body()</span></code></a> reads those fields and
-<a class="reference internal" href="#openloops.task_body.labels_of" title="openloops.task_body.labels_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">labels_of()</span></code></a> maps them to the labels agents file under, so two of them cannot
-disagree about a task. Both are pure: no model, no network, no write. Applying a label
+<code class="docutils literal notranslate"><span class="pre">**Risk:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code>, <code class="docutils literal notranslate"><span class="pre">**Due:**</span></code>). <a class="reference internal" href="#openloops.task_body.parse_task_body" title="openloops.task_body.parse_task_body"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_task_body()</span></code></a> reads those
+fields and <a class="reference internal" href="#openloops.task_body.labels_of" title="openloops.task_body.labels_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">labels_of()</span></code></a> maps them to the labels agents file under, so two of them
+cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
 is the caller’s; this module only says which.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">body</span> <span class="o">=</span> <span class="s2">"**Ask:** Publish v1</span><span class="se">\n\n</span><span class="s2">**Verify:** `true`</span><span class="se">\n\n</span><span class="s2">**Command:**</span><span class="se">\n</span><span class="s2">```bash</span><span class="se">\n</span><span class="s2">npm publish</span><span class="se">\n</span><span class="s2">```</span><span class="se">\n</span><span class="s2">"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
@@ -487,11 +487,20 @@ is the caller’s; this module only says which.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.task_body.due_date" title="openloops.task_body.due_date"><code class="xref py py-obj docutils literal notranslate"><span class="pre">due_date</span></code></a>(value)</p></td>
+<td><p>The date a <code class="docutils literal notranslate"><span class="pre">**Due:**</span></code> field opens with, as <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: only that form is read, so no reader has to guess a year or an order of day and month.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.task_body.due_lines" title="openloops.task_body.due_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">due_lines</span></code></a>(body)</p></td>
+<td><p>What each <code class="docutils literal notranslate"><span class="pre">**Due:**</span></code> line of a body says, in order, outside code and comments.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.task_body.labels_of" title="openloops.task_body.labels_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">labels_of</span></code></a>(record)</p></td>
 <td><p>The labels a task's fields give it, in <a class="reference internal" href="#openloops.task_body.LABELS" title="openloops.task_body.LABELS"><code class="xref py py-data docutils literal notranslate"><span class="pre">LABELS</span></code></a> order; total and deterministic.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.task_body.parse_task_body" title="openloops.task_body.parse_task_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_task_body</span></code></a>(body)</p></td>
 <td><p>Read the template's fields out of an issue body.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.task_body.shown_text" title="openloops.task_body.shown_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shown_text</span></code></a>(body)</p></td>
+<td><p>The body as long as it is, with code blocks and HTML comments blanked: where a field, or a line that should have been one, can stand.</p></td>
 </tr>
 </tbody>
 </table>
@@ -528,10 +537,43 @@ read, so a body that seems to run unattended proves little).</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.task_body.TaskBody">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">TaskBody</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recommendation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">confidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">impact</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">risk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">browser_prompt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#TaskBody"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.TaskBody" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">TaskBody</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recommendation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">confidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">impact</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">risk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">browser_prompt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">due</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#TaskBody"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.TaskBody" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What a body says, field by field; an absent field is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">[]</span></code> for options).</p>
 <dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.task_body.due_date">
+<span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">due_date</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#due_date"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.due_date" title="Link to this definition">#</a></dt>
+<dd><p>The date a <code class="docutils literal notranslate"><span class="pre">**Due:**</span></code> field opens with, as <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: only that
+form is read, so no reader has to guess a year or an order of day and month.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">due_date</span><span class="p">(</span><span class="s2">"2027-01-15 (the offer ends)"</span><span class="p">),</span> <span class="n">due_date</span><span class="p">(</span><span class="s2">"by 2027-01-15"</span><span class="p">),</span> <span class="n">due_date</span><span class="p">(</span><span class="s2">"15 Jan"</span><span class="p">)</span>
+<span class="go">('2027-01-15', '2027-01-15', '')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">due_date</span><span class="p">(</span><span class="s2">"2027-02-30"</span><span class="p">),</span> <span class="n">due_date</span><span class="p">(</span><span class="s2">"not before 2027-01-15"</span><span class="p">)</span>
+<span class="go">('', '')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.task_body.due_lines">
+<span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">due_lines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#due_lines"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.due_lines" title="Link to this definition">#</a></dt>
+<dd><p>What each <code class="docutils literal notranslate"><span class="pre">**Due:**</span></code> line of a body says, in order, outside code and comments.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">due_lines</span><span class="p">(</span><span class="s2">"**Ask:** x</span><span class="se">\n</span><span class="s2">**Due:** next week</span><span class="se">\n\n</span><span class="s2">2027-01-15 was a Friday"</span><span class="p">)</span>
+<span class="go">['next week']</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -571,7 +613,8 @@ the newer fields, gives the same record it always did (those fields empty).</p>
 <p><code class="docutils literal notranslate"><span class="pre">Command</span></code> is the one fenced (or inline) command, else the first shell block of the body
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.command_blocks()</span></code>, what <code class="docutils literal notranslate"><span class="pre">tasks.command</span></code> reads); <code class="docutils literal notranslate"><span class="pre">Browser</span> <span class="pre">prompt</span></code> the one fenced
 block; <code class="docutils literal notranslate"><span class="pre">Options</span></code> the bullets under it (or one line); <code class="docutils literal notranslate"><span class="pre">Confidence</span></code> and <code class="docutils literal notranslate"><span class="pre">Impact</span></code>
-only if their first word is one of <a class="reference internal" href="#openloops.task_body.CONFIDENCES" title="openloops.task_body.CONFIDENCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONFIDENCES</span></code></a> and <code class="xref py py-data docutils literal notranslate"><span class="pre">IMPACTS</span></code>.</p>
+only if their first word is one of <a class="reference internal" href="#openloops.task_body.CONFIDENCES" title="openloops.task_body.CONFIDENCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONFIDENCES</span></code></a> and <code class="xref py py-data docutils literal notranslate"><span class="pre">IMPACTS</span></code>; <code class="docutils literal notranslate"><span class="pre">Due</span></code>
+only if its line opens with a date (<a class="reference internal" href="#openloops.task_body.due_date" title="openloops.task_body.due_date"><code class="xref py py-func docutils literal notranslate"><span class="pre">due_date()</span></code></a>), wherever that line is.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="s2">"**Ask:** pick</span><span class="se">\n</span><span class="s2">**Options:**</span><span class="se">\n</span><span class="s2">- A</span><span class="se">\n</span><span class="s2">- B</span><span class="se">\n</span><span class="s2">**Confidence:** High"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">r</span><span class="o">.</span><span class="n">options</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">confidence</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">impact</span>
 <span class="go">(['A', 'B'], 'high', '')</span>
@@ -582,6 +625,18 @@ only if their first word is one of <a class="reference internal" href="#openloop
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.task_body.TaskBody" title="openloops.task_body.TaskBody"><code class="xref py py-class docutils literal notranslate"><span class="pre">TaskBody</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.task_body.shown_text">
+<span class="sig-prename descclassname"><span class="pre">openloops.task_body.</span></span><span class="sig-name descname"><span class="pre">shown_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/task_body.html#shown_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.task_body.shown_text" title="Link to this definition">#</a></dt>
+<dd><p>The body as long as it is, with code blocks and HTML comments blanked: where a
+field, or a line that should have been one, can stand.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -639,8 +694,11 @@ only if their first word is one of <a class="reference internal" href="#openloop
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.GIVES_WAY_TO"><code class="docutils literal notranslate"><span class="pre">GIVES_WAY_TO</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.LABELS"><code class="docutils literal notranslate"><span class="pre">LABELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.TaskBody"><code class="docutils literal notranslate"><span class="pre">TaskBody</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.due_date"><code class="docutils literal notranslate"><span class="pre">due_date()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.due_lines"><code class="docutils literal notranslate"><span class="pre">due_lines()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.labels_of"><code class="docutils literal notranslate"><span class="pre">labels_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.parse_task_body"><code class="docutils literal notranslate"><span class="pre">parse_task_body()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.task_body.shown_text"><code class="docutils literal notranslate"><span class="pre">shown_text()</span></code></a></li>
 </ul>
   </nav></div>
 
