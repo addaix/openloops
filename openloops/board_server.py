@@ -125,7 +125,9 @@ def mk_app(
     # every worker sees it (a directory mtime would not do: coarse kernel clocks can give
     # two writes one stamp). Reading takes no lock: a file is replaced whole, and the
     # counter is read before the documents and after them, so a listing that a write
-    # overtakes is read again, or at worst kept under the older count until the next poll.
+    # overtakes is read again, up to _LIST_TRIES times; after that it may show two moments
+    # until the next poll. (On Windows a read that meets a replace can fail; the server is
+    # run on Linux.)
     # (Between a document and its counter a GET shows the new one and a listing the old:
     # that write has not been answered yet.)
     listings: dict[str, tuple[Any, dict, str]] = {}

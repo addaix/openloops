@@ -235,6 +235,57 @@ def test_a_listing_a_write_overtakes_is_read_again(client, monkeypatch, writes):
     assert listed() == [f"e{n}" for n in range(len(landed) + 1)]
 
 
+WORKER = """
+import os, sys, time
+from fastapi.testclient import TestClient
+from openloops import store
+from openloops.board_server import mk_app
+
+app = mk_app(board_dir=sys.argv[1], store_root=sys.argv[2], role_of=lambda r: "viewer")
+put = TestClient(app).put
+assert put("/board-store/outbox/e1", json={"n": 1}).status_code == 200
+
+def dies(self, key, value):
+    if os.fork() == 0:  # a helper that outlives the worker
+        time.sleep(60)
+        os._exit(0)
+    print("writing", flush=True)
+    time.sleep(60)
+
+store.AtomicTextFiles.__setitem__ = dies
+put("/board-store/outbox/e2", json={"n": 2})
+"""
+
+
+def test_a_helper_of_a_killed_worker_does_not_keep_the_lock(client, tmp_path):
+    pytest.importorskip("fcntl")
+    import os
+    import signal
+    import subprocess
+    import sys
+    import threading
+
+    argv = [sys.executable, "-c", WORKER, tmp_path / "board", tmp_path / "store"]
+    worker = subprocess.Popen(argv, stdout=subprocess.PIPE, start_new_session=True)
+    try:
+        assert worker.stdout.readline() == b"writing\n"
+        worker.kill()
+        worker.wait(10)
+        done = []
+        kwargs = dict(json={"n": 3}, headers=OWNER)
+        path = "/board-store/outbox/e3"
+        writer = threading.Thread(
+            target=lambda: done.append(client.put(path, **kwargs).status_code),
+            daemon=True,
+        )
+        writer.start()
+        writer.join(10)
+        assert done == [200]
+    finally:
+        os.killpg(worker.pid, signal.SIGKILL)
+        worker.stdout.close()
+
+
 def test_the_write_lock_is_the_one_the_version_before_took(client, tmp_path):
     fcntl = pytest.importorskip("fcntl")
     import threading
