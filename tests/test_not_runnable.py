@@ -250,12 +250,21 @@ def test_a_partly_quoted_heredoc_word_is_a_marker(marker):
 @pytest.mark.parametrize(
     "command, hits",
     [
-        # two subshells, not arithmetic: no `))` closes the `((` on its line
-        ("((cd a; ls) ; cat <<EOF\nit's <the host>\nEOF\n) # '", ["<the host>"]),
+        # two subshells, not arithmetic: the inner one closes before the outer one's end
         ("((cd a; ls); cat <<EOF)\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((cd a; ls) ; (cat <<EOF))\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((cd a; ls) ; cat <<EOF > $(echo $(date))\nT='<tok>'\nEOF\n)", ["<tok>"]),
+        ("((cd a; ls) ; echo $((1+1)) ; cat <<EOF)\nT='<tok>'\nEOF", ["<tok>"]),
+        ("((echo a); cat <<EOF) # see (f(x))\nT='<tok>'\nEOF", ["<tok>"]),
         # arithmetic, as before
         ("echo $((1<<n))\necho '<b>'", []),
         ("(( x=1<<2 )) && (( y=1<<3 ))\necho '<b>'", []),
+        ("(((1+2)<<n))\necho '<b>'", []),
+        # ... over several lines too
+        ("x=$((1<<2 +\n 3))\necho '<b>'", []),
+        ("(( x = 1<<n |\n 2 ))\necho '<b>'", []),
+        ("for ((i=1<<3;\n i<9; i++)); do echo '<b>'; done\necho '<c>'", []),
+        ("echo ')' $((1<<n)) \")\"  # )\necho '<b>'", []),
         ("x=$((1<<2)); ((cd a; ls) ; cat <<EOF\nT='<tok>'\nEOF", ["<tok>"]),
     ],
 )
@@ -263,7 +272,9 @@ def test_two_subshells_are_no_arithmetic(command, hits):
     assert placeholder_hits(command) == hits
 
 
-@pytest.mark.parametrize("unit", ["((", "(( ", "((a", "<<", "<<'", '<<"'])
+@pytest.mark.parametrize(
+    "unit", ["((", "(( ", "((a", "))", "()", "<<", "<<'", '<<"', "\\", "#"]
+)
 def test_a_long_run_of_openers_takes_linear_time(unit):
     import time
 

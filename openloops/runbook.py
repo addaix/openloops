@@ -345,6 +345,34 @@ _APOSTROPHE_KEPT = "\ue000"
 _HEREDOC = re.compile(r"<<-?[ \t]*((?:\\?[\w.-]|'[\w.-]*'|\"[\w.-]*\")+)")
 
 
+#: What :func:`_arithmetic` reads: a parenthesis, or a stretch where one opens nothing (an
+#: escaped character, a closed quote, a comment).
+_PARENS = re.compile(
+    r"""\\.|"(?:[^"\\]|\\.)*"|'[^']*'|(?:(?<=[\s;&|(])|^)\#[^\n]*|(?P<paren>[()])""",
+    re.DOTALL,
+)
+
+
+def _arithmetic(text: str) -> dict[int, int]:
+    """Where each ``((`` of *text* that opens arithmetic stands, and where it ends. As
+    bash reads it: the inner parenthesis closes right before the outer one does;
+    otherwise the two are subshells, as in ``((cd a; ls); cat <<EOF)`` (#364).
+
+    >>> _arithmetic("x=$((1<<2 +\\n 3)); ((cd a); ls)")
+    {3: 15}
+    """
+    opened: list[int] = []
+    closes: dict[int, int] = {}
+    for m in _PARENS.finditer(text):
+        if m.group("paren") == "(":
+            opened.append(m.start())
+        elif m.group("paren") and opened:
+            closes[opened.pop()] = m.start()
+    return {
+        at: end for at, end in sorted(closes.items()) if closes.get(at + 1) == end - 1
+    }
+
+
 def _outside_single_quotes(text: str) -> str:
     """*text* without its literal single-quoted text, read as the shell reads quotes: a
     ``'`` inside ``"..."``, after a backslash, in a ``#`` comment or in a heredoc's body
@@ -353,23 +381,11 @@ def _outside_single_quotes(text: str) -> str:
     (``'Bearer <the token>'``) is kept: literal text is not shaped like that."""
     out: list[str] = []
     pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
-    arithmetic = 0  # open ``((`` on this line, outside quotes: there ``<<`` is a shift
+    arithmetic = _arithmetic(text) if "((" in text else {}
+    shift_until = 0  # inside ``((...))``, where ``<<`` is a shift
     i, n = 0, len(text)
-    line_end = last_close = -1  # of the line being read
-
-    def closed_on_its_line(at: int) -> bool:
-        """Whether a ``))`` follows the ``((`` at *at* on its line."""
-        nonlocal line_end, last_close
-        if at >= line_end:
-            line_end = text.find("\n", at)
-            line_end = n if line_end == -1 else line_end
-            last_close = text.rfind("))", at, line_end)
-        return last_close > at
-
     while i < n:
         c = text[i]
-        if c == "\n":
-            arithmetic = 0
         if c == "\n" and pending:
             out.append(c)
             i += 1
@@ -392,14 +408,11 @@ def _outside_single_quotes(text: str) -> str:
         elif text.startswith("<<<", i):  # a here-string: no body follows
             out.append("<<<")
             i += 3
-        elif text.startswith("))", i) or (
-            # `((` that no `))` closes on its line is two subshells (#364)
-            text.startswith("((", i) and closed_on_its_line(i)
-        ):
-            arithmetic = max(0, arithmetic + (1 if c == "(" else -1))
-            out.append(text[i : i + 2])
+        elif i in arithmetic:
+            shift_until = max(shift_until, arithmetic[i])
+            out.append("((")
             i += 2
-        elif c == "<" and not arithmetic and (m := _HEREDOC.match(text, i)):
+        elif c == "<" and i >= shift_until and (m := _HEREDOC.match(text, i)):
             pending.append(re.sub(r"[\\'\"]", "", m.group(1)))
             out.append(m.group(0))
             i = m.end()

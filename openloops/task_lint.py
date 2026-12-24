@@ -156,7 +156,8 @@ NOUN_MARKERS = (
     "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
     "previous", "background", "nightly", "second",
 )  # fmt: skip
-#: ... but a place is no noun's marker: "while we run `a` in the background run `b`".
+#: ... but a place is no noun's marker when the code follows the verb: "while we run `a`
+#: in the background run `b`" (not "in the background run of `make`").
 _IN_BACKGROUND = re.compile(r"\bin\s+the\s+background\s+$", re.IGNORECASE)
 #: A word right before the verb that makes it a state, not an ask: "has run",
 #: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you
@@ -531,15 +532,20 @@ _SAME_DOER = re.compile(
     rf"|{_WORD_CHAR}*(?:\s+(?:{_WORD_CHAR}+\s+)?)?then\s+)$",
     re.IGNORECASE,
 )
-#: A new subject with its own verb after the agent's: what follows it is no longer the
-#: agent's ("we will run `a` and it will fail, then run `b`").
-_NEW_DOER = re.compile(
-    r"\b(?:and|but|so)\s+(?:it|this|that|they)\s+"
-    r"(?:will|would|may|might|can|could|should|is|are|has|have|fails|passes)\b",
+#: The agent's command is said to fail: what follows is no longer the agent's ("we will
+#: run `a` and it will fail, then run `b`"). Any other remark on it changes nothing.
+_AGENT_FAILS = re.compile(
+    r"\b(?:and|but)\s+(?:it|this|that|they)"
+    r"(?:(?:\s+(?:will|may|might|could|can|should)|['\u2019]ll)?\s+(?:fail|break|stop|crash)"
+    r"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))",
     re.IGNORECASE,
 )
-#: After the code, in the same sentence: the command is the reader's, whoever acted before.
-_YOURSELF = re.compile(r"[^`.!?;]*\byourself\b", re.IGNORECASE)
+#: Right after the code: the command is the reader's, whoever acted before ("run `b`
+#: yourself", "run `b` on tw yourself"; not "run `b`, so you need not do it yourself").
+_YOURSELF = re.compile(
+    r"\s+(?:(?!(?:and|or|so|you|unless|to|not|than)\b)\w+\s+){0,2}yourself\b",
+    re.IGNORECASE,
+)
 #: An open subordinate clause: the agent's verb in it does not make the main clause the
 #: agent's ("if we run `a` and it fails, run `b`").
 _SUBORDINATE = re.compile(
@@ -565,7 +571,7 @@ def _owner_runs(line: str) -> bool:
         gap = masked[agent_end : match.start("verb")] if agent_end >= 0 else ""
         if (
             _SAME_DOER.search(gap)
-            and not _NEW_DOER.search(gap)
+            and not _AGENT_FAILS.search(gap)
             and not _YOURSELF.match(masked, match.end())
         ):
             agent_end = match.end("verb")
@@ -580,7 +586,10 @@ def _owner_runs(line: str) -> bool:
         after = masked[match.end("verb") : match.end("verb") + 4].lower()
         stem = _NT_STEMS.get(prev, prev[:-3] if prev.endswith("n't") else "")
         if (
-            (prev in NOUN_MARKERS and not _IN_BACKGROUND.search(before))
+            (
+                prev in NOUN_MARKERS
+                and not (after.startswith(" `") and _IN_BACKGROUND.search(before))
+            )
             or (prev in NOT_AN_ASK_BEFORE and not (prev == "have" and prev2 == "you"))
             or (prev == "not" and prev2 in NOT_AFTER)
             or stem in NOT_AFTER

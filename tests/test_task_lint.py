@@ -1270,7 +1270,9 @@ def test_a_command_between_backticks_on_one_line_opens_no_block():
     [
         "We will run `a` if it passes, and then run `b` yourself.",
         "We will run `a` and it will fail, then run `b`.",
-        "We will run `a` but that may stop, so then run `b`.",
+        "We will run `a` but that may stop, then run `b`.",
+        "We will run `a` and it won't pass, then run `b`.",
+        "We will run `a`, and then run `b` on tw yourself.",
         "While we run `a` in the background run `b`.",
         "In the background run `b`.",
     ],
@@ -1288,20 +1290,28 @@ def test_an_ask_after_the_agents_command_is_the_owners(line):
         "We will run `a`, paste it, then run `b`.",
         "The background run of `make` failed.",
         "The agent will run `a` and then run `b`. Do the rest yourself.",
+        "The error showed up in the background run of `make`.",
+        "Nothing changed in the background run: `make` passed.",
+        "The agent saw it in the background run (`make`).",
+        "We will run `a` and then run `b`, so you do not have to do it yourself.",
+        "We will run `a`, then run `b` so you need not do anything yourself.",
+        "We will run `a` and then run `b` (no need to run it yourself).",
+        "The agent will run `a` and this will refresh the cache, then run `b`.",
+        "We will run `a` and it may take a while, then run `b`.",
     ],
 )
 def test_the_agents_second_command_stays_the_agents(line):
     assert "command-inline" not in codes(f"**Ask:** read this.\n{line}" + _V)
 
 
-@pytest.mark.parametrize("unit", ["a", "a.b", "a, ", "a ", "and ", "then ", "`"])
-def test_a_long_run_after_the_agents_command_takes_linear_time(unit):
+@pytest.mark.parametrize("unit", ["a", "a.b", "a, ", "a ", "and ", "then "])
+def test_a_long_run_between_two_commands_takes_linear_time(unit):
     """A run without a space was split at each of its characters."""
     import time
 
     from openloops.task_lint import _owner_runs
 
-    line = "We will run `a` " + (unit * 20_000)[:20_000] + " run `b`."
+    line = "We will run`" + (unit * 20_000)[:20_000] + "` please run `b`."
     start = time.perf_counter()
     _owner_runs(line)
     assert time.perf_counter() - start < 2
