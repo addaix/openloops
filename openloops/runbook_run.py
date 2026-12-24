@@ -1144,8 +1144,9 @@ def _report_issues(
         if ran:
             kind = "failed" if failed else "done"
         elif untold and last["ran"]:
-            # a failure too is done by now: its step's check passes
-            kind = "done" if last["outcome"] == "failed" else last["outcome"]
+            kind = last[
+                "outcome"
+            ]  # as it was, a failure too: the check decides the close
             ran = [s for s in steps if s.id in last["ran"]]
         elif untold or "already-done" in results:
             kind = "check-only"
