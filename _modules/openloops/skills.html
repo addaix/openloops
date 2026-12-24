@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=2102afc9"></script>
+    <script src="../../_static/documentation_options.js?v=857a2bd0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.266" />
+  <meta name="docsearch:version" content="0.1.267" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -909,11 +909,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_identical</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">destination</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Is *destination* a byte-for-byte copy of *source*?</span>
+<span class="c1">#: The receipt ``skill`` (0.1.52 and later) writes into each copy it installs: who made</span>
+<span class="c1">#: the copy, not part of the skill.</span>
+<span class="n">_COPY_RECEIPT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">".skill-install.json"</span><span class="p">)</span>
 
-<span class="sd">    This is what makes copy-mode idempotent. Without it, every re-run on a platform</span>
-<span class="sd">    where symlinks are unavailable would report a conflict against its own last run.</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_identical</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">destination</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Is *destination* a byte-for-byte copy of *source*, the installer's own receipt</span>
+<span class="sd">    aside?</span>
+
+<span class="sd">    This is what tells a copy of ours from a different edition of the same skill</span>
+<span class="sd">    (:func:`_shadows`).</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">source</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">destination</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
@@ -921,7 +927,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">left</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">source</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">()}</span>
         <span class="n">right</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">p</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">destination</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">destination</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
-        <span class="p">}</span>
+        <span class="p">}</span> <span class="o">-</span> <span class="p">{</span><span class="n">_COPY_RECEIPT</span><span class="p">}</span>
         <span class="k">return</span> <span class="n">left</span> <span class="o">==</span> <span class="n">right</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
             <span class="p">(</span><span class="n">source</span> <span class="o">/</span> <span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span> <span class="o">==</span> <span class="p">(</span><span class="n">destination</span> <span class="o">/</span> <span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">left</span>
