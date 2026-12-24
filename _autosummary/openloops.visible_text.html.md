@@ -14,7 +14,8 @@ A leaf: it imports nothing of openloops, so anything that draws text can use it.
 *text* with every control and format character shown as `⟨U+XXXX⟩`, newlines and
 tabs kept: what a person reads before saying yes is what runs. A bidi override
 (Trojan Source) or a terminal escape would otherwise reorder or hide part of a
-command on the screen while the shell runs all of it (#254).
+command on the screen while the shell runs all of it (#254). Half of a character (a
+lone surrogate) could not be written to a file at all.
 
 ```pycon
 >>> visible("echo ok \u202e;x\x1b[8m")

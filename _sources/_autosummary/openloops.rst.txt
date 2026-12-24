@@ -103,6 +103,8 @@
    method
    needs_me
    obligations
+   outside
+   owner_command
    pile
    pile_events
    pile_names

@@ -1,0 +1,25 @@
+openloops.owner\_command
+========================
+
+.. automodule:: openloops.owner_command
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_TIMEOUT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      hear
+      words_of
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Heard
+   

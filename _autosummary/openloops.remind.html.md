@@ -84,7 +84,7 @@ the rule per channel (`notices` does); any other is told neither, so nothing lea
 | [`tick`](#openloops.remind.tick)(\*[, is_closed, store, deliver, ...])         | Apply replies, arm what came within the horizon, record what fired, deliver late what was missed.                                                        |
 | [`find`](#openloops.remind.find)(store, ref, \*[, only_source])                | A loop by id, by a unique prefix (with or without `loop-`), or by its hex suffix.                                                                        |
 | [`organise`](#openloops.remind.organise)(ref, place, \*[, by, accepted, ...])      | Move loop `ref` to `place` under `method` (default GTD), setting `fields`.                                                                               |
-| [`review`](#openloops.remind.review)(\*[, method, store, now])                   | The method's review packet over every stored loop: the exceptions to decide on.                                                                          |
+| [`review`](#openloops.remind.review)(\*[, method, store, now, outside])          | The method's review packet over every stored loop: the exceptions to decide on.                                                                          |
 | [`engage`](#openloops.remind.engage)(\*[, limit, method, store, now])            | What to do now, best first, under `method`; `criteria` are the method's filters.                                                                         |
 | [`load_deliver`](#openloops.remind.load_deliver)(ref)                                  | The `deliver` a `module:factory` reference names: the factory, called with no arguments.                                                                 |
 | [`configured_deliver`](#openloops.remind.configured_deliver)(\*[, path])                     | The `remind.deliver` reference in the openloops settings file, if any.                                                                                   |
@@ -533,9 +533,10 @@ people’s text pins it, so a steered loop cannot flood the phone or the push qu
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.remind.review(`*`, method=None, store=None, now=None)
+### openloops.remind.review(`*`, method=None, store=None, now=None, outside=())
 
 The method’s review packet over every stored loop: the exceptions to decide on.
+`outside`: loops kept elsewhere, reviewed with them ([`openloops.outside`](openloops.outside.html.md#module-openloops.outside)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

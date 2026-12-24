@@ -48,7 +48,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`method`](#openloops.tools.method)()                                           | The organising method in use: its name, places (lists), inbox, clarify questions and engage criteria.                                                                                                                                                                                          |
 | [`clarify`](#openloops.tools.clarify)(answers)                                   | Where the method sends an item, given `answers` to its questions ({key: answer}).                                                                                                                                                                                                              |
 | [`organise`](#openloops.tools.organise)(ref, place, \*[, project, contexts, ...]) | Move loop `ref` to `place` (one of the method's lists), setting what is given.                                                                                                                                                                                                                 |
-| [`review`](#openloops.tools.review)()                                           | The review packet: only the loops that need a decision, in the method's sections.                                                                                                                                                                                                              |
+| [`review`](#openloops.tools.review)(\*[, loops_sources])                        | The review packet: only the loops that need a decision, in the method's sections.                                                                                                                                                                                                              |
 | [`engage`](#openloops.tools.engage)(\*[, context, minutes, energy, limit])      | What to do now: the method's best candidates (GTD: for this context, time and energy).                                                                                                                                                                                                         |
 | [`capture`](#openloops.tools.capture)(title, \*[, by, source, quote])            | Capture an item for the owner as a proposal on the method's inbox (GTD: In).                                                                                                                                                                                                                   |
 | [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                                                                                                                                                                                      |
@@ -59,7 +59,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 The keys every [`ls()`](#openloops.tools.ls) row carries, whatever the digest happens to record.
 
-### openloops.tools.blocked(`*`, resolve=True, owners=None, repos=None, query='is:blocked', limit=50, timeout=30.0, issues_source=None, blockers_source=None)
+### openloops.tools.blocked(`*`, resolve=True, owners=None, repos=None, query='is:blocked', limit=50, timeout=30.0, issues_source=None, blockers_source=None, loops_sources=None)
 
 What your repositories are waiting on — and what is no longer waiting.
 
@@ -74,6 +74,10 @@ could be resolved). Nothing is ever closed, relabelled or written; see
 
 The result is an envelope rather than a list, because `listed=False` — discovery
 itself failed — must not be readable as “nothing is waiting”.
+
+Where a source of what *people* owe you is set (`loops_sources`, else the settings
+file; [`openloops.outside`](openloops.outside.html.md#module-openloops.outside)), the envelope also has `people`: `{rows, problems}`,
+each row with who, and for how many days.
 
 ```pycon
 >>> report = blocked(issues_source=[], blockers_source={})
@@ -443,9 +447,13 @@ Arm loops that came within three days, record those that fired, deliver late any
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.review()
+### openloops.tools.review(`*`, loops_sources=None)
 
 The review packet: only the loops that need a decision, in the method’s sections.
+
+With what other people owe the person, from the sources the settings file names, or
+`loops_sources` (`{name: callable}`, [`openloops.outside`](openloops.outside.html.md#module-openloops.outside)); a source that
+could not be read is said under `problems`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

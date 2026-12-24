@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a8f10c51"></script>
+    <script src="../../_static/documentation_options.js?v=0c898848"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.292" />
+  <meta name="docsearch:version" content="0.1.293" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1337,6 +1337,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_LIST_TIMEOUT</span><span class="p">,</span>
     <span class="n">issues_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">blockers_source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">loops_sources</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""What your repositories are waiting on — and what is no longer waiting.</span>
 
@@ -1352,11 +1353,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The result is an envelope rather than a list, because ``listed=False`` — discovery</span>
 <span class="sd">    itself failed — must not be readable as "nothing is waiting".</span>
 
+<span class="sd">    Where a source of what *people* owe you is set (``loops_sources``, else the settings</span>
+<span class="sd">    file; :mod:`openloops.outside`), the envelope also has ``people``: ``{rows, problems}``,</span>
+<span class="sd">    each row with who, and for how many days.</span>
+
 <span class="sd">    &gt;&gt;&gt; report = blocked(issues_source=[], blockers_source={})</span>
 <span class="sd">    &gt;&gt;&gt; report['listed'], report['counts']['total']</span>
 <span class="sd">    (True, 0)</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_blocked</span><span class="p">(</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="n">_blocked</span><span class="p">(</span>
         <span class="n">resolve</span><span class="o">=</span><span class="n">resolve</span><span class="p">,</span>
         <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>
         <span class="n">repos</span><span class="o">=</span><span class="n">repos</span> <span class="ow">or</span> <span class="p">(),</span>
@@ -1365,7 +1370,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
         <span class="n">issues_source</span><span class="o">=</span><span class="n">issues_source</span><span class="p">,</span>
         <span class="n">blockers_source</span><span class="o">=</span><span class="n">blockers_source</span><span class="p">,</span>
-    <span class="p">)</span></div>
+    <span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">outside</span>
+
+    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">outside</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">loops_sources</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"sources"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">outside</span><span class="o">.</span><span class="n">waiting_rows</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">],</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+        <span class="n">report</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">report</span><span class="p">,</span> <span class="s2">"people"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"problems"</span><span class="p">:</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]}}</span>
+    <span class="k">return</span> <span class="n">report</span></div>
 
 
 
@@ -2437,9 +2450,17 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="review">
 <a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.review">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">review</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The review packet: only the loops that need a decision, in the method's sections."""</span>
-    <span class="k">return</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">review</span><span class="p">()</span></div>
+<span class="k">def</span><span class="w"> </span><span class="nf">review</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">loops_sources</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The review packet: only the loops that need a decision, in the method's sections.</span>
+
+<span class="sd">    With what other people owe the person, from the sources the settings file names, or</span>
+<span class="sd">    ``loops_sources`` (``{name: callable}``, :mod:`openloops.outside`); a source that</span>
+<span class="sd">    could not be read is said under ``problems``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">outside</span>
+
+    <span class="n">found</span> <span class="o">=</span> <span class="n">outside</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">loops_sources</span><span class="p">)</span>
+    <span class="n">packet</span> <span class="o">=</span> <span class="n">_remind_module</span><span class="p">()</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">outside</span><span class="o">=</span><span class="n">found</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">packet</span><span class="p">,</span> <span class="s2">"problems"</span><span class="p">:</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]}</span> <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span> <span class="k">else</span> <span class="n">packet</span></div>
 
 
 
@@ -2481,11 +2502,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    file's ``review.publish``) and send one notice for the week</span>
 <span class="sd">    (:func:`openloops.weekly_review.deliver_review`); returns what was done."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">needs_me</span> <span class="k">as</span> <span class="n">_nm</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">outside</span> <span class="k">as</span> <span class="n">_outside</span>
 
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_outside</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">published_only</span><span class="o">=</span><span class="n">deliver</span><span class="p">)</span>  <span class="c1"># asked once, for both halves</span>
     <span class="n">packet</span> <span class="o">=</span> <span class="n">_nm</span><span class="o">.</span><span class="n">review_packet</span><span class="p">(</span>
         <span class="n">needs</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">needs_me</span><span class="p">(</span>
-            <span class="n">sources</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">default_sources</span><span class="p">(</span><span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">board_only</span><span class="o">=</span><span class="n">deliver</span><span class="p">)</span>
-        <span class="p">)</span>
+            <span class="n">sources</span><span class="o">=</span><span class="n">_nm</span><span class="o">.</span><span class="n">default_sources</span><span class="p">(</span>
+                <span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">,</span> <span class="n">board_only</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="n">found</span>
+            <span class="p">)</span>
+        <span class="p">),</span>
+        <span class="n">board_only</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+        <span class="n">outside</span><span class="o">=</span><span class="n">found</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">deliver</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">packet</span>

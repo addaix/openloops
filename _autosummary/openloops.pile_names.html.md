@@ -27,10 +27,9 @@ set by default, and openloops ships no list.
 
 ### Module Attributes
 
-| [`DFLT_TIMEOUT`](#openloops.pile_names.DFLT_TIMEOUT)   | Seconds the command has for one capture.              |
-|-----------------------------------------------------------------|-------------------------------------------------------|
-| [`DFLT_BUDGET`](#openloops.pile_names.DFLT_BUDGET)    | under the two minutes an agent's shell usually gives. |
-| [`MAX_ANSWER`](#openloops.pile_names.MAX_ANSWER)     | Characters of one answer that are kept.               |
+| [`DFLT_BUDGET`](#openloops.pile_names.DFLT_BUDGET)   | under the two minutes an agent's shell usually gives.   |
+|----------------------------------------------------------------|---------------------------------------------------------|
+| [`MAX_ANSWER`](#openloops.pile_names.MAX_ANSWER)    | Characters of one answer that are kept.                 |
 
 ### Functions
 
@@ -45,10 +44,6 @@ under the two minutes an agent’s shell usually gives.
 
 * **Type:**
   Seconds for a whole pile
-
-### openloops.pile_names.DFLT_TIMEOUT *= 20.0*
-
-Seconds the command has for one capture.
 
 ### openloops.pile_names.MAX_ANSWER *= 4000*
 

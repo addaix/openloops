@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=a8f10c51"></script>
+    <script src="_static/documentation_options.js?v=0c898848"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.292" />
+  <meta name="docsearch:version" content="0.1.293" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -578,6 +578,14 @@ is <code class="docutils literal notranslate"><span class="pre">?</span></code>,
 command exits non-zero and the row reads <code class="docutils literal notranslate"><span class="pre">open</span></code>. That is the safe direction to be wrong
 in, and it is why the exit status is always on screen.</p>
 </section>
+</section>
+<section id="what-people-owe-you">
+<h2>What people owe you<a class="headerlink" href="#what-people-owe-you" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ol</span></code> can also list what you wait on other people for: a question, a data request, a check. It keeps none of it. If a tool of yours keeps such a list, name it in the settings file, as a command that prints JSON or as a JSON file:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"loops"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"sources"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"asks"</span><span class="p">,</span><span class="w"> </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my-asks --json"</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"form"</span><span class="p">,</span><span class="w"> </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"~/answers.json"</span><span class="p">}]}}</span>
+</pre></div>
+</div>
+<p>Each row is <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;title&quot;,</span> <span class="pre">&quot;state&quot;:</span> <span class="pre">&quot;open&quot;</span> <span class="pre">or</span> <span class="pre">&quot;answered&quot;,</span> <span class="pre">&quot;waiting_on&quot;,</span> <span class="pre">&quot;since&quot;,</span> <span class="pre">&quot;due&quot;,</span> <span class="pre">&quot;url&quot;}</span></code>. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> then lists them with the person and the days, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">review</span></code> those to chase, and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span></code> those that were answered or are past their date. They stay on this machine; <code class="docutils literal notranslate"><span class="pre">&quot;publish&quot;:</span> <span class="pre">true</span></code> in a source puts it on the phone board and in the delivered weekly page too. Without this setting, nothing is read (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/031-what-other-people-owe-comes-from-sources-outside.md"><span class="xref myst">ADR-031</span></a>).</p>
 </section>
 <section id="means-nothing-was-checked-read-this-once">
 <h2><code class="docutils literal notranslate"><span class="pre">?</span></code> means nothing was checked — read this once<a class="headerlink" href="#means-nothing-was-checked-read-this-once" title="Link to this heading">#</a></h2>
@@ -1267,7 +1275,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 22:30 UTC from <a href="https://github.com/addaix/openloops/commit/092d19d23d2d9e165b68c82d3be0406dd74877b9">092d19d</a> (main) · openloops 0.1.292 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 23:31 UTC from <a href="https://github.com/addaix/openloops/commit/0e921c20dfdaf29ce540f47ce95e38e082e3245b">0e921c2</a> (main) · openloops 0.1.293 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -1316,6 +1324,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-field-that-decides-whether-an-obligation-can-ever-be-closed">The field that decides whether an obligation can ever be closed</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-people-owe-you">What people owe you</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#means-nothing-was-checked-read-this-once"><code class="docutils literal notranslate"><span class="pre">?</span></code> means nothing was checked — read this once</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#before-you-run-it-this-executes-text-from-an-issue-body">Before you run it: this executes text from an issue body</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-plumbing-the-ol-command">The plumbing: the <code class="docutils literal notranslate"><span class="pre">ol</span></code> command</a><ul class="nav section-nav flex-column">

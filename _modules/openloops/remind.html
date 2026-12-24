@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a8f10c51"></script>
+    <script src="../../_static/documentation_options.js?v=0c898848"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.292" />
+  <meta name="docsearch:version" content="0.1.293" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3177,12 +3177,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">method</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">outside</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Loop</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The method's review packet over every stored loop: the exceptions to decide on."""</span>
+<span class="w">    </span><span class="sd">"""The method's review packet over every stored loop: the exceptions to decide on.</span>
+<span class="sd">    ``outside``: loops kept elsewhere, reviewed with them (:mod:`openloops.outside`)."""</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">loops_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
     <span class="n">loops</span><span class="p">,</span> <span class="n">skipped</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-    <span class="n">packet</span> <span class="o">=</span> <span class="n">_method</span><span class="p">(</span><span class="n">method</span><span class="p">)</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+    <span class="n">packet</span> <span class="o">=</span> <span class="n">_method</span><span class="p">(</span><span class="n">method</span><span class="p">)</span><span class="o">.</span><span class="n">review</span><span class="p">([</span><span class="o">*</span><span class="n">loops</span><span class="p">,</span> <span class="o">*</span><span class="n">outside</span><span class="p">],</span> <span class="n">now</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">packet</span><span class="p">,</span> <span class="s2">"skipped"</span><span class="p">:</span> <span class="n">skipped</span><span class="p">}</span> <span class="k">if</span> <span class="n">skipped</span> <span class="k">else</span> <span class="n">packet</span></div>
 
 

@@ -1,0 +1,26 @@
+openloops.outside
+=================
+
+.. automodule:: openloops.outside
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Source
+      MAX_BYTES
+      MAX_SECONDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      command_source
+      configured
+      file_source
+      gather
+      is_set
+      to_loop
+      waiting_rows
+   

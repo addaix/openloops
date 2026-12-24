@@ -8,7 +8,6 @@ openloops.pile\_names
 
    .. autosummary::
    
-      DFLT_TIMEOUT
       DFLT_BUDGET
       MAX_ANSWER
    

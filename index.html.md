@@ -245,6 +245,16 @@ One honest limit: predicates are POSIX shell. On a shell that cannot parse one, 
 command exits non-zero and the row reads `open`. That is the safe direction to be wrong
 in, and it is why the exit status is always on screen.
 
+## What people owe you
+
+`ol` can also list what you wait on other people for: a question, a data request, a check. It keeps none of it. If a tool of yours keeps such a list, name it in the settings file, as a command that prints JSON or as a JSON file:
+
+```json
+{"loops": {"sources": [{"name": "asks", "command": "my-asks --json"}, {"name": "form", "file": "~/answers.json"}]}}
+```
+
+Each row is `{"id", "title", "state": "open" or "answered", "waiting_on", "since", "due", "url"}`. `ol blocked` then lists them with the person and the days, `ol review` those to chase, and `ol needs-me` those that were answered or are past their date. They stay on this machine; `"publish": true` in a source puts it on the phone board and in the delivered weekly page too. Without this setting, nothing is read ([ADR-031]()).
+
 ## `?` means nothing was checked — read this once
 
 `ol owed` and `ol blocked` each report **three** states, never two, and the third is

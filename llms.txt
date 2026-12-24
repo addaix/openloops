@@ -40,6 +40,8 @@
 - [openloops.method](_autosummary/openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.needs_me](_autosummary/openloops.needs_me.html.md): What needs me: one ranked list of the exceptions across every source (#387).
 - [openloops.obligations](_autosummary/openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
+- [openloops.outside](_autosummary/openloops.outside.html.md): Loops kept somewhere else: what the person waits on other people for (#344, ADR-031).
+- [openloops.owner_command](_autosummary/openloops.owner_command.html.md): One command of the owner’s, named in the settings file, started and heard safely.
 - [openloops.pile](_autosummary/openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.pile_events](_autosummary/openloops.pile_events.html.md): Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
 - [openloops.pile_names](_autosummary/openloops.pile_names.html.md): Which names a dictated capture may have meant, asked of a command the owner sets (#490).
@@ -77,7 +79,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 22:30 UTC from commit 092d19d on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 23:31 UTC from commit 0e921c2 on branch main, for openloo...
 
 ## Optional
 

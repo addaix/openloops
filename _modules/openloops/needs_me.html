@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a8f10c51"></script>
+    <script src="../../_static/documentation_options.js?v=0c898848"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.292" />
+  <meta name="docsearch:version" content="0.1.293" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -723,7 +723,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A row is a flat, JSON-ready dict:</span>
 
 <span class="sd">``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,</span>
-<span class="sd">``ask``, ``question``, ``capture``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of</span>
+<span class="sd">``ask``, ``question``, ``capture``, ``waiting``, ``answer``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of</span>
 <span class="sd">:data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or</span>
 <span class="sd">``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since</span>
 <span class="sd">when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or</span>
@@ -1311,6 +1311,42 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">read</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">outside_rows</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Row</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What other people answered, for the person to read, and what they owe past its date,</span>
+<span class="sd">    to chase (:mod:`openloops.outside`). What they still have time for is not listed. Pure.</span>
+<span class="sd">    """</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">loop</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+        <span class="n">waiting</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">waiting</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">late</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">due</span><span class="p">)</span> <span class="k">if</span> <span class="n">waiting</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">waiting</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">late</span> <span class="ow">and</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">late</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">now</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">why</span> <span class="o">=</span> <span class="s2">"answered: read it, then close it or follow up"</span>
+        <span class="k">if</span> <span class="n">waiting</span><span class="p">:</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"waiting on </span><span class="si">{</span><span class="n">waiting</span><span class="p">[</span><span class="s1">'on'</span><span class="p">]</span><span class="si">}</span><span class="s2">, was due </span><span class="si">{</span><span class="n">_ago</span><span class="p">(</span><span class="n">_days</span><span class="p">(</span><span class="n">now</span><span class="p">,</span><span class="w"> </span><span class="n">late</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">url</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">links</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"url"</span><span class="p">]</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">links</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"outside"</span><span class="p">,</span> <span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"waiting"</span> <span class="k">if</span> <span class="n">waiting</span> <span class="k">else</span> <span class="s2">"answer"</span><span class="p">,</span>
+                         <span class="n">tier</span><span class="o">=</span><span class="s2">"escalated"</span> <span class="k">if</span> <span class="n">waiting</span> <span class="k">else</span> <span class="s2">"decide"</span><span class="p">,</span>
+                         <span class="n">title</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">title</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
+                         <span class="n">at</span><span class="o">=</span><span class="n">late</span> <span class="ow">or</span> <span class="n">_iso</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">created</span><span class="p">)))</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="n">rows</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outside_source</span><span class="p">(</span>
+    <span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">published_only</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Source</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*found*: what :func:`openloops.outside.gather` gave, not to ask it twice."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">outside</span>
+
+        <span class="n">got</span> <span class="o">=</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">outside</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">published_only</span><span class="o">=</span><span class="n">published_only</span><span class="p">)</span>
+        <span class="n">problems</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">])</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"rows"</span><span class="p">:</span> <span class="n">outside_rows</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">],</span> <span class="n">now</span><span class="p">),</span> <span class="s2">"partial"</span><span class="p">:</span> <span class="n">problems</span><span class="p">[:</span><span class="mi">300</span><span class="p">]}</span>
+
+    <span class="k">return</span> <span class="n">read</span>
+
+
 <div class="viewcode-block" id="icebox_rows">
 <a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.icebox_rows">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">icebox_rows</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Row</span><span class="p">]:</span>
@@ -1361,7 +1397,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="default_sources">
 <a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.default_sources">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">default_sources</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">board_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">board_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">outside</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Source</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The sources :func:`needs_me` reads by default: reminders (the loops store), tasks</span>
 <span class="sd">    (the board's ``tasks.json``, else the open manual tasks), the pile (the board's</span>
@@ -1369,13 +1408,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    this openloops has it). Each reads files already on disk where it can.</span>
 
 <span class="sd">    ``board_only``: for what is published (the board, the weekly page), the pile is read</span>
-<span class="sd">    only from ``pile.json``, so a pile kept off the board stays off it."""</span>
+<span class="sd">    only from ``pile.json``, so a pile kept off the board stays off it, and an outside</span>
+<span class="sd">    source only when its setting says ``"publish": true`` (:mod:`openloops.outside`; none</span>
+<span class="sd">    is read unless the settings name one). ``outside``: what the settings' sources gave,</span>
+<span class="sd">    when they were asked already."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.outside</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_set</span>
+
     <span class="n">work</span> <span class="o">=</span> <span class="n">board_work</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span>
+    <span class="n">more</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">is_set</span><span class="p">(</span><span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">):</span>
+        <span class="n">more</span><span class="p">[</span><span class="s2">"outside"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_outside_source</span><span class="p">(</span><span class="n">outside</span><span class="p">,</span> <span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"loops"</span><span class="p">:</span> <span class="n">_loops_source</span><span class="p">(),</span>
         <span class="s2">"tasks"</span><span class="p">:</span> <span class="n">_tasks_source</span><span class="p">(</span><span class="n">work</span><span class="p">),</span>
         <span class="s2">"pile"</span><span class="p">:</span> <span class="n">_pile_source</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">board_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">),</span>
         <span class="s2">"asks"</span><span class="p">:</span> <span class="n">_asks_source</span><span class="p">(),</span>
+        <span class="o">**</span><span class="n">more</span><span class="p">,</span>
     <span class="p">}</span></div>
 
 
@@ -1570,18 +1618,28 @@ window.runMermaid = runMermaid;</script>
     <span class="n">review</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">board_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">outside</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The weekly review: what needs you (:func:`needs_me`) and the method's review of the</span>
 <span class="sd">    reminders (:func:`openloops.remind.review`: In to clarify, Waiting For to chase,</span>
-<span class="sd">    Someday to keep or drop), in one record. ``needs`` and ``review`` are the seams."""</span>
+<span class="sd">    Someday to keep or drop), in one record. ``needs`` and ``review`` are the seams;</span>
+<span class="sd">    ``board_only`` as in :func:`default_sources`; ``outside``, what</span>
+<span class="sd">    :func:`openloops.outside.gather` gave, when ``needs`` was made from it."""</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">outside</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">needs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">review</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.outside</span><span class="w"> </span><span class="kn">import</span> <span class="n">gather</span>
+
+        <span class="n">outside</span> <span class="o">=</span> <span class="n">gather</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">needs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the weekly pass also brings back the icebox's due revisits</span>
-        <span class="n">sources</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">default_sources</span><span class="p">(</span><span class="n">board_only</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="s2">"icebox"</span><span class="p">:</span> <span class="n">_icebox_source</span><span class="p">()}</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="n">default_sources</span><span class="p">(</span><span class="n">board_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="n">outside</span><span class="p">)</span>
+        <span class="n">sources</span><span class="p">[</span><span class="s2">"icebox"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_icebox_source</span><span class="p">()</span>
         <span class="n">needs</span> <span class="o">=</span> <span class="n">needs_me</span><span class="p">(</span><span class="n">sources</span><span class="o">=</span><span class="n">sources</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">review</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
 
-        <span class="n">review</span> <span class="o">=</span> <span class="n">_remind</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">outside</span><span class="p">[</span><span class="s2">"loops"</span><span class="p">]</span>
+        <span class="n">review</span> <span class="o">=</span> <span class="n">_remind</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="p">({</span><span class="s2">"outside"</span><span class="p">:</span> <span class="n">found</span><span class="p">}</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="p">{}))</span>
         <span class="n">review</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">review</span><span class="p">,</span> <span class="s2">"sections"</span><span class="p">:</span> <span class="p">[</span><span class="o">*</span><span class="p">(</span><span class="n">review</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sections"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]),</span> <span class="o">*</span><span class="n">_looks</span><span class="p">()]}</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"weekly-review"</span><span class="p">,</span> <span class="s2">"needs_me"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">needs</span><span class="p">),</span>
             <span class="s2">"review"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">review</span><span class="p">)}</span>  <span class="c1"># fmt: skip</span></div>

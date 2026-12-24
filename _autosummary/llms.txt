@@ -38,6 +38,8 @@
 - [openloops.method](openloops.method.html.md): The organising method: the seam between the loop record and the system that organises it.
 - [openloops.needs_me](openloops.needs_me.html.md): What needs me: one ranked list of the exceptions across every source (#387).
 - [openloops.obligations](openloops.obligations.html.md): What you still owe your agents — re-checked against the world before it is shown.
+- [openloops.outside](openloops.outside.html.md): Loops kept somewhere else: what the person waits on other people for (#344, ADR-031).
+- [openloops.owner_command](openloops.owner_command.html.md): One command of the owner’s, named in the settings file, started and heard safely.
 - [openloops.pile](openloops.pile.html.md): The pile: GTD’s In list, kept as GitHub issues in a private repo, and its clarify step.
 - [openloops.pile_events](openloops.pile_events.html.md): Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
 - [openloops.pile_names](openloops.pile_names.html.md): Which names a dictated capture may have meant, asked of a command the owner sets (#490).

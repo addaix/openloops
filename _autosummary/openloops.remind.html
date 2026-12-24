@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a8f10c51"></script>
+    <script src="../_static/documentation_options.js?v=0c898848"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.292" />
+  <meta name="docsearch:version" content="0.1.293" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -353,6 +353,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.needs_me.html">openloops.needs_me</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.outside.html">openloops.outside</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.owner_command.html">openloops.owner_command</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile_events.html">openloops.pile_events</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.pile_names.html">openloops.pile_names</a></li>
@@ -581,7 +583,7 @@ the rule per channel (<code class="docutils literal notranslate"><span class="pr
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.organise" title="openloops.remind.organise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">organise</span></code></a>(ref, place, *[, by, accepted, ...])</p></td>
 <td><p>Move loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> to <code class="docutils literal notranslate"><span class="pre">place</span></code> under <code class="docutils literal notranslate"><span class="pre">method</span></code> (default GTD), setting <code class="docutils literal notranslate"><span class="pre">fields</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.review" title="openloops.remind.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>(*[, method, store, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.remind.review" title="openloops.remind.review"><code class="xref py py-obj docutils literal notranslate"><span class="pre">review</span></code></a>(*[, method, store, now, outside])</p></td>
 <td><p>The method's review packet over every stored loop: the exceptions to decide on.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.remind.engage" title="openloops.remind.engage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">engage</span></code></a>(*[, limit, method, store, now])</p></td>
@@ -1198,8 +1200,9 @@ people’s text pins it, so a steered loop cannot flood the phone or the push qu
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.remind.review">
-<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">review</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#review"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.review" title="Link to this definition">#</a></dt>
-<dd><p>The method’s review packet over every stored loop: the exceptions to decide on.</p>
+<span class="sig-prename descclassname"><span class="pre">openloops.remind.</span></span><span class="sig-name descname"><span class="pre">review</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/remind.html#review"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.remind.review" title="Link to this definition">#</a></dt>
+<dd><p>The method’s review packet over every stored loop: the exceptions to decide on.
+<code class="docutils literal notranslate"><span class="pre">outside</span></code>: loops kept elsewhere, reviewed with them (<a class="reference internal" href="openloops.outside.html#module-openloops.outside" title="openloops.outside"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.outside</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
