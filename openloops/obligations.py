@@ -800,25 +800,25 @@ TWO_COMMANDS = "the Verify field has more than one command (join them with `&&` 
 #: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".
 _JOINS = re.compile(
     r"(?:\b(?:and|then|also|or|plus|but|next|afterwards|followed by|as well as)\b"
-    r"|[,;.&+/|:\u2013\u2014]|<br\s*/?>)"
-    r"(?:\s+(?:and|then|also|that|run|with|by|if|when|so|does|the|next|check))*"
+    r"|[,;.&+/|]|<br\s*/?>)"
+    r"(?:\s+(?:and|then|also|else|that|run|with|by|if|when|so|does|the|next|check))*"
     r"(?:\s+on\s+(?:the\s+)?\w+)?"
     r"[\s:,*_]*$",
     re.IGNORECASE,
 )
-#: The joining words that need no known program after them. A colon or a dash is none:
-#: "`gh pr checks 3`: `all pass`".
-_DIRECT = re.compile(r"(?![.:\u2013\u2014])")
 #: As far back from a span as its joining words are looked for: the time stays linear.
 _JOIN_REACH = 80
 #: An aside in brackets, unless it goes on with the check: "(and `b`)".
-_ASIDE = re.compile(r"\((?!\s*(?:and|then|also|or|plus)\b)[^()]*\)", re.IGNORECASE)
-#: What to do when the check fails is no part of it: "If not, run `gh run view 3`".
+_ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
+#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
 _ADVICE = re.compile(
-    r"\b(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|else|"
-    r"to (?:fix|see why|undo))\b[^.;]*$",
+    r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
+    r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
+    r"to (?:fix|see why|undo))\b[^.;\n]*$",
     re.IGNORECASE,
 )
+#: Backticks in a row, no code span of a check: reading many of them would be slow.
+_LONG_RUN = re.compile(r"`{9,}")
 
 
 def _is_a_command(code: str, first: str) -> bool:
@@ -854,7 +854,7 @@ def second_command(verify_text: str) -> str:
     >>> second_command("`gh x y`; `MERGED` means done. If not, run `gh run view 3`")
     ''
     """
-    said = verify_text or ""
+    said = _LONG_RUN.sub("", verify_text or "")
     spans = list(_CODE_SPAN.finditer(said))
     # an aside is blanked, unless it is inside a span: a command may hold brackets
     text = list(said)
@@ -871,9 +871,7 @@ def second_command(verify_text: str) -> str:
         if near.strip() and not _JOINS.search(near):
             continue
         joined = near.strip(" \t\n*_")
-        direct = n == 1 and (
-            not joined or bool(_DIRECT.match(joined) and _JOINS.match(joined))
-        )
+        direct = n == 1 and joined != "." and (not joined or _JOINS.match(joined))
         if _is_a_command(code, first) or (direct and len(code.split()) > 1):
             return code
     return ""
@@ -905,10 +903,12 @@ def _rest_of_paragraph(body: str, end: int) -> str:
     return "".join("\n" + line for line in rest)
 
 
-#: A line that opens something of its own: a field (its name may be bold), a list item (a
-#: numbered one only at 1, as in Markdown), a heading, a quote, a table, a tag, a fence.
+#: A line that opens something of its own: a field ("Default:", "**Blocks #12:**"; not
+#: "Then:" or "**and**"), a list item (a numbered one only at 1, as in Markdown), a
+#: heading, a quote, a table, a tag, a fence.
 _NEW_BLOCK = re.compile(
-    r"[ \t]*(?:(?:\*\*|__)?(?!(?:And|Then|Also|Next|Plus|Or)\b)[A-Z][A-Za-z ]{0,23}:"
+    r"[ \t]*(?:(?![*_]{0,2}(?i:and|then|also|next|plus|or)\b)"
+    r"(?:[*_]{1,2}[^\s*_`]|[A-Z][^`:\n]{0,60}:)"
     r"|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~)"
 )
 

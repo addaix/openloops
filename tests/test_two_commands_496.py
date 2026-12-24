@@ -21,6 +21,7 @@ from openloops.obligations import (
 )
 from openloops.runbook_issue import plan_from_issue, trusted_newer_verify
 from openloops.sweep_close import recheck_closed
+from openloops.task_do import do_task
 from openloops.task_lint import check_task
 from openloops.word_close import _not_verified
 
@@ -48,8 +49,26 @@ TWO = [
     "`acme x` followed by `acme y z`",
     "`acme x` prints `3`, then on the server `KEY=1 gh x y`",
     "`acme x` prints `3`, and `./check.sh all` passes",
+    "`gh x y` prints `3` and nothing else, and `test -f b` passes",
+    "`gh a b` shows the fix to undo, and `gh c d` shows it",
+    "`test -f a`, or else `test -f b`",
 ]
 ONE = [
+    *(
+        f"`test -f a`\n{line}"
+        for line in (
+            "**Default**: `ls x`",
+            "**Evidence (tw):** `ls x` shows it",
+            "**Run it** (on the Mac): `cd ~ && ol runbook-issue o/r#1`",
+            "**What I tried before asking you:** `gh x y`",
+            "**Blocks #12:** `gh issue view 12`",
+            "_Evidence:_ `ls x`",
+            "Step 2: `ls x`",
+        )
+    ),
+    "`test -f a` \u2014 `ls -l a` shows its size",
+    "`test -f a`. Example: `cat a`",
+    "`test -f a` (or `ls -l a`)",
     "`gh pr view 7 --json state --jq .state`; `MERGED` means done",
     "`gh secret list -R o/r`, `FOO` is listed",
     "`gh pr checks 3`: `all pass`",
@@ -135,6 +154,9 @@ def test_a_long_field_takes_linear_time():
         second_command(long)
         second_command(f"`a b` x{long}x `y`")
         assert time.perf_counter() - began < 5, unit  # a second or less; quadratic: 35
+    began = time.perf_counter()
+    second_command("`test -f a`\n" + "`" * 60_000)
+    assert time.perf_counter() - began < 5
 
 
 BODY = "**Ask:** do it\n\n**Verify:** {}\n\n```bash\ntouch a b\n```\n"
@@ -185,3 +207,13 @@ def test_what_ran_is_told_with_why_nothing_was_checked():
     closer.report("me/r#1", outcome="done", attempt="a1", ran="touch a b", **kw)
     written = " ".join(gh.issues["me/r#1"]["comments"])
     assert "more than one command" in written and "has no check" not in written
+
+
+def test_ol_do_runs_nothing_it_could_not_check_first(tmp_path):
+    gh, ran = FakeGh({"me/r#1": _issue(TWO_CHECKS)}), []
+    out = do_task(
+        "me/r#1", "touch a b", attended=True, gh=gh, owners=("me",), login="me",
+        shared_repos=(), receipts_path=tmp_path, runner=lambda *a, **k: ran.append(a),
+    )  # fmt: skip
+    assert out["action"] == "refused" and TWO_COMMANDS in out["reason"]
+    assert (ran, gh.writes, list(tmp_path.iterdir())) == ([], [], [])
