@@ -245,10 +245,11 @@ app = mk_app(board_dir=sys.argv[1], store_root=sys.argv[2], role_of=lambda r: "v
 put = TestClient(app).put
 assert put("/board-store/outbox/e1", json={"n": 1}).status_code == 200
 
+if os.fork() == 0:  # a helper that outlives the worker
+    time.sleep(60)
+    os._exit(0)
+
 def dies(self, key, value):
-    if os.fork() == 0:  # a helper that outlives the worker
-        time.sleep(60)
-        os._exit(0)
     print("writing", flush=True)
     time.sleep(60)
 
