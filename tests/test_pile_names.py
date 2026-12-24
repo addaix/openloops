@@ -226,7 +226,8 @@ def test_what_the_command_started_ends_with_it(tmp_path, monkeypatch, interrupte
         join = threading.Thread.join
 
         def ctrl_c(self, timeout=None):
-            join(self, 1)
+            while not (note.exists() and note.read_text()):
+                join(self, 0.05)
             raise KeyboardInterrupt
 
         monkeypatch.setattr(threading.Thread, "join", ctrl_c)
@@ -234,8 +235,8 @@ def test_what_the_command_started_ends_with_it(tmp_path, monkeypatch, interrupte
             pile_names.look_up("x", command=command)
         monkeypatch.undo()
     else:
-        out = pile_names.look_up("x", command=command, timeout=1)
-        assert out["problem"].endswith("no answer in 1 s")
+        out = pile_names.look_up("x", command=command, timeout=4)
+        assert out["problem"].endswith("no answer in 4 s")
     assert _gone(int(note.read_text()))
 
 
