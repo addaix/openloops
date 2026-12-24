@@ -154,7 +154,7 @@ An owner you did not name is never executed, and never silently believed:
 
 | [`Obligation`](#openloops.obligations.Obligation)(repo, number, title, url, ...[, ...])   | One open `manual-task` issue, with the verdict its own predicate returned.   |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`PredicateOutcome`](#openloops.obligations.PredicateOutcome)(status[, output])                 | What evaluating one predicate produced.                                      |
+| [`PredicateOutcome`](#openloops.obligations.PredicateOutcome)(status[, output, unusable])       | What evaluating one predicate produced.                                      |
 
 ### Exceptions
 
@@ -250,14 +250,16 @@ not offered.
 The body asks for a command and names its check but lost its `**Run it:**` line
 (#299): `ol run-line-fix REF` gives the body back with it.
 
-### *class* openloops.obligations.PredicateOutcome(status, output='')
+### *class* openloops.obligations.PredicateOutcome(status, output='', unusable=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What evaluating one predicate produced.
 
 `status` is the shell exit status, or `None` for “could not be run” — the
-difference between an answer and the absence of one.
+difference between an answer and the absence of one. `output` is one short line to
+show. `unusable` is what `not_an_answer()` said of the output before it was cut
+to that line (`""`: it answered); `None` when the evaluator did not judge it.
 
 ```pycon
 >>> PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output

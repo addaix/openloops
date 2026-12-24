@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c9180c0b"></script>
+    <script src="../../_static/documentation_options.js?v=2a3c6b59"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.269" />
+  <meta name="docsearch:version" content="0.1.270" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -849,7 +849,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">fields</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">fields</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -946,14 +946,17 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""What evaluating one predicate produced.</span>
 
 <span class="sd">    ``status`` is the shell exit status, or ``None`` for "could not be run" — the</span>
-<span class="sd">    difference between an answer and the absence of one.</span>
+<span class="sd">    difference between an answer and the absence of one. ``output`` is one short line to</span>
+<span class="sd">    show. ``unusable`` is what :func:`not_an_answer` said of the output before it was cut</span>
+<span class="sd">    to that line (``""``: it answered); ``None`` when the evaluator did not judge it.</span>
 
 <span class="sd">    &gt;&gt;&gt; PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output</span>
 <span class="sd">    (0, 'timed out')</span>
 <span class="sd">    """</span>
 
     <span class="n">status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="n">output</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+    <span class="n">output</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">unusable</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
 
 
 
@@ -1457,7 +1460,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Deliberately broad: a bare prefix test with no word boundary. Its only job is to</span>
 <span class="sd">    prevent the phantom discharge, and over-matching here costs a ``?``, never a false</span>
 <span class="sd">    ``done``. Whether the field is the *documented* answer is a separate, stricter</span>
-<span class="sd">    question -- :func:`_is_no_predicate`.</span>
+<span class="sd">    question -- :func:`says_no_check`.</span>
 
 <span class="sd">    &gt;&gt;&gt; _refuses_execution('none needed, `true` would pass')</span>
 <span class="sd">    True</span>
@@ -1469,7 +1472,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_field_start</span><span class="p">(</span><span class="n">verify_text</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_NO_PREDICATE_PREFIXES</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_is_no_predicate</span><span class="p">(</span><span class="n">verify_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">says_no_check</span><span class="p">(</span><span class="n">verify_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether a verify field is the documented "no predicate is possible" answer.</span>
 
 <span class="sd">    Such a field was read and understood, so it reads ``open`` with its prose as the</span>
@@ -1477,15 +1480,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    merely *starts like* one (``nonexistent: `test ! -e x```) is not: nothing in it is</span>
 <span class="sd">    run (:func:`_refuses_execution`), and it reads ``?`` rather than a quiet ``open``.</span>
 
-<span class="sd">    &gt;&gt;&gt; _is_no_predicate('none possible - no `gh` query observes a decision.')</span>
+<span class="sd">    &gt;&gt;&gt; says_no_check('none possible - no `gh` query observes a decision.')</span>
 <span class="sd">    True</span>
-<span class="sd">    &gt;&gt;&gt; _is_no_predicate('**N/A**')</span>
+<span class="sd">    &gt;&gt;&gt; says_no_check('**N/A**')</span>
 <span class="sd">    True</span>
-<span class="sd">    &gt;&gt;&gt; _is_no_predicate('nonexistent: `test ! -e legacy.py`')</span>
+<span class="sd">    &gt;&gt;&gt; says_no_check('nonexistent: `test ! -e legacy.py`')</span>
 <span class="sd">    False</span>
-<span class="sd">    &gt;&gt;&gt; _is_no_predicate('none of the old files remain: `! ls old/*.py`')</span>
+<span class="sd">    &gt;&gt;&gt; says_no_check('none of the old files remain: `! ls old/*.py`')</span>
 <span class="sd">    False</span>
-<span class="sd">    &gt;&gt;&gt; _is_no_predicate('')</span>
+<span class="sd">    &gt;&gt;&gt; says_no_check('')</span>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_DOCUMENTED_NO_PREDICATE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">_field_start</span><span class="p">(</span><span class="n">verify_text</span><span class="p">)))</span>
@@ -1577,6 +1580,71 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: What makes a line look like a Verify field to a person, whatever :func:`parse_verify`</span>
+<span class="c1">#: can read: "Verify the domain" and a name such as ``verify-email`` do not.</span>
+<span class="n">_VERIFY</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?&lt;![`\w])verif(?:y|ication)\b"</span>
+<span class="n">_VERIFY_LIKE</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="c1"># the word at the start of a line (after a bullet, a number, a checkbox, a quote, a</span>
+        <span class="c1"># tag, a table's bar), then its colon, a stop, a dash, or nothing more</span>
+        <span class="sa">rf</span><span class="s2">"^(?:[^\w`]|_|\d+[.)]|[a-z][.)]|\[x\]|&lt;/?\w+[ ]?/?&gt;)*verif(?:y|ication)\b"</span>
+        <span class="sa">rf</span><span class="s2">"(?:[ \t]*\([^)\n]*\))?"</span>
+        <span class="sa">rf</span><span class="s2">"(?:[*_]</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">(?:&lt;/\w+&gt;)?[ \t]*(?:[:|\u2013\u2014]|\.(?![\w])|-\s|$)|[*_]</span><span class="se">{{</span><span class="s2">2</span><span class="se">}}</span><span class="s2">|&lt;/)"</span><span class="p">,</span>
+        <span class="c1"># "How to verify:", "Verify by running:", "Verify command (Mac):"</span>
+        <span class="sa">rf</span><span class="s2">"^\W*(?:\w+\W+)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="si">{</span><span class="n">_VERIFY</span><span class="si">}</span><span class="s2">"</span>
+        <span class="sa">rf</span><span class="s2">"(?:[ ]+(?:with|by|running|using|via|commands?|checks?|steps?|live|again|this|it|on|in))"</span>
+        <span class="sa">rf</span><span class="s2">"</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">[*_ ]*(?:\([^)\n]</span><span class="se">{{</span><span class="s2">0,80</span><span class="se">}}</span><span class="s2">\)[*_ ]*)?:(?!//)"</span><span class="p">,</span>
+        <span class="c1"># "Verify with `test -f x`": the word, then a command with its arguments</span>
+        <span class="sa">rf</span><span class="s2">"^\W*(?:\w+\W+)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="si">{</span><span class="n">_VERIFY</span><span class="si">}</span><span class="s2">[^`\n]</span><span class="se">{{</span><span class="s2">0,60</span><span class="se">}}</span><span class="s2">`[^`\s]+\s[^`\n]*`"</span><span class="p">,</span>
+        <span class="c1"># a "Verify:" that opens a later sentence</span>
+        <span class="sa">r</span><span class="s2">"[.;!?)]\s+[*_]*verif(?:y|ication)[*_]*\s*:"</span><span class="p">,</span>
+        <span class="c1"># a heading, a bold label, a tag's label with the word in it</span>
+        <span class="sa">r</span><span class="s2">"^[\s&gt;]*#{1,6}\s.*\bverif(?:y|ied|ication)\b"</span><span class="p">,</span>
+        <span class="sa">r</span><span class="s2">"(?:\*\*|__)(?=\S)[^*\n]{0,60}\bverif(?:y|ied|ication)\b[^*\n:]{0,60}"</span>
+        <span class="sa">r</span><span class="s2">"(?::\s*(?:\*\*|__)|(?:\*\*|__)\s*(?::|`|$))"</span><span class="p">,</span>
+        <span class="sa">r</span><span class="s2">"&lt;(?:b|strong|summary)&gt;[^&lt;\n]{0,60}\bverif(?:y|ied|ication)\b[^&lt;\n]{0,60}&lt;/"</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_without_mentions</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*line* with each code span that names the field (``the `**Verify:**` line``) made a</span>
+<span class="sd">    plain one: a mention, not a field. Spans are paired from the left, so the text between</span>
+<span class="sd">    two of them stays."""</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+        <span class="sa">r</span><span class="s2">"`[^`\n]*`"</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">span</span><span class="p">:</span> <span class="s2">"`a b`"</span> <span class="k">if</span> <span class="s2">"verif"</span> <span class="ow">in</span> <span class="n">span</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="n">span</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">line</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">verify_like_lines</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The lines of *body* that look like a Verify field, read more loosely than</span>
+<span class="sd">    :func:`parse_verify` does: for a caller that must not take "no command could be read" for "no check was</span>
+<span class="sd">    asked for". A line quoted in a fenced block does not count, unless a fence is left</span>
+<span class="sd">    open and nothing says what is quoted.</span>
+
+<span class="sd">    &gt;&gt;&gt; verify_like_lines('- [ ] **Verify:** `test -f x`')</span>
+<span class="sd">    ['- [ ] **Verify:** `test -f x`']</span>
+<span class="sd">    &gt;&gt;&gt; verify_like_lines('### Verify')</span>
+<span class="sd">    ['### Verify']</span>
+<span class="sd">    &gt;&gt;&gt; verify_like_lines('Verify the domain, then tell me')</span>
+<span class="sd">    []</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">fence_mask</span>
+
+    <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">([</span><span class="o">*</span><span class="n">lines</span><span class="p">,</span> <span class="s2">""</span><span class="p">])</span>
+    <span class="n">left_open</span> <span class="o">=</span> <span class="n">mask</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">ln</span>
+        <span class="k">for</span> <span class="n">ln</span><span class="p">,</span> <span class="n">fenced</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">left_open</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">fenced</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">_without_mentions</span><span class="p">(</span><span class="n">ln</span><span class="p">))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">_VERIFY_LIKE</span><span class="p">)</span>
+    <span class="p">]</span>
+
+
 <span class="c1"># --------------------------------------------------------------------------------</span>
 <span class="c1"># Evaluating it.</span>
 <span class="c1"># --------------------------------------------------------------------------------</span>
@@ -1658,7 +1726,10 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">PredicateOutcome</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"the predicate timed out after </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">_read_text</span><span class="p">(</span><span class="n">out_path</span><span class="p">)</span>
         <span class="n">err</span> <span class="o">=</span> <span class="n">_read_text</span><span class="p">(</span><span class="n">err_path</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">PredicateOutcome</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="p">))</span></div>
+    <span class="n">unusable</span> <span class="o">=</span> <span class="n">not_an_answer</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">err</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">stderr</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
+    <span class="c1"># The line that says why it could not answer comes first, or the cut would hide it.</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="n">_says_the_check_failed</span> <span class="k">if</span> <span class="n">unusable</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">PredicateOutcome</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="p">,</span> <span class="n">first</span><span class="o">=</span><span class="n">first</span><span class="p">),</span> <span class="n">unusable</span><span class="p">)</span></div>
 
 
 
@@ -1692,10 +1763,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">pass</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_evidence</span><span class="p">(</span><span class="o">*</span><span class="n">chunks</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_evidence</span><span class="p">(</span><span class="o">*</span><span class="n">chunks</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What a predicate printed, flattened to one bounded line-ish blob, with anything</span>
 <span class="sd">    shaped like a credential withheld: no list of the commands that print one can be</span>
-<span class="sd">    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).</span>
+<span class="sd">    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357),</span>
+<span class="sd">    whole: a key cut into lines is no longer recognised. ``first`` then picks the line to</span>
+<span class="sd">    put in front.</span>
 
 <span class="sd">    &gt;&gt;&gt; _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")</span>
 <span class="sd">    'GITHUB_TOKEN=[withheld: github_token] done'</span>
@@ -1703,7 +1776,12 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">redact_credentials</span>
 
     <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">chunk</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span> <span class="k">if</span> <span class="p">(</span><span class="n">chunk</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">redact_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">redact_credentials</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">first</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># from the end: the error is among the last lines, and stderr comes last</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="nb">next</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">lines</span><span class="p">),</span> <span class="s2">""</span><span class="p">),</span> <span class="n">text</span><span class="p">])</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">DFLT_EVIDENCE_CHARS</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">DFLT_EVIDENCE_CHARS</span> <span class="o">-</span> <span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"..."</span>
     <span class="k">return</span> <span class="n">text</span>
@@ -1776,16 +1854,39 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The last line of a python run isolated (-I, #320) that could not import a module the</span>
 <span class="c1">#: folder or the user site provided: nothing was observed. Only as the last line, so a</span>
 <span class="c1">#: check script or a test run that reports a missing module still answers.</span>
-<span class="n">NOT_AN_ANSWER_LAST_LINE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"modulenotfounderror: no module named"</span><span class="p">,)</span>
+<span class="n">NOT_AN_ANSWER_LAST_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"modulenotfounderror: no module named|\S{0,200}python[\w.]{0,20}: no module named"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">not_an_answer</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">output</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="c1">#: How many of the last lines on stderr may say that the check itself failed.</span>
+<span class="n">_ERROR_LINES</span> <span class="o">=</span> <span class="mi">3</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_last_lines</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()][</span><span class="o">-</span><span class="n">n</span><span class="p">:]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_says_the_check_failed</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *line* of a check's output says that the check itself failed."""</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">shape</span> <span class="ow">in</span> <span class="n">said</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STDERR</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span>
+        <span class="n">NOT_AN_ANSWER_LAST_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">not_an_answer</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">output</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">stderr</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Why ``status`` is not an answer about the world, or ``''`` when it is one.</span>
 
 <span class="sd">    A predicate exits non-zero for two very different reasons: the ask is not done, or</span>
 <span class="sd">    the check could not run. Only the first is information. Collapsing them means that</span>
 <span class="sd">    on a machine with no ``gh``, or with an expired token, every row reads *open* and</span>
 <span class="sd">    the tool prints a confident count it did not earn.</span>
+
+<span class="sd">    ``output`` is what was printed, with its line ends. Given ``stderr`` too, a long</span>
+<span class="sd">    output is judged where an error is: at its start and on the last lines of stderr. A</span>
+<span class="sd">    log or a listing that mentions "not found" on its way still answers.</span>
 
 <span class="sd">    &gt;&gt;&gt; not_an_answer(127, '/bin/sh: nope: command not found')</span>
 <span class="sd">    'exit 127: the predicate could not be run'</span>
@@ -1800,11 +1901,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STATUSES</span> <span class="ow">or</span> <span class="n">status</span> <span class="o">&gt;</span> <span class="mi">128</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">: the predicate could not be run"</span>
-    <span class="n">lowered</span> <span class="o">=</span> <span class="p">(</span><span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="n">last</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">lowered</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="s2">""</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">shape</span> <span class="ow">in</span> <span class="n">lowered</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STDERR</span><span class="p">)</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
-        <span class="n">NOT_AN_ANSWER_LAST_LINE</span>
-    <span class="p">):</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_last_lines</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">stderr</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">said</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="n">DFLT_EVIDENCE_CHARS</span><span class="p">]</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">said</span><span class="p">,</span> <span class="o">*</span><span class="n">_last_lines</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span> <span class="n">_ERROR_LINES</span><span class="p">)])</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">shape</span> <span class="ow">in</span> <span class="n">said</span> <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">NOT_AN_ANSWER_STDERR</span>
+    <span class="p">)</span> <span class="ow">or</span> <span class="n">NOT_AN_ANSWER_LAST_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">last</span><span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">: the check itself failed, so nothing was observed"</span>
     <span class="k">return</span> <span class="s2">""</span>
 
@@ -1828,7 +1933,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    guessing; only an exit status decides between ``open`` and ``discharged``.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">_is_no_predicate</span><span class="p">(</span><span class="n">verify_text</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">says_no_check</span><span class="p">(</span><span class="n">verify_text</span><span class="p">):</span>
             <span class="c1"># The documented "none possible" answer: the field was read and understood</span>
             <span class="c1"># to have no predicate, so the issue stands as filed. Its prose may name</span>
             <span class="c1"># `gh` or a path -- that is explanation, not a malformed command</span>
@@ -1866,7 +1971,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"the predicate could not be run"</span>
     <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">DISCHARGED</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="s2">"exit 0"</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
-    <span class="n">unusable</span> <span class="o">=</span> <span class="n">not_an_answer</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
+    <span class="n">unusable</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">unusable</span>
+    <span class="k">if</span> <span class="n">unusable</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">unusable</span> <span class="o">=</span> <span class="n">not_an_answer</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">unusable</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="n">unusable</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">OPEN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">outcome</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">output</span><span class="p">)</span>

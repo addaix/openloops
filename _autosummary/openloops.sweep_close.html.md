@@ -42,7 +42,7 @@ the core imports this module.
 | [`agent_filed`](#openloops.sweep_close.agent_filed)(body)                                 | Whether *body* ends with the needs-human marker, alone on its line, outside fenced code (what [`openloops.task_lint`](openloops.task_lint.html.md#module-openloops.task_lint) counts as the marker). |
 | [`check_id`](#openloops.sweep_close.check_id)(command)                                 | What a record binds to: a short hash of the check's command (`""` for none).                                                                                                                                         |
 | [`observe`](#openloops.sweep_close.observe)(record, state, now, \*[, check])          | *record* after one look at the task's check.                                                                                                                                                                         |
-| [`recheck_closed`](#openloops.sweep_close.recheck_closed)(\*[, owners, days, issues, ...])   | The manual tasks closed as completed in the last *days* whose check fails now: a Done that was not done.                                                                                                             |
+| [`recheck_closed`](#openloops.sweep_close.recheck_closed)(\*[, owners, days, issues, ...])   | The manual tasks closed as completed in the last *days* whose check fails now, or gives no answer: a Done that was not done.                                                                                         |
 | [`sweep_and_close`](#openloops.sweep_close.sweep_and_close)(\*[, close, owners, issues, ...]) | One pass: re-check every open manual task, record what was seen, and decide.                                                                                                                                         |
 
 ### openloops.sweep_close.AGENT_MARKER *= '<!-- needs-human -->'*
@@ -127,12 +127,13 @@ hidden a fail.
 
 ### openloops.sweep_close.recheck_closed(`*`, owners=None, days=7, issues=None, owed=None, now=None)
 
-The manual tasks closed as completed in the last *days* whose check fails now: a
+The manual tasks closed as completed in the last *days* whose check fails now, or gives no answer: a
 Done that was not done. Reads only; each row is `{ref, title, state, evidence}`.
 
 `issues=` defaults to a `gh` search of the tasks closed since then; an owner the
 search could not read, or one with more closed tasks than one search returns, is a
-row of its own with `state` `?`, so a silent “nothing to reopen” never hides it.
+row of its own with `state` `?`, and so is a task whose check gave no answer, so a
+silent “nothing to reopen” never hides it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

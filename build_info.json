@@ -1,34 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T15:42:31Z",
+  "built_at": "2026-12-24T16:06:26Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.269",
+    "version": "0.1.270",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "9da722e6b2f268bc2dbb9bd930d7b52b8d8274cf",
-    "short_commit": "9da722e",
+    "commit": "c05b556773caeaf644e5347d8e10c7b6b29b4016",
+    "short_commit": "c05b556",
     "branch": "main",
     "tags": [
-      "0.1.269"
+      "0.1.270"
     ],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/9da722e6b2f268bc2dbb9bd930d7b52b8d8274cf",
+    "commit_url": "https://github.com/addaix/openloops/commit/c05b556773caeaf644e5347d8e10c7b6b29b4016",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "a833786cc3abc7d40d8cd080e5576dd46f9b4202",
+    "sha": "c358825e0b55edcd577c9fc66856ba9c3325cb58",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51616155494",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/51616155494",
+    "run_id": "51619251974",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/51619251974",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -63,13 +63,15 @@
   "pypi": {
     "checked": true,
     "latest": "0.1.269",
-    "relation": "same",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 9da722e6b2f268bc2dbb9bd930d7b52b8d8274cf\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout c05b556773caeaf644e5347d8e10c7b6b29b4016\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.270) is ahead of the latest release on PyPI (0.1.269): these docs describe unreleased code."
+    ]
   }
 }

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c9180c0b"></script>
+    <script src="../../_static/documentation_options.js?v=2a3c6b59"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.269" />
+  <meta name="docsearch:version" content="0.1.270" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,9 +727,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">3. ``expect_title`` (a few words of the title the assistant read back) is in the title,</span>
 <span class="sd">   compared without case, punctuation or extra spaces: a misheard number fails here;</span>
 <span class="sd">4. fewer than ``cap`` closes were made this way today (UTC), counted in a local ledger;</span>
-<span class="sd">5. a ``manual-task`` whose ``**Verify:**`` check does not pass is not closed as</span>
-<span class="sd">   ``completed`` (``not planned`` still is): a report alone never closes an owed task as</span>
-<span class="sd">   done, as in :mod:`openloops.closer`.</span>
+<span class="sd">5. a ``manual-task`` with a ``**Verify:**`` field is closed as ``completed`` only when the</span>
+<span class="sd">   check in it was run and passed (``not planned`` needs none). A field no command can be</span>
+<span class="sd">   read from (prose, a list item, a heading: whatever</span>
+<span class="sd">   :func:`~openloops.obligations.verify_like_lines` recognises), a second field, a check</span>
+<span class="sd">   that is not known to only read and one that cannot fail count as not passed; only a</span>
+<span class="sd">   field that says no check is possible, or no such line at all, leaves the owner's word</span>
+<span class="sd">   as the evidence.</span>
 
 <span class="sd">The close carries the owner's comment (scrubbed of home paths and credentials, capped),</span>
 <span class="sd">a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so</span>
@@ -760,7 +764,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">read_issue</span><span class="p">,</span>
     <span class="n">who</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredicateOutcome</span><span class="p">,</span> <span class="n">default_run_check</span><span class="p">,</span> <span class="n">parse_verify</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">PredicateOutcome</span><span class="p">,</span>
+    <span class="n">default_run_check</span><span class="p">,</span>
+    <span class="n">parse_verify</span><span class="p">,</span>
+    <span class="n">says_no_check</span><span class="p">,</span>
+    <span class="n">verify_like_lines</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"DFLT_DAILY_CAP"</span><span class="p">,</span>
@@ -858,6 +870,90 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"true"</span>
 
 
+<span class="c1">#: "none possible ..." in words of its own, where :func:`says_no_check` wants a separator.</span>
+<span class="n">_NONE_POSSIBLE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\W*(?:none possible|no predicate|not possible)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="c1">#: A word that turns "none" into "not yet" or "only this": the field then asks for a check.</span>
+<span class="n">_CONDITION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(?:but|or|until|till|yet|then|after|before|once|when|if|unless|except|use|to)\b"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Where the reason starts, after "none possible by command".</span>
+<span class="n">_REASON</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[;:.,(\u2013\u2014]|\s-\s"</span><span class="p">)</span>
+<span class="c1">#: A reason that takes it back: "none possible, but look at the page".</span>
+<span class="n">_TAKES_BACK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\W*(?:but|until|till|yet|unless|except)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_holds_a_command</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a code span of *text* is a command with its arguments, or a script</span>
+<span class="sd">    (``./check.sh``), not the name of a tool."""</span>
+    <span class="n">spans</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`([^`\n]*)`"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"./"</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_says_no_check</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a Verify field's *text* says that no check is possible, and nothing else.</span>
+
+<span class="sd">    &gt;&gt;&gt; _says_no_check("none possible by command: a decision"), _says_no_check("n/a")</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; _says_no_check("none - no `gh` query sees a decision")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _says_no_check("none possible from here: on the Mac, `test -f x`")</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; _says_no_check("none possible yet"), _says_no_check("none left in the inbox")</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    &gt;&gt;&gt; _says_no_check("")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">_holds_a_command</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_NONE_POSSIBLE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">said</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\.\s"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">says_no_check</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_CONDITION</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+    <span class="n">said</span><span class="p">,</span> <span class="o">*</span><span class="n">reason</span> <span class="o">=</span> <span class="n">_REASON</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">taken_back</span> <span class="o">=</span> <span class="n">_TAKES_BACK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">reason</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">reason</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_CONDITION</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">)</span> <span class="ow">or</span> <span class="n">taken_back</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_verified</span><span class="p">(</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">run_check</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">PredicateOutcome</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a manual task with this *body* may not close as completed (``''``: it may).</span>
+
+<span class="sd">    &gt;&gt;&gt; done = lambda command: PredicateOutcome(0)</span>
+<span class="sd">    &gt;&gt;&gt; _not_verified("**Verify:** `test -f x`", ref="o/r#1", run_check=done)</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; _not_verified("**Verify:** none possible", ref="o/r#1", run_check=done)</span>
+<span class="sd">    ''</span>
+<span class="sd">    &gt;&gt;&gt; _not_verified("- **Verify:** `test -f x`", ref="o/r#1", run_check=done)[:44]</span>
+<span class="sd">    'no command can be read from its Verify field'</span>
+<span class="sd">    """</span>
+    <span class="n">command</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
+        <span class="n">fields</span> <span class="o">=</span> <span class="n">verify_like_lines</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">fields</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">_says_no_check</span><span class="p">(</span><span class="n">text</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="s2">""</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">"no command can be read from its Verify field, so nothing was checked "</span>
+            <span class="s2">"(when no check is possible the field says only that: `none possible - why`)"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">verify_like_lines</span><span class="p">(</span><span class="n">body</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"it has more than one Verify field, and only the first would be checked"</span>
+    <span class="k">if</span> <span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"its Verify check is not known to only read (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">), so it was not run"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">vacuity</span> <span class="o">:=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"its Verify check cannot fail (</span><span class="si">{</span><span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="n">outcome</span> <span class="o">=</span> <span class="n">run_check</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">outcome</span><span class="o">.</span><span class="n">unusable</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"its Verify check could not be run, so nothing was checked"</span>
+    <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"its Verify check does not pass, so it is not done yet"</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_ensure_label</span><span class="p">(</span><span class="n">owner_repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">gh</span><span class="p">(</span>
         <span class="p">[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"create"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">owner_repo</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">]</span>
@@ -942,18 +1038,15 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="k">if</span> <span class="n">reason</span> <span class="o">==</span> <span class="s2">"completed"</span> <span class="ow">and</span> <span class="n">MANUAL_TASK_LABEL</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">):</span>
-        <span class="n">check</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">check</span><span class="p">:</span>
-            <span class="n">outcome</span> <span class="o">=</span> <span class="n">run_check</span><span class="p">(</span><span class="n">check</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="k">return</span> <span class="p">{</span>
-                    <span class="o">**</span><span class="n">_refuse</span><span class="p">(</span>
-                        <span class="n">ref</span><span class="p">,</span>
-                        <span class="s2">"its Verify check does not pass, so it is not done yet; "</span>
-                        <span class="s2">"close it as not planned, or finish it first"</span><span class="p">,</span>
-                    <span class="p">),</span>
-                    <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
-                <span class="p">}</span>
+        <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">_not_verified</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">,</span> <span class="n">run_check</span><span class="o">=</span><span class="n">run_check</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="o">**</span><span class="n">_refuse</span><span class="p">(</span>
+                    <span class="n">ref</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">; close it as not planned, or finish or repair it first"</span>
+                <span class="p">),</span>
+                <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
+            <span class="p">}</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_safe</span><span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">strip</span><span class="p">())[:</span><span class="n">DFLT_COMMENT_MAX</span><span class="p">]</span>
     <span class="n">body</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Closed on the owner's spoken word, through </span><span class="si">{</span><span class="n">_safe</span><span class="p">(</span><span class="n">by</span><span class="p">)[:</span><span class="mi">40</span><span class="p">]</span><span class="si">}</span><span class="s2">."</span>
     <span class="n">say</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="s2">"Would close"</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">dry_run</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s2">"Closed"</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s1"> "</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s1">" as </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s1">.'</span>

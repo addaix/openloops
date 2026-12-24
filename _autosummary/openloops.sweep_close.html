@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c9180c0b"></script>
+    <script src="../_static/documentation_options.js?v=2a3c6b59"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.269" />
+  <meta name="docsearch:version" content="0.1.270" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -513,7 +513,7 @@ the core imports this module.</p>
 <td><p><em>record</em> after one look at the task's check.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.sweep_close.recheck_closed" title="openloops.sweep_close.recheck_closed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recheck_closed</span></code></a>(*[, owners, days, issues, ...])</p></td>
-<td><p>The manual tasks closed as completed in the last <em>days</em> whose check fails now: a Done that was not done.</p></td>
+<td><p>The manual tasks closed as completed in the last <em>days</em> whose check fails now, or gives no answer: a Done that was not done.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.sweep_close.sweep_and_close" title="openloops.sweep_close.sweep_and_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_and_close</span></code></a>(*[, close, owners, issues, ...])</p></td>
 <td><p>One pass: re-check every open manual task, record what was seen, and decide.</p></td>
@@ -629,11 +629,12 @@ hidden a fail.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.sweep_close.recheck_closed">
 <span class="sig-prename descclassname"><span class="pre">openloops.sweep_close.</span></span><span class="sig-name descname"><span class="pre">recheck_closed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">issues</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/sweep_close.html#recheck_closed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.sweep_close.recheck_closed" title="Link to this definition">#</a></dt>
-<dd><p>The manual tasks closed as completed in the last <em>days</em> whose check fails now: a
+<dd><p>The manual tasks closed as completed in the last <em>days</em> whose check fails now, or gives no answer: a
 Done that was not done. Reads only; each row is <code class="docutils literal notranslate"><span class="pre">{ref,</span> <span class="pre">title,</span> <span class="pre">state,</span> <span class="pre">evidence}</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">issues=</span></code> defaults to a <code class="docutils literal notranslate"><span class="pre">gh</span></code> search of the tasks closed since then; an owner the
 search could not read, or one with more closed tasks than one search returns, is a
-row of its own with <code class="docutils literal notranslate"><span class="pre">state</span></code> <code class="docutils literal notranslate"><span class="pre">?</span></code>, so a silent “nothing to reopen” never hides it.</p>
+row of its own with <code class="docutils literal notranslate"><span class="pre">state</span></code> <code class="docutils literal notranslate"><span class="pre">?</span></code>, and so is a task whose check gave no answer, so a
+silent “nothing to reopen” never hides it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>

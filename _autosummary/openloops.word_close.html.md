@@ -15,9 +15,13 @@ For one issue per call, [`close_on_word()`](#openloops.word_close.close_on_word)
 3. `expect_title` (a few words of the title the assistant read back) is in the title,
    compared without case, punctuation or extra spaces: a misheard number fails here;
 4. fewer than `cap` closes were made this way today (UTC), counted in a local ledger;
-5. a `manual-task` whose `**Verify:**` check does not pass is not closed as
-   `completed` (`not planned` still is): a report alone never closes an owed task as
-   done, as in [`openloops.closer`](openloops.closer.html.md#module-openloops.closer).
+5. a `manual-task` with a `**Verify:**` field is closed as `completed` only when the
+   check in it was run and passed (`not planned` needs none). A field no command can be
+   read from (prose, a list item, a heading: whatever
+   `verify_like_lines()` recognises), a second field, a check
+   > that is not known to only read and one that cannot fail count as not passed; only a
+   > field that says no check is possible, or no such line at all, leaves the owner’s word
+   > as the evidence.
 
 The close carries the owner’s comment (scrubbed of home paths and credentials, capped),
 a fixed last line saying how it was closed, and the label `WORD_LABEL`, so

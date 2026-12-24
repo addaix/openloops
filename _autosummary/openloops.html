@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c9180c0b"></script>
+    <script src="../_static/documentation_options.js?v=2a3c6b59"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.269" />
+  <meta name="docsearch:version" content="0.1.270" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -662,7 +662,7 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.Obligation" title="openloops.Obligation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Obligation</span></code></a>(repo, number, title, url, ...[, ...])</p></td>
 <td><p>One open <code class="code docutils literal notranslate"><span class="pre">manual-task</span></code> issue, with the verdict its own predicate returned.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.PredicateOutcome" title="openloops.PredicateOutcome"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PredicateOutcome</span></code></a>(status[, output])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.PredicateOutcome" title="openloops.PredicateOutcome"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PredicateOutcome</span></code></a>(status[, output, unusable])</p></td>
 <td><p>What evaluating one predicate produced.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.Session" title="openloops.Session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Session</span></code></a>(key[, title, ai_title, cwd, ...])</p></td>
@@ -1029,11 +1029,13 @@ not offered.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.PredicateOutcome">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.</span></span><span class="sig-name descname"><span class="pre">PredicateOutcome</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">status</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/obligations.html#PredicateOutcome"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.PredicateOutcome" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.</span></span><span class="sig-name descname"><span class="pre">PredicateOutcome</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">status</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unusable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/obligations.html#PredicateOutcome"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.PredicateOutcome" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What evaluating one predicate produced.</p>
 <p><code class="docutils literal notranslate"><span class="pre">status</span></code> is the shell exit status, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for “could not be run” — the
-difference between an answer and the absence of one.</p>
+difference between an answer and the absence of one. <code class="docutils literal notranslate"><span class="pre">output</span></code> is one short line to
+show. <code class="docutils literal notranslate"><span class="pre">unusable</span></code> is what <code class="xref py py-func docutils literal notranslate"><span class="pre">not_an_answer()</span></code> said of the output before it was cut
+to that line (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: it answered); <code class="docutils literal notranslate"><span class="pre">None</span></code> when the evaluator did not judge it.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">PredicateOutcome</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">PredicateOutcome</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s1">'timed out'</span><span class="p">)</span><span class="o">.</span><span class="n">output</span>
 <span class="go">(0, 'timed out')</span>
 </pre></div>

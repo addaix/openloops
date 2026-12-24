@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c9180c0b"></script>
+    <script src="../_static/documentation_options.js?v=2a3c6b59"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.269" />
+  <meta name="docsearch:version" content="0.1.270" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -461,16 +461,23 @@ cannot be at his terminal. A close is reversible (reopen), but a wrong one is ea
 an obligation drops out of <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> and nobody notices. So every guard here is in code,
 not in the assistant’s promise, and every close is visible afterwards.</p>
 <p>For one issue per call, <a class="reference internal" href="#openloops.word_close.close_on_word" title="openloops.word_close.close_on_word"><code class="xref py py-func docutils literal notranslate"><span class="pre">close_on_word()</span></code></a> refuses unless all of these hold:</p>
-<ol class="arabic simple">
+<ol class="arabic">
 <li><p>the repository is PRIVATE, has no outside collaborators (unreadable counts as shared),
 and its owner is a trusted one (<code class="docutils literal notranslate"><span class="pre">closer.owners</span></code>, <a class="reference internal" href="openloops.closer.html#openloops.closer.close_settings" title="openloops.closer.close_settings"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.closer.close_settings()</span></code></a>);</p></li>
 <li><p>the number is an open issue, not a pull request, filed under the person’s own login;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">expect_title</span></code> (a few words of the title the assistant read back) is in the title,
 compared without case, punctuation or extra spaces: a misheard number fails here;</p></li>
 <li><p>fewer than <code class="docutils literal notranslate"><span class="pre">cap</span></code> closes were made this way today (UTC), counted in a local ledger;</p></li>
-<li><p>a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> whose <code class="docutils literal notranslate"><span class="pre">**Verify:**</span></code> check does not pass is not closed as
-<code class="docutils literal notranslate"><span class="pre">completed</span></code> (<code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">planned</span></code> still is): a report alone never closes an owed task as
-done, as in <a class="reference internal" href="openloops.closer.html#module-openloops.closer" title="openloops.closer"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.closer</span></code></a>.</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">manual-task</span></code> with a <code class="docutils literal notranslate"><span class="pre">**Verify:**</span></code> field is closed as <code class="docutils literal notranslate"><span class="pre">completed</span></code> only when the
+check in it was run and passed (<code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">planned</span></code> needs none). A field no command can be
+read from (prose, a list item, a heading: whatever
+<code class="xref py py-func docutils literal notranslate"><span class="pre">verify_like_lines()</span></code> recognises), a second field, a check</p>
+<blockquote>
+<div><p>that is not known to only read and one that cannot fail count as not passed; only a
+field that says no check is possible, or no such line at all, leaves the owner’s word
+as the evidence.</p>
+</div></blockquote>
+</li>
 </ol>
 <p>The close carries the owner’s comment (scrubbed of home paths and credentials, capped),
 a fixed last line saying how it was closed, and the label <code class="xref py py-data docutils literal notranslate"><span class="pre">WORD_LABEL</span></code>, so
