@@ -2747,6 +2747,7 @@ def runbook_split(plan_file: str, *, out_dir: str = None) -> str:
             if half
             else f"{key:9} (none)"
         )
+    lines.append(f"Save {plan_file} first, then each half: ol runbook-save FILE")
     return "\n".join(lines)
 
 

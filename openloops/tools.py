@@ -2174,7 +2174,7 @@ def runbook_split(plan_file: str, *, out_dir: str | None = None) -> dict[str, An
     the owner, and what needs him at the terminal. Writes ``<id>-auto.json`` and
     ``<id>-terminal.json`` beside it (or in ``out_dir``); a half with no step is not
     written. Returns ``{auto, terminal}``, each ``{plan, path, steps}`` or ``None``.
-    Nothing is saved to the store: each half is checked and saved on its own.
+    Nothing is saved to the store: save the plan first, then each half on its own.
     """
     import json as _json
     from dataclasses import asdict
