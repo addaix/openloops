@@ -104,7 +104,8 @@ def test_a_named_source_gives_its_loops(settings, register, kind):
     ada, bob, eve = found["loops"]
     assert ada.list == "waiting" and ada.waiting["on"] == "ada-lovelace"
     assert ada.links == ({"url": "https://github.com/example/asks/issues/12"},)
-    assert bob.due == "2026-12-20T23:59:59Z"  # a day is over when it ends
+    ends = datetime(2026, 12, 20, 23, 59, 59).astimezone()  # when that day ends here
+    assert datetime.fromisoformat(bob.due.replace("Z", "+00:00")) == ends
     assert eve.list == "next" and eve.waiting is None and eve.due is None
 
 
@@ -125,6 +126,7 @@ def test_blocked_lists_them_under_the_repositories():
     assert _ids(report["people"]["rows"]) == ["asks:ADA-12", "asks:BOB-3"]
     said = cli._blocked_report(report)
     assert "waiting on people: 2" in said and "ada-lovelace" in said
+    assert "(was due 2026-12-15)" in said
     failed = {**report, "listed": False, "error": "no gh"}
     assert "no gh" in cli._blocked_report(failed)
     assert "ada-lovelace" in cli._blocked_report(failed)
@@ -192,7 +194,8 @@ def _raises():
         (lambda: [{"title": "x"}], "no id"),
         (lambda: [{"id": 1, "title": "x", "state": "done"}], "state is not one of"),
         (lambda: [{"id": 1, "title": "x", "since": "soon"}], "since is not a time"),
-        (lambda: [{"id": 1, "title": "x", "due": "9999-12-31"}] * 2, "ok"),
+        (lambda: [{"id": 1, "title": "x", "due": "9999-12-30"}], "ok"),
+        (lambda: [{"id": 1, "title": "x"}] * 2, "(an id that another row has)"),
         (lambda: [{"id": 1, "title": "x", "due": ["x"]}], "due is not a time"),
         (lambda: [{"id": n, "title": "x"} for n in range(501)], "the first 500"),
     ],
@@ -232,6 +235,46 @@ def test_a_setting_that_cannot_be_read_is_said_everywhere(settings, entry, said)
     assert needs["listed"] is False and needs["sources"]["outside"]["error"]
 
 
+def test_an_unpublished_source_is_not_named_on_the_board(settings, register):
+    bad = {"name": "secret-client", "file": "x", "command": "y"}
+    settings(bad, {**register["file"], "publish": True})
+    assert [*O.configured(published_only=True)] == ["form"]
+    assert "secret-client" in O.gather(now=NOW)["problems"][0]
+    settings(bad)
+    assert "outside" not in N.default_sources(board_only=True)
+    settings(text="{not json")
+    [problem] = O.gather(now=NOW, published_only=True)["problems"]
+    assert problem == "the settings file cannot be read"
+
+
+def test_no_row_stops_the_board_or_the_weekly_page(settings, tmp_path):
+    from openloops import weekly_review as W
+
+    rows = [{"id": "s", "title": "cut \ud83d here", "state": "answered"}, ROWS[0]]
+    path = tmp_path / "rows.json"
+    path.write_text(json.dumps(rows))
+    settings({"name": "form", "file": str(path), "publish": True})
+    needs = N.needs_me(sources={"o": N.default_sources(board_only=True)["outside"]})
+    written = N.write_board(tmp_path / "board", needs).read_text(encoding="utf-8")
+    assert "cut ⟨U+D83D⟩ here" in written and "ADA-12" in written
+    W.render_html(N.review_packet(needs=needs, now=NOW)).encode("utf-8")
+
+
+def test_a_review_asks_each_source_once(settings, tmp_path, monkeypatch):
+    asked = []
+    read = O.gather
+    monkeypatch.setattr(O, "gather", lambda *a, **k: asked.append(1) or read(*a, **k))
+    settings({"name": "form", "file": str(tmp_path / "none.json")})
+    packet = tools.weekly_review(work_dir=str(tmp_path))
+    assert packet["needs_me"]["sources"]["outside"]["error"] and len(asked) == 1
+
+
+def test_all_the_sources_together_have_a_limit(monkeypatch):
+    monkeypatch.setattr(O, "MAX_SECONDS", -1.0)
+    found = O.gather(_sources(), now=NOW)
+    assert found["loops"] == [] and "asks: not asked" in found["problems"][0]
+
+
 def test_two_sources_of_one_name_are_refused(settings, register):
     settings(register["file"], {**register["command"], "name": "form"})
     with pytest.raises(ValueError, match="two sources are named 'form'"):
@@ -249,6 +292,8 @@ def test_a_row_s_words_are_data_on_one_line():
     assert "\n" not in loop.title + loop.id and "\x1b" not in loop.title
     assert len(loop.title) < 320 and loop.links == ()
     assert "\x07" not in loop.waiting["on"]
+    long = {**row, "url": "https://example.com/" + "a" * 400}
+    assert O.gather(_sources([long]), now=NOW)["loops"][0].links == ()
 
 
 def test_a_command_that_hangs_is_ended():

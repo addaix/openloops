@@ -371,6 +371,13 @@ def owed(
 _BLOCKED_MARKS = {"unblocked": "ready", "blocked": "waits", "unknown": "?"}
 
 
+def _local_day(at: str) -> str:
+    """The day of a stored time where the person is."""
+    from openloops.loops import to_utc
+
+    return to_utc(at).astimezone().date().isoformat()
+
+
 def _people_report(people: dict | None) -> str:
     """What people owe you, under what repositories do (:mod:`openloops.outside`)."""
     if people is None:
@@ -378,7 +385,7 @@ def _people_report(people: dict | None) -> str:
     lines = [f"waiting on people: {len(people['rows'])}"]
     for row in people["rows"]:
         age = "   ?" if row["days"] is None else f"{row['days']:>4}"
-        late = f"  (was due {row['due'][:10]})" if row["overdue"] else ""
+        late = f"  (was due {_local_day(row['due'])})" if row["overdue"] else ""
         lines.append(f"{'waits':<6}{age}d  {row['on']:<28} {row['title']}{late}")
         lines.append(f"        {row['id']}  {row['url'] or ''}".rstrip())
     lines += [f"could not read {problem}" for problem in people["problems"]]

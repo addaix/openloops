@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -53,6 +54,7 @@ from openloops.visible_text import visible
 __all__ = [
     "MAX_BYTES",
     "MAX_ROWS",
+    "MAX_SECONDS",
     "Source",
     "command_source",
     "configured",
@@ -70,6 +72,8 @@ Source = Callable[[], Iterable[Mapping[str, Any]]]
 MAX_BYTES = 1 << 20
 MAX_ROWS = 500
 _MAX_TEXT = 300
+#: Seconds for all the sources together: past it, the next one is not asked.
+MAX_SECONDS = 60.0
 _STATES = ("open", "answered")
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 
@@ -113,8 +117,9 @@ def configured(
     *, path: Path | None = None, published_only: bool = False
 ) -> dict[str, Source]:
     """The sources the settings file names under ``loops.sources``, by name; ``{}`` when
-    it names none. ``published_only``: those that say ``"publish": true``. A setting that
-    cannot be read is a ``ValueError`` that names the file."""
+    it names none. ``published_only``: those that say ``"publish": true``, the others not
+    even judged. A setting that cannot be read is a ``ValueError`` that says why; with
+    ``published_only`` it says nothing of a file that is no JSON but that."""
     from openloops.store import config_path
 
     path = path or config_path()
@@ -123,6 +128,13 @@ def configured(
     try:
         section = json.loads(path.read_text(encoding="utf-8")).get("loops") or {}
         entries = section.get("sources") or []
+        if published_only and isinstance(entries, list):
+            entries = [e for e in entries if _is_published(e)]
+    except (OSError, ValueError, AttributeError) as exc:
+        if published_only:
+            raise ValueError("the settings file cannot be read") from None
+        raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
+    try:
         if not isinstance(entries, list):
             raise ValueError("it is a list")
         found: dict[str, Source] = {}
@@ -130,9 +142,8 @@ def configured(
             name, read = _source_of(entry)
             if name in found:
                 raise ValueError(f"two sources are named {name!r}")
-            if entry.get("publish") is True or not published_only:
-                found[name] = read
-    except (OSError, ValueError, AttributeError) as exc:
+            found[name] = read
+    except ValueError as exc:
         raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
     return found
 
@@ -143,6 +154,10 @@ def is_set(*, published_only: bool = False) -> bool:
         return bool(configured(published_only=published_only))
     except ValueError:
         return True
+
+
+def _is_published(entry: Any) -> bool:
+    return isinstance(entry, Mapping) and entry.get("publish") is True
 
 
 def _source_of(entry: Any) -> tuple[str, Source]:
@@ -166,6 +181,12 @@ def _source_of(entry: Any) -> tuple[str, Source]:
 def _text(value: Any) -> str:
     said = visible(" ".join(str(value).split())) if value is not None else ""
     return said if len(said) <= _MAX_TEXT else said[:_MAX_TEXT] + "..."
+
+
+def _link(value: Any) -> str | None:
+    """An https address as it is, or ``None``: one that would be cut leads nowhere."""
+    url = value if isinstance(value, str) else ""
+    return url if url.startswith("https://") and url == _text(url) else None
 
 
 def _when(value: Any, name: str, *, end: bool = False) -> str | None:
@@ -198,7 +219,7 @@ def to_loop(row: Mapping[str, Any], *, name: str, now: datetime) -> _loops.Loop:
         waiting = {"on": _text(row.get("waiting_on")) or "someone"}
         if since:
             waiting["since"] = since
-    url = _text(row.get("url"))
+    url = _link(row.get("url"))
     origin = row.get("source") if isinstance(row.get("source"), Mapping) else {}
     return _loops.Loop(
         id=f"{name}:{_text(row['id'])}",
@@ -207,7 +228,7 @@ def to_loop(row: Mapping[str, Any], *, name: str, now: datetime) -> _loops.Loop:
         list=WAITING if waiting else NEXT,
         waiting=waiting,
         due=_when(row.get("due"), "due", end=True) if waiting else None,
-        links=({"url": url},) if url.startswith("https://") else (),
+        links=({"url": url},) if url else (),
         source={
             "kind": _text(origin.get("kind")) or name,
             "ref": _text(origin.get("ref")),
@@ -233,7 +254,11 @@ def gather(
         except ValueError as exc:
             sources = {}
             problems.append(_text(exc))
+    until = time.monotonic() + MAX_SECONDS
     for name, read in sources.items():
+        if time.monotonic() > until:
+            problems.append(f"{name}: not asked, the others took {MAX_SECONDS:g} s")
+            continue
         try:
             rows = list(read())
         except Exception as exc:  # one register that is away never hides another
@@ -245,10 +270,12 @@ def gather(
         for row in rows[:MAX_ROWS]:
             try:
                 loop = to_loop(row, name=name, now=now)
+                if loop.id in loops:
+                    raise ValueError("an id that another row has")
             except ValueError as exc:
                 bad.append(str(exc))
             else:
-                loops.setdefault(loop.id, loop)
+                loops[loop.id] = loop
         if bad:
             count = f"{len(bad)} row{'s' if len(bad) > 1 else ''}"
             problems.append(f"{name}: {count} could not be read ({bad[0]})")

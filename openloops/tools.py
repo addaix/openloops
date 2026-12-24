@@ -1695,12 +1695,17 @@ def weekly_review(
     file's ``review.publish``) and send one notice for the week
     (:func:`openloops.weekly_review.deliver_review`); returns what was done."""
     from openloops import needs_me as _nm
+    from openloops import outside as _outside
 
+    found = _outside.gather(published_only=deliver)  # asked once, for both halves
     packet = _nm.review_packet(
         needs=_nm.needs_me(
-            sources=_nm.default_sources(work_dir=work_dir, board_only=deliver)
+            sources=_nm.default_sources(
+                work_dir=work_dir, board_only=deliver, outside=found
+            )
         ),
         board_only=deliver,
+        outside=found,
     )
     if not deliver:
         return packet

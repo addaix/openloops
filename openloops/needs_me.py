@@ -9,7 +9,7 @@ review packet (:func:`review_packet`), so the two never disagree.
 A row is a flat, JSON-ready dict:
 
 ``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,
-``ask``, ``question``, ``capture``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
+``ask``, ``question``, ``capture``, ``waiting``, ``answer``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
 :data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or
 ``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since
 when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or
@@ -588,18 +588,23 @@ def outside_rows(found: Iterable[_loops.Loop], now: datetime) -> list[Row]:
             why = f"waiting on {waiting['on']}, was due {_ago(_days(now, late))}"
         url = loop.links[0]["url"] if loop.links else None
         rows.append(_row("outside", loop.id, kind="waiting" if waiting else "answer",
+                         tier="escalated" if waiting else "decide",
                          title=loop.title, why=why, url=url,
                          at=late or _iso(loop.created)))  # fmt: skip
     return rows
 
 
-def _outside_source(*, published_only: bool) -> Source:
+def _outside_source(
+    found: Mapping[str, Any] | None = None, *, published_only: bool
+) -> Source:
+    """*found*: what :func:`openloops.outside.gather` gave, not to ask it twice."""
+
     def read(now: datetime) -> dict[str, Any]:
         from openloops import outside
 
-        found = outside.gather(now=now, published_only=published_only)
-        problems = "; ".join(found["problems"])
-        return {"rows": outside_rows(found["loops"], now), "partial": problems[:300]}
+        got = found or outside.gather(now=now, published_only=published_only)
+        problems = "; ".join(got["problems"])
+        return {"rows": outside_rows(got["loops"], now), "partial": problems[:300]}
 
     return read
 
@@ -649,7 +654,10 @@ def _icebox_source(owners: Iterable[str] | None = None) -> Source:
 
 
 def default_sources(
-    *, work_dir: str | Path | None = None, board_only: bool = False
+    *,
+    work_dir: str | Path | None = None,
+    board_only: bool = False,
+    outside: Mapping[str, Any] | None = None,
 ) -> dict[str, Source]:
     """The sources :func:`needs_me` reads by default: reminders (the loops store), tasks
     (the board's ``tasks.json``, else the open manual tasks), the pile (the board's
@@ -659,13 +667,14 @@ def default_sources(
     ``board_only``: for what is published (the board, the weekly page), the pile is read
     only from ``pile.json``, so a pile kept off the board stays off it, and an outside
     source only when its setting says ``"publish": true`` (:mod:`openloops.outside`; none
-    is read unless the settings name one)."""
-    from openloops import outside
+    is read unless the settings name one). ``outside``: what they gave, when they were
+    asked already."""
+    from openloops.outside import is_set
 
     work = board_work(work_dir)
     more = {}
-    if outside.is_set(published_only=board_only):
-        more["outside"] = _outside_source(published_only=board_only)
+    if is_set(published_only=board_only):
+        more["outside"] = _outside_source(outside, published_only=board_only)
     return {
         "loops": _loops_source(),
         "tasks": _tasks_source(work),
@@ -855,19 +864,26 @@ def review_packet(
     now: datetime | None = None,
     limit: int | None = None,
     board_only: bool = True,
+    outside: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The weekly review: what needs you (:func:`needs_me`) and the method's review of the
     reminders (:func:`openloops.remind.review`: In to clarify, Waiting For to chase,
     Someday to keep or drop), in one record. ``needs`` and ``review`` are the seams;
-    ``board_only`` as in :func:`default_sources`."""
+    ``board_only`` as in :func:`default_sources`; ``outside``, what
+    :func:`openloops.outside.gather` gave, when ``needs`` was made from it."""
     now = _loops.to_utc(now or datetime.now(timezone.utc))
+    if outside is None and (needs is None or review is None):
+        from openloops.outside import gather
+
+        outside = gather(now=now, published_only=board_only)
     if needs is None:  # the weekly pass also brings back the icebox's due revisits
-        sources = {**default_sources(board_only=board_only), "icebox": _icebox_source()}
+        sources = default_sources(board_only=board_only, outside=outside)
+        sources["icebox"] = _icebox_source()
         needs = needs_me(sources=sources, now=now, limit=limit)
     if review is None:
-        from openloops import outside, remind as _remind
+        from openloops import remind as _remind
 
-        found = outside.gather(now=now, published_only=board_only)["loops"]
+        found = outside["loops"]
         review = _remind.review(now=now, **({"outside": found} if found else {}))
         review = {**review, "sections": [*(review.get("sections") or []), *_looks()]}
     return {"at": _loops.iso(now), "kind": "weekly-review", "needs_me": dict(needs),
