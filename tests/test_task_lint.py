@@ -1297,6 +1297,12 @@ def test_an_ask_after_the_agents_command_is_the_owners(line):
         "We will run `a`, then run `b` so you need not do anything yourself.",
         "We will run `a` and then run `b` (no need to run it yourself).",
         "The agent will run `a` and this will refresh the cache, then run `b`.",
+        "We will run `a` and this will stop the old server, then run `b`.",
+        "We will run `a` and it will break the cache, then run `b` to rebuild it.",
+        "We will run `a` and it stops when done, then run `b`.",
+        "We will run `a` and in the background run `b`.",
+        "The agent will in the background run `b`.",
+        "The error showed up in the background run `make` started.",
         "We will run `a` and it may take a while, then run `b`.",
     ],
 )
@@ -1312,6 +1318,17 @@ def test_a_long_run_between_two_commands_takes_linear_time(unit):
     from openloops.task_lint import _owner_runs
 
     line = "We will run`" + (unit * 20_000)[:20_000] + "` please run `b`."
+    start = time.perf_counter()
+    _owner_runs(line)
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["while ", "while in the background run `a` ", "`a` and it will fail, then run "],
+)
+def test_long_runs_of_the_new_words_take_linear_time(unit):
+    line = "We will run `a` " + (unit * 20_000)[:20_000] + "in the background run `b`."
     start = time.perf_counter()
     _owner_runs(line)
     assert time.perf_counter() - start < 2

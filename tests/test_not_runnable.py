@@ -260,6 +260,10 @@ def test_a_partly_quoted_heredoc_word_is_a_marker(marker):
         ("echo $((1<<n))\necho '<b>'", []),
         ("(( x=1<<2 )) && (( y=1<<3 ))\necho '<b>'", []),
         ("(((1+2)<<n))\necho '<b>'", []),
+        # ... after a heredoc whose body holds an odd quote
+        ("cat <<EOF\nit's\nEOF\nx=$((1<<2))\necho '<b>'", []),
+        ('cat > f <<EOF\nsay "hi\nEOF\nx=$((1<<n))\necho \'<b>\' "q"', []),
+        ("cat <<A <<'B'\n(\nA\n'\nB\nx=$((1<<n))\necho '<b>'", []),
         # ... over several lines too
         ("x=$((1<<2 +\n 3))\necho '<b>'", []),
         ("(( x = 1<<n |\n 2 ))\necho '<b>'", []),
@@ -273,7 +277,8 @@ def test_two_subshells_are_no_arithmetic(command, hits):
 
 
 @pytest.mark.parametrize(
-    "unit", ["((", "(( ", "((a", "))", "()", "<<", "<<'", '<<"', "\\", "#"]
+    "unit",
+    ["((", "(( ", "((a", "))", "()", "<<", "<<'", '<<"', "\\", "#", "<<a\n", "((<<a "],
 )
 def test_a_long_run_of_openers_takes_linear_time(unit):
     import time

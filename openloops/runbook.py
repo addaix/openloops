@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
@@ -342,29 +343,51 @@ _APOSTROPHE_KEPT = "\ue000"
 
 #: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<E"OF"`` (not ``<<<``). Its
 #: word may be quoted, whole or in part.
-_HEREDOC = re.compile(r"<<-?[ \t]*((?:\\?[\w.-]|'[\w.-]*'|\"[\w.-]*\")+)")
-
-
-#: What :func:`_arithmetic` reads: a parenthesis, or a stretch where one opens nothing (an
-#: escaped character, a closed quote, a comment).
+_HEREDOC = re.compile(r"<<-?[ \t]*(?P<word>(?:\\?[\w.-]|'[\w.-]*'|\"[\w.-]*\")+)")
+#: What :func:`_arithmetic` reads: a parenthesis, a heredoc's marker, a line's end, or a
+#: stretch where none of them counts (an escaped character, a closed quote, a comment).
 _PARENS = re.compile(
-    r"""\\.|"(?:[^"\\]|\\.)*"|'[^']*'|(?:(?<=[\s;&|(])|^)\#[^\n]*|(?P<paren>[()])""",
+    r"""\\.|"(?:[^"\\]|\\.)*"|'[^']*'|(?:(?<=[\s;&|(])|^)\#[^\n]*|<<<"""
+    rf"""|{_HEREDOC.pattern}|(?P<newline>\n)|(?P<paren>[()])""",
     re.DOTALL,
 )
+
+
+def _heredoc_word(marker: re.Match) -> str:
+    """The delimiter line of a :data:`_HEREDOC` *marker*, its quotes taken off."""
+    return re.sub(r"[\\'\"]", "", marker.group("word"))
 
 
 def _arithmetic(text: str) -> dict[int, int]:
     """Where each ``((`` of *text* that opens arithmetic stands, and where it ends. As
     bash reads it: the inner parenthesis closes right before the outer one does;
-    otherwise the two are subshells, as in ``((cd a; ls); cat <<EOF)`` (#364).
+    otherwise the two are subshells, as in ``((cd a; ls); cat <<EOF)`` (#364). A heredoc's
+    body is stepped over; a ``<<`` whose word stands on no later line is a shift.
 
     >>> _arithmetic("x=$((1<<2 +\\n 3)); ((cd a); ls)")
     {3: 15}
     """
     opened: list[int] = []
     closes: dict[int, int] = {}
-    for m in _PARENS.finditer(text):
-        if m.group("paren") == "(":
+    line_ends: dict[str, list[int]] = {}  # each line's text, and where such lines end
+    at = 0
+    for line in text.split("\n"):
+        at += len(line)
+        line_ends.setdefault(line.strip(), []).append(at)
+        at += 1
+    pending: list[str] = []
+    at = 0
+    while m := _PARENS.search(text, at):
+        at = m.end()
+        if m.group("word"):
+            pending.append(_heredoc_word(m))
+        elif m.group("newline"):
+            for word in pending:
+                ends = line_ends.get(word, [])
+                if (k := bisect_left(ends, at)) < len(ends):
+                    at = ends[k]
+            pending = []
+        elif m.group("paren") == "(":
             opened.append(m.start())
         elif m.group("paren") and opened:
             closes[opened.pop()] = m.start()
@@ -413,7 +436,7 @@ def _outside_single_quotes(text: str) -> str:
             out.append("((")
             i += 2
         elif c == "<" and i >= shift_until and (m := _HEREDOC.match(text, i)):
-            pending.append(re.sub(r"[\\'\"]", "", m.group(1)))
+            pending.append(_heredoc_word(m))
             out.append(m.group(0))
             i = m.end()
         elif c == '"':

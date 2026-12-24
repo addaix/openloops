@@ -156,9 +156,15 @@ NOUN_MARKERS = (
     "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
     "previous", "background", "nightly", "second",
 )  # fmt: skip
-#: ... but a place is no noun's marker when the code follows the verb: "while we run `a`
-#: in the background run `b`" (not "in the background run of `make`").
-_IN_BACKGROUND = re.compile(r"\bin\s+the\s+background\s+$", re.IGNORECASE)
+#: ... but a place is no noun's marker where it opens the sentence or ends the clause before
+#: the ask, and the code follows the verb: "while we run `a` in the background run `b`"
+#: (not "in the background run of `make`", nor "we will in the background run `b`").
+_IN_BACKGROUND = re.compile(
+    r"(?:(?:^|[.!?;]\s)\W*|\b(?:if|when|while|once|after|before|until)\b[^,;.!?]*)"
+    r"\bin\s+the\s+background\s+$",
+    re.IGNORECASE,
+)
+_CLAUSE_CHARS = 200  # how far back that clause may begin
 #: A word right before the verb that makes it a state, not an ask: "has run",
 #: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you
 #: have run `x`"; "you had run" tells the past), and ``not`` only after an auxiliary (#353):
@@ -537,7 +543,8 @@ _SAME_DOER = re.compile(
 _AGENT_FAILS = re.compile(
     r"\b(?:and|but)\s+(?:it|this|that|they)"
     r"(?:(?:\s+(?:will|may|might|could|can|should)|['\u2019]ll)?\s+(?:fail|break|stop|crash)"
-    r"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))",
+    r"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))"
+    r"(?:s|es|ed)?(?=\s*(?:,|$|then\b))",  # "will stop the old server" is no failure
     re.IGNORECASE,
 )
 #: Right after the code: the command is the reader's, whoever acted before ("run `b`
@@ -588,7 +595,12 @@ def _owner_runs(line: str) -> bool:
         if (
             (
                 prev in NOUN_MARKERS
-                and not (after.startswith(" `") and _IN_BACKGROUND.search(before))
+                and not (
+                    after.startswith(" `")
+                    and _IN_BACKGROUND.search(
+                        before, max(0, len(before) - _CLAUSE_CHARS)
+                    )
+                )
             )
             or (prev in NOT_AN_ASK_BEFORE and not (prev == "have" and prev2 == "you"))
             or (prev == "not" and prev2 in NOT_AFTER)
