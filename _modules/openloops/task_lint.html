@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a3cfc8c1"></script>
+    <script src="../../_static/documentation_options.js?v=07b74cd8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.284" />
+  <meta name="docsearch:version" content="0.1.285" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -870,6 +870,14 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"every"</span><span class="p">,</span> <span class="s2">"another"</span><span class="p">,</span> <span class="s2">"other"</span><span class="p">,</span> <span class="s2">"same"</span><span class="p">,</span> <span class="s2">"dry"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">,</span> <span class="s2">"print"</span><span class="p">,</span> <span class="s2">"ci"</span><span class="p">,</span> <span class="s2">"full"</span><span class="p">,</span>
     <span class="s2">"previous"</span><span class="p">,</span> <span class="s2">"background"</span><span class="p">,</span> <span class="s2">"nightly"</span><span class="p">,</span> <span class="s2">"second"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<span class="c1">#: ... but a place is no noun's marker where it opens the sentence or ends the clause before</span>
+<span class="c1">#: the ask, and the code follows the verb: "while we run `a` in the background run `b`"</span>
+<span class="c1">#: (not "in the background run of `make`", nor "we will in the background run `b`").</span>
+<span class="n">_IN_BACKGROUND</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:(?:^|[.!?;]\s)\W*|\b(?:if|when|while|once|after|before|until)\b[^,;.!?]*)"</span>
+    <span class="sa">r</span><span class="s2">"\b(?P&lt;place&gt;in\s+the\s+background)\s+$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="c1">#: A word right before the verb that makes it a state, not an ask: "has run",</span>
 <span class="c1">#: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you</span>
 <span class="c1">#: have run `x`"; "you had run" tells the past), and ``not`` only after an auxiliary (#353):</span>
@@ -951,6 +959,7 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># directly: "we then run `x`" (#353)</span>
     <span class="sa">r</span><span class="s2">"|(?:\b(?i:we)|\bI)\s+then\s+$"</span>
 <span class="p">)</span>
+<span class="n">_AGENT_NAMED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\b(?:(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">AGENT_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">)|I)\b"</span><span class="p">)</span>
 <span class="c1">#: A line that is an index entry: it opens with another issue (``owner/repo#N``, an</span>
 <span class="c1">#: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.</span>
 <span class="n">_ISSUE_ENTRY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -1251,9 +1260,26 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_IN_WORD</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[.!?](?=(?-i:[a-z0-9_]))"</span>
 <span class="n">_NOT_END</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[^.!?;]|</span><span class="si">{</span><span class="n">_IN_WORD</span><span class="si">}</span><span class="s2">)"</span>
 <span class="n">_WORD_CHAR</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[^.!?;,\s]|</span><span class="si">{</span><span class="n">_IN_WORD</span><span class="si">}</span><span class="s2">)"</span>
+<span class="c1"># The space between the first word and the object word is not optional: with nothing</span>
+<span class="c1"># between them, a long run without a space was split at each of its characters.</span>
 <span class="n">_SAME_DOER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">rf</span><span class="s2">"^(?:</span><span class="si">{</span><span class="n">_NOT_END</span><span class="si">}</span><span class="s2">*(?:,|\band)\s+(?:then\s+)?"</span>
-    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">*\s*(?:</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">+\s+)?then\s+)$"</span><span class="p">,</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">*(?:\s+(?:</span><span class="si">{</span><span class="n">_WORD_CHAR</span><span class="si">}</span><span class="s2">+\s+)?)?then\s+)$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: The agent's command is said to fail: what follows is no longer the agent's ("we will</span>
+<span class="c1">#: run `a` and it will fail, then run `b`"). Any other remark on it changes nothing.</span>
+<span class="n">_AGENT_FAILS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\b(?:and|but)\s+(?:it|this|that|they)"</span>
+    <span class="sa">r</span><span class="s2">"(?:(?:\s+(?:will|may|might|could|can|should)|['\u2019]ll)?\s+(?:fail|break|stop|crash)"</span>
+    <span class="sa">r</span><span class="s2">"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))"</span>
+    <span class="sa">r</span><span class="s2">"(?:s|es|ed)?(?=\s*(?:,|$|then\b))"</span><span class="p">,</span>  <span class="c1"># "will stop the old server" is no failure</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: Right after the code: the command is the reader's, whoever acted before ("run `b`</span>
+<span class="c1">#: yourself", "run `b` on tw yourself"; not "run `b`, so you need not do it yourself").</span>
+<span class="n">_YOURSELF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\s+(?:(?!(?:and|or|so|you|unless|to|not|than|of|without)\b)\w+\s+){0,2}yourself\b"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="c1">#: An open subordinate clause: the agent's verb in it does not make the main clause the</span>
@@ -1262,6 +1288,20 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"\b(?:if|when|whenever|once|after|before|until|unless|while|as soon as)\b[^,;.!?]*$"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_place_before_ask</span><span class="p">(</span><span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *before*, the text up to a verb, ends in an "in the background" that says</span>
+<span class="sd">    where, with no agent for the verb's subject."""</span>
+    <span class="n">place</span> <span class="o">=</span> <span class="n">_IN_BACKGROUND</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">place</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_AGENT_RUNS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">[:</span> <span class="n">place</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"place"</span><span class="p">)])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_agent_failed</span><span class="p">(</span><span class="n">gap</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *gap*, the text after an agent's command, says that it fails and names no</span>
+<span class="sd">    agent again for what follows ("and it will fail, then we'll fix it and run `b`")."""</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="n">_AGENT_FAILS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">gap</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">failed</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_AGENT_NAMED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">gap</span><span class="p">,</span> <span class="n">failed</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_owner_runs</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1278,8 +1318,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">before</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">200</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span>
         <span class="c1"># a verb joined to an agent's ("we will run it and paste `x`") is the agent's too;</span>
         <span class="c1"># a new subject ("and you run `x`") or a new sentence ends that</span>
-        <span class="k">if</span> <span class="n">agent_end</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">_SAME_DOER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
-            <span class="n">masked</span><span class="p">[</span><span class="n">agent_end</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span>
+        <span class="n">gap</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="n">agent_end</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)]</span> <span class="k">if</span> <span class="n">agent_end</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">_SAME_DOER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">gap</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_agent_failed</span><span class="p">(</span><span class="n">gap</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_YOURSELF</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">masked</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
         <span class="p">):</span>
             <span class="n">agent_end</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span>
             <span class="k">continue</span>
@@ -1293,7 +1336,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">after</span> <span class="o">=</span> <span class="n">masked</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
         <span class="n">stem</span> <span class="o">=</span> <span class="n">_NT_STEMS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prev</span><span class="p">,</span> <span class="n">prev</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="k">if</span> <span class="n">prev</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"n't"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
-            <span class="n">prev</span> <span class="ow">in</span> <span class="n">NOUN_MARKERS</span>
+            <span class="p">(</span>
+                <span class="n">prev</span> <span class="ow">in</span> <span class="n">NOUN_MARKERS</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">after</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">" `"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_place_before_ask</span><span class="p">(</span><span class="n">before</span><span class="p">))</span>
+            <span class="p">)</span>
             <span class="ow">or</span> <span class="p">(</span><span class="n">prev</span> <span class="ow">in</span> <span class="n">NOT_AN_ASK_BEFORE</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">prev</span> <span class="o">==</span> <span class="s2">"have"</span> <span class="ow">and</span> <span class="n">prev2</span> <span class="o">==</span> <span class="s2">"you"</span><span class="p">))</span>
             <span class="ow">or</span> <span class="p">(</span><span class="n">prev</span> <span class="o">==</span> <span class="s2">"not"</span> <span class="ow">and</span> <span class="n">prev2</span> <span class="ow">in</span> <span class="n">NOT_AFTER</span><span class="p">)</span>
             <span class="ow">or</span> <span class="n">stem</span> <span class="ow">in</span> <span class="n">NOT_AFTER</span>
