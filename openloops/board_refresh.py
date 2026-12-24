@@ -366,9 +366,8 @@ def _sha256(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def _board_digest(board_dir: Path, names: Iterable[str] | None = None) -> str | None:
-    """One hash over every published board file (``None`` before the first build), or
-    over the files *names* lists.
+def _board_digest(board_dir: Path) -> str | None:
+    """One hash over every published board file (``None`` before the first build).
 
     Every file counts, not only ``tasks.json``: a ``board.json`` or ``runs.json`` edit,
     an edited ``kit.html`` or a forced rebuild must reach the destination too.
@@ -376,7 +375,7 @@ def _board_digest(board_dir: Path, names: Iterable[str] | None = None) -> str | 
     if not (board_dir / "tasks.json").exists():
         return None
     h = hashlib.sha256()
-    for name in sorted(_published(board_dir) if names is None else names):
+    for name in sorted(_published(board_dir)):
         h.update(f"{name}\0{_sha256(board_dir / name) or ''}\n".encode())
     return h.hexdigest()
 
@@ -618,16 +617,16 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-#: The packaged files a board is built from, beside its items: a release that changes
-#: one (the page, its kit, the run specs) rebuilds the board, items unchanged or not (#398).
+#: The packaged files a board is built from, beside its items (#398).
 PAGE_FILES = (*_board.TEMPLATE_FILES, "runs.json")
 
 
-def packaged_page_hash(names: Iterable[str] = PAGE_FILES) -> str:
-    """One hash over the packaged :data:`PAGE_FILES` (or those *names* lists), recorded as
-    ``page_hash`` in ``refresh.json`` when a board is built from them."""
+def packaged_page_hash() -> str:
+    """One hash over the packaged :data:`PAGE_FILES`, recorded as ``page_hash`` in
+    ``refresh.json`` when a board is built from them. It only says why a board was built
+    again; whether it must be is :func:`_outdated`'s answer (#445)."""
     h = hashlib.sha256()
-    for name in names:
+    for name in PAGE_FILES:
         path = _board.board_dir() / name
         h.update(name.encode() + b"\0")
         h.update(path.read_bytes() if path.exists() else b"")
@@ -823,14 +822,6 @@ def _locked(func):
     return wrapper
 
 
-def _page_hash(scope: Mapping[str, Any]) -> str:
-    """The hash of the packaged files a board of this *scope* is built from: the packaged
-    run specs are not among them when the owner gives their own (#445)."""
-    return packaged_page_hash(
-        _board.TEMPLATE_FILES if scope["run_specs"] else PAGE_FILES
-    )
-
-
 def _build(
     records: Sequence[Mapping[str, Any]],
     out: str | Path,
@@ -869,22 +860,23 @@ def _outdated(
     """Would the *live* cards, built now, give another board than the last build did (its
     ``built_digest`` in ``refresh.json``)? ``(answer, problem)``.
 
-    A release can change the board through code (a card's facets, how runs are grouped)
-    with no packaged file changed, and the owner can edit their run specs, their extras
-    or the board's settings (#445). When the board cannot be built (a specs file half
-    saved or moved away) the answer is no and *problem* says why: nothing opened or
-    closed, so the run goes on to the pile and the publish retry.
+    A release can change the packaged page (#398) or the code that builds the board (a
+    card's facets, how runs are grouped), the owner can edit their run specs, their extras
+    or the board's settings, and a card's last check grows old (#445). When the board
+    cannot be built (a specs file half saved or moved away) the answer is no and *problem*
+    says why: nothing opened or closed, so the run goes on to the pile and the publish
+    retry.
     """
     with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
         try:
             _build(live, tmp, scope=scope, config=config)
-        except (OSError, ValueError, LookupError, TypeError, AttributeError) as exc:
+        except Exception as exc:  # whatever a specs file or a release breaks: said
             return False, (
                 "the board was not compared with a new build, which failed "
                 f"(run specs: {scope['run_specs'] or 'the packaged ones'}, extras: "
                 f"{scope['run_extras'] or 'none'}): {type(exc).__name__}: {exc}"
             )
-        digest = _board_digest(Path(tmp), _board.BOARD_FILES)
+        digest = _board_digest(Path(tmp))
     return digest != load_state(work).get("built_digest"), ""
 
 
@@ -902,7 +894,7 @@ def _rebuild_board(
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix=".board-") as tmp:
         built = _build(records, tmp, candidates=candidates, scope=scope, config=config)
-        digest = _board_digest(Path(tmp), _board.BOARD_FILES)
+        digest = _board_digest(Path(tmp))
         installed = _install_board(
             Path(tmp), board_dir, kit_hash=load_state(work).get("kit_hash")
         )
@@ -1022,7 +1014,7 @@ def enrich_board(
     state = {
         **load_state(work),
         "kit_hash": installed["kit_hash"],
-        "page_hash": _page_hash(scope),  # it installed the packaged page too (#398)
+        "page_hash": packaged_page_hash(),  # it installed the packaged page too (#398)
         "built_digest": installed["built_digest"],
     }  # last_run / last_status stay the timer's: an enrich is not a tick
     _save_state(work, state)
@@ -1211,16 +1203,16 @@ def refresh_board(
             outcome.update(remedy=remedy)
         _record_refusal(work, refused)
         # A moved ``updated`` alone changes no card: it asks for re-enrichment, not a rebuild.
-        # A packaged page that changed since the last build does (#398): a release ships it.
-        # So does a board that would now be built otherwise (#445).
-        items_changed = bool(plan.added or plan.closed or plan.updated)
-        page_hash = _page_hash(scope)
-        page_changed = load_state(work).get("page_hash") != page_hash
-        if not (items_changed or page_changed or force) and tasks_path.exists():
-            page_changed, problem = _outdated(work, live, scope=scope, config=config)
+        # The same items do when they would now be built otherwise (#398, #445).
+        rebuild = bool(plan.added or plan.closed or plan.updated)
+        outdated = False
+        if not rebuild and not force and tasks_path.exists():
+            outdated, problem = _outdated(work, live, scope=scope, config=config)
             if problem:
                 outcome["not_compared"] = problem
-        rebuild = items_changed or page_changed
+        page_hash = packaged_page_hash()
+        page_changed = load_state(work).get("page_hash") != page_hash
+        rebuild = rebuild or outdated
         if not rebuild and not force and tasks_path.exists():
             seen_now = {c["id"]: c.get("updated") for c in candidates}
             if plan.stale:
@@ -1260,11 +1252,6 @@ def refresh_board(
             built, installed = _rebuild_board(
                 work, records, candidates, scope=scope, config=config
             )
-            # Against the last build that was recorded, not the files just replaced: they
-            # may come from a run that died before it could say so.
-            same_board = installed["built_digest"] == load_state(work).get(
-                "built_digest"
-            )
             _save_state(
                 work,
                 {
@@ -1284,14 +1271,14 @@ def refresh_board(
                 needs_enrichment=len(new_items),
                 new_items=str(work / NEW_ITEMS_FILE),
                 kit=installed["kit"],
-                # asked for on purpose, or with a changed item, it always does
-                needs_republish=store.get("kind", "artifact") == "artifact"
-                and (force or items_changed or not same_board),
+                needs_republish=store.get("kind", "artifact") == "artifact",
             )
-            if page_changed and not items_changed:
+            if outdated:
                 outcome["reason"] = (
-                    "the packaged page changed, or the run specs, or the code that "
-                    "builds them: rebuilt with the same items"
+                    "the packaged page changed: rebuilt with the same items"
+                    if page_changed
+                    else "the same items would now be built otherwise (the run specs, "
+                    "the settings, the code, or a check that is no longer recent)"
                 )
             if refusal:
                 outcome["reason"] = refusal

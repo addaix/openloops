@@ -1077,9 +1077,12 @@ def board_refresh(
         head += f"\n  {result['needs_enrichment']} new items have only the heuristic record: {result['new_items']}"
     if result["saturated"]:
         head += f"\n  saturated: {', '.join(result['saturated'])}"
-    if str(result.get("pile", "")).startswith("error"):
+    if result.get("not_compared"):
+        head += f"\n  {result['not_compared']}"
+        print(result["not_compared"], file=sys.stderr)
+    if str(result.get("pile", "")).startswith("error") or result.get("not_compared"):
         print(head)
-        sys.exit(1)  # the board went out; the pile did not: the timer's log says so
+        sys.exit(1)  # the rest went out; this did not: the timer's log says so
     return head
 
 
