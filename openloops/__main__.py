@@ -304,7 +304,8 @@ def _held_prs_report(report: dict) -> str:
         lines.append(
             f"{row['kind']:<8}{row['age_days']:>4}d  {where:<26} {row['title']}"
         )
-        lines.append(f"          why: {row['reason']}")
+        who = f" (waits on: {', '.join(row['waits_on'])})" if row["waits_on"] else ""
+        lines.append(f"          why: {row['reason']}{who}")
     return "\n".join(lines)
 
 
@@ -333,7 +334,9 @@ def owed(
 
     Then the pull requests you opened that wait on you: held ones (a draft, a body line
     `Held: <reason>`, or a title starting HELD, "Held:" or "[Held]") and stalled ones (no marker, untouched
-    for `--stale-days`, 7). `--no-prs` leaves them out.
+    for `--stale-days`, 7). A body line `Waits-On: owner` (or `session`, `ci`, `release`,
+    `upstream`; commas between several) says who a held one waits on. `--no-prs` leaves
+    them out.
 
     Running a predicate executes a command out of an issue body, so it happens only for
     the owners you configured. `--no-verify` lists without executing anything.

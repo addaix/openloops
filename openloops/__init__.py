@@ -127,7 +127,7 @@ if TYPE_CHECKING:  # for type checkers and editors only; never run
     from openloops.digest import make_digest, render
     from openloops.egress import CredentialFound, scrub
     from openloops.exchanges import Exchange, exchanges, question_sentences
-    from openloops.held_prs import hold_reason, held_prs
+    from openloops.held_prs import hold_reason, hold_waits_on, held_prs
     from openloops.obligations import (
         DISCHARGED,
         OBLIGATION_FIELDS,
@@ -204,6 +204,7 @@ _EXPORTS: dict[str, tuple[str, ...]] = {
     ),
     "held_prs": (
         "hold_reason",
+        "hold_waits_on",
         "held_prs",
     ),
     "obligations": (
@@ -290,6 +291,7 @@ __all__ = [
     "owed",
     "held_prs",
     "hold_reason",
+    "hold_waits_on",
     "parse_session",
     "parse_verify",
     "render",
