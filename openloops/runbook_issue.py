@@ -39,7 +39,7 @@ from importlib import resources
 from typing import Any
 
 from openloops.base import record_lines
-from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text
+from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text, scripts_in
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
 from openloops.runbook import Plan, Step, normal_ref, parse_ref
@@ -607,6 +607,8 @@ KNOWN_PROGRAMS = frozenset(
 )
 #: How much of one command's help the reviewer is given.
 HELP_CHARS = 3000
+#: How much of a script the task starts: the reviewer is to judge what it does.
+SCRIPT_CHARS = 12_000
 
 
 def gather_facts(
@@ -618,7 +620,8 @@ def gather_facts(
     """Facts a tool gathered for each step, for the reviewer: the hosts it reaches by
     ``ssh``, for each folder it works in that is a git checkout, its status and remote, and
     the head of the help of a program it cannot know (else it judges a command by its
-    name). Reads only."""
+    name), and the text of a script it starts. Reads only: nothing of the step is started
+    (:func:`openloops.command_syntax.help_text`)."""
 
     def _run(argv: list[str]) -> tuple[int, str]:
         try:
@@ -660,8 +663,20 @@ def gather_facts(
         for label, text in helps.items():
             more = " [cut]" if len(text) > HELP_CHARS else ""
             rows.append(f"`{label} --help` says: {text[:HELP_CHARS].strip()}{more}")
+        for name, text in scripts_in(step.command, cwd=step.cwd).items():
+            rows.append(_script_fact(name, text))
         facts[step.id] = rows
     return facts
+
+
+def _script_fact(name: str, text: str) -> str:
+    from openloops.egress import redact_credentials
+
+    if not text.strip():
+        return f"`{name}` is a file with no text to read; it was not started"
+    text = redact_credentials(text)
+    more = f" [cut: {len(text)} characters in all]" if len(text) > SCRIPT_CHARS else ""
+    return f"the text of `{name}`, not started: {text[:SCRIPT_CHARS].strip()}{more}"
 
 
 def _github_facts(
