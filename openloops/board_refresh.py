@@ -939,7 +939,7 @@ def _publish_board(
         parts = _published_parts(
             board_dir
         )  # what goes out: a file may change meanwhile
-        _forget_published(work)
+        _forget_published(work, "last_published_rest")
         try:
             publish(board_dir)
         except Exception as exc:  # any publisher's failure, named as one
@@ -959,10 +959,10 @@ def _publish_board(
         outcome["published"] = True
 
 
-def _forget_published(work: Path) -> None:
+def _forget_published(work: Path, *more: str) -> None:
     """Before a send: one that arrives and is still reported as failed (a timeout) leaves
     what is there unknown, so the next run sends again."""
-    unknown = dict.fromkeys(("last_published", "last_published_pile"))
+    unknown = dict.fromkeys(("last_published", "last_published_pile", *more))
     _save_state(work, {**load_state(work), **unknown})
 
 
@@ -1437,10 +1437,10 @@ def refresh_pile(
                 publish = dir_publisher(
                     state["publish_to"], names=names, timeout=timeout
                 )
+            whole = _board_digest(board_dir)  # first: a file written since is not in it
             parts = _published_parts(board_dir)
             pile = parts["last_published_pile"]
             if publish and pile and pile != state.get("last_published_pile"):
-                whole = _board_digest(board_dir)
                 _forget_published(work)
                 try:
                     publish(board_dir)

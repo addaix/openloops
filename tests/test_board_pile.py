@@ -837,6 +837,38 @@ def test_a_send_that_arrived_but_failed_is_sent_again(tmp_path, whole):
     assert len(json.loads((site / "pile.json").read_text())["items"]) == 1
 
 
+def test_a_lost_send_of_the_whole_board_is_not_made_good_by_the_pile(tmp_path):
+    import shutil
+
+    work, site = tmp_path / "w", tmp_path / "site"
+    note = work / "board" / "needs-me.json"
+
+    def publish(folder):
+        shutil.copytree(folder, site, dirs_exist_ok=True)
+
+    def lost(folder):
+        publish(folder)
+        raise subprocess.TimeoutExpired(["ssh"], 20)
+
+    note.parent.mkdir(parents=True)
+    note.write_text("1")
+    _http_board(work, _item(1, "a"), publish=publish)
+    note.write_text("2")
+    with pytest.raises(board_refresh.PublishError):
+        _http_board(work, _item(1, "a"), publish=lost)
+    note.write_text("1")  # back to what the last good send carried; the site has 2
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    board_refresh.refresh_pile(work, pile_items=two, publish=publish_pile(site))
+    assert not board_refresh.refresh_status(work)["published"]
+    _http_board(work, _item(1, "a"), publish=publish)
+    assert (site / "needs-me.json").read_text() == "1"
+
+
+def publish_pile(site):
+    """A publisher of the pile alone, as the tick's is."""
+    return board_refresh.dir_publisher(str(site), names=("pile.json",))
+
+
 @pytest.mark.skipif(os.name != "posix", reason="stand-ins for ssh and scp")
 def test_what_a_host_says_is_read_whatever_its_encoding(tmp_path, monkeypatch):
     says = tmp_path / "bin"
