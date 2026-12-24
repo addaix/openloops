@@ -999,6 +999,7 @@ def board_refresh(
     checks: bool = False,
     no_checks: bool = False,
     pile: str = None,
+    pile_only: bool = False,
 ) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
 
@@ -1017,9 +1018,16 @@ def board_refresh(
     comments, so each card can show them, on every later refresh too. `--pile on`
     (saved; `--pile off` undoes it) also puts your open captures on the board, in a
     read-only Pile tab with a Copy button each: the pile's words then travel wherever
-    the board is published.
+    the board is published. `--pile-only` (alone) writes and publishes just that list, with
+    no sweep and no rebuild: the receiver job does the same on every tick.
     """
     from openloops.board_refresh import PublishError
+
+    if pile_only:
+        others = (owners, exclude_owners, exclude_repos, run_specs, run_extras)
+        if any((*others, publish_to, force, checks, no_checks, pile)):
+            raise SystemExit("--pile-only goes alone: it uses the saved settings")
+        return _refresh_pile_only(work_dir)
 
     if pile not in (None, "on", "off"):
         raise SystemExit("--pile is on or off")
@@ -1088,6 +1096,23 @@ def board_refresh(
         print(head)
         sys.exit(1)  # the rest went out; this did not: the timer's log says so
     return head
+
+
+def _refresh_pile_only(work_dir: str) -> str:
+    """`ol board-refresh WORK --pile-only`: what it did, or exit 1 with why not."""
+    from openloops.board_refresh import PublishError
+
+    try:
+        result = tools.board_refresh_pile(work_dir=work_dir)
+    except PublishError as exc:
+        raise SystemExit(f"ol: {exc}") from exc
+    if result["status"] == "skipped":
+        raise SystemExit(f"pile left as it was: {result['reason']}")
+    if result["status"] == "error":
+        raise SystemExit(f"pile: {result['pile']}")
+    held = f" (held {result['pile_held']})" if result["pile_held"] else ""
+    published = ", published" if result["published"] else ""
+    return f"pile {result['status']}: {result['pile']} captures{held}{published}"
 
 
 def refresh_status(work_dir: str, *, json_out: bool = False) -> str:

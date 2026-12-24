@@ -344,6 +344,65 @@ def test_a_tick_with_nothing_pending_never_starts_the_session(
     )
 
 
+def _tick_with_a_pile(board, tmp_path, monkeypatch, refresh):
+    """One tick in a work folder, with *refresh* in place of the pile's own; its starts."""
+    from openloops import board_refresh
+
+    (tmp_path / "board").mkdir(exist_ok=True)
+    (tmp_path / "board" / "board.json").write_text(json.dumps({"session": "rcv"}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(board_refresh, "refresh_pile", refresh)
+    started = []
+    monkeypatch.setattr(receiver_tick.os, "execv", lambda *a: started.append(a))
+    argv = ["--env-file", str(board), "--", "/bin/claude", "-p", "x"]
+    assert receiver_tick.main(argv) == 0
+    return started
+
+
+def test_a_tick_brings_the_pile_up_to_date(board, tmp_path, monkeypatch, capsys):
+    calls = []
+
+    def refresh(work, **kw):
+        calls.append((work.resolve(), kw))
+        return {"status": "changed", "pile": 3, "pile_held": 0, "published": True}
+
+    assert _tick_with_a_pile(board, tmp_path, monkeypatch, refresh) == []
+    assert calls == [(tmp_path.resolve(), {"wait": False})]
+    assert capsys.readouterr().out == "pile: 3 captures, published\n"
+    # before a session too, which replaces the process
+    FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}}
+    assert len(_tick_with_a_pile(board, tmp_path, monkeypatch, refresh)) == 1
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("raises", [True, False])
+def test_a_pile_that_fails_is_a_line_and_stops_nothing(
+    board, tmp_path, monkeypatch, capsys, raises
+):
+    FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}}
+
+    def refresh(work, **kw):
+        if raises:
+            raise RuntimeError("HTTP 502")
+        return {"status": "error", "pile": "error: HTTP 502", "published": False}
+
+    assert len(_tick_with_a_pile(board, tmp_path, monkeypatch, refresh)) == 1
+    assert "HTTP 502" in capsys.readouterr().out
+
+
+def test_a_tick_leaves_the_pile_to_the_live_receiver(
+    board, tmp_path, monkeypatch, capsys
+):
+    now = datetime.now(timezone.utc).isoformat()
+    FakeBoard.collections = {"meta": {"receiver": {"by": "other", "at": now}}}
+
+    def never(work, **kw):
+        raise AssertionError("another machine is at it")
+
+    _tick_with_a_pile(board, tmp_path, monkeypatch, never)
+    assert "pile" not in capsys.readouterr().out
+
+
 def test_a_tick_with_work_replaces_itself_with_the_session(board, monkeypatch):
     FakeBoard.collections = {"outbox": {"e1": {"action": "done"}}}
     started = []

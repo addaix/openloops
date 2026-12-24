@@ -979,6 +979,14 @@ def board_refresh(
     )
 
 
+def board_refresh_pile(*, work_dir: str) -> dict[str, Any]:
+    """Write only the board's pile (``work_dir/board/pile.json``) afresh from the open
+    captures, and publish the board if it changed: no sweep, no rebuild, no model (#461).
+    Does nothing unless the pile is on the board. Reads GitHub once; writes into
+    ``work_dir`` and where the board is published."""
+    return _refresh.refresh_pile(work_dir)
+
+
 def _owner_stale_reader(*, verify: bool = False) -> Any:
     """``owners -> {ref: current command}`` over comments by the signed-in login alone."""
     from openloops import runbook_issue as ri
@@ -2703,6 +2711,7 @@ _dispatch_funcs = [
     board_classify,
     board_build,
     board_refresh,
+    board_refresh_pile,
     refresh_status,
     remind,
     loops,

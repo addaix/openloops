@@ -24,6 +24,10 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 (:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**The pile** (:func:`openloops.board_refresh.refresh_pile`) is written afresh on the same
+tick when the board shows it, so a capture is there within minutes, not at the next full
+refresh (#461). It never waits for a refresh at work, and its failure is a line in the log.
+
 This is the one module that talks to the network, to the owner's own board store (the
 HTTP API of ADR-009). Nothing imports it; ``import openloops`` never loads it.
 
@@ -608,6 +612,26 @@ def check(
     return reasons
 
 
+def _refresh_pile(
+    board_json: Path, *, refresh: Callable[..., Mapping[str, Any]] | None = None
+) -> str:
+    """Bring the board's pile up to date (#461) and say what is worth a line in the log:
+    a failure, or a pile that changed. Never raises: the tick has its own work to do."""
+    try:
+        if refresh is None:
+            from openloops.board_refresh import refresh_pile as refresh
+        done = refresh(board_json.parent.parent, wait=False)
+    except Exception as exc:  # the next tick tries again
+        return f"pile: {type(exc).__name__}: {exc}"
+    if done["status"] == "error":
+        return f"pile: {done['pile']}"
+    if done["status"] == "changed" or done["published"]:
+        return f"pile: {done['pile']} captures" + (
+            ", published" if done["published"] else ""
+        )
+    return ""
+
+
 def _backoff_wait(failures: int) -> timedelta:
     """How long after the last fail-open start the next one may come.
 
@@ -800,6 +824,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"receiver: {reasons.heartbeat}; the board will show amber",
                 file=sys.stderr,
             )
+        if not reasons.other_live and (line := _refresh_pile(board_json)):
+            print(line)  # before a session starts: it replaces this process
         if not reasons:
             return 0  # idle: say nothing, so the log is touched only by ticks with work
         if reasons.other_live:

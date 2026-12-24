@@ -687,6 +687,24 @@ def _refresh_pile(
     return len(data["items"]), data["held"]
 
 
+def _pile_step(
+    work: Path,
+    board_dir: Path,
+    scope: Mapping[str, Any],
+    read: Callable[[], Mapping[str, Any]] | None,
+    outcome: dict[str, Any],
+) -> bool:
+    """Write the pile as *scope* asks, say so in *outcome* (``pile``, ``pile_held``), and
+    return whether ``pile.json`` changed."""
+    before = _sha256(board_dir / _board.PILE_FILE)
+    outcome["pile"], outcome["pile_held"] = _refresh_pile(
+        board_dir, on=scope["pile"], read=read
+    )
+    if scope["pile"] and isinstance(outcome["pile"], int):
+        _save_state(work, {**load_state(work), "pile_written": True})
+    return _sha256(board_dir / _board.PILE_FILE) != before
+
+
 def _record_refusal(work: Path, refused: Sequence[str]) -> None:
     """Name the withheld closes in ``refresh.json``, or clear them once none are refused."""
     state = load_state(work)
@@ -792,10 +810,11 @@ def refresh_status(
 
 
 @contextlib.contextmanager
-def _work_lock(work: Path):
+def _work_lock(work: Path, *, wait: bool = True):
     """Hold ``WORK/board.lock`` while the board is rewritten, so a timed refresh and an
     ``enrich_board`` never interleave (one would write back the other's stale list).
-    Blocking, advisory; where ``fcntl`` is missing (Windows) it does nothing."""
+    Advisory; it waits its turn, or raises ``BlockingIOError`` with ``wait=False``. Where
+    ``fcntl`` is missing (Windows) it does nothing."""
     try:
         import fcntl
     except ImportError:  # pragma: no cover - POSIX only
@@ -803,7 +822,7 @@ def _work_lock(work: Path):
         return
     work.mkdir(parents=True, exist_ok=True)
     with open(work / "board.lock", "w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         try:
             yield
         finally:
@@ -1295,16 +1314,8 @@ def refresh_board(
         or (board_dir / _board.PILE_FILE).exists()
         or load_state(work).get("pile_written")  # deleted by hand: publish it empty
     ):
-        before = _sha256(board_dir / _board.PILE_FILE)
-        outcome["pile"], outcome["pile_held"] = _refresh_pile(
-            board_dir, on=scope["pile"], read=pile_items
-        )
-        if scope["pile"] and isinstance(outcome["pile"], int):
-            _save_state(work, {**load_state(work), "pile_written": True})
-        if (
-            _sha256(board_dir / _board.PILE_FILE) != before
-            and store.get("kind", "artifact") == "artifact"
-        ):
+        changed = _pile_step(work, board_dir, scope, pile_items, outcome)
+        if changed and store.get("kind", "artifact") == "artifact":
             outcome["needs_republish"] = (
                 True  # an Artifact board gets pile.json only so
             )
@@ -1318,3 +1329,67 @@ def refresh_board(
     _save_state(work, state)
     _publish_board(work, board_dir, publish, destination, state, digest, outcome)
     return outcome
+
+
+def refresh_pile(
+    work_dir: str | Path,
+    *,
+    publish: Callable[[Path], None] | None = None,
+    pile_items: Callable[[], Mapping[str, Any]] | None = None,
+    wait: bool = True,
+) -> dict[str, Any]:
+    """Write only ``WORK/board/pile.json`` afresh, and publish the board if it changed (#461).
+
+    For a run every few minutes, so a capture is on the board soon after it was said: one
+    read of the open pile, no sweep of the other items, no rebuild, no model. The scope is
+    the one :func:`refresh_board` saved, read and never changed here.
+
+    ``status`` is ``changed``, ``unchanged``, ``error`` (the pile could not be read; the last
+    file stays and ``pile`` says why) or ``skipped``, with a ``reason``: the pile is not on
+    this board, there is no board yet, a refresh is at work (``wait=False``), or it is an
+    Artifact board, which only a session can publish: its next :func:`refresh_board` writes
+    the pile and says ``needs_republish``. A failed publish raises :class:`PublishError`;
+    the next run retries.
+
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as tmp:
+    ...     refresh_pile(tmp)['reason']
+    'the pile is not on this board (`ol board-refresh WORK --pile on` puts it there)'
+    """
+    work = Path(work_dir).expanduser()
+    board_dir = work / "board"
+
+    def skipped(reason: str) -> dict[str, Any]:
+        return {"status": "skipped", "reason": reason, "published": False}
+
+    if not load_state(work).get("pile"):
+        return skipped(
+            "the pile is not on this board (`ol board-refresh WORK --pile on` puts it "
+            "there)"
+        )
+    if not (board_dir / "tasks.json").exists():
+        return skipped("there is no board yet: run `ol board-refresh WORK` first")
+    store = _board_settings(board_dir / "board.json", None).get("store") or {}
+    if store.get("kind", "artifact") == "artifact":
+        return skipped("an Artifact board gets its pile with a full `ol board-refresh`")
+    try:
+        with _work_lock(work, wait=wait):
+            scope = {**DFLT_SCOPE, **load_state(work)}
+            if publish is None and scope["publish_to"]:
+                publish = dir_publisher(scope["publish_to"])
+            outcome: dict[str, Any] = {"published": False}
+            changed = _pile_step(work, board_dir, scope, pile_items, outcome)
+            _publish_board(
+                work,
+                board_dir,
+                publish,
+                scope["publish_to"] if publish is not None else None,
+                load_state(work),
+                _board_digest(board_dir),
+                outcome,
+            )
+    except BlockingIOError:
+        return skipped("a board refresh is at work")
+    failed = str(outcome["pile"]).startswith("error")
+    status = "error" if failed else "changed" if changed else "unchanged"
+    return {"status": status, **outcome}

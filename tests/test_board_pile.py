@@ -632,3 +632,128 @@ console.log(JSON.stringify([written[0], written[1], mine]));
         ).stdout
     )
     assert board_event == kit_event and path == "outbox/" + kit_event["id"]
+
+
+# ------------------------------------------------------- the pile alone (#461)
+
+
+def _http_board(tmp, *raw, **kw):
+    """A self-hosted board that shows the pile, built and published once."""
+    board_refresh.refresh_board(
+        tmp,
+        gather=_sweep,
+        settings={"title": "Mine", "store": {"kind": "http", "api": "/x"}},
+        edges=lambda *a, **k: None,
+        pile=True,
+        pile_items=_pile(*raw),
+        **kw,
+    )
+
+
+def _files(folder):
+    return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_a_new_capture_is_published_with_no_sweep_and_no_rebuild(tmp_path, monkeypatch):
+    work, site = tmp_path / "w", tmp_path / "site"
+    site.mkdir()
+    _http_board(work, _item(1, "a"), publish_to=str(site))
+    before, state = _files(work / "board"), board_refresh.load_state(work)
+
+    def never(*a, **k):
+        raise AssertionError("a pile-only refresh neither sweeps nor builds")
+
+    monkeypatch.setattr(board_refresh, "_build", never)
+    monkeypatch.setattr(board_refresh._tasks, "gather", never)
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    out = board_refresh.refresh_pile(work, pile_items=two)
+    assert out == {"status": "changed", "pile": 2, "pile_held": 0, "published": True}
+    after = _files(work / "board")
+    assert {n for n in after if after[n] != before.get(n)} == {"pile.json"}
+    assert (site / "pile.json").read_bytes() == after["pile.json"]
+    # what the refresh job's own record says stays the refresh's
+    now = board_refresh.load_state(work)
+    assert {k for k in now if now[k] != state.get(k)} == {"last_published"}
+
+    again = board_refresh.refresh_pile(work, pile_items=two)
+    assert again["status"] == "unchanged" and again["published"] is False
+
+
+def test_a_failed_publish_of_the_pile_is_tried_again(tmp_path):
+    _http_board(tmp_path, _item(1, "a"), publish=lambda folder: None)
+    two = _pile(_item(1, "a"), _item(2, "b"))
+
+    def down(folder):
+        raise OSError("no route")
+
+    with pytest.raises(board_refresh.PublishError, match="no route"):
+        board_refresh.refresh_pile(tmp_path, pile_items=two, publish=down)
+    sent = []
+    out = board_refresh.refresh_pile(tmp_path, pile_items=two, publish=sent.append)
+    assert out["status"] == "unchanged" and out["published"] is True and len(sent) == 1
+
+
+def test_a_pile_that_cannot_be_read_keeps_the_last_file(tmp_path):
+    _http_board(tmp_path, _item(1, "a"))
+    before = _files(tmp_path / "board")
+
+    def broken():
+        raise RuntimeError("HTTP 502")
+
+    out = board_refresh.refresh_pile(tmp_path, pile_items=broken)
+    assert out["status"] == "error" and "502" in out["pile"]
+    assert _files(tmp_path / "board") == before
+
+
+def test_the_pile_alone_is_left_out_where_it_has_no_place(tmp_path):
+    def never():
+        raise AssertionError("the pile is not read")
+
+    def reason(work):
+        out = board_refresh.refresh_pile(work, pile_items=never)
+        assert out["status"] == "skipped" and out["published"] is False
+        return out["reason"]
+
+    assert "not on this board" in reason(tmp_path / "none")
+    assert not (tmp_path / "none").exists()
+    off = tmp_path / "off"
+    _http_board(off, _item(1, "a"))
+    board_refresh.remember_scope(off, pile=False)
+    assert "not on this board" in reason(off)
+    early = tmp_path / "early"
+    early.mkdir()
+    board_refresh.remember_scope(early, pile=True)
+    assert "no board yet" in reason(early)
+    # an Artifact board: the full refresh must be the one to see the change and ask
+    artifact = tmp_path / "artifact"
+    _refresh(artifact, pile=True, pile_items=_pile(_item(1, "a")))
+    assert "Artifact" in reason(artifact)
+    two = _pile(_item(1, "a"), _item(2, "b"))
+    assert _refresh(artifact, pile_items=two)["needs_republish"] is True
+
+
+def test_the_pile_alone_does_not_wait_for_a_refresh_at_work(tmp_path):
+    pytest.importorskip("fcntl")
+    _http_board(tmp_path, _item(1, "a"))
+    with board_refresh._work_lock(tmp_path):
+        out = board_refresh.refresh_pile(tmp_path, pile_items=_pile(), wait=False)
+    assert out["status"] == "skipped" and "at work" in out["reason"]
+    assert board_refresh.refresh_pile(tmp_path, pile_items=_pile())["pile"] == 0
+
+
+def test_the_command_refreshes_the_pile_alone(tmp_path, monkeypatch):
+    from openloops import __main__ as cli
+
+    _http_board(tmp_path, _item(1, "a"))
+    pile = _pile(_item(1, "a"), _item(2, "b"))
+    monkeypatch.setattr(board_refresh, "_default_pile_items", lambda: pile())
+    assert (
+        cli.board_refresh(str(tmp_path), pile_only=True) == "pile changed: 2 captures"
+    )
+    with pytest.raises(SystemExit, match="alone"):
+        cli.board_refresh(str(tmp_path), pile_only=True, force=True)
+    with pytest.raises(SystemExit, match="not on this board"):
+        cli.board_refresh(str(tmp_path / "none"), pile_only=True)
+    pile = lambda: 1 / 0  # noqa: E731
+    with pytest.raises(SystemExit, match="pile: error"):
+        cli.board_refresh(str(tmp_path), pile_only=True)
