@@ -68,7 +68,7 @@ def test_the_newest_check_wins_and_refs_are_lower_case():
     ],
 )
 def test_a_check_says_when_its_issue_last_changed(edited, reopened, expected):
-    """Its body edited or the issue reopened: a check older than that is about another state."""
+    """Edited, renamed or reopened: a check older than that is about another state."""
     node = {
         **_node("o/r#1", [_comment("me", "done")]),
         "lastEditedAt": edited,
@@ -85,13 +85,15 @@ def test_a_reply_without_the_times_still_gives_the_check():
     assert got["o/r#1"]["verdict"] == "done" and got["o/r#1"]["changed_at"] is None
 
 
-def test_the_bulk_read_asks_for_the_edit_and_the_reopening():
+def test_the_bulk_read_asks_for_the_edit_the_new_title_and_the_reopening():
     asked = []
     checks.read_owner_checks(
         ["o"], login="me", run_gh=lambda args, timeout: asked.append(args) or ""
     )
     (query,) = [a for a in asked[0] if a.startswith("query=")]
-    assert "lastEditedAt" in query and "itemTypes: [REOPENED_EVENT]" in query
+    assert "lastEditedAt" in query
+    assert "itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]" in query
+    assert "... on RenamedTitleEvent { createdAt }" in query
 
 
 def test_no_login_never_reads_everyones_comments():

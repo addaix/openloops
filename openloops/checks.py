@@ -148,10 +148,10 @@ def _time(value: Any) -> datetime | None:
 
 
 def _changed_at(node: Mapping[str, Any]) -> datetime | None:
-    """When the issue's body was last edited or the issue last reopened, whichever is
-    later; ``None`` when neither happened or the reply does not say."""
-    reopened = (node.get("timelineItems") or {}).get("nodes") or ()
-    stamps = [node.get("lastEditedAt"), *((r or {}).get("createdAt") for r in reopened)]
+    """When the issue's body was last edited, or the issue last renamed or reopened,
+    whichever is latest; ``None`` when none happened or the reply does not say."""
+    events = (node.get("timelineItems") or {}).get("nodes") or ()
+    stamps = [node.get("lastEditedAt"), *((e or {}).get("createdAt") for e in events)]
     return max(filter(None, map(_time, stamps)), default=None)
 
 
@@ -209,8 +209,11 @@ query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
     nodes { ... on Issue {
       number repository { nameWithOwner } lastEditedAt
-      timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) {
-        nodes { ... on ReopenedEvent { createdAt } }
+      timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {
+        nodes {
+          ... on ReopenedEvent { createdAt }
+          ... on RenamedTitleEvent { createdAt }
+        }
       }
       comments(last: %d) { nodes { createdAt body author { login } } }
     } }
@@ -232,8 +235,8 @@ def read_owner_checks(
     """The newest check of every open *label* issue of *owners*, ``{"owner/repo#N" (lower
     case): {verdict, at, marked_at, n, changed_at}}``, read in bulk (one GraphQL search with
     comments per owner), from *login*'s own comments only, as :func:`read_checks` reads one
-    issue. ``changed_at``: when the issue's body was last edited or it was last reopened, or
-    ``None``; a check older than that is about an earlier state of the issue.
+    issue. ``changed_at``: when the issue was last edited (its body or its title) or reopened,
+    or ``None``; a check older than that is about an earlier state of the issue.
 
     An issue with no check is absent. Raises ``LookupError`` when *login* is empty or no
     owner could be read at all (a partial read is returned: an owner that failed adds
