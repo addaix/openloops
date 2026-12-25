@@ -67,7 +67,7 @@ from openloops.runbook import (
     validate,
 )
 from openloops.predicate_safety import write_effect
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_TELL, cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
 __all__ = [
@@ -916,6 +916,25 @@ def check_command(step: Step) -> str | None:
     return f"cd -- {folder} || exit 1\n{step.check}"
 
 
+#: Why a command is held back though nothing says that its task is done.
+LOOKS_DONE = (
+    "it looks done: its check passes, but reads comments, so it cannot tell who "
+    "answered. The command did not run: repair the Verify line to run it"
+)
+
+
+def looks_done(
+    check: str, *, ref: str, run_check: Callable[[str], PredicateOutcome]
+) -> bool:
+    """Whether *check* cannot tell who answered (:data:`openloops.vacuous.CANNOT_TELL`) and
+    passes now: no reason to close the task *ref*, but one not to run its command, which
+    may post what it posted before."""
+    vacuity = cannot_fail(check, ref=ref or None)
+    return bool(
+        vacuity and vacuity.fault == CANNOT_TELL and run_check(check).status == 0
+    )
+
+
 def run_task(
     step: Step,
     *,
@@ -929,7 +948,7 @@ def run_task(
     """One task step end to end, short of reporting: check first, then run.
 
     ``result`` is ``already-done`` (its check passes: the command did not run),
-    ``not-run`` (``checks_only``), ``needs-terminal`` (an interactive step without
+    ``not-run`` (``checks_only``, or :func:`looks_done`), ``needs-terminal`` (an interactive step without
     ``tty``), ``ok`` or ``failed``. ADR-015 §2's ``ol do`` is this plus
     :func:`openloops.closer.report`.
     """
@@ -942,6 +961,8 @@ def run_task(
         }
     if checks_only:
         return {"result": "not-run", "why": "checks only"}
+    if looks_done(check_command(step), ref=step.issue, run_check=run_check):
+        return {"result": "not-run", "why": LOOKS_DONE}
     if step.interactive and not tty:
         return {
             "result": "needs-terminal",

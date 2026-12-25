@@ -32,13 +32,13 @@ Every way of doing a task ends by reporting an outcome for a task id: `done`, `b
 
 This keeps the older rule's substance. What closes the issue is the person's own act, confirmed by an observation of the world. A model's judgement appears nowhere in the chain.
 
-**Amendment (2026-12-25): a comment is never read as the person's answer.** Agents usually run `gh` signed in as the person, so a comment under the person's login may be an agent's, and GitHub records nothing that tells the two apart: not the login, not the association, not the words. So:
+**Amendment (2026-12-25): a check never takes a comment for the person's answer.** Agents usually run `gh` signed in as the person, so a comment under the person's login may be an agent's, and GitHub records nothing that tells the two apart: not the login, not the association, not the words. So:
 
-1. **A check that reads comments observes nothing.** It is not run, and its answer is "unknown", never "done": of the task or of another issue, by author, association, word or count. The task stays open in every list, and `ol task-lint` warns (`vacuous-verify`).
-2. **The person's answer is one of their own acts**: they close the issue; they tap an answer on the board, which its receiver records; or, on a task with no check, they say it and `ol close-issue` relays it.
-3. **What the answer changed can be checked** as before: a file, a setting, a merged pull request, a release. A task whose answer changes nothing that can be seen says `none possible — a judgement call`.
+1. **A check that reads comments cannot say "done".** Of the task or of another issue, by author, association, word or count: its answer is "unknown", the task stays open in every list, and `ol task-lint` warns (`vacuous-verify`). Its pass may only hold something back: a run plan and `ol do` do not run the command of a task that looks done, since a command that posts would post twice.
+2. **The person's answer closes the task by an act of their own**: they close the issue, or tap "Done & close issue" on the board. In a private repository they can also say it, and `ol close-issue` relays it, once the Verify field says that no check is possible (ADR-020).
+3. **What the answer changed can be checked** as before: a file, a setting, a merged pull request, a release. An effect is what the task asked for, whoever made it; a comment is only a claim. A task whose answer changes nothing that can be seen says `none possible — a judgement call`.
 
-The rule errs on one side on purpose. A question closed unanswered leaves every list and nobody asks it again; a good check that is doubted costs one look. So it does not try to recognise the checks that would be safe, such as one that asks for another person's login.
+The rule errs on one side on purpose. A question closed unanswered leaves every list and nobody asks it again; a good check that is doubted costs one look. So it does not try to recognise the checks that would be safe, such as one that asks for another person's login, and it doubts any GitHub read that names comments. `ol vetoes` still counts the answers that the board's receiver recorded as comments (ADR-010): that is a statistic, and closes nothing.
 
 ### 2. One verb set
 

@@ -122,23 +122,25 @@ STAND_INS = (
     (("flutter", "devices"), "simulators, emulators and the desktop"),
 )
 
-#: The reads of an issue's, a pull request's or a discussion's comments: each a row of
-#: pieces that a command's text holds in this order. (Pieces, and not one pattern with
-#: gaps, so that a long text costs one pass per piece.)
-COMMENT_READS = (
-    (r"\bgh\s", r"\bview\b", r"\s--comments\b"),
-    (r"--json[=\s]\s*[\"']?[\w,]*\bcomments\b",),
-    # the REST lists (also of one repository: `issues/comments`), and an issue's count
-    (r"\b(?:issues|pulls|discussions)/(?:[^\s'\"|/]+/)?comments\b",),
-    (r"\b(?:issues|pulls)/[^\s'\"|]", r"\.comments\b"),
-    (r"\bgraphql\b", r"\bcomments\b"),
-    # a search by who commented, or by how many did
-    (r"\bgh\s", r"\bsearch\b", r"\s--comment(?:s|er)\b"),
-    (r"\bgh\s", r"\bcomment(?:s|er):\S"),
+_ASKS_GITHUB = (
+    r"\bgh\s+(?:issue|pr|search|api|discussion|status)\b|\bapi\.github\.com\b"
 )
-#: The same for ``-c``, short for ``--comments``: within one simple command, since ``-c``
-#: is another thing to ``grep`` and ``bash``.
-_SHORT_COMMENT_READ = (r"\bgh\s", r"\bview\b", r"\s-c(?![\w-])")
+#: What a check that reads comments holds, each row a set of patterns that its text matches
+#: in any order. Wide on purpose: a GitHub read that names comments in any way counts, so
+#: a variable, a computed number or another program's filter hides none.
+COMMENT_READS = (
+    (_ASKS_GITHUB, r"(?i)comment"),
+    # a review, a timeline and a discussion's answer hold the words of a comment too
+    (_ASKS_GITHUB, r"\b(?:reviews|latestReviews|timeline\w*|answer)\b", r"\bbody"),
+    # the page of an issue shows its comments
+    (
+        r"\b(?:curl|wget)\b",
+        r"(?<!api\.)\bgithub\.com/[^\s'\"]{1,200}/(?:issues|pull|discussions)/\d",
+    ),
+)
+#: ``-c``, short for ``--comments``: judged within one simple command, since ``-c`` is
+#: another thing to ``grep`` and ``bash``.
+_SHORT_COMMENT_READ = (r"\bgh\s", r"\bview\b", r"\s-cR?(?![\w-])")
 
 #: Words that, inside a ``grep -v`` or a ``grep`` pattern, show a stand-in was excluded.
 STAND_IN_WORDS = ("simulator", "emulator", "virtual")
@@ -747,10 +749,6 @@ _OWN_LINE = (
     "the grep reads this issue's own text, where any line may start so: check the "
     "world, not the issue"
 )
-_OWN_COMMENTS = (
-    "`ol done` and `ol check-record` comment on this issue themselves, so who commented, "
-    "or how many did, does not say the task is done"
-)
 
 
 def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
@@ -760,7 +758,7 @@ def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
     for words in pipeline[:-1]:
         jq = _jq_filter(words) or ""
         if _NOT_THE_WORDS.search(jq) and not re.search(r"\bbody\b", jq):
-            return Vacuity("warning", _OWN_COMMENTS)
+            return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL)
     flags, patterns = _grep_parts(pipeline[-1]) or (set(), [])
     anchored = patterns and all(p.startswith("^") and "|" not in p for p in patterns)
     literal = {"-F", "--fixed-strings", "-v", "--invert-match"} & flags
@@ -828,24 +826,14 @@ def _stand_in(pipeline: list[list[str]]) -> str:
 
 
 _ANY_COMMENT = (
-    "it reads comments, and an agent's comment stands under the same login as the "
-    "person's: check what the answer changed, or write `none possible — a judgement call`"
+    "it reads comments, and agents comment under the person's own login: check what the "
+    "answer changed, or write `none possible — a judgement call`; if you have answered, "
+    "close the task yourself"
 )
 
 
-def _holds_in_order(text: str, pieces: Sequence[str]) -> bool:
-    """Whether *text* holds a match of each pattern of *pieces*, one after the other.
-
-    >>> _holds_in_order("a b c", ("a", "c")), _holds_in_order("c a", ("a", "c"))
-    (True, False)
-    """
-    at = 0
-    for piece in pieces:
-        match = re.compile(piece).search(text, at)
-        if not match:
-            return False
-        at = match.end()
-    return True
+def _holds_all(text: str, patterns: Sequence[str]) -> bool:
+    return all(re.search(pattern, text) for pattern in patterns)
 
 
 def _reads_comments(command: str) -> bool:
@@ -853,12 +841,21 @@ def _reads_comments(command: str) -> bool:
 
     >>> _reads_comments('test "$(gh issue view 7 --json comments -q .comments)" != "[]"')
     True
+    >>> _reads_comments("gh issue view 7 -c | grep -q yes")
+    True
     >>> _reads_comments("gh issue view 7 --json state -q .state | grep -c CLOSED")
     False
     """
-    text = command.replace("\\\n", " ")
-    return any(_holds_in_order(text, pieces) for pieces in COMMENT_READS) or any(
-        _holds_in_order(part, _SHORT_COMMENT_READ)
+    if any(_holds_all(command, row) for row in COMMENT_READS):
+        return True
+    texts = [command.replace("\\\n", " ")]
+    try:
+        texts.append(_mask_substitutions(command))  # `gh issue view "$(...)" -c`
+    except RecursionError:
+        pass  # the write guard refuses it anyway
+    return any(
+        _holds_all(part, _SHORT_COMMENT_READ)
+        for text in texts
         for part in re.split(r"[|;&\n)]", text)
     )
 
@@ -895,11 +892,13 @@ def cannot_fail(command: str, *, ref: str | None = None) -> Vacuity | None:
         and _greps_own_text(p, ref, moved=moved)
         and (found := _own_text_vacuity(p))
     ]
-    if own:
+    if any(found.level == "error" for found in own):
         return min(own, key=lambda found: found.level != "error")
+    if _reads_comments(command):
+        return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL)
+    if own:
+        return own[0]
     for pipeline, whole in zip(pipelines, fed):
         if reason := _both_answers(pipeline, fed=whole) or _stand_in(pipeline):
             return Vacuity("warning", reason)
-    if _reads_comments(command):
-        return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL)
     return None

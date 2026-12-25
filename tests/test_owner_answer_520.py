@@ -14,10 +14,17 @@ from test_runbook import FakeGh, _issue
 from test_word_close import close, fake_gh
 
 from openloops import closer
-from openloops.obligations import DISCHARGED, UNKNOWN, PredicateOutcome, owed
+from openloops.obligations import (
+    DISCHARGED,
+    UNKNOWN,
+    PredicateOutcome,
+    done_by_hand,
+    owed,
+)
 from openloops.runbook import Step
 from openloops.runbook_run import run_task
 from openloops.sweep_close import sweep_and_close
+from openloops.task_do import do_task
 from openloops.task_lint import check_task
 from openloops.vacuous import CANNOT_FAIL, CANNOT_TELL, cannot_fail
 
@@ -52,9 +59,9 @@ def _row(command):
         BY_WORD,
         # by login, by word, by count; of an issue, a pull request, a discussion
         "gh issue view 12 -R me/r --json comments -q '.comments[].author.login' | grep -qx me",
-        "gh issue view 12 -R me/r --comments | grep -qi listened",
-        "gh issue view 12 --repo me/r -c | grep -qi listened",
-        "gh issue -R me/r view 12 --comments | grep -qi listened",
+        "gh issue view 12 -R me/r --comments | grep -qi tested",
+        "gh issue view 12 --repo me/r -c | grep -qi tested",
+        "gh issue -R me/r view 12 --comments | grep -qi tested",
         "gh pr view 5 -R me/r --comments | grep -q shipped",
         "gh pr view 5 -R me/r --json body,comments -q '.comments[].body' | grep -q yes",
         "gh issue list -R me/r --json 'number,comments' | jq -e '.[0].comments | length > 0'",
@@ -63,7 +70,7 @@ def _row(command):
         "gh api /repos/me/r/issues/comments/99 --jq .body | grep -q 'option A'",
         "gh api repos/me/r/issues/12 --jq '.comments > 0' | grep -qx true",
         "curl -fsS https://api.github.com/repos/me/r/issues/12/comments | grep -q 'option A'",
-        "gh search issues --repo me/r 'which tray' --comments '>0' --json number --jq length | grep -qx 1",
+        "gh search issues --repo me/r 'which colour' --comments '>0' --json number --jq length | grep -qx 1",
         "gh search issues --repo me/r --commenter me --json number --jq length | grep -qx 1",
         "gh issue list -R me/r --search 'commenter:me' --json number --jq length | grep -qx 1",
         "gh issue view 12 -R me/r | grep -qE '^comments:[[:space:]]+[1-9]'",
@@ -78,6 +85,31 @@ def _row(command):
         "ssh h 'gh issue view 12 -R me/r --comments' | grep -q A",
         "bash -c 'gh issue view 12 -R me/r --comments | grep -q A'",
         "gh issue view 12 -R me/r \\\n  --comments | grep -q A",
+        # the task's own comments
+        "gh issue view 1 -R me/r --json comments -q '.comments[].author.login' | grep -qx me",
+        "gh issue view 1 -R me/r --json comments --jq '.comments | length' | grep -qv '^0$'",
+        # a computed number, a variable, another program's filter
+        "gh api \"repos/me/r/issues/$(gh issue list -R me/r --json number -q '.[0].number')/comments\""
+        " --jq '.[].body' | grep -q A",
+        "gh issue view \"$(gh issue list -R me/r --json number -q '.[0].number')\" -R me/r -c | grep -q A",
+        "gh issue view 12 -cR me/r | grep -q A",
+        "F=comments; gh issue view 12 -R me/r --json $F -q '.[][].body' | grep -q A",
+        "R=repos/me/r/issues/12/comments; gh api \"$R\" --jq '.[].body' | grep -q A",
+        "gh api repos/me/r/issues/12 | jq -e '.[\"comments\"] > 0'",
+        "gh issue view 12 -R me/r --json=comments --jq '.comments[].body' | grep -q A",
+        # the other places that hold one
+        "gh api repos/me/r/pulls/5/comments --jq '.[].body' | grep -q A",
+        "gh api repos/me/r/commits/abc123/comments --jq '.[].body' | grep -q A",
+        "gh api repos/me/r/issues/12/timeline --jq '.[] | select(.event==\"commented\") | .body' | grep -q A",
+        "gh api repos/me/r/issues/12/timeline --jq '.[].body' | grep -q A",
+        "gh pr view 5 -R me/r --json reviews -q '.reviews[].body' | grep -q A",
+        "gh pr view 5 -R me/r --json latestReviews -q '.latestReviews[].body' | grep -q A",
+        "gh issue list -R me/r --search 'in:comments \"option A\"' --json number --jq length | grep -qx 1",
+        "gh search issues 'option A' --match comments --json number --jq length | grep -qx 1",
+        "curl -fsS 'https://api.github.com/search/issues?q=repo:me/r+commenter:me' | jq -e '.total_count > 0'",
+        "gh api graphql -f query='{node(id:\"I_x\"){... on Issue{timelineItems(last:9){nodes{... on IssueComment{body}}}}}}' | grep -q A",
+        'gh api graphql -f query=\'{repository(owner:"me",name:"r"){discussion(number:6){answer{body}}}}\' | grep -q A',
+        "curl -fsS https://github.com/me/r/issues/12 | grep -q 'option A'",
     ],
 )
 def test_a_check_that_reads_comments_cannot_tell_who_answered(command):
@@ -101,6 +133,12 @@ def test_a_check_that_reads_comments_cannot_tell_who_answered(command):
         'test "$(gh issue view 12 -R me/r --json state | grep -c CLOSED)" = 1',
         "gh api repos/me/r/issues/12 --jq .state | grep -qx closed",
         "curl -fsS https://me.example/comments/feed | grep -q option",
+        "test -f src/issues/comments.ts",
+        "rg -q 'issues/comments' src/api.py",
+        "gh secret list -R me/r --json name -q '.[].name' | grep -qx COMMENT_BOT_TOKEN",
+        "gh pr view 5 -R me/r --json reviews -q '.reviews[].state' | grep -qx APPROVED",
+        "gh api repos/me/r/issues/12/timeline --jq '.[].event' | grep -qx closed",
+        "curl -fsS https://api.github.com/repos/me/r/issues/12 | jq -e '.state==\"closed\"'",
     ],
 )
 def test_a_check_of_what_the_answer_changed_is_not_judged(command):
@@ -125,6 +163,14 @@ def _github(private):
     gh = FakeGh({REF: _issue(_body(BY_WORD))})
     gh.public = () if private else ("me/r",)
     return gh
+
+
+@pytest.mark.parametrize("command", [BY_WORD, BY_WORD.replace("view 12", "view 1")])
+def test_the_lint_asks_for_no_run_line_that_could_not_close_it(command):
+    """No shell block and a check that never closes: nothing to run, nothing to promise."""
+    body = _body(command)
+    assert not done_by_hand(body)
+    assert "run-line-missing" not in {f.code for f in check_task(body, ref=REF)}
 
 
 def _passes(ran):
@@ -152,7 +198,7 @@ def test_the_comment_after_a_run_says_the_same(private):
     )  # fmt: skip
     said = closer.report(REF, dry_run=True, **kw)["comment"]
     assert "The check cannot tell who answered" in said and "cannot fail" not in said
-    assert ("agent's comment" in said) is private
+    assert ("agents comment" in said) is private
     out = closer.report(REF, **kw)
     assert out["action"] == "no-check" and gh.writes == [("comment", REF)]
 
@@ -210,14 +256,36 @@ def test_a_spoken_close_as_completed_is_refused(tmp_path):
     assert row["action"] == "refused" and CANNOT_TELL in row["reason"] and ran == []
 
 
-def test_a_run_plan_step_is_not_taken_as_already_done():
+@pytest.mark.parametrize("status, result", [(0, "not-run"), (1, "ok"), (None, "ok")])
+def test_a_run_plan_step_that_looks_done_is_held_back(status, result):
+    """A command that posts would post twice; a step that waits on it does not run either."""
     ran = []
     out = run_task(
         Step("s1", REF, "do-it", check=BY_WORD),
         runner=lambda command, **_: ran.append(command) or (0, ""),
-        run_check=_passes([]),
+        run_check=lambda command: PredicateOutcome(status, ""),
     )
-    assert out["result"] == "ok" and ran == ["do-it"]
+    assert out["result"] == result and bool(ran) is (result == "ok")
+    assert result == "ok" or "looks done" in out["why"]
+
+
+def test_ol_do_twice_posts_once(tmp_path):
+    """The command posts the comment its check looks for: the second run holds it back."""
+    gh, posted = _github(True), []
+
+    def run():
+        return do_task(
+            REF, "gh issue comment 12 -R me/r --body A", ask=lambda _: "1",
+            runner=lambda command, **_: posted.append(command) or (0, ""),
+            run_check=lambda command: PredicateOutcome(0 if posted else 1, ""),
+            receipts_path=tmp_path, gh=gh, owners=("me",), login="me", shared_repos=(),
+        )  # fmt: skip
+
+    first, second = run(), run()
+    assert (first["action"], first["ran"]) == ("open", True)
+    assert (second["action"], second["ran"]) == ("refused", False)
+    assert "looks done" in second["reason"] and len(posted) == 1
+    assert gh.issues[REF]["state"] == "OPEN"
 
 
 def test_a_long_text_is_judged_in_no_time():

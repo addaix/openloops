@@ -227,7 +227,7 @@ def _not_verified(
             f"its Verify check is not known to only read ({effect}), so it was not run"
         )
     if vacuity := cannot_fail(command, ref=ref):
-        return f"its Verify: {vacuity.fault} ({vacuity.reason})"
+        return f"its Verify check does not count: {vacuity.fault} ({vacuity.reason})"
     outcome = run_check(command)
     if outcome.status is None or outcome.unusable:
         return "its Verify check could not be run, so nothing was checked"

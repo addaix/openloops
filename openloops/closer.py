@@ -21,7 +21,8 @@ reading of an output never closes. With no check, nothing is closed: only the pe
 own tap does that. A run with no check is still reported in one comment. A check that cannot
 fail (``df -h /tmp``, ``... | head``, a grep over the issue's own text:
 :func:`openloops.vacuous.cannot_fail`, #400) counts as no check: it is not run, and the
-task is "left open: the check cannot fail".
+task is "left open: the check cannot fail". So does one that reads comments, which cannot
+tell the person's answer from an agent's (ADR-015 §1).
 
 Every comment ends with a hidden marker carrying the attempt id, so a retry never posts
 twice. Comments say what ran and what the check returned; they never carry command
@@ -701,8 +702,8 @@ def report(
             vacuous, fault = vacuity.reason, vacuity.fault
             result.update(
                 action="no-check",
-                reason=f"left open: {vacuity.fault} ({vacuity.reason})",
-                vacuous=vacuity.reason,
+                reason=f"left open: {fault} ({vacuous})",
+                vacuous=vacuous,
             )
             if not (ran and outcome in ("done", "failed")):
                 return result

@@ -1793,7 +1793,8 @@ def done_by_hand(body: str) -> bool:
     """Whether *body* is a task with no shell block whose **Verify:** names a command:
     ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.
 
-    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),
+    Not when the Verify is no check (it writes, it cannot fail or it reads comments:
+    :mod:`openloops.vacuous`),
     and not when the body asks to run inline code (``command-inline``: that command
     belongs in a ``bash`` block, and the task is then a command task).
 
@@ -1805,14 +1806,14 @@ def done_by_hand(body: str) -> bool:
     False
     """
     from openloops.task_lint import asks_inline_command
-    from openloops.vacuous import cannot_fail
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     check = parse_verify(body or "")[0]
     if command_blocks(body) or not check or write_effect(check):
         return False
     vacuous = cannot_fail(check)
-    if vacuous and vacuous.level == "error":
-        return False
+    if vacuous and (vacuous.level == "error" or vacuous.fault == CANNOT_TELL):
+        return False  # it would never close the task
     lines = _lf(body).split("\n")
     own = {
         i for s in run_sections(body) if s["refs"] for i in range(s["start"], s["end"])

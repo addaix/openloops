@@ -174,6 +174,12 @@ def do_task(
     if before.get("two_commands"):  # nothing can say whether it is done already
         out["reason"] = f"{TWO_COMMANDS}, so nothing can be checked before it runs"
         return out
+    run_check = report_kw.get("run_check") or closer.default_run_check
+    if before["action"] == "no-check" and runbook_run.looks_done(
+        before.get("check") or "", ref=ref, run_check=run_check
+    ):
+        out["reason"] = runbook_run.LOOKS_DONE
+        return out
     if before["action"] in ("refused", "error"):
         out.update(action=before["action"], reason=before["reason"])
         return out
