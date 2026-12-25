@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=548016f6"></script>
+    <script src="../../_static/documentation_options.js?v=f0f892ef"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.296" />
+  <meta name="docsearch:version" content="0.1.297" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -863,19 +863,32 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_time</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A GitHub time as an aware UTC one; ``None`` for anything else."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span>
+            <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_changed_at</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""When the issue's body was last edited, or the issue last renamed or reopened,</span>
+<span class="sd">    whichever is latest; ``None`` when none happened or the reply does not say."""</span>
+    <span class="n">events</span> <span class="o">=</span> <span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timelineItems"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+    <span class="n">stamps</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lastEditedAt"</span><span class="p">),</span> <span class="o">*</span><span class="p">((</span><span class="n">e</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"createdAt"</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">events</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="nb">map</span><span class="p">(</span><span class="n">_time</span><span class="p">,</span> <span class="n">stamps</span><span class="p">)),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_of</span><span class="p">(</span><span class="n">comment</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">body</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="n">body</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">lines</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">FIRST_WORD</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">parse_marker</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">created</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
-        <span class="p">)</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">found</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">created</span> <span class="o">+</span> <span class="n">CLOCK_SKEW</span><span class="p">:</span>
+    <span class="n">created</span> <span class="o">=</span> <span class="n">_time</span><span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">created</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">found</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">created</span> <span class="o">+</span> <span class="n">CLOCK_SKEW</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">found</span><span class="p">,</span> <span class="s2">"marked_at"</span><span class="p">:</span> <span class="n">found</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">created</span><span class="p">}</span>
 
@@ -924,7 +937,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">query($q: String!, $endCursor: String) {</span>
 <span class="sd">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
 <span class="sd">    nodes { ... on Issue {</span>
-<span class="sd">      number repository { nameWithOwner }</span>
+<span class="sd">      number repository { nameWithOwner } lastEditedAt</span>
+<span class="sd">      timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {</span>
+<span class="sd">        nodes {</span>
+<span class="sd">          ... on ReopenedEvent { createdAt }</span>
+<span class="sd">          ... on RenamedTitleEvent { createdAt }</span>
+<span class="sd">        }</span>
+<span class="sd">      }</span>
 <span class="sd">      comments(last: %d) { nodes { createdAt body author { login } } }</span>
 <span class="sd">    } }</span>
 <span class="sd">    pageInfo { hasNextPage endCursor }</span>
@@ -945,8 +964,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""The newest check of every open *label* issue of *owners*, ``{"owner/repo#N" (lower</span>
-<span class="sd">    case): {verdict, at, marked_at, n}}``, read in bulk (one GraphQL search with comments</span>
-<span class="sd">    per owner), from *login*'s own comments only, as :func:`read_checks` reads one issue.</span>
+<span class="sd">    case): {verdict, at, marked_at, n, changed_at}}``, read in bulk (one GraphQL search with</span>
+<span class="sd">    comments per owner), from *login*'s own comments only, as :func:`read_checks` reads one</span>
+<span class="sd">    issue. ``changed_at``: when the issue was last edited (its body or its title) or reopened,</span>
+<span class="sd">    or ``None``; a check older than that is about an earlier state of the issue.</span>
 
 <span class="sd">    An issue with no check is absent. Raises ``LookupError`` when *login* is empty or no</span>
 <span class="sd">    owner could be read at all (a partial read is returned: an owner that failed adds</span>
@@ -995,7 +1016,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="p">]</span>
             <span class="k">if</span> <span class="n">latest</span> <span class="o">:=</span> <span class="n">newest</span><span class="p">(</span><span class="n">checks</span><span class="p">):</span>
-                <span class="n">found</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">latest</span><span class="p">)</span>
+                <span class="n">found</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">latest</span><span class="p">,</span> <span class="s2">"changed_at"</span><span class="p">:</span> <span class="n">_changed_at</span><span class="p">(</span><span class="n">node</span><span class="p">)}</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">read_any</span> <span class="ow">and</span> <span class="n">errors</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">found</span></div>

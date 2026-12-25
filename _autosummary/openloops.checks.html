@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=548016f6"></script>
+    <script src="../_static/documentation_options.js?v=f0f892ef"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.296" />
+  <meta name="docsearch:version" content="0.1.297" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -513,7 +513,7 @@ GitHub’s <code class="docutils literal notranslate"><span class="pre">created_
 <td><p>The checks of issue <em>ref</em> in <em>login</em>'s own comments, oldest first, each <code class="docutils literal notranslate"><span class="pre">{verdict,</span> <span class="pre">at,</span> <span class="pre">marked_at,</span> <span class="pre">n}</span></code> (<code class="docutils literal notranslate"><span class="pre">at</span></code>: the comment's <code class="docutils literal notranslate"><span class="pre">created_at</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.checks.read_owner_checks" title="openloops.checks.read_owner_checks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_owner_checks</span></code></a>(owners, *, login[, label, ...])</p></td>
-<td><p>The newest check of every open <em>label</em> issue of <em>owners</em>, <code class="docutils literal notranslate"><span class="pre">{&quot;owner/repo#N&quot;</span> <span class="pre">(lower</span> <span class="pre">case):</span> <span class="pre">{verdict,</span> <span class="pre">at,</span> <span class="pre">marked_at,</span> <span class="pre">n}}</span></code>, read in bulk (one GraphQL search with comments per owner), from <em>login</em>'s own comments only, as <a class="reference internal" href="#openloops.checks.read_checks" title="openloops.checks.read_checks"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_checks()</span></code></a> reads one issue.</p></td>
+<td><p>The newest check of every open <em>label</em> issue of <em>owners</em>, <code class="docutils literal notranslate"><span class="pre">{&quot;owner/repo#N&quot;</span> <span class="pre">(lower</span> <span class="pre">case):</span> <span class="pre">{verdict,</span> <span class="pre">at,</span> <span class="pre">marked_at,</span> <span class="pre">n,</span> <span class="pre">changed_at}}</span></code>, read in bulk (one GraphQL search with comments per owner), from <em>login</em>'s own comments only, as <a class="reference internal" href="#openloops.checks.read_checks" title="openloops.checks.read_checks"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_checks()</span></code></a> reads one issue.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.checks.note_digest" title="openloops.checks.note_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">note_digest</span></code></a>(verdict[, note, proposal])</p></td>
 <td><p>Eight hex characters naming what a check said (same verdict, new note: new check).</p></td>
@@ -637,8 +637,10 @@ anyone can post a marker) or <code class="docutils literal notranslate"><span cl
 <dt class="sig sig-object py" id="openloops.checks.read_owner_checks">
 <span class="sig-prename descclassname"><span class="pre">openloops.checks.</span></span><span class="sig-name descname"><span class="pre">read_owner_checks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">owners</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manual-task'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/checks.html#read_owner_checks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.checks.read_owner_checks" title="Link to this definition">#</a></dt>
 <dd><p>The newest check of every open <em>label</em> issue of <em>owners</em>, <code class="docutils literal notranslate"><span class="pre">{&quot;owner/repo#N&quot;</span> <span class="pre">(lower</span>
-<span class="pre">case):</span> <span class="pre">{verdict,</span> <span class="pre">at,</span> <span class="pre">marked_at,</span> <span class="pre">n}}</span></code>, read in bulk (one GraphQL search with comments
-per owner), from <em>login</em>’s own comments only, as <a class="reference internal" href="#openloops.checks.read_checks" title="openloops.checks.read_checks"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_checks()</span></code></a> reads one issue.</p>
+<span class="pre">case):</span> <span class="pre">{verdict,</span> <span class="pre">at,</span> <span class="pre">marked_at,</span> <span class="pre">n,</span> <span class="pre">changed_at}}</span></code>, read in bulk (one GraphQL search with
+comments per owner), from <em>login</em>’s own comments only, as <a class="reference internal" href="#openloops.checks.read_checks" title="openloops.checks.read_checks"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_checks()</span></code></a> reads one
+issue. <code class="docutils literal notranslate"><span class="pre">changed_at</span></code>: when the issue was last edited (its body or its title) or reopened,
+or <code class="docutils literal notranslate"><span class="pre">None</span></code>; a check older than that is about an earlier state of the issue.</p>
 <p>An issue with no check is absent. Raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> when <em>login</em> is empty or no
 owner could be read at all (a partial read is returned: an owner that failed adds
 nothing, never a verdict).</p>
