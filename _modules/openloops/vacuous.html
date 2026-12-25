@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -738,11 +738,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  matches ``"allowed": false``; ``grep -q active`` matches ``inactive``.</span>
 <span class="sd">- ``warning``: **a check that also accepts a stand-in.** A device listing that shows</span>
 <span class="sd">  simulators and emulators too (``STAND_INS``), with nothing filtering them out.</span>
+<span class="sd">- ``warning``: **a check that reads comments** (:data:`COMMENT_READS`). It can fail, but its</span>
+<span class="sd">  pass says nothing about the person: agents comment under the person's own login, so no</span>
+<span class="sd">  author, association, word or count tells whose answer it is (ADR-015 §1). Its</span>
+<span class="sd">  :attr:`Vacuity.fault` is :data:`CANNOT_TELL`.</span>
 
 <span class="sd">Only what is certain from the text is judged: an unknown program is assumed able to</span>
 <span class="sd">fail, and text that does not parse, or uses ``pipefail``, a subshell or a compound</span>
 <span class="sd">command, is not judged (``None``). Judging is the cheap direction to be wrong in, but a</span>
-<span class="sd">false "cannot fail" keeps an honest task open, so each rule stays narrow.</span>
+<span class="sd">false "cannot fail" keeps an honest task open, so each rule stays narrow. The rule on</span>
+<span class="sd">comments is the exception, and is wide: a question that closes unanswered is lost, so it</span>
+<span class="sd">looks at the whole text, substitutions and compound commands included.</span>
 
 <span class="sd">&gt;&gt;&gt; cannot_fail("ssh host df -h /tmp").level</span>
 <span class="sd">'error'</span>
@@ -750,6 +756,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">'warning'</span>
 <span class="sd">&gt;&gt;&gt; cannot_fail("gh secret list -R o/r --json name -q '.[].name' | grep -qx NAME") is None</span>
 <span class="sd">True</span>
+<span class="sd">&gt;&gt;&gt; cannot_fail("gh issue view 12 -R o/r --comments | grep -q 'option A'").fault</span>
+<span class="sd">'the check cannot tell who answered'</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -762,6 +770,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"BOTH_ANSWER_WORDS"</span><span class="p">,</span>
+    <span class="s2">"CANNOT_FAIL"</span><span class="p">,</span>
+    <span class="s2">"CANNOT_TELL"</span><span class="p">,</span>
+    <span class="s2">"COMMENT_READS"</span><span class="p">,</span>
     <span class="s2">"FILTERS"</span><span class="p">,</span>
     <span class="s2">"GATES"</span><span class="p">,</span>
     <span class="s2">"NEGATED_WORDS"</span><span class="p">,</span>
@@ -825,6 +836,26 @@ window.runMermaid = runMermaid;</script>
     <span class="p">((</span><span class="s2">"flutter"</span><span class="p">,</span> <span class="s2">"devices"</span><span class="p">),</span> <span class="s2">"simulators, emulators and the desktop"</span><span class="p">),</span>
 <span class="p">)</span>
 
+<span class="n">_ASKS_GITHUB</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\bgh\s+(?:issue|pr|search|api|discussion|status)\b|\bapi\.github\.com\b"</span>
+<span class="p">)</span>
+<span class="c1">#: What a check that reads comments holds, each row a set of patterns that its text matches</span>
+<span class="c1">#: in any order. Wide on purpose: a GitHub read that names comments in any way counts, so</span>
+<span class="c1">#: a variable, a computed number or another program's filter hides none.</span>
+<span class="n">COMMENT_READS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span><span class="n">_ASKS_GITHUB</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"(?i)comment(?!ar)"</span><span class="p">),</span>
+    <span class="c1"># a review, a timeline and a discussion's answer hold the words of a comment too</span>
+    <span class="p">(</span><span class="n">_ASKS_GITHUB</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\b(?:reviews|latestReviews|timeline\w*|answer)\b"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\bbody"</span><span class="p">),</span>
+    <span class="c1"># the page of an issue shows its comments</span>
+    <span class="p">(</span>
+        <span class="sa">r</span><span class="s2">"\b(?:curl|wget)\b"</span><span class="p">,</span>
+        <span class="sa">r</span><span class="s2">"(?&lt;!api\.)\bgithub\.com/[^\s'</span><span class="se">\"</span><span class="s2">]{1,200}/(?:issues|pull|discussions)/\d"</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="c1">#: ``-c``, short for ``--comments``: these in this order, within one simple command, since</span>
+<span class="c1">#: ``-c`` is another thing to ``grep`` and ``bash``.</span>
+<span class="n">_SHORT_COMMENT_READ</span> <span class="o">=</span> <span class="p">(</span><span class="sa">r</span><span class="s2">"\bgh\s+(?:issue|pr)\b"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\bview\b"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\s-cR?(?![\w-])"</span><span class="p">)</span>
+
 <span class="c1">#: Words that, inside a ``grep -v`` or a ``grep`` pattern, show a stand-in was excluded.</span>
 <span class="n">STAND_IN_WORDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"simulator"</span><span class="p">,</span> <span class="s2">"emulator"</span><span class="p">,</span> <span class="s2">"virtual"</span><span class="p">)</span>
 
@@ -863,14 +894,25 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_REF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(?P&lt;repo&gt;[\w.-]+/[\w.-]+)#(?P&lt;number&gt;\d+)$"</span><span class="p">)</span>
 
 
+<span class="c1">#: What is wrong with a check, as a surface says it: its exit 0 is no evidence, because</span>
+<span class="c1">#: it always comes, or because it does not say whose answer it saw.</span>
+<span class="n">CANNOT_FAIL</span> <span class="o">=</span> <span class="s2">"the check cannot fail"</span>
+<span class="n">CANNOT_TELL</span> <span class="o">=</span> <span class="s2">"the check cannot tell who answered"</span>
+
+
 <div class="viewcode-block" id="Vacuity">
 <a class="viewcode-back" href="../../_autosummary/openloops.vacuous.html#openloops.vacuous.Vacuity">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Vacuity</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Why a check cannot fail. ``level`` is ``error`` (certain) or ``warning`` (likely)."""</span>
+<span class="w">    </span><span class="sd">"""Why a check's pass says nothing. ``level`` is ``error`` (certain) or ``warning``</span>
+<span class="sd">    (likely); ``fault`` is the one line to show before the ``reason``. ``of_comments``: the</span>
+<span class="sd">    check reads comments, so its pass, though no evidence that the task is done, may mean</span>
+<span class="sd">    that a command which posts one has run."""</span>
 
     <span class="n">level</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">]</span>
-    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span></div>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">fault</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">CANNOT_FAIL</span>
+    <span class="n">of_comments</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
 
 
 
@@ -1427,10 +1469,26 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"the grep reads this issue's own text, where any line may start so: check the "</span>
     <span class="s2">"world, not the issue"</span>
 <span class="p">)</span>
-<span class="n">_OWN_COMMENTS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"`ol done` and `ol check-record` comment on this issue themselves, so who commented, "</span>
-    <span class="s2">"or how many did, does not say the task is done"</span>
-<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_prints_comments_alone</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the `gh` read *words* prints an issue's comments and not its text: piped,</span>
+<span class="sd">    ``gh issue view 7 --comments`` prints nothing else.</span>
+
+<span class="sd">    &gt;&gt;&gt; _prints_comments_alone(["gh", "issue", "view", "7", "--comments"])</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _prints_comments_alone(["gh", "issue", "view", "7", "--json=body,comments"])</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"/issues/\d+/comments\b"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">jq</span> <span class="o">:=</span> <span class="n">_jq_filter</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="n">alone</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*\[?\s*\.comments\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">alone</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">",\s*\.body\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fields</span> <span class="o">:=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s--json[ =](\S+)"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"comments"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">names</span> <span class="o">:=</span> <span class="n">fields</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">))</span> <span class="ow">and</span> <span class="s2">"body"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s(?:--comments|-cR?)(?![\w-])"</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_own_text_vacuity</span><span class="p">(</span><span class="n">pipeline</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Vacuity</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1440,16 +1498,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
         <span class="n">jq</span> <span class="o">=</span> <span class="n">_jq_filter</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
         <span class="k">if</span> <span class="n">_NOT_THE_WORDS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">jq</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bbody\b"</span><span class="p">,</span> <span class="n">jq</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_OWN_COMMENTS</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_ANY_COMMENT</span><span class="p">,</span> <span class="n">CANNOT_TELL</span><span class="p">,</span> <span class="n">of_comments</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">alone</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">_prints_comments_alone</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">flags</span><span class="p">,</span> <span class="n">patterns</span> <span class="o">=</span> <span class="n">_grep_parts</span><span class="p">(</span><span class="n">pipeline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">set</span><span class="p">(),</span> <span class="p">[])</span>
     <span class="n">anchored</span> <span class="o">=</span> <span class="n">patterns</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"^"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"|"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span>
     <span class="n">literal</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"--fixed-strings"</span><span class="p">,</span> <span class="s2">"-v"</span><span class="p">,</span> <span class="s2">"--invert-match"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">flags</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">anchored</span> <span class="ow">or</span> <span class="n">literal</span> <span class="ow">or</span> <span class="n">pipeline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"fgrep"</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">,</span> <span class="n">of_comments</span><span class="o">=</span><span class="n">alone</span><span class="p">)</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_HEADER_KEY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">p</span><span class="p">))]</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span> <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_HEADER_KEYS</span><span class="p">]</span>
     <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">_says_a_value</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"value"</span><span class="p">])</span> <span class="ow">and</span> <span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"comments"</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">_OWN_TEXT</span><span class="p">,</span> <span class="n">of_comments</span><span class="o">=</span><span class="n">alone</span><span class="p">)</span>
     <span class="n">tested</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_HEADER_TESTS</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">)</span>
     <span class="n">plain</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="s2">"json"</span> <span class="ow">in</span> <span class="n">w</span> <span class="ow">or</span> <span class="n">w</span> <span class="o">==</span> <span class="s2">"api"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pipeline</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">p</span><span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">tested</span> <span class="ow">and</span> <span class="n">plain</span> <span class="k">else</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_OWN_LINE</span><span class="p">)</span>
@@ -1507,10 +1566,57 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span>
 
 
+<span class="n">_ANY_COMMENT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"it reads comments, and agents comment under the person's own login: check what the "</span>
+    <span class="s2">"answer changed, or write `none possible — a judgement call`; if you have answered, "</span>
+    <span class="s2">"close the task yourself"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_holds_all</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_holds_in_order</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">pattern</span><span class="p">)</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reads_comments</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *command* reads comments, anywhere in its text.</span>
+
+<span class="sd">    &gt;&gt;&gt; _reads_comments('test "$(gh issue view 7 --json comments -q .comments)" != "[]"')</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _reads_comments("gh issue view 7 -c | grep -q yes")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _reads_comments("gh issue view 7 --json state -q .state | grep -c CLOSED")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="n">command</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_holds_all</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">COMMENT_READS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">command</span><span class="p">]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">texts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_mask_substitutions</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>  <span class="c1"># `gh issue view "$(...)" -c`</span>
+    <span class="k">except</span> <span class="ne">RecursionError</span><span class="p">:</span>
+        <span class="k">pass</span>  <span class="c1"># the write guard refuses it anyway</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">_holds_in_order</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">_SHORT_COMMENT_READ</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span>
+        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[|;&amp;\n)]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="cannot_fail">
 <a class="viewcode-back" href="../../_autosummary/openloops.vacuous.html#openloops.vacuous.cannot_fail">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">cannot_fail</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Vacuity</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Why the check *command* cannot fail, or ``None`` when it can (or is not judged).</span>
+<span class="w">    </span><span class="sd">"""Why a pass of the check *command* says nothing, or ``None`` when it does (or is not</span>
+<span class="sd">    judged): it cannot fail, or it cannot tell who answered (:data:`CANNOT_TELL`).</span>
 
 <span class="sd">    ``ref`` (``owner/repo#N``) is the issue the check belongs to: with it, a grep over</span>
 <span class="sd">    that issue's own text is caught.</span>
@@ -1540,8 +1646,12 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">and</span> <span class="n">_greps_own_text</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">moved</span><span class="o">=</span><span class="n">moved</span><span class="p">)</span>
         <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">_own_text_vacuity</span><span class="p">(</span><span class="n">p</span><span class="p">))</span>
     <span class="p">]</span>
-    <span class="k">if</span> <span class="n">own</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"error"</span> <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">own</span><span class="p">):</span>
         <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">found</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">level</span> <span class="o">!=</span> <span class="s2">"error"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_reads_comments</span><span class="p">(</span><span class="n">command</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">_ANY_COMMENT</span><span class="p">,</span> <span class="n">CANNOT_TELL</span><span class="p">,</span> <span class="n">of_comments</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">own</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">own</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">pipeline</span><span class="p">,</span> <span class="n">whole</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pipelines</span><span class="p">,</span> <span class="n">fed</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">_both_answers</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">fed</span><span class="o">=</span><span class="n">whole</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_stand_in</span><span class="p">(</span><span class="n">pipeline</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">Vacuity</span><span class="p">(</span><span class="s2">"warning"</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -652,7 +652,7 @@ report only. A step that needs the owner’s hands, run at his terminal, gets
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">run_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">shell_runner&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">plan_check&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checks_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attended_timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#run_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.run_task" title="Link to this definition">#</a></dt>
 <dd><p>One task step end to end, short of reporting: check first, then run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">result</span></code> is <code class="docutils literal notranslate"><span class="pre">already-done</span></code> (its check passes: the command did not run),
-<code class="docutils literal notranslate"><span class="pre">not-run</span></code> (<code class="docutils literal notranslate"><span class="pre">checks_only</span></code>), <code class="docutils literal notranslate"><span class="pre">needs-terminal</span></code> (an interactive step without
+<code class="docutils literal notranslate"><span class="pre">not-run</span></code> (<code class="docutils literal notranslate"><span class="pre">checks_only</span></code>, or <code class="xref py py-func docutils literal notranslate"><span class="pre">looks_done()</span></code>), <code class="docutils literal notranslate"><span class="pre">needs-terminal</span></code> (an interactive step without
 <code class="docutils literal notranslate"><span class="pre">tty</span></code>), <code class="docutils literal notranslate"><span class="pre">ok</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>. ADR-015 §2’s <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">do</span></code> is this plus
 <a class="reference internal" href="openloops.closer.html#openloops.closer.report" title="openloops.closer.report"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.closer.report()</span></code></a>.</p>
 <dl class="field-list simple">

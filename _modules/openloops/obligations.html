@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -856,7 +856,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.browser_text</span><span class="w"> </span><span class="kn">import</span> <span class="n">Fence</span><span class="p">,</span> <span class="n">fence_mask</span><span class="p">,</span> <span class="n">fenced_blocks</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OPEN</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">CANNOT_FAIL</span><span class="p">,</span> <span class="n">cannot_fail</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"set_aside_snoozed"</span><span class="p">,</span>
@@ -2089,7 +2089,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"unverified: predicate not read-only (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">); not run"</span>
     <span class="k">if</span> <span class="n">found</span> <span class="o">:=</span> <span class="n">vacuity</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">):</span>
         <span class="c1"># Its exit 0 would say nothing (#400): `?`, never `discharged`.</span>
-        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"unverified: the check cannot fail (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">); not run"</span>
+        <span class="n">fault</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="s2">"fault"</span><span class="p">,</span> <span class="n">CANNOT_FAIL</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"unverified: </span><span class="si">{</span><span class="n">fault</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">); not run"</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">outcome</span> <span class="o">=</span> <span class="n">_as_outcome</span><span class="p">(</span><span class="n">run_predicate</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - an evaluator that blew up is not an answer</span>
@@ -2274,8 +2275,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a</span>
 <span class="sd">    grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit</span>
 <span class="sd">    0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot</span>
-<span class="sd">    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and</span>
-<span class="sd">    ``ref=``) to ``None`` or a finding with a ``reason``.</span>
+<span class="sd">    fail`` (openloops#400). So is one that reads comments (``the check cannot tell who</span>
+<span class="sd">    answered``, ADR-015 §1). ``vacuity=`` is that seam: a callable from command (and</span>
+<span class="sd">    ``ref=``) to ``None`` or a finding with a ``reason`` (and a ``fault``, what is wrong).</span>
 
 <span class="sd">    Two seams, each one keyword argument, each defaulting to a real implementation:</span>
 <span class="sd">    ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and</span>
@@ -2538,7 +2540,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Whether *body* is a task with no shell block whose **Verify:** names a command:</span>
 <span class="sd">    ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.</span>
 
-<span class="sd">    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),</span>
+<span class="sd">    Not when the Verify is no check (it writes, it cannot fail or it reads comments:</span>
+<span class="sd">    :mod:`openloops.vacuous`),</span>
 <span class="sd">    and not when the body asks to run inline code (``command-inline``: that command</span>
 <span class="sd">    belongs in a ``bash`` block, and the task is then a command task).</span>
 
@@ -2549,21 +2552,27 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")</span>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks_inline_command</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">CANNOT_TELL</span><span class="p">,</span> <span class="n">cannot_fail</span>
 
     <span class="n">check</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">check</span> <span class="ow">or</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">check</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">vacuous</span> <span class="o">=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">check</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">vacuous</span> <span class="ow">and</span> <span class="n">vacuous</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"error"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">vacuous</span> <span class="ow">and</span> <span class="p">(</span><span class="n">vacuous</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"error"</span> <span class="ow">or</span> <span class="n">vacuous</span><span class="o">.</span><span class="n">fault</span> <span class="o">==</span> <span class="n">CANNOT_TELL</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># it would never close the task</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">_asks_inline_code</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_asks_inline_code</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *body* asks to run inline code, its Run it line's own command aside."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_lint</span><span class="w"> </span><span class="kn">import</span> <span class="n">asks_inline_command</span>
+
     <span class="n">lines</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">own</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">i</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">run_sections</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"refs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span>
     <span class="p">}</span>
     <span class="c1"># the Run it line's own inline command (the older form) is not the owner's to run</span>
-    <span class="k">return</span> <span class="ow">not</span> <span class="n">asks_inline_command</span><span class="p">(</span>
+    <span class="k">return</span> <span class="n">asks_inline_command</span><span class="p">(</span>
         <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">own</span><span class="p">)</span>
     <span class="p">)</span>
 
@@ -2790,20 +2799,24 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">risk_floor</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholder_hits</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">CANNOT_TELL</span><span class="p">,</span> <span class="n">cannot_fail</span>
 
     <span class="n">blocks</span> <span class="o">=</span> <span class="n">command_blocks</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
     <span class="c1"># none of them is run, so a run could not tell a task that is done already</span>
     <span class="n">unchecked</span> <span class="o">=</span> <span class="p">[</span><span class="n">TWO_COMMANDS</span><span class="p">]</span> <span class="k">if</span> <span class="n">names_two_commands</span><span class="p">(</span><span class="o">*</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">))</span> <span class="k">else</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">blocks</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">(</span>
-            <span class="n">unchecked</span>
-            <span class="ow">or</span> <span class="p">[</span>
-                <span class="s2">"no fenced shell block (```bash): ol runbook-issue runs only a block, "</span>
-                <span class="s2">"never inline code"</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">vacuous</span> <span class="o">=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">vacuous</span> <span class="ow">and</span> <span class="n">vacuous</span><span class="o">.</span><span class="n">fault</span> <span class="o">==</span> <span class="n">CANNOT_TELL</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_asks_inline_code</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="s2">"nothing to run, and its Verify could not close it: name a check of what "</span>
+                <span class="s2">"the answer changed, or drop the Run it line"</span>
             <span class="p">]</span>
-            <span class="k">if</span> <span class="n">has_run_line</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">done_by_hand</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-            <span class="k">else</span> <span class="p">[]</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">unchecked</span> <span class="ow">or</span> <span class="p">[</span>
+            <span class="s2">"no fenced shell block (```bash): ol runbook-issue runs only a block, "</span>
+            <span class="s2">"never inline code"</span>
+        <span class="p">]</span>
     <span class="n">problems</span> <span class="o">=</span> <span class="n">unchecked</span>
     <span class="n">check</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">check</span> <span class="ow">and</span> <span class="p">(</span><span class="n">effect</span> <span class="o">:=</span> <span class="n">write_effect</span><span class="p">(</span><span class="n">check</span><span class="p">)):</span>

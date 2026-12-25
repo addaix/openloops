@@ -149,7 +149,7 @@ report only. A step that needs the owner’s hands, run at his terminal, gets
 One task step end to end, short of reporting: check first, then run.
 
 `result` is `already-done` (its check passes: the command did not run),
-`not-run` (`checks_only`), `needs-terminal` (an interactive step without
+`not-run` (`checks_only`, or `looks_done()`), `needs-terminal` (an interactive step without
 `tty`), `ok` or `failed`. ADR-015 §2’s `ol do` is this plus
 [`openloops.closer.report()`](openloops.closer.html.md#openloops.closer.report).
 

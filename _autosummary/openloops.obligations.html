@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -890,8 +890,9 @@ restores the old behaviour.</p>
 <p>A predicate that <em>cannot fail</em> (<code class="docutils literal notranslate"><span class="pre">df</span> <span class="pre">-h</span> <span class="pre">/tmp</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">|</span> <span class="pre">head</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">||</span> <span class="pre">true</span></code>, a
 grep over the issue’s own text: <a class="reference internal" href="openloops.vacuous.html#module-openloops.vacuous" title="openloops.vacuous"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.vacuous</span></code></a>) is not run either: its exit
 0 would say nothing, so the row reads <code class="docutils literal notranslate"><span class="pre">unknown</span></code> with <code class="docutils literal notranslate"><span class="pre">unverified:</span> <span class="pre">the</span> <span class="pre">check</span> <span class="pre">cannot</span>
-<span class="pre">fail</span></code> (openloops#400). <code class="docutils literal notranslate"><span class="pre">vacuity=</span></code> is that seam: a callable from command (and
-<code class="docutils literal notranslate"><span class="pre">ref=</span></code>) to <code class="docutils literal notranslate"><span class="pre">None</span></code> or a finding with a <code class="docutils literal notranslate"><span class="pre">reason</span></code>.</p>
+<span class="pre">fail</span></code> (openloops#400). So is one that reads comments (<code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">check</span> <span class="pre">cannot</span> <span class="pre">tell</span> <span class="pre">who</span>
+<span class="pre">answered</span></code>, ADR-015 §1). <code class="docutils literal notranslate"><span class="pre">vacuity=</span></code> is that seam: a callable from command (and
+<code class="docutils literal notranslate"><span class="pre">ref=</span></code>) to <code class="docutils literal notranslate"><span class="pre">None</span></code> or a finding with a <code class="docutils literal notranslate"><span class="pre">reason</span></code> (and a <code class="docutils literal notranslate"><span class="pre">fault</span></code>, what is wrong).</p>
 <p>Two seams, each one keyword argument, each defaulting to a real implementation:
 <code class="docutils literal notranslate"><span class="pre">issues_source=</span></code> (defaults to <a class="reference internal" href="#openloops.obligations.gh_issues" title="openloops.obligations.gh_issues"><code class="xref py py-func docutils literal notranslate"><span class="pre">gh_issues()</span></code></a>; a list of dicts substitutes) and
 <code class="docutils literal notranslate"><span class="pre">run_predicate=</span></code> (defaults to <a class="reference internal" href="#openloops.obligations.shell_predicate" title="openloops.obligations.shell_predicate"><code class="xref py py-func docutils literal notranslate"><span class="pre">shell_predicate()</span></code></a>; any callable from command

@@ -19,7 +19,8 @@ For one issue per call, [`close_on_word()`](#openloops.word_close.close_on_word)
    check in it was run and passed (`not planned` needs none). A field no command can be
    read from (prose, a list item, a heading: whatever
    `verify_like_lines()` recognises), a second field, a check
-   > that is not known to only read and one that cannot fail count as not passed; only a
+   > that is not known to only read and one that cannot fail, or reads comments, count as
+   > not passed; only a
    > field that says no check is possible, or no such line at all, leaves the owner’s word
    > as the evidence.
 

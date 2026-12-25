@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -731,7 +731,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">   check in it was run and passed (``not planned`` needs none). A field no command can be</span>
 <span class="sd">   read from (prose, a list item, a heading: whatever</span>
 <span class="sd">   :func:`~openloops.obligations.verify_like_lines` recognises), a second field, a check</span>
-<span class="sd">   that is not known to only read and one that cannot fail count as not passed; only a</span>
+<span class="sd">   that is not known to only read and one that cannot fail, or reads comments, count as</span>
+<span class="sd">   not passed; only a</span>
 <span class="sd">   field that says no check is possible, or no such line at all, leaves the owner's word</span>
 <span class="sd">   as the evidence.</span>
 
@@ -949,7 +950,7 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"its Verify check is not known to only read (</span><span class="si">{</span><span class="n">effect</span><span class="si">}</span><span class="s2">), so it was not run"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">vacuity</span> <span class="o">:=</span> <span class="n">cannot_fail</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">):</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">"its Verify check cannot fail (</span><span class="si">{</span><span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"its Verify check does not count: </span><span class="si">{</span><span class="n">vacuity</span><span class="o">.</span><span class="n">fault</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">vacuity</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)"</span>
     <span class="n">outcome</span> <span class="o">=</span> <span class="n">run_check</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">outcome</span><span class="o">.</span><span class="n">unusable</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"its Verify check could not be run, so nothing was checked"</span>

@@ -365,8 +365,9 @@ restores the old behaviour.
 A predicate that *cannot fail* (`df -h /tmp`, `... | head`, `... || true`, a
 grep over the issue’s own text: [`openloops.vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)) is not run either: its exit
 0 would say nothing, so the row reads `unknown` with `unverified: the check cannot
-fail` (openloops#400). `vacuity=` is that seam: a callable from command (and
-`ref=`) to `None` or a finding with a `reason`.
+fail` (openloops#400). So is one that reads comments (`the check cannot tell who
+answered`, ADR-015 §1). `vacuity=` is that seam: a callable from command (and
+`ref=`) to `None` or a finding with a `reason` (and a `fault`, what is wrong).
 
 Two seams, each one keyword argument, each defaulting to a real implementation:
 `issues_source=` (defaults to [`gh_issues()`](#openloops.obligations.gh_issues); a list of dicts substitutes) and

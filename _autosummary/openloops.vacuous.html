@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -483,17 +483,25 @@ how many did; a value in the header <code class="docutils literal notranslate"><
 matches <code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>; <code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">-q</span> <span class="pre">active</span></code> matches <code class="docutils literal notranslate"><span class="pre">inactive</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">warning</span></code>: <strong>a check that also accepts a stand-in.</strong> A device listing that shows
 simulators and emulators too (<code class="docutils literal notranslate"><span class="pre">STAND_INS</span></code>), with nothing filtering them out.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">warning</span></code>: <strong>a check that reads comments</strong> (<a class="reference internal" href="#openloops.vacuous.COMMENT_READS" title="openloops.vacuous.COMMENT_READS"><code class="xref py py-data docutils literal notranslate"><span class="pre">COMMENT_READS</span></code></a>). It can fail, but its
+pass says nothing about the person: agents comment under the person’s own login, so no
+author, association, word or count tells whose answer it is (ADR-015 §1). Its
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">Vacuity.fault</span></code> is <code class="xref py py-data docutils literal notranslate"><span class="pre">CANNOT_TELL</span></code>.</p></li>
 </ul>
 <p>Only what is certain from the text is judged: an unknown program is assumed able to
 fail, and text that does not parse, or uses <code class="docutils literal notranslate"><span class="pre">pipefail</span></code>, a subshell or a compound
 command, is not judged (<code class="docutils literal notranslate"><span class="pre">None</span></code>). Judging is the cheap direction to be wrong in, but a
-false “cannot fail” keeps an honest task open, so each rule stays narrow.</p>
+false “cannot fail” keeps an honest task open, so each rule stays narrow. The rule on
+comments is the exception, and is wide: a question that closes unanswered is lost, so it
+looks at the whole text, substitutions and compound commands included.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cannot_fail</span><span class="p">(</span><span class="s2">"ssh host df -h /tmp"</span><span class="p">)</span><span class="o">.</span><span class="n">level</span>
 <span class="go">'error'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cannot_fail</span><span class="p">(</span><span class="s2">"hatchway check x | grep -q allowed"</span><span class="p">)</span><span class="o">.</span><span class="n">level</span>
 <span class="go">'warning'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cannot_fail</span><span class="p">(</span><span class="s2">"gh secret list -R o/r --json name -q '.[].name' | grep -qx NAME"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
 <span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cannot_fail</span><span class="p">(</span><span class="s2">"gh issue view 12 -R o/r --comments | grep -q 'option A'"</span><span class="p">)</span><span class="o">.</span><span class="n">fault</span>
+<span class="go">'the check cannot tell who answered'</span>
 </pre></div>
 </div>
 <p class="rubric">Module Attributes</p>
@@ -520,6 +528,12 @@ false “cannot fail” keeps an honest task open, so each rule stays narrow.</p
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.vacuous.STAND_INS" title="openloops.vacuous.STAND_INS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STAND_INS</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(program</span> <span class="pre">words,</span> <span class="pre">stand-in)</span></code>.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.vacuous.COMMENT_READS" title="openloops.vacuous.COMMENT_READS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">COMMENT_READS</span></code></a></p></td>
+<td><p>What a check that reads comments holds, each row a set of patterns that its text matches in any order.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.vacuous.CANNOT_FAIL" title="openloops.vacuous.CANNOT_FAIL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CANNOT_FAIL</span></code></a></p></td>
+<td><p>its exit 0 is no evidence, because it always comes, or because it does not say whose answer it saw.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -527,7 +541,7 @@ false “cannot fail” keeps an honest task open, so each rule stays narrow.</p
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.vacuous.cannot_fail" title="openloops.vacuous.cannot_fail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cannot_fail</span></code></a>(command, *[, ref])</p></td>
-<td><p>Why the check <em>command</em> cannot fail, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it can (or is not judged).</p></td>
+<td><p>Why a pass of the check <em>command</em> says nothing, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does (or is not judged): it cannot fail, or it cannot tell who answered (<code class="xref py py-data docutils literal notranslate"><span class="pre">CANNOT_TELL</span></code>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -535,8 +549,8 @@ false “cannot fail” keeps an honest task open, so each rule stays narrow.</p
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.vacuous.Vacuity" title="openloops.vacuous.Vacuity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Vacuity</span></code></a>(level, reason)</p></td>
-<td><p>Why a check cannot fail.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.vacuous.Vacuity" title="openloops.vacuous.Vacuity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Vacuity</span></code></a>(level, reason[, fault, of_comments])</p></td>
+<td><p>Why a check's pass says nothing.</p></td>
 </tr>
 </tbody>
 </table>
@@ -547,6 +561,26 @@ false “cannot fail” keeps an honest task open, so each rule stays narrow.</p
 <dd><p>Words for which <code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">WORD</span></code> also matches the other answer in a JSON-ish answer:
 <code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>. Matched case-insensitively. Not judged when the producer prints
 one value (<code class="docutils literal notranslate"><span class="pre">--jq</span></code>, <code class="docutils literal notranslate"><span class="pre">-q</span></code>, <code class="docutils literal notranslate"><span class="pre">jq</span> <span class="pre">-r</span></code>): there is no key beside a value then.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.vacuous.CANNOT_FAIL">
+<span class="sig-prename descclassname"><span class="pre">openloops.vacuous.</span></span><span class="sig-name descname"><span class="pre">CANNOT_FAIL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'the</span> <span class="pre">check</span> <span class="pre">cannot</span> <span class="pre">fail'</span></span><a class="headerlink" href="#openloops.vacuous.CANNOT_FAIL" title="Link to this definition">#</a></dt>
+<dd><p>its exit 0 is no evidence, because
+it always comes, or because it does not say whose answer it saw.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What is wrong with a check, as a surface says it</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.vacuous.COMMENT_READS">
+<span class="sig-prename descclassname"><span class="pre">openloops.vacuous.</span></span><span class="sig-name descname"><span class="pre">COMMENT_READS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('\\bgh\\s+(?:issue|pr|search|api|discussion|status)\\b|\\bapi\\.github\\.com\\b',</span> <span class="pre">'(?i)comment(?!ar)'),</span> <span class="pre">('\\bgh\\s+(?:issue|pr|search|api|discussion|status)\\b|\\bapi\\.github\\.com\\b',</span> <span class="pre">'\\b(?:reviews|latestReviews|timeline\\w*|answer)\\b',</span> <span class="pre">'\\bbody'),</span> <span class="pre">('\\b(?:curl|wget)\\b',</span> <span class="pre">'(?&lt;!api\\.)\\bgithub\\.com/[^\\s\'\\&quot;]{1,200}/(?:issues|pull|discussions)/\\d'))</span></span><a class="headerlink" href="#openloops.vacuous.COMMENT_READS" title="Link to this definition">#</a></dt>
+<dd><p>What a check that reads comments holds, each row a set of patterns that its text matches
+in any order. Wide on purpose: a GitHub read that names comments in any way counts, so
+a variable, a computed number or another program’s filter hides none.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -613,9 +647,12 @@ A grep over one passes on the stand-in unless something filters it out.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.vacuous.Vacuity">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.vacuous.</span></span><span class="sig-name descname"><span class="pre">Vacuity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">level</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/vacuous.html#Vacuity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.vacuous.Vacuity" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.vacuous.</span></span><span class="sig-name descname"><span class="pre">Vacuity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">level</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fault</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'the</span> <span class="pre">check</span> <span class="pre">cannot</span> <span class="pre">fail'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">of_comments</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/vacuous.html#Vacuity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.vacuous.Vacuity" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>Why a check cannot fail. <code class="docutils literal notranslate"><span class="pre">level</span></code> is <code class="docutils literal notranslate"><span class="pre">error</span></code> (certain) or <code class="docutils literal notranslate"><span class="pre">warning</span></code> (likely).</p>
+<p>Why a check’s pass says nothing. <code class="docutils literal notranslate"><span class="pre">level</span></code> is <code class="docutils literal notranslate"><span class="pre">error</span></code> (certain) or <code class="docutils literal notranslate"><span class="pre">warning</span></code>
+(likely); <code class="docutils literal notranslate"><span class="pre">fault</span></code> is the one line to show before the <code class="docutils literal notranslate"><span class="pre">reason</span></code>. <code class="docutils literal notranslate"><span class="pre">of_comments</span></code>: the
+check reads comments, so its pass, though no evidence that the task is done, may mean
+that a command which posts one has run.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -623,7 +660,8 @@ A grep over one passes on the stand-in unless something filters it out.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.vacuous.cannot_fail">
 <span class="sig-prename descclassname"><span class="pre">openloops.vacuous.</span></span><span class="sig-name descname"><span class="pre">cannot_fail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/vacuous.html#cannot_fail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.vacuous.cannot_fail" title="Link to this definition">#</a></dt>
-<dd><p>Why the check <em>command</em> cannot fail, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it can (or is not judged).</p>
+<dd><p>Why a pass of the check <em>command</em> says nothing, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does (or is not
+judged): it cannot fail, or it cannot tell who answered (<code class="xref py py-data docutils literal notranslate"><span class="pre">CANNOT_TELL</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">ref</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>) is the issue the check belongs to: with it, a grep over
 that issue’s own text is caught.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cannot_fail</span><span class="p">(</span><span class="s2">"df -h /tmp"</span><span class="p">)</span><span class="o">.</span><span class="n">reason</span>
@@ -695,6 +733,8 @@ that issue’s own text is caught.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.BOTH_ANSWER_WORDS"><code class="docutils literal notranslate"><span class="pre">BOTH_ANSWER_WORDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.CANNOT_FAIL"><code class="docutils literal notranslate"><span class="pre">CANNOT_FAIL</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.COMMENT_READS"><code class="docutils literal notranslate"><span class="pre">COMMENT_READS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.FILTERS"><code class="docutils literal notranslate"><span class="pre">FILTERS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.GATES"><code class="docutils literal notranslate"><span class="pre">GATES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.vacuous.NEGATED_WORDS"><code class="docutils literal notranslate"><span class="pre">NEGATED_WORDS</span></code></a></li>

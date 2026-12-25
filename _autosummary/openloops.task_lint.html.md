@@ -16,8 +16,9 @@ What is checked, by code:
 - `vacuous-verify`: the Verify command cannot fail ([`openloops.vacuous`](openloops.vacuous.html.md#module-openloops.vacuous)): an
   error when it is certain (`df -h /tmp`, `... | head`, `... || true`, a grep over
   the issue’s own text), a warning when it is likely (`grep -q allowed` also matches
-  `"allowed": false`; a device listing that shows simulators). `ol done` and `ol
-  owed` refuse to read such a check at either level (#400).
+  `"allowed": false`; a device listing that shows simulators). Also a warning for a check
+  that reads comments, which cannot tell the person’s answer from an agent’s (ADR-015 §1).
+  `ol done` and `ol owed` refuse to read such a check at either level (#400).
 - `run-line-missing`: a shell block, or a task done by hand with a Verify command
   (`openloops.obligations.done_by_hand()`), so `ol runbook-issue` should be the
   first line. A task with neither (a decision, a step nobody can check) gets no line:

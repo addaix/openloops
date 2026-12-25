@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=18e2312d"></script>
+    <script src="../_static/documentation_options.js?v=bc9ab534"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.298" />
+  <meta name="docsearch:version" content="0.1.299" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -473,8 +473,9 @@ task is not done (<code class="docutils literal notranslate"><span class="pre">`
 <li><p><code class="docutils literal notranslate"><span class="pre">vacuous-verify</span></code>: the Verify command cannot fail (<a class="reference internal" href="openloops.vacuous.html#module-openloops.vacuous" title="openloops.vacuous"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.vacuous</span></code></a>): an
 error when it is certain (<code class="docutils literal notranslate"><span class="pre">df</span> <span class="pre">-h</span> <span class="pre">/tmp</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">|</span> <span class="pre">head</span></code>, <code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">||</span> <span class="pre">true</span></code>, a grep over
 the issue’s own text), a warning when it is likely (<code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">-q</span> <span class="pre">allowed</span></code> also matches
-<code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>; a device listing that shows simulators). <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span>
-<span class="pre">owed</span></code> refuse to read such a check at either level (#400).</p></li>
+<code class="docutils literal notranslate"><span class="pre">&quot;allowed&quot;:</span> <span class="pre">false</span></code>; a device listing that shows simulators). Also a warning for a check
+that reads comments, which cannot tell the person’s answer from an agent’s (ADR-015 §1).
+<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">owed</span></code> refuse to read such a check at either level (#400).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-missing</span></code>: a shell block, or a task done by hand with a Verify command
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.obligations.done_by_hand()</span></code>), so <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code> should be the
 first line. A task with neither (a decision, a step nobody can check) gets no line:
