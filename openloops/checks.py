@@ -137,19 +137,32 @@ def _gh_read(args: Sequence[str]) -> tuple[int, str]:
         return 1, str(error)
 
 
+def _time(value: Any) -> datetime | None:
+    """A GitHub time as an aware UTC one; ``None`` for anything else."""
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(
+            timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def _changed_at(node: Mapping[str, Any]) -> datetime | None:
+    """When the issue's body was last edited or the issue last reopened, whichever is
+    later; ``None`` when neither happened or the reply does not say."""
+    reopened = (node.get("timelineItems") or {}).get("nodes") or ()
+    stamps = [node.get("lastEditedAt"), *((r or {}).get("createdAt") for r in reopened)]
+    return max(filter(None, map(_time, stamps)), default=None)
+
+
 def _check_of(comment: Mapping[str, Any]) -> dict[str, Any] | None:
     body = str(comment.get("body") or "").replace("\r\n", "\n").rstrip("\n")
     lines = body.split("\n")
     if not lines or not lines[0].startswith(FIRST_WORD):
         return None
     found = parse_marker(lines[-1])
-    try:
-        created = datetime.fromisoformat(
-            str(comment.get("created_at", "")).replace("Z", "+00:00")
-        ).astimezone(timezone.utc)
-    except ValueError:
-        return None
-    if not found or found["at"] > created + CLOCK_SKEW:
+    created = _time(comment.get("created_at"))
+    if not created or not found or found["at"] > created + CLOCK_SKEW:
         return None
     return {**found, "marked_at": found["at"], "at": created}
 
@@ -195,7 +208,10 @@ _BULK_QUERY = (
 query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
     nodes { ... on Issue {
-      number repository { nameWithOwner }
+      number repository { nameWithOwner } lastEditedAt
+      timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) {
+        nodes { ... on ReopenedEvent { createdAt } }
+      }
       comments(last: %d) { nodes { createdAt body author { login } } }
     } }
     pageInfo { hasNextPage endCursor }
@@ -214,8 +230,10 @@ def read_owner_checks(
     run_gh: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """The newest check of every open *label* issue of *owners*, ``{"owner/repo#N" (lower
-    case): {verdict, at, marked_at, n}}``, read in bulk (one GraphQL search with comments
-    per owner), from *login*'s own comments only, as :func:`read_checks` reads one issue.
+    case): {verdict, at, marked_at, n, changed_at}}``, read in bulk (one GraphQL search with
+    comments per owner), from *login*'s own comments only, as :func:`read_checks` reads one
+    issue. ``changed_at``: when the issue's body was last edited or it was last reopened, or
+    ``None``; a check older than that is about an earlier state of the issue.
 
     An issue with no check is absent. Raises ``LookupError`` when *login* is empty or no
     owner could be read at all (a partial read is returned: an owner that failed adds
@@ -264,7 +282,7 @@ def read_owner_checks(
                 )
             ]
             if latest := newest(checks):
-                found[ref] = dict(latest)
+                found[ref] = {**latest, "changed_at": _changed_at(node)}
     if not read_any and errors:
         raise LookupError("; ".join(errors))
     return found

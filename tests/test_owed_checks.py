@@ -56,6 +56,44 @@ def test_the_newest_check_wins_and_refs_are_lower_case():
     assert got["o/r#1"]["verdict"] == "still-needed"
 
 
+@pytest.mark.parametrize(
+    "edited, reopened, expected",
+    [
+        (None, [], None),
+        ("2026-12-08T09:00:00Z", [], "2026-12-08"),
+        (None, ["2026-12-09T09:00:00Z"], "2026-12-09"),
+        ("2026-12-08T09:00:00Z", ["2026-12-09T09:00:00Z"], "2026-12-09"),
+        ("2026-12-10T09:00:00Z", ["2026-12-09T09:00:00Z"], "2026-12-10"),
+        ("not a time", [None], None),
+    ],
+)
+def test_a_check_says_when_its_issue_last_changed(edited, reopened, expected):
+    """Its body edited or the issue reopened: a check older than that is about another state."""
+    node = {
+        **_node("o/r#1", [_comment("me", "done")]),
+        "lastEditedAt": edited,
+        "timelineItems": {"nodes": [x and {"createdAt": x} for x in reopened]},
+    }
+    got = checks.read_owner_checks(["o"], login="me", run_gh=_gh_with([node]))["o/r#1"]
+    assert (got["changed_at"] and f"{got['changed_at']:%Y-%m-%d}") == expected
+
+
+def test_a_reply_without_the_times_still_gives_the_check():
+    got = checks.read_owner_checks(
+        ["o"], login="me", run_gh=_gh_with([_node("o/r#1", [_comment("me", "done")])])
+    )
+    assert got["o/r#1"]["verdict"] == "done" and got["o/r#1"]["changed_at"] is None
+
+
+def test_the_bulk_read_asks_for_the_edit_and_the_reopening():
+    asked = []
+    checks.read_owner_checks(
+        ["o"], login="me", run_gh=lambda args, timeout: asked.append(args) or ""
+    )
+    (query,) = [a for a in asked[0] if a.startswith("query=")]
+    assert "lastEditedAt" in query and "itemTypes: [REOPENED_EVENT]" in query
+
+
 def test_no_login_never_reads_everyones_comments():
     with pytest.raises(LookupError):
         checks.read_owner_checks(["o"], login="", run_gh=_gh_with([]))
