@@ -3265,8 +3265,8 @@ def check_record(
     `openloops-check` marker (what "last checked" reads), under the same guards as `ol
     done` (an open manual-task you filed, in a trusted, unshared repository). It never
     closes or edits: done, not-needed and needs-edit are written as a proposal
-    (--proposal says what). --note says why. The same verdict the same UTC day posts once;
-    --note and --proposal are withheld on a repository that is not private. Exit 1 if
+    (--proposal says what). --note says why. The same verdict the same UTC day posts once,
+    unless the issue was edited, renamed or reopened since; --note and --proposal are withheld on a repository that is not private. Exit 1 if
     refused, 3 if gh failed (retry)."""
     from openloops.checks import VERDICTS
     from openloops.closer import record_check
