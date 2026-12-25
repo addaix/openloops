@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f0f892ef"></script>
+    <script src="../../_static/documentation_options.js?v=18e2312d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.297" />
+  <meta name="docsearch:version" content="0.1.298" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -760,6 +760,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"marker"</span><span class="p">,</span>
     <span class="s2">"parse_marker"</span><span class="p">,</span>
     <span class="s2">"newest"</span><span class="p">,</span>
+    <span class="s2">"read_changed_at"</span><span class="p">,</span>
     <span class="s2">"read_checks"</span><span class="p">,</span>
     <span class="s2">"read_owner_checks"</span><span class="p">,</span>
     <span class="s2">"note_digest"</span><span class="p">,</span>
@@ -930,28 +931,55 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: What :func:`_changed_at` reads of an issue, in GraphQL.</span>
+<span class="n">_CHANGES</span> <span class="o">=</span> <span class="s2">"""lastEditedAt</span>
+<span class="s2">      timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {</span>
+<span class="s2">        nodes {</span>
+<span class="s2">          ... on ReopenedEvent { createdAt }</span>
+<span class="s2">          ... on RenamedTitleEvent { createdAt }</span>
+<span class="s2">        }</span>
+<span class="s2">      }"""</span>
+<span class="n">_CHANGED_QUERY</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) {"</span>
+    <span class="s2">" issue(number: $n) { </span><span class="si">%s</span><span class="s2"> } } }"</span> <span class="o">%</span> <span class="n">_CHANGES</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="read_changed_at">
+<a class="viewcode-back" href="../../_autosummary/openloops.checks.html#openloops.checks.read_changed_at">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_changed_at</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""When issue *ref* was last edited (its body or its title) or reopened, or ``None``</span>
+<span class="sd">    when it never was. Raises ``LookupError`` when ``gh`` cannot read it."""</span>
+    <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">gh</span> <span class="ow">or</span> <span class="n">_gh_read</span><span class="p">)(</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_CHANGED_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"o=</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+         <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"r=</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"n=</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.repository.issue"</span><span class="p">]</span>
+    <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: could not read when it changed (</span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_changed_at</span><span class="p">(</span><span class="n">node</span><span class="p">)</span></div>
+
+
+
 <span class="c1">#: How many of an issue's newest comments the bulk read looks at for a marker.</span>
 <span class="n">DFLT_BULK_COMMENTS</span> <span class="o">=</span> <span class="mi">30</span>
-<span class="n">_BULK_QUERY</span> <span class="o">=</span> <span class="p">(</span>
-<span class="w">    </span><span class="sd">"""</span>
-<span class="sd">query($q: String!, $endCursor: String) {</span>
-<span class="sd">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
-<span class="sd">    nodes { ... on Issue {</span>
-<span class="sd">      number repository { nameWithOwner } lastEditedAt</span>
-<span class="sd">      timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {</span>
-<span class="sd">        nodes {</span>
-<span class="sd">          ... on ReopenedEvent { createdAt }</span>
-<span class="sd">          ... on RenamedTitleEvent { createdAt }</span>
-<span class="sd">        }</span>
-<span class="sd">      }</span>
-<span class="sd">      comments(last: %d) { nodes { createdAt body author { login } } }</span>
-<span class="sd">    } }</span>
-<span class="sd">    pageInfo { hasNextPage endCursor }</span>
-<span class="sd">  }</span>
-<span class="sd">}</span>
-<span class="sd">"""</span>
-    <span class="o">%</span> <span class="n">DFLT_BULK_COMMENTS</span>
-<span class="p">)</span>
+<span class="n">_BULK_QUERY</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">query($q: String!, $endCursor: String) {</span>
+<span class="s2">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
+<span class="s2">    nodes { ... on Issue {</span>
+<span class="s2">      number repository { nameWithOwner } </span><span class="si">%s</span>
+<span class="s2">      comments(last: </span><span class="si">%d</span><span class="s2">) { nodes { createdAt body author { login } } }</span>
+<span class="s2">    } }</span>
+<span class="s2">    pageInfo { hasNextPage endCursor }</span>
+<span class="s2">  }</span>
+<span class="s2">}</span>
+<span class="s2">"""</span> <span class="o">%</span> <span class="p">(</span><span class="n">_CHANGES</span><span class="p">,</span> <span class="n">DFLT_BULK_COMMENTS</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="read_owner_checks">

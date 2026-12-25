@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f0f892ef"></script>
+    <script src="../../_static/documentation_options.js?v=18e2312d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.297" />
+  <meta name="docsearch:version" content="0.1.298" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1694,13 +1694,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    is a short name (letters, digits, ``.@-``), shown only on a private repository.</span>
 <span class="sd">    Posting again when the newest check already says the same verdict, the same note, the</span>
 <span class="sd">    same UTC day, posts nothing (only the person's own comments are read, so nobody else</span>
-<span class="sd">    can silence or fake one); a different verdict or note in between is a new check.</span>
+<span class="sd">    can silence or fake one); a different verdict or note in between is a new check, and</span>
+<span class="sd">    so is one after the issue changed (edited, renamed or reopened): the last one is then</span>
+<span class="sd">    about an earlier state of it.</span>
 
 <span class="sd">    Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is</span>
 <span class="sd">    ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or</span>
 <span class="sd">    ``error`` (``gh`` failed: retry).</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROPOSALS</span><span class="p">,</span> <span class="n">VERDICTS</span><span class="p">,</span> <span class="n">newest</span><span class="p">,</span> <span class="n">note_digest</span><span class="p">,</span> <span class="n">read_checks</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.checks</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">PROPOSALS</span><span class="p">,</span>
+        <span class="n">VERDICTS</span><span class="p">,</span>
+        <span class="n">newest</span><span class="p">,</span>
+        <span class="n">note_digest</span><span class="p">,</span>
+        <span class="n">read_changed_at</span><span class="p">,</span>
+        <span class="n">read_checks</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">verdict</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VERDICTS</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"verdict </span><span class="si">{</span><span class="n">verdict</span><span class="si">!r}</span><span class="s2">: one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">VERDICTS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -1739,15 +1748,17 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">last</span> <span class="o">=</span> <span class="n">newest</span><span class="p">(</span><span class="n">read_checks</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">))</span>
-    <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># without the checks a retry could post twice</span>
+        <span class="n">repeats</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">last</span>
+            <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="o">==</span> <span class="n">verdict</span>
+            <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="o">==</span> <span class="n">at</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
+            <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">==</span> <span class="n">note_digest</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">proposal</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">changed</span> <span class="o">=</span> <span class="n">read_changed_at</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">repeats</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">LookupError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># without these reads a retry could post twice</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">result</span>
-    <span class="k">if</span> <span class="p">(</span>
-        <span class="n">last</span>
-        <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="o">==</span> <span class="n">verdict</span>
-        <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="o">==</span> <span class="n">at</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
-        <span class="ow">and</span> <span class="n">last</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">==</span> <span class="n">note_digest</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">proposal</span><span class="p">)</span>
-    <span class="p">):</span>
+    <span class="k">if</span> <span class="n">repeats</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">changed</span> <span class="ow">and</span> <span class="n">changed</span> <span class="o">&gt;=</span> <span class="n">last</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]):</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="n">action</span><span class="o">=</span><span class="s2">"already-recorded"</span><span class="p">,</span>
             <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"already checked </span><span class="si">{</span><span class="n">verdict</span><span class="si">}</span><span class="s2"> today, with this note; nothing new posted"</span><span class="p">,</span>

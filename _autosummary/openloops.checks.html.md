@@ -44,6 +44,7 @@ GitHub’s `created_at` (a marker dated later than its comment is refused). The 
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`parse_marker`](#openloops.checks.parse_marker)(line)                                 | `{verdict, at, n}` from a marker line, or `None` for anything else (another version, an unknown verdict, a time that does not parse or has no zone).                                                                                                                                                                |
 | [`newest`](#openloops.checks.newest)(checks)                                     | The newest of *checks* (as [`read_checks()`](#openloops.checks.read_checks) returns them, oldest first).                                                                                                                                                                                              |
+| [`read_changed_at`](#openloops.checks.read_changed_at)(ref, \*[, gh])                     | When issue *ref* was last edited (its body or its title) or reopened, or `None` when it never was.                                                                                                                                                                                                                  |
 | [`read_checks`](#openloops.checks.read_checks)(ref, \*, login[, gh])                  | The checks of issue *ref* in *login*'s own comments, oldest first, each `{verdict, at, marked_at, n}` (`at`: the comment's `created_at`).                                                                                                                                                                           |
 | [`read_owner_checks`](#openloops.checks.read_owner_checks)(owners, \*, login[, label, ...]) | The newest check of every open *label* issue of *owners*, `{"owner/repo#N" (lower case): {verdict, at, marked_at, n, changed_at}}`, read in bulk (one GraphQL search with comments per owner), from *login*'s own comments only, as [`read_checks()`](#openloops.checks.read_checks) reads one issue. |
 | [`note_digest`](#openloops.checks.note_digest)(verdict[, note, proposal])             | Eight hex characters naming what a check said (same verdict, new note: new check).                                                                                                                                                                                                                                  |
@@ -113,6 +114,14 @@ version, an unknown verdict, a time that does not parse or has no zone).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.checks.read_changed_at(ref, `*`, gh=None)
+
+When issue *ref* was last edited (its body or its title) or reopened, or `None`
+when it never was. Raises `LookupError` when `gh` cannot read it.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### openloops.checks.read_checks(ref, `*`, login, gh=None)
 
