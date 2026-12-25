@@ -165,6 +165,9 @@ BLOCK = "\n\n```bash\nls\n```"
         "* * *\n<details>\n\na\n</details>",
         "<sub>Filed here.</sub>\nIt opens a `<details>` section.",
         "- a\n<!-- x -->\n- `<details>`",
+        "<https://x.example/z>\nIt said `<details>` there",
+        "<me@x.example>\nIt said `<details>` there",
+        "Text\n<br>\nIt said `<details>` there",
     ],
 )
 def test_a_details_that_opens_no_section_hides_no_command(before):
@@ -193,6 +196,8 @@ def test_a_details_that_opens_no_section_hides_no_command(before):
         "<details>\n\n<b>Note</b>: close it with `</details>`.",
         "<details>\n\n- <b>x</b> `</details>`",
         "<details>\n\n<br> `</details>`",
+        "<details>\n\n<https://x.example/z>\nIt ends at `</details>`.",
+        "<br>\nIt said `<details>` there",
         # under a line of text, these start no list item
         "Text\n7. <details>",
         "Text:\n3. a\n   <details>",
@@ -202,12 +207,17 @@ def test_a_details_that_opens_no_section_hides_no_command(before):
         # a run of code ends with its paragraph
         "Text\n    ```\n<details>\n    ```",
         "Text\n    ```\n---\n<details>\n    ```",
+        "Text\n    ```\n===\n<details>\n    ```",
+        "Text\n    ```\n* * *\nSee <details> b\n    ```",
         # a comment is a block for its line only, and ends where a browser ends it
         "- a\n<!-- x -->\nSee <details> b",
         "<!-- x --> \\<details>",
         "<!--> <details> -->",
         "<!-- a --!> <details> -->",
         "> <!--\n\n<details>\n\n-->",
+        "- <!--\n\ntext\n\n-->",
+        # a heading is no text to go on with
+        "<details>\n\na\n===\n    </details>",
         # no end tag, and one with an attribute
         "<details>\n\n</details-x>",
         "<details>\n\na </details foo> b",

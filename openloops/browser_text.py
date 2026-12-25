@@ -322,7 +322,10 @@ _DETAILS_TAG = re.compile(
 )
 _COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)")
 _COMMENT_LINE = re.compile(r" {0,3}<!--(?!.*--!?>)")
-_ONE_TAG = re.compile(r" {0,3}</?[a-z][^<>]*>[ \t]*$", re.IGNORECASE)
+#: One tag alone on its line, and no address (``<https://x.y>``).
+_ONE_TAG = re.compile(
+    r" {0,3}</?[a-z][a-z0-9-]*(?:[\s/][^<>]*)?>[ \t]*$", re.IGNORECASE
+)
 _NOT_FIRST = re.compile(r"[ \t]*(?!0*1[.)])\d{1,9}[.)]")
 
 
