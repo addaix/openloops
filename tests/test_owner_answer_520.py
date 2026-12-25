@@ -158,14 +158,18 @@ def test_a_check_of_what_the_answer_changed_is_not_judged(command):
         "gh issue view 1 -R me/r --comments | grep -q 'option A'",
         "gh issue view 1 -R me/r --json comments -q '.comments[].body' | grep -q 'option A'",
         "gh api repos/me/r/issues/1/comments --jq '.[].body' | grep -q 'option A'",
+        "gh issue view 1 -R me/r --json body,comments -q '.comments[].body' | grep -q 'option A'",
+        "gh issue view 1 -R me/r --comments | grep -q '^author:'",
+        "gh issue view 1 -cR me/r | grep -q 'option A'",
     ],
 )
 def test_a_word_in_the_tasks_own_comments_is_an_error_and_can_hold_back(command):
     found = cannot_fail(command, ref=REF)
     assert (found.level, found.of_comments) == ("error", True)
     # with the body, which holds the Verify line, it always passes: a reason for nothing
-    with_text = "gh issue view 1 -R me/r --json body,comments | grep -q 'option A'"
-    assert not cannot_fail(with_text, ref=REF).of_comments
+    for with_text in ("", " -q '.comments[].body, .body'"):
+        check = f"gh issue view 1 -R me/r --json body,comments{with_text} | grep -q A"
+        assert not cannot_fail(check, ref=REF).of_comments
 
 
 def test_a_check_that_cannot_fail_keeps_its_own_fault():
@@ -316,6 +320,25 @@ def test_a_plan_held_back_half_way_is_not_reported_as_done():
             run_check=lambda command: PredicateOutcome(0, ""),
         )  # fmt: skip
     assert said == ["failed", "done"]
+
+
+def test_a_report_of_a_plan_held_back_is_sent_again_until_it_is_taken():
+    """GitHub took no report of the half that ran; a check-only pass sends none."""
+    steps = [Step("s1", REF, "first"), Step("s2", REF, "do-it", check=BY_WORD)]
+    outcome = {"s1": "done-earlier", "s2": "not-run"}
+    last = {REF: {"action": "error", "outcome": "failed", "ran": ["s1"]}}
+
+    def reported(*, only_checks):
+        said = []
+        runbook_run._report_issues(
+            Plan("p", "2026-12-25", steps=steps), outcome, digest="d" * 64, said=last,
+            close=lambda ref, **kw: said.append(kw["outcome"]) or {},
+            run_check=lambda command: PredicateOutcome(0, ""), only_checks=only_checks,
+        )  # fmt: skip
+        return said
+
+    assert reported(only_checks=False) == ["failed"]
+    assert reported(only_checks=True) == []
 
 
 def test_a_run_line_no_run_could_follow_says_why():

@@ -764,9 +764,14 @@ def _prints_comments_alone(words: list[str]) -> bool:
     False
     """
     text = " ".join(words)
+    if re.search(r"/issues/\d+/comments\b", text):
+        return True
+    if jq := _jq_filter(words):
+        alone = re.match(r"\s*\[?\s*\.comments\b", jq)
+        return bool(alone) and not re.search(r",\s*\.body\b", jq)
     if fields := re.search(r"\s--json[ =](\S+)", text):
         return "comments" in (names := fields[1].split(",")) and "body" not in names
-    return bool(re.search(r"\s(?:--comments|-c)\b|/issues/\d+/comments\b", text))
+    return bool(re.search(r"\s(?:--comments|-cR?)(?![\w-])", text))
 
 
 def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
@@ -786,7 +791,7 @@ def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
     keys = [m for p in patterns if (m := _HEADER_KEY.match(p))]
     keys = [m for m in keys if m["key"] in _HEADER_KEYS]
     if any(not _says_a_value(m["value"]) and m["key"] != "comments" for m in keys):
-        return Vacuity("error", _OWN_TEXT)
+        return Vacuity("error", _OWN_TEXT, of_comments=alone)
     tested = len(keys) == len(patterns) and all(m["key"] in _HEADER_TESTS for m in keys)
     plain = not any("json" in w or w == "api" for p in pipeline[:-1] for w in p)
     return None if tested and plain else Vacuity("warning", _OWN_LINE)
