@@ -129,7 +129,7 @@ _ASKS_GITHUB = (
 #: in any order. Wide on purpose: a GitHub read that names comments in any way counts, so
 #: a variable, a computed number or another program's filter hides none.
 COMMENT_READS = (
-    (_ASKS_GITHUB, r"(?i)comment"),
+    (_ASKS_GITHUB, r"(?i)comment(?!ar)"),
     # a review, a timeline and a discussion's answer hold the words of a comment too
     (_ASKS_GITHUB, r"\b(?:reviews|latestReviews|timeline\w*|answer)\b", r"\bbody"),
     # the page of an issue shows its comments
@@ -138,9 +138,9 @@ COMMENT_READS = (
         r"(?<!api\.)\bgithub\.com/[^\s'\"]{1,200}/(?:issues|pull|discussions)/\d",
     ),
 )
-#: ``-c``, short for ``--comments``: judged within one simple command, since ``-c`` is
-#: another thing to ``grep`` and ``bash``.
-_SHORT_COMMENT_READ = (r"\bgh\s", r"\bview\b", r"\s-cR?(?![\w-])")
+#: ``-c``, short for ``--comments``: these in this order, within one simple command, since
+#: ``-c`` is another thing to ``grep`` and ``bash``.
+_SHORT_COMMENT_READ = (r"\bgh\s+(?:issue|pr)\b", r"\bview\b", r"\s-cR?(?![\w-])")
 
 #: Words that, inside a ``grep -v`` or a ``grep`` pattern, show a stand-in was excluded.
 STAND_IN_WORDS = ("simulator", "emulator", "virtual")
@@ -189,11 +189,14 @@ CANNOT_TELL = "the check cannot tell who answered"
 @dataclass(frozen=True)
 class Vacuity:
     """Why a check's pass says nothing. ``level`` is ``error`` (certain) or ``warning``
-    (likely); ``fault`` is the one line to show before the ``reason``."""
+    (likely); ``fault`` is the one line to show before the ``reason``. ``of_comments``: the
+    check reads comments, so its pass, though no evidence that the task is done, may mean
+    that a command which posts one has run."""
 
     level: Literal["error", "warning"]
     reason: str
     fault: str = CANNOT_FAIL
+    of_comments: bool = False
 
 
 # --------------------------------------------------------------------------- parsing
@@ -751,6 +754,21 @@ _OWN_LINE = (
 )
 
 
+def _prints_comments_alone(words: list[str]) -> bool:
+    """Whether the `gh` read *words* prints an issue's comments and not its text: piped,
+    ``gh issue view 7 --comments`` prints nothing else.
+
+    >>> _prints_comments_alone(["gh", "issue", "view", "7", "--comments"])
+    True
+    >>> _prints_comments_alone(["gh", "issue", "view", "7", "--json=body,comments"])
+    False
+    """
+    text = " ".join(words)
+    if fields := re.search(r"\s--json[ =](\S+)", text):
+        return "comments" in (names := fields[1].split(",")) and "body" not in names
+    return bool(re.search(r"\s(?:--comments|-c)\b|/issues/\d+/comments\b", text))
+
+
 def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
     """What a grep over the issue's own text is worth: ``None`` when it tests a value of
     the header `gh` prints, a ``warning`` when it is anchored to a line's start (the
@@ -758,12 +776,13 @@ def _own_text_vacuity(pipeline: list[list[str]]) -> Vacuity | None:
     for words in pipeline[:-1]:
         jq = _jq_filter(words) or ""
         if _NOT_THE_WORDS.search(jq) and not re.search(r"\bbody\b", jq):
-            return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL)
+            return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL, of_comments=True)
+    alone = any(_prints_comments_alone(words) for words in pipeline[:-1])
     flags, patterns = _grep_parts(pipeline[-1]) or (set(), [])
     anchored = patterns and all(p.startswith("^") and "|" not in p for p in patterns)
     literal = {"-F", "--fixed-strings", "-v", "--invert-match"} & flags
     if not anchored or literal or pipeline[-1][0].endswith("fgrep"):
-        return Vacuity("error", _OWN_TEXT)
+        return Vacuity("error", _OWN_TEXT, of_comments=alone)
     keys = [m for p in patterns if (m := _HEADER_KEY.match(p))]
     keys = [m for m in keys if m["key"] in _HEADER_KEYS]
     if any(not _says_a_value(m["value"]) and m["key"] != "comments" for m in keys):
@@ -836,6 +855,16 @@ def _holds_all(text: str, patterns: Sequence[str]) -> bool:
     return all(re.search(pattern, text) for pattern in patterns)
 
 
+def _holds_in_order(text: str, patterns: Sequence[str]) -> bool:
+    at = 0
+    for pattern in patterns:
+        found = re.compile(pattern).search(text, at)
+        if not found:
+            return False
+        at = found.end()
+    return True
+
+
 def _reads_comments(command: str) -> bool:
     """Whether *command* reads comments, anywhere in its text.
 
@@ -846,15 +875,16 @@ def _reads_comments(command: str) -> bool:
     >>> _reads_comments("gh issue view 7 --json state -q .state | grep -c CLOSED")
     False
     """
+    command = command.replace("\\\n", " ")
     if any(_holds_all(command, row) for row in COMMENT_READS):
         return True
-    texts = [command.replace("\\\n", " ")]
+    texts = [command]
     try:
         texts.append(_mask_substitutions(command))  # `gh issue view "$(...)" -c`
     except RecursionError:
         pass  # the write guard refuses it anyway
     return any(
-        _holds_all(part, _SHORT_COMMENT_READ)
+        _holds_in_order(part, _SHORT_COMMENT_READ)
         for text in texts
         for part in re.split(r"[|;&\n)]", text)
     )
@@ -895,7 +925,7 @@ def cannot_fail(command: str, *, ref: str | None = None) -> Vacuity | None:
     if any(found.level == "error" for found in own):
         return min(own, key=lambda found: found.level != "error")
     if _reads_comments(command):
-        return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL)
+        return Vacuity("warning", _ANY_COMMENT, CANNOT_TELL, of_comments=True)
     if own:
         return own[0]
     for pipeline, whole in zip(pipelines, fed):

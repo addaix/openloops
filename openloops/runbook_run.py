@@ -67,7 +67,7 @@ from openloops.runbook import (
     validate,
 )
 from openloops.predicate_safety import write_effect
-from openloops.vacuous import CANNOT_TELL, cannot_fail
+from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
 __all__ = [
@@ -919,20 +919,18 @@ def check_command(step: Step) -> str | None:
 #: Why a command is held back though nothing says that its task is done.
 LOOKS_DONE = (
     "it looks done: its check passes, but reads comments, so it cannot tell who "
-    "answered. The command did not run: repair the Verify line to run it"
+    "answered. The command did not run: repair the Verify line to run it (and make a "
+    "run plan again), or run it yourself"
 )
 
 
 def looks_done(
     check: str, *, ref: str, run_check: Callable[[str], PredicateOutcome]
 ) -> bool:
-    """Whether *check* cannot tell who answered (:data:`openloops.vacuous.CANNOT_TELL`) and
-    passes now: no reason to close the task *ref*, but one not to run its command, which
-    may post what it posted before."""
+    """Whether *check* reads comments and passes now: no reason to close the task *ref*,
+    but one not to run its command, which may post what it posted before."""
     vacuity = cannot_fail(check, ref=ref or None)
-    return bool(
-        vacuity and vacuity.fault == CANNOT_TELL and run_check(check).status == 0
-    )
+    return bool(vacuity and vacuity.of_comments and run_check(check).status == 0)
 
 
 def run_task(
@@ -1273,12 +1271,13 @@ def _report_issues(
         if "held" in results or not final.close:
             continue  # a pilot ran part of it, or the plan says this issue stays open
         ran = [s for s in steps if outcome.get(s.id) in ("ok", "failed")]
-        failed = any(r in ("failed", "skipped", "needs-terminal") for r in results)
+        unfinished = ("failed", "skipped", "needs-terminal", "not-run")
+        failed = any(r in unfinished for r in results)
         last = said.get(issue, {})
-        untold = last.get("action") in _NOT_TAKEN and set(results) <= {
-            "done-earlier",
-            "already-done",
-        }
+        nothing_new = {"done-earlier", "already-done"}
+        if not only_checks:
+            nothing_new.add("not-run")  # looks_done
+        untold = last.get("action") in _NOT_TAKEN and set(results) <= nothing_new
         if ran:
             kind = "failed" if failed else "done"
         elif untold and last["ran"]:

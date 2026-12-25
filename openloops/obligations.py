@@ -1805,7 +1805,6 @@ def done_by_hand(body: str) -> bool:
     >>> done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")
     False
     """
-    from openloops.task_lint import asks_inline_command
     from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     check = parse_verify(body or "")[0]
@@ -1814,12 +1813,19 @@ def done_by_hand(body: str) -> bool:
     vacuous = cannot_fail(check)
     if vacuous and (vacuous.level == "error" or vacuous.fault == CANNOT_TELL):
         return False  # it would never close the task
+    return not _asks_inline_code(body)
+
+
+def _asks_inline_code(body: str) -> bool:
+    """Whether *body* asks to run inline code, its Run it line's own command aside."""
+    from openloops.task_lint import asks_inline_command
+
     lines = _lf(body).split("\n")
     own = {
         i for s in run_sections(body) if s["refs"] for i in range(s["start"], s["end"])
     }
     # the Run it line's own inline command (the older form) is not the owner's to run
-    return not asks_inline_command(
+    return asks_inline_command(
         "\n".join(x for i, x in enumerate(lines) if i not in own)
     )
 
@@ -2044,20 +2050,24 @@ def not_runnable(body: str) -> list[str]:
     """
     from openloops.command_risk import risk_floor
     from openloops.runbook import placeholder_hits
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     blocks = command_blocks(body)
     # none of them is run, so a run could not tell a task that is done already
     unchecked = [TWO_COMMANDS] if names_two_commands(*parse_verify(body)) else []
     if not blocks:
-        return (
-            unchecked
-            or [
-                "no fenced shell block (```bash): ol runbook-issue runs only a block, "
-                "never inline code"
+        if not has_run_line(body) or done_by_hand(body):
+            return []
+        vacuous = cannot_fail(parse_verify(body)[0])
+        if vacuous and vacuous.fault == CANNOT_TELL and not _asks_inline_code(body):
+            return [
+                "nothing to run, and its Verify could not close it: name a check of what "
+                "the answer changed, or drop the Run it line"
             ]
-            if has_run_line(body) and not done_by_hand(body)
-            else []
-        )
+        return unchecked or [
+            "no fenced shell block (```bash): ol runbook-issue runs only a block, "
+            "never inline code"
+        ]
     problems = unchecked
     check = parse_verify(body)[0]
     if check and (effect := write_effect(check)):

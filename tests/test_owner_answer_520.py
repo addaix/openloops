@@ -13,16 +13,17 @@ import pytest
 from test_runbook import FakeGh, _issue
 from test_word_close import close, fake_gh
 
-from openloops import closer
+from openloops import closer, runbook_run
 from openloops.obligations import (
     DISCHARGED,
     UNKNOWN,
     PredicateOutcome,
     done_by_hand,
+    not_runnable,
     owed,
 )
-from openloops.runbook import Step
-from openloops.runbook_run import run_task
+from openloops.runbook import Plan, Step
+from openloops.runbook_run import check_command, run_task
 from openloops.sweep_close import sweep_and_close
 from openloops.task_do import do_task
 from openloops.task_lint import check_task
@@ -85,7 +86,9 @@ def _row(command):
         "ssh h 'gh issue view 12 -R me/r --comments' | grep -q A",
         "bash -c 'gh issue view 12 -R me/r --comments | grep -q A'",
         "gh issue view 12 -R me/r \\\n  --comments | grep -q A",
+        "gh \\\n  issue view 12 -R me/r --comments | grep -q A",
         # the task's own comments
+        "gh issue view 1 -R me/r | grep -q '^state:.*OPEN' && gh issue view 12 -R me/r -c | grep -q A",
         "gh issue view 1 -R me/r --json comments -q '.comments[].author.login' | grep -qx me",
         "gh issue view 1 -R me/r --json comments --jq '.comments | length' | grep -qv '^0$'",
         # a computed number, a variable, another program's filter
@@ -134,6 +137,10 @@ def test_a_check_that_reads_comments_cannot_tell_who_answered(command):
         "gh api repos/me/r/issues/12 --jq .state | grep -qx closed",
         "curl -fsS https://me.example/comments/feed | grep -q option",
         "test -f src/issues/comments.ts",
+        "bash -c 'gh pr view 5 -R me/r --json state -q .state | grep -qx MERGED'",
+        "bash -c 'test \"$(gh pr view 5 -R me/r --json state -q .state)\" = MERGED'",
+        "timeout 30 bash -c 'gh release view v1.2 -R me/r'",
+        "gh pr view 5 -R me/commentary --json state -q .state | grep -qx MERGED",
         "rg -q 'issues/comments' src/api.py",
         "gh secret list -R me/r --json name -q '.[].name' | grep -qx COMMENT_BOT_TOKEN",
         "gh pr view 5 -R me/r --json reviews -q '.reviews[].state' | grep -qx APPROVED",
@@ -143,6 +150,22 @@ def test_a_check_that_reads_comments_cannot_tell_who_answered(command):
 )
 def test_a_check_of_what_the_answer_changed_is_not_judged(command):
     assert cannot_fail(command, ref=REF) is None, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue view 1 -R me/r --comments | grep -q 'option A'",
+        "gh issue view 1 -R me/r --json comments -q '.comments[].body' | grep -q 'option A'",
+        "gh api repos/me/r/issues/1/comments --jq '.[].body' | grep -q 'option A'",
+    ],
+)
+def test_a_word_in_the_tasks_own_comments_is_an_error_and_can_hold_back(command):
+    found = cannot_fail(command, ref=REF)
+    assert (found.level, found.of_comments) == ("error", True)
+    # with the body, which holds the Verify line, it always passes: a reason for nothing
+    with_text = "gh issue view 1 -R me/r --json body,comments | grep -q 'option A'"
+    assert not cannot_fail(with_text, ref=REF).of_comments
 
 
 def test_a_check_that_cannot_fail_keeps_its_own_fault():
@@ -269,9 +292,45 @@ def test_a_run_plan_step_that_looks_done_is_held_back(status, result):
     assert result == "ok" or "looks done" in out["why"]
 
 
-def test_ol_do_twice_posts_once(tmp_path):
+def test_the_check_that_holds_a_step_back_runs_where_the_step_does(tmp_path):
+    asked = []
+    step = Step("s1", REF, "do-it", check=BY_WORD, cwd=str(tmp_path))
+    run_task(
+        step,
+        runner=lambda command, **_: (0, ""),
+        run_check=lambda command: asked.append(command) or PredicateOutcome(1, ""),
+    )
+    assert asked and asked[0] == check_command(step) != BY_WORD
+    asked.clear()  # a pass that runs no command holds none back
+    out = run_task(step, checks_only=True, run_check=asked.append)
+    assert (out["result"], asked) == ("not-run", [])
+
+
+def test_a_plan_held_back_half_way_is_not_reported_as_done():
+    said = []
+    steps = (Step("s1", REF, "first"), Step("s2", REF, "do-it", check=BY_WORD))
+    for outcome in ({"s1": "ok", "s2": "not-run"}, {"s1": "ok", "s2": "ok"}):
+        runbook_run._report_issues(
+            Plan("p", "2026-12-25", steps=steps), outcome, digest="d" * 64, only_checks=False, said={},
+            close=lambda ref, **kw: said.append(kw["outcome"]) or {},
+            run_check=lambda command: PredicateOutcome(0, ""),
+        )  # fmt: skip
+    assert said == ["failed", "done"]
+
+
+def test_a_run_line_no_run_could_follow_says_why():
+    body = _body(BY_WORD) + "\n**Run it:** `cd ~ && ol runbook-issue me/r#1`\n"
+    assert ["its Verify could not close it" in why for why in not_runnable(body)] == [
+        True
+    ]
+
+
+@pytest.mark.parametrize("check_of", [12, 1])
+def test_ol_do_twice_posts_once(tmp_path, check_of):
     """The command posts the comment its check looks for: the second run holds it back."""
+    check = f"gh issue view {check_of} -R me/r --comments | grep -q 'option A'"
     gh, posted = _github(True), []
+    gh.issues[REF]["body"] = _body(check)
 
     def run():
         return do_task(

@@ -545,7 +545,7 @@ def plan_from_issue(
     if not blocks:
         raise ValueError(
             f"{ref}: its body carries no shell code block to run, and no **Verify:** "
-            "command to check it by"
+            "command that could close it"
         )
     verify = parse_verify(issue.get("body") or "")[0]
     if not verify:
