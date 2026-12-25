@@ -52,6 +52,11 @@ TWO = [
     "`gh x y` prints `3` and nothing else, and `test -f b` passes",
     "`gh a b` shows the fix to undo, and `gh c d` shows it",
     "`test -f a`, or else `test -f b`",
+    "`gh x y`. When it is done, `gh x z` shows it too",
+    "`gh x y`. If it is green, `gh x z` is too",
+    "`gh x y`. When it is there, `gh x z` lists it",
+    "`gh x y`. When it is not red, `gh x z` shows it too",
+    "`gh x y` prints `3`. To see it on the server, `ssh h 'cat /x'` prints `3`",
 ]
 ONE = [
     *(
@@ -75,6 +80,10 @@ ONE = [
     "`dig +short x.com` then `203.0.113.1` appears",
     "`gh run view 3` is green. If not, run `gh run view 3 --log`",
     "`test -f x`. If it fails, `cat /tmp/log` says why",
+    "`test -f a`. If it is red, `gh run view 3 --log`",
+    "`test -f a`. When it fails, `gh run view 3`",
+    "`test -f a`. When it turns red, run `gh run view 3`",
+    "`test -f x`. To see more, `ls -l x`",
     "`acme show x` prints it, and `/etc/x.conf` is there",
     "`echo 3` prints `3`",
     "`a` (not `b`)",

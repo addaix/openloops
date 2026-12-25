@@ -810,11 +810,13 @@ _JOINS = re.compile(
 _JOIN_REACH = 80
 #: An aside in brackets, unless it goes on with the check: "(and `b`)".
 _ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
-#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
+#: What to do when the check fails, or to see more, is no part of it: "`a`. If not, run
+#: `gh run view 3`". Only words that say a failure: "When it is done, `b`" goes on with it.
 _ADVICE = re.compile(
     r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
-    r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
-    r"to (?:fix|see why|undo))\b[^.;\n]*$",
+    r"(?:if not|if (?:it|that|this) (?:does not|doesn't|is not|isn't)|otherwise|"
+    r"(?:if|when) (?:it|that|this) (?:fails|(?:is|turns) (?:red|failing|broken))|"
+    r"to (?:fix|see why|see more|undo))\b[^.;\n]*$",
     re.IGNORECASE,
 )
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
