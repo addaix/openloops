@@ -21,7 +21,8 @@ reading of an output never closes. With no check, nothing is closed: only the pe
 own tap does that. A run with no check is still reported in one comment. A check that cannot
 fail (``df -h /tmp``, ``... | head``, a grep over the issue's own text:
 :func:`openloops.vacuous.cannot_fail`, #400) counts as no check: it is not run, and the
-task is "left open: the check cannot fail".
+task is "left open: the check cannot fail". So does one that reads comments, which cannot
+tell the person's answer from an agent's (ADR-015 §1).
 
 Every comment ends with a hidden marker carrying the attempt id, so a retry never posts
 twice. Comments say what ran and what the check returned; they never carry command
@@ -75,7 +76,7 @@ from openloops.obligations import (
 )
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_FAIL, cannot_fail
 from openloops.store import CONFIG_ENV, config_path  # noqa: F401  (re-exported)
 
 __all__ = [
@@ -516,10 +517,11 @@ def _comment(
     note: str = "",
     shown_note: bool = True,
     vacuous: str = "",
+    fault: str = CANNOT_FAIL,
     two_commands: bool = False,
 ) -> str:
-    """The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task
-    stays open instead of an exit status. ``code`` (the text is the real command, shown on a private
+    """The one comment. ``vacuous`` (a check whose pass says nothing, #400) says why the task
+    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown on a private
     repository) formats the command and the check as Markdown code. ``by`` names who
     reported; ``note`` is the reason a report-only outcome gives."""
     show = _code if code else (lambda text: text)
@@ -545,7 +547,7 @@ def _comment(
         )
     if vacuous:
         lines.append(
-            f"The check cannot fail{f' ({vacuous})' if code else ''}, "
+            f"{fault[:1].upper()}{fault[1:]}{f' ({vacuous})' if code else ''}, "
             "so it stays open until you close it."
         )
     elif two_commands:
@@ -682,7 +684,7 @@ def report(
     source = check_source if check else "the issue's Verify line"
     result["check"] = command or None
     status: int | None = None
-    vacuous = ""
+    vacuous, fault = "", CANNOT_FAIL
     if not command:
         result.update(
             action="no-check",
@@ -697,11 +699,11 @@ def report(
             result["reason"] = f"the check writes ({effect}); a check must only read"
             return result
         if vacuity := cannot_fail(command, ref=issue.get("ref") or ref):
-            vacuous = vacuity.reason
+            vacuous, fault = vacuity.reason, vacuity.fault
             result.update(
                 action="no-check",
-                reason=f"left open: the check cannot fail ({vacuity.reason})",
-                vacuous=vacuity.reason,
+                reason=f"left open: {fault} ({vacuous})",
+                vacuous=vacuous,
             )
             if not (ran and outcome in ("done", "failed")):
                 return result
@@ -742,6 +744,7 @@ def report(
         attempt=attempt,
         code=private,
         vacuous=vacuous,
+        fault=fault,
         two_commands=bool(result.get("two_commands")),
     )
     if dry_run:

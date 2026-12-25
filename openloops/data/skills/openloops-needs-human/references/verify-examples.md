@@ -28,6 +28,8 @@ given in conversation. Write it out.
 **Verify:** none possible — a judgement call with no observable artifact. Close by hand once decided.
 ```
 
+A comment is not such an artifact: agents comment under the owner's login, so a check that looks for the owner's answer in the comments passes on an agent's.
+
 **A predicate must be a pure read.** `ol owed` runs it every time anyone asks what is
 owed, so a predicate that deploys, merges, posts or pushes (`gh workflow run`,
 `gh pr merge`, `curl -X POST`, `git push`...) turns a question into an action: five

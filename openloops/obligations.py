@@ -142,7 +142,7 @@ from typing import Any
 from openloops.browser_text import Fence, fence_mask, fenced_blocks
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_FAIL, cannot_fail
 
 __all__ = [
     "set_aside_snoozed",
@@ -1345,7 +1345,8 @@ def _verdict(
         return UNKNOWN, f"unverified: predicate not read-only ({effect}); not run"
     if found := vacuity(command, ref=ref or None):
         # Its exit 0 would say nothing (#400): `?`, never `discharged`.
-        return UNKNOWN, f"unverified: the check cannot fail ({found.reason}); not run"
+        fault = getattr(found, "fault", CANNOT_FAIL)
+        return UNKNOWN, f"unverified: {fault} ({found.reason}); not run"
     try:
         outcome = _as_outcome(run_predicate(command))
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
@@ -1528,8 +1529,9 @@ def owed(
     A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a
     grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit
     0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot
-    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and
-    ``ref=``) to ``None`` or a finding with a ``reason``.
+    fail`` (openloops#400). So is one that reads comments (``the check cannot tell who
+    answered``, ADR-015 §1). ``vacuity=`` is that seam: a callable from command (and
+    ``ref=``) to ``None`` or a finding with a ``reason`` (and a ``fault``, what is wrong).
 
     Two seams, each one keyword argument, each defaulting to a real implementation:
     ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and
@@ -1791,7 +1793,8 @@ def done_by_hand(body: str) -> bool:
     """Whether *body* is a task with no shell block whose **Verify:** names a command:
     ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.
 
-    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),
+    Not when the Verify is no check (it writes, it cannot fail or it reads comments:
+    :mod:`openloops.vacuous`),
     and not when the body asks to run inline code (``command-inline``: that command
     belongs in a ``bash`` block, and the task is then a command task).
 
@@ -1802,21 +1805,27 @@ def done_by_hand(body: str) -> bool:
     >>> done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")
     False
     """
-    from openloops.task_lint import asks_inline_command
-    from openloops.vacuous import cannot_fail
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     check = parse_verify(body or "")[0]
     if command_blocks(body) or not check or write_effect(check):
         return False
     vacuous = cannot_fail(check)
-    if vacuous and vacuous.level == "error":
-        return False
+    if vacuous and (vacuous.level == "error" or vacuous.fault == CANNOT_TELL):
+        return False  # it would never close the task
+    return not _asks_inline_code(body)
+
+
+def _asks_inline_code(body: str) -> bool:
+    """Whether *body* asks to run inline code, its Run it line's own command aside."""
+    from openloops.task_lint import asks_inline_command
+
     lines = _lf(body).split("\n")
     own = {
         i for s in run_sections(body) if s["refs"] for i in range(s["start"], s["end"])
     }
     # the Run it line's own inline command (the older form) is not the owner's to run
-    return not asks_inline_command(
+    return asks_inline_command(
         "\n".join(x for i, x in enumerate(lines) if i not in own)
     )
 
@@ -2041,20 +2050,24 @@ def not_runnable(body: str) -> list[str]:
     """
     from openloops.command_risk import risk_floor
     from openloops.runbook import placeholder_hits
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     blocks = command_blocks(body)
     # none of them is run, so a run could not tell a task that is done already
     unchecked = [TWO_COMMANDS] if names_two_commands(*parse_verify(body)) else []
     if not blocks:
-        return (
-            unchecked
-            or [
-                "no fenced shell block (```bash): ol runbook-issue runs only a block, "
-                "never inline code"
+        if not has_run_line(body) or done_by_hand(body):
+            return []
+        vacuous = cannot_fail(parse_verify(body)[0])
+        if vacuous and vacuous.fault == CANNOT_TELL and not _asks_inline_code(body):
+            return [
+                "nothing to run, and its Verify could not close it: name a check of what "
+                "the answer changed, or drop the Run it line"
             ]
-            if has_run_line(body) and not done_by_hand(body)
-            else []
-        )
+        return unchecked or [
+            "no fenced shell block (```bash): ol runbook-issue runs only a block, "
+            "never inline code"
+        ]
     problems = unchecked
     check = parse_verify(body)[0]
     if check and (effect := write_effect(check)):
