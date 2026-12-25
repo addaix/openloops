@@ -921,13 +921,22 @@ def record_check(
     is a short name (letters, digits, ``.@-``), shown only on a private repository.
     Posting again when the newest check already says the same verdict, the same note, the
     same UTC day, posts nothing (only the person's own comments are read, so nobody else
-    can silence or fake one); a different verdict or note in between is a new check.
+    can silence or fake one); a different verdict or note in between is a new check, and
+    so is one after the issue changed (edited, renamed or reopened): the last one is then
+    about an earlier state of it.
 
     Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is
     ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
     ``error`` (``gh`` failed: retry).
     """
-    from openloops.checks import PROPOSALS, VERDICTS, newest, note_digest, read_checks
+    from openloops.checks import (
+        PROPOSALS,
+        VERDICTS,
+        newest,
+        note_digest,
+        read_changed_at,
+        read_checks,
+    )
 
     if verdict not in VERDICTS:
         raise ValueError(f"verdict {verdict!r}: one of {', '.join(VERDICTS)}")
@@ -966,15 +975,17 @@ def record_check(
         return result
     try:
         last = newest(read_checks(issue["ref"], login=login, gh=gh))
-    except LookupError as exc:  # without the checks a retry could post twice
+        repeats = (
+            last
+            and last["verdict"] == verdict
+            and last["at"].date() == at.date()
+            and last["n"] == note_digest(verdict, note, proposal)
+        )
+        changed = read_changed_at(issue["ref"], gh=gh) if repeats else None
+    except LookupError as exc:  # without these reads a retry could post twice
         result.update(action="error", reason=str(exc))
         return result
-    if (
-        last
-        and last["verdict"] == verdict
-        and last["at"].date() == at.date()
-        and last["n"] == note_digest(verdict, note, proposal)
-    ):
+    if repeats and not (changed and changed >= last["at"]):
         result.update(
             action="already-recorded",
             reason=f"already checked {verdict} today, with this note; nothing new posted",
