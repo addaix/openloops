@@ -91,6 +91,8 @@ ONE = [
     "`test -f a`. When it fails, `gh run view 3`",
     "`test -f a`. When it turns red, run `gh run view 3`",
     "`test -f x`. To see more, `ls -l x`",
+    "`test -f x`. If it fails, `gh run view 3 --log` should tell you why",
+    "`test -f x`. To fix, `gh run rerun 3` should do it",
     "`acme show x` prints it, and `/etc/x.conf` is there",
     "`echo 3` prints `3`",
     "`a` (not `b`)",

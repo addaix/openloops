@@ -817,11 +817,11 @@ _ADVICE = re.compile(
     r"to (?:fix|see why|undo))\b[^.;\n]*$"
     # "`a`. When it is red, `b`": said this short only, in a sentence of its own, since
     # "when it is done" and "prints `1` when it is red, and `b`" go on with the check
-    r"|[.;\n][\s*_]*(?:(?:if|when) (?:it|that|this) "
+    r"|(?P<short>[.;\n])[\s*_]*(?:(?:if|when) (?:it|that|this) "
     r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
     re.IGNORECASE,
 )
-#: ... unless the words after it say that it must hold: "When it fails, `b` must list it".
+#: ... unless the short one goes on: "When it fails, `b` must list it".
 _MUST = re.compile(r"\s*(?:must|should|has to|needs to)\b", re.IGNORECASE)
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
 _LONG_RUN = re.compile(r"`{9,}")
@@ -874,7 +874,8 @@ def second_command(verify_text: str) -> str:
         code, first = span.group("code").strip(), asked[0].group("code").strip()
         if not (code and first):
             continue
-        if _ADVICE.search(near) and not _MUST.match(shown, span.end()):
+        advice = _ADVICE.search(near)
+        if advice and not (advice["short"] and _MUST.match(shown, span.end())):
             continue
         if near.strip() and not _JOINS.search(near):
             continue
