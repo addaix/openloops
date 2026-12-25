@@ -46,6 +46,7 @@ __all__ = [
     "marker",
     "parse_marker",
     "newest",
+    "read_changed_at",
     "read_checks",
     "read_owner_checks",
     "note_digest",
@@ -201,28 +202,52 @@ def read_checks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str,
     return found
 
 
-#: How many of an issue's newest comments the bulk read looks at for a marker.
-DFLT_BULK_COMMENTS = 30
-_BULK_QUERY = (
-    """
-query($q: String!, $endCursor: String) {
-  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
-    nodes { ... on Issue {
-      number repository { nameWithOwner } lastEditedAt
+#: What :func:`_changed_at` reads of an issue, in GraphQL.
+_CHANGES = """lastEditedAt
       timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {
         nodes {
           ... on ReopenedEvent { createdAt }
           ... on RenamedTitleEvent { createdAt }
         }
-      }
+      }"""
+_CHANGED_QUERY = (
+    "query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) {"
+    " issue(number: $n) { %s } } }" % _CHANGES
+)
+
+
+def read_changed_at(ref: str, *, gh: Gh | None = None) -> datetime | None:
+    """When issue *ref* was last edited (its body or its title) or reopened, or ``None``
+    when it never was. Raises ``LookupError`` when ``gh`` cannot read it."""
+    owner, repo, number = parse_ref(ref)
+    status, out = (gh or _gh_read)(
+        ["api", "graphql", "-f", f"query={_CHANGED_QUERY}", "-f", f"o={owner}",
+         "-f", f"r={repo}", "-F", f"n={number}", "--jq", ".data.repository.issue"]
+    )  # fmt: skip
+    try:
+        node = json.loads(out) if status == 0 else None
+    except ValueError:
+        node = None
+    if not isinstance(node, dict):
+        raise LookupError(
+            f"{ref}: could not read when it changed ({out.strip()[:120]})"
+        )
+    return _changed_at(node)
+
+
+#: How many of an issue's newest comments the bulk read looks at for a marker.
+DFLT_BULK_COMMENTS = 30
+_BULK_QUERY = """
+query($q: String!, $endCursor: String) {
+  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
+    nodes { ... on Issue {
+      number repository { nameWithOwner } %s
       comments(last: %d) { nodes { createdAt body author { login } } }
     } }
     pageInfo { hasNextPage endCursor }
   }
 }
-"""
-    % DFLT_BULK_COMMENTS
-)
+""" % (_CHANGES, DFLT_BULK_COMMENTS)
 
 
 def read_owner_checks(
