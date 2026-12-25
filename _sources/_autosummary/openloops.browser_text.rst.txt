@@ -25,6 +25,7 @@ openloops.browser\_text
       fence_left_open
       fence_mask
       fenced_blocks
+      folded_mask
       has_stop_rule
       is_console_url
       lf

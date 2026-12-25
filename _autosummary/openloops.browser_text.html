@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=bef7169d"></script>
+    <script src="../_static/documentation_options.js?v=1a8f9284"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.300" />
+  <meta name="docsearch:version" content="0.1.301" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -509,25 +509,28 @@ stop rule from here, so the two cannot disagree about them.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.fenced_blocks" title="openloops.browser_text.fenced_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fenced_blocks</span></code></a>(lines)</p></td>
 <td><p>The fenced code blocks of a text, in order: <strong>the one reader of them</strong> (#495), as GitHub shows them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.has_stop_rule" title="openloops.browser_text.has_stop_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_stop_rule</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.folded_mask" title="openloops.browser_text.folded_mask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">folded_mask</span></code></a>(lines, *[, open_folds])</p></td>
+<td><p>For each line, whether GitHub hides it: in a <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code> section, which ends at its end tag, or with the quote or the list item it is in; or in a comment.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.has_stop_rule" title="openloops.browser_text.has_stop_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_stop_rule</span></code></a>(text)</p></td>
 <td><p>Whether <em>text</em> tells the browsing agent to stop at a password, a code or a payment.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_console_url</span></code>(url)</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_console_url</span></code>(url)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">lf</span></code>(text)</p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">lf</span></code>(text)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.page_text" title="openloops.browser_text.page_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page_text</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.page_text" title="openloops.browser_text.page_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">page_text</span></code></a>(text)</p></td>
 <td><p>A published page as Markdown: HTML is converted, anything else is returned as it is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_field" title="openloops.browser_text.prompt_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_field</span></code></a>(body)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_field" title="openloops.browser_text.prompt_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_field</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(state,</span> <span class="pre">prompt,</span> <span class="pre">field</span> <span class="pre">line)</span></code>: <code class="docutils literal notranslate"><span class="pre">absent</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code> (the escape hatch), <code class="docutils literal notranslate"><span class="pre">empty</span></code> (a field with no fenced block) or <code class="docutils literal notranslate"><span class="pre">present</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_line" title="openloops.browser_text.prompt_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_line</span></code></a>(lines)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.prompt_line" title="openloops.browser_text.prompt_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prompt_line</span></code></a>(lines)</p></td>
 <td><p>The index of the <code class="docutils literal notranslate"><span class="pre">**Browser</span> <span class="pre">prompt:**</span></code> line, outside fenced code.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.browser_text.prose_lines" title="openloops.browser_text.prose_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prose_lines</span></code></a>(body)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.browser_text.prose_lines" title="openloops.browser_text.prose_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prose_lines</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(line</span> <span class="pre">number,</span> <span class="pre">line)</span></code> outside fenced code and <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code>.</p></td>
 </tr>
 </tbody>
@@ -639,7 +642,7 @@ lookahead takes the whole run at once: a long one is not tried at every shorter 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="openloops.browser_text.Fence.plain">
 <span class="sig-name descname"><span class="pre">plain</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#openloops.browser_text.Fence.plain" title="Link to this definition">#</a></dt>
-<dd><p>not in a quote, nor on the line of a list marker</p>
+<dd><p>not in a quote, on the line of a list marker, nor in a line of text</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -725,20 +728,47 @@ for a block at the margin or in a list).</p>
 <dd><p>The fenced code blocks of a text, in order: <strong>the one reader of them</strong> (#495), as
 GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
 or list item on whose line it was opened. Four columns in, outside a list, a fence line
-is text of an indented block. Not followed: a list item’s end for a block opened further
-down in it, a quote on a list marker’s line, a run of code four columns in under a line
-of text, and what an HTML tag or comment holds.</p>
+is text of an indented block, or, right under a line of text, the start of a run of code
+in that text (given as a block that is not <code class="docutils literal notranslate"><span class="pre">plain</span></code>). Not followed: a list item’s end
+for a block opened further down in it, a quote on a list marker’s line, and what an HTML
+tag or comment holds.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">b</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">lang</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">fenced_blocks</span><span class="p">([</span><span class="s2">"```sh"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">" ```"</span><span class="p">,</span> <span class="s2">"~~~"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">])]</span>
 <span class="go">[(0, 2, 'sh'), (3, None, '')]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">fenced_blocks</span><span class="p">([</span><span class="s2">"```npm login``` is code in a line"</span><span class="p">])</span>
 <span class="go">[]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">b</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">stop</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">fenced_blocks</span><span class="p">([</span><span class="s2">"&gt; ```"</span><span class="p">,</span> <span class="s2">"&gt; a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"- ```"</span><span class="p">,</span> <span class="s2">"  c"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">])]</span>
 <span class="go">[(0, 2), (3, 5)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">b</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">plain</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">fenced_blocks</span><span class="p">([</span><span class="s2">"text"</span><span class="p">,</span> <span class="s2">"    ```"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"    ```"</span><span class="p">])]</span>
+<span class="go">[(4, False)]</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#openloops.browser_text.Fence" title="openloops.browser_text.Fence"><code class="xref py py-class docutils literal notranslate"><span class="pre">Fence</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.browser_text.folded_mask">
+<span class="sig-prename descclassname"><span class="pre">openloops.browser_text.</span></span><span class="sig-name descname"><span class="pre">folded_mask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_folds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/browser_text.html#folded_mask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.browser_text.folded_mask" title="Link to this definition">#</a></dt>
+<dd><p>For each line, whether GitHub hides it: in a <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code> section, which ends at its
+end tag, or with the quote or the list item it is in; or in a comment. One that nothing
+ends hides everything after it, said only with <em>open_folds</em>. A <code class="docutils literal notranslate"><span class="pre">&lt;details&gt;</span></code> tag in code
+(a block four columns in too) or in a comment is none. Where this cannot tell, a line
+counts as hidden, since a command that no reader sees should not be offered. Not
+followed: a tag in a table or in another tag’s attribute, a fence in a block of HTML, a
+<code class="docutils literal notranslate"><span class="pre">&lt;table&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;</span></code> left open, a script, CDATA, and a comment that starts in the
+middle of a line and ends on another.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">folded_mask</span><span class="p">([</span><span class="s2">"&lt;details&gt;"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"&lt;/details&gt;"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">])</span>
+<span class="go">[True, True, True, False]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">folded_mask</span><span class="p">([</span><span class="s2">"&gt; &lt;details&gt;"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"``&lt;details&gt;``"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="n">open_folds</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="go">[True, True, False, False, False]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -883,6 +913,7 @@ of text, and what an HTML tag or comment holds.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.fence_left_open"><code class="docutils literal notranslate"><span class="pre">fence_left_open()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.fence_mask"><code class="docutils literal notranslate"><span class="pre">fence_mask()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.fenced_blocks"><code class="docutils literal notranslate"><span class="pre">fenced_blocks()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.folded_mask"><code class="docutils literal notranslate"><span class="pre">folded_mask()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.has_stop_rule"><code class="docutils literal notranslate"><span class="pre">has_stop_rule()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.page_text"><code class="docutils literal notranslate"><span class="pre">page_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.browser_text.prompt_field"><code class="docutils literal notranslate"><span class="pre">prompt_field()</span></code></a></li>

@@ -19,20 +19,21 @@ stop rule from here, so the two cannot disagree about them.
 
 ### Functions
 
-| [`block_end`](#openloops.browser_text.block_end)(lines, start)    | The index of the line that closes the block opened on line *start*.                                                                                                                                                                                                                                 |
-|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`closes_fence`](#openloops.browser_text.closes_fence)(line, opener) | Whether *line* closes the block the line *opener* opened: at least as many of its fence characters and nothing else, spaces after them aside, and at most three columns further right than the opener (further in, it is a line of the block, as on GitHub for a block at the margin or in a list). |
-| `fence_for`(text)                                                           |                                                                                                                                                                                                                                                                                                     |
-| [`fence_left_open`](#openloops.browser_text.fence_left_open)(lines)     | Whether a fenced block runs to the end of *lines*: nothing closes it.                                                                                                                                                                                                                               |
-| [`fence_mask`](#openloops.browser_text.fence_mask)(lines)          | For each line, whether it is fenced code (a fence line or inside one).                                                                                                                                                                                                                              |
-| [`fenced_blocks`](#openloops.browser_text.fenced_blocks)(lines)       | The fenced code blocks of a text, in order: **the one reader of them** (#495), as GitHub shows them.                                                                                                                                                                                                |
-| [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text)        | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                                                                                                                                                                                                 |
-| `is_console_url`(url)                                                       |                                                                                                                                                                                                                                                                                                     |
-| `lf`(text)                                                                  |                                                                                                                                                                                                                                                                                                     |
-| [`page_text`](#openloops.browser_text.page_text)(text)            | A published page as Markdown: HTML is converted, anything else is returned as it is.                                                                                                                                                                                                                |
-| [`prompt_field`](#openloops.browser_text.prompt_field)(body)         | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`.                                                                                                                                                                            |
-| [`prompt_line`](#openloops.browser_text.prompt_line)(lines)         | The index of the `**Browser prompt:**` line, outside fenced code.                                                                                                                                                                                                                                   |
-| [`prose_lines`](#openloops.browser_text.prose_lines)(body)          | `(line number, line)` outside fenced code and `<details>`.                                                                                                                                                                                                                                          |
+| [`block_end`](#openloops.browser_text.block_end)(lines, start)              | The index of the line that closes the block opened on line *start*.                                                                                                                                                                                                                                 |
+|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closes_fence`](#openloops.browser_text.closes_fence)(line, opener)           | Whether *line* closes the block the line *opener* opened: at least as many of its fence characters and nothing else, spaces after them aside, and at most three columns further right than the opener (further in, it is a line of the block, as on GitHub for a block at the margin or in a list). |
+| `fence_for`(text)                                                                     |                                                                                                                                                                                                                                                                                                     |
+| [`fence_left_open`](#openloops.browser_text.fence_left_open)(lines)               | Whether a fenced block runs to the end of *lines*: nothing closes it.                                                                                                                                                                                                                               |
+| [`fence_mask`](#openloops.browser_text.fence_mask)(lines)                    | For each line, whether it is fenced code (a fence line or inside one).                                                                                                                                                                                                                              |
+| [`fenced_blocks`](#openloops.browser_text.fenced_blocks)(lines)                 | The fenced code blocks of a text, in order: **the one reader of them** (#495), as GitHub shows them.                                                                                                                                                                                                |
+| [`folded_mask`](#openloops.browser_text.folded_mask)(lines, \*[, open_folds]) | For each line, whether GitHub hides it: in a `<details>` section, which ends at its end tag, or with the quote or the list item it is in; or in a comment.                                                                                                                                          |
+| [`has_stop_rule`](#openloops.browser_text.has_stop_rule)(text)                  | Whether *text* tells the browsing agent to stop at a password, a code or a payment.                                                                                                                                                                                                                 |
+| `is_console_url`(url)                                                                 |                                                                                                                                                                                                                                                                                                     |
+| `lf`(text)                                                                            |                                                                                                                                                                                                                                                                                                     |
+| [`page_text`](#openloops.browser_text.page_text)(text)                      | A published page as Markdown: HTML is converted, anything else is returned as it is.                                                                                                                                                                                                                |
+| [`prompt_field`](#openloops.browser_text.prompt_field)(body)                   | `(state, prompt, field line)`: `absent`, `none` (the escape hatch), `empty` (a field with no fenced block) or `present`.                                                                                                                                                                            |
+| [`prompt_line`](#openloops.browser_text.prompt_line)(lines)                   | The index of the `**Browser prompt:**` line, outside fenced code.                                                                                                                                                                                                                                   |
+| [`prose_lines`](#openloops.browser_text.prose_lines)(body)                    | `(line number, line)` outside fenced code and `<details>`.                                                                                                                                                                                                                                          |
 
 ### Classes
 
@@ -104,7 +105,7 @@ the first word after the opening fence, as written
 
 #### plain *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
-not in a quote, nor on the line of a list marker
+not in a quote, on the line of a list marker, nor in a line of text
 
 #### start *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
@@ -169,9 +170,10 @@ For each line, whether it is fenced code (a fence line or inside one).
 The fenced code blocks of a text, in order: **the one reader of them** (#495), as
 GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
 or list item on whose line it was opened. Four columns in, outside a list, a fence line
-is text of an indented block. Not followed: a list item’s end for a block opened further
-down in it, a quote on a list marker’s line, a run of code four columns in under a line
-of text, and what an HTML tag or comment holds.
+is text of an indented block, or, right under a line of text, the start of a run of code
+in that text (given as a block that is not `plain`). Not followed: a list item’s end
+for a block opened further down in it, a quote on a list marker’s line, and what an HTML
+tag or comment holds.
 
 ```pycon
 >>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
@@ -180,10 +182,33 @@ of text, and what an HTML tag or comment holds.
 []
 >>> [(b.start, b.stop) for b in fenced_blocks(["> ```", "> a", "b", "- ```", "  c", "d"])]
 [(0, 2), (3, 5)]
+>>> [(b.stop, b.plain) for b in fenced_blocks(["text", "    ```", "a", "    ```"])]
+[(4, False)]
 ```
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Fence`](#openloops.browser_text.Fence)]
+
+### openloops.browser_text.folded_mask(lines, `*`, open_folds=False)
+
+For each line, whether GitHub hides it: in a `<details>` section, which ends at its
+end tag, or with the quote or the list item it is in; or in a comment. One that nothing
+ends hides everything after it, said only with *open_folds*. A `<details>` tag in code
+(a block four columns in too) or in a comment is none. Where this cannot tell, a line
+counts as hidden, since a command that no reader sees should not be offered. Not
+followed: a tag in a table or in another tag’s attribute, a fence in a block of HTML, a
+`<table>` or `<pre>` left open, a script, CDATA, and a comment that starts in the
+middle of a line and ends on another.
+
+```pycon
+>>> folded_mask(["<details>", "a", "</details>", "b"])
+[True, True, True, False]
+>>> folded_mask(["> <details>", "", "a", "``<details>``", "b"], open_folds=True)
+[True, True, False, False, False]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### openloops.browser_text.has_stop_rule(text)
 

@@ -80,7 +80,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 22:37 UTC from commit 009e72c on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 23:03 UTC from commit 275b243 on branch main, for openloo...
 
 ## Optional
 

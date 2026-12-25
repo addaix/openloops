@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=bef7169d"></script>
+    <script src="../../_static/documentation_options.js?v=1a8f9284"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.300" />
+  <meta name="docsearch:version" content="0.1.301" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -723,6 +723,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_left</span><span class="p">,</span> <span class="n">bisect_right</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
@@ -898,7 +899,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">stop</span><span class="p">:</span> <span class="nb">int</span>  <span class="c1">#: the first line after it</span>
     <span class="n">lang</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1">#: the first word after the opening fence, as written</span>
     <span class="n">bare</span><span class="p">:</span> <span class="nb">bool</span>  <span class="c1">#: nothing follows that word</span>
-    <span class="n">plain</span><span class="p">:</span> <span class="nb">bool</span>  <span class="c1">#: not in a quote, nor on the line of a list marker</span>
+    <span class="n">plain</span><span class="p">:</span> <span class="nb">bool</span>  <span class="c1">#: not in a quote, on the line of a list marker, nor in a line of text</span>
 
 <div class="viewcode-block" id="Fence.code">
 <a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.Fence.code">[docs]</a>
@@ -924,9 +925,10 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The fenced code blocks of a text, in order: **the one reader of them** (#495), as</span>
 <span class="sd">    GitHub shows them. One that nothing closes runs to the end of the text, or of the quote</span>
 <span class="sd">    or list item on whose line it was opened. Four columns in, outside a list, a fence line</span>
-<span class="sd">    is text of an indented block. Not followed: a list item's end for a block opened further</span>
-<span class="sd">    down in it, a quote on a list marker's line, a run of code four columns in under a line</span>
-<span class="sd">    of text, and what an HTML tag or comment holds.</span>
+<span class="sd">    is text of an indented block, or, right under a line of text, the start of a run of code</span>
+<span class="sd">    in that text (given as a block that is not ``plain``). Not followed: a list item's end</span>
+<span class="sd">    for a block opened further down in it, a quote on a list marker's line, and what an HTML</span>
+<span class="sd">    tag or comment holds.</span>
 
 <span class="sd">    &gt;&gt;&gt; [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]</span>
 <span class="sd">    [(0, 2, 'sh'), (3, None, '')]</span>
@@ -934,18 +936,61 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    []</span>
 <span class="sd">    &gt;&gt;&gt; [(b.start, b.stop) for b in fenced_blocks(["&gt; ```", "&gt; a", "b", "- ```", "  c", "d"])]</span>
 <span class="sd">    [(0, 2), (3, 5)]</span>
+<span class="sd">    &gt;&gt;&gt; [(b.stop, b.plain) for b in fenced_blocks(["text", "    ```", "a", "    ```"])]</span>
+<span class="sd">    [(4, False)]</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">_blocks</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">lines</span><span class="p">)))</span></div>
 
+
+
+<span class="c1">#: A line that ends the paragraph before it: a heading, a quote, a list item.</span>
+<span class="n">_ENDS_TEXT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">" {0,3}(?:#{1,6}(?:[ \t]|$)|&gt;|[-*+][ \t]|0*1[.)][ \t])"</span><span class="p">)</span>
+<span class="c1">#: The line of ``=`` that makes the text above it a heading.</span>
+<span class="n">_SETEXT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">" {0,3}=+[ \t]*$"</span><span class="p">)</span>
+<span class="c1">#: ``* * *`` or ``- - -``: a line across the page, no list item.</span>
+<span class="n">_RULE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$"</span><span class="p">)</span>
+<span class="c1">#: A line that starts a block of HTML, which goes on to the next empty line.</span>
+<span class="n">_HTML_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">" {0,3}(?:&lt;!--|&lt;\?|&lt;![a-z\[]|&lt;/?(?:address|article|aside|base|basefont|blockquote|body|"</span>
+    <span class="sa">r</span><span class="s2">"caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|"</span>
+    <span class="sa">r</span><span class="s2">"footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|"</span>
+    <span class="sa">r</span><span class="s2">"menuitem|nav|noframes|ol|optgroup|option|p|param|pre|script|search|section|source|style|"</span>
+    <span class="sa">r</span><span class="s2">"summary|table|tbody|td|textarea|tfoot|th|thead|title|tr|track|ul)(?:[\s/&gt;]|$))"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_text</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *line*, under a line of text, goes on with it."""</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="p">(</span><span class="n">_ENDS_TEXT</span><span class="p">,</span> <span class="n">_SETEXT</span><span class="p">,</span> <span class="n">_RULE</span><span class="p">,</span> <span class="n">_HTML_LINE</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">others</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">FENCE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">3</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_backtick_runs</span><span class="p">(</span>
+    <span class="n">lines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""Where the paragraph that line *start* is in ends, and the lines after *start* where</span>
+<span class="sd">    each run of backticks is."""</span>
+    <span class="n">runs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_text</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">]):</span>
+        <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"`+"</span><span class="p">,</span> <span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">])):</span>
+            <span class="n">runs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">k</span><span class="p">,</span> <span class="n">runs</span>
 
 
 <span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>  <span class="c1"># one body is read by many readers, one after the other</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_blocks</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Fence</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
     <span class="n">out</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
     <span class="n">listed</span><span class="p">,</span> <span class="n">blank</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">True</span>  <span class="c1"># inside a list; the line before was empty</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># the line before was a line of text</span>
+    <span class="n">stop</span><span class="p">,</span> <span class="n">runs</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="p">{}</span>  <span class="c1"># of the paragraph read last</span>
     <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
         <span class="n">depth</span><span class="p">,</span> <span class="n">line</span> <span class="o">=</span> <span class="n">_unquoted</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-        <span class="n">marks</span> <span class="o">=</span> <span class="n">_LIST_MARKS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+        <span class="n">marks</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">_RULE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">else</span> <span class="n">_LIST_MARKS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">marks</span><span class="p">:</span>
             <span class="n">listed</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">elif</span> <span class="n">blank</span> <span class="ow">and</span> <span class="n">line</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">):</span>
@@ -955,14 +1000,25 @@ window.runMermaid = runMermaid;</script>
         <span class="n">before</span> <span class="o">=</span> <span class="s2">" "</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">[:</span><span class="n">marks</span><span class="p">]</span><span class="o">.</span><span class="n">expandtabs</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
         <span class="n">column</span> <span class="o">=</span> <span class="n">_indent</span><span class="p">(</span><span class="n">before</span> <span class="o">+</span> <span class="n">line</span><span class="p">[</span><span class="n">marks</span><span class="p">:])</span> <span class="k">if</span> <span class="n">opened</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">opened</span> <span class="ow">or</span> <span class="p">(</span><span class="n">column</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">listed</span><span class="p">):</span>
+            <span class="n">text_before</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="p">,</span> <span class="n">_is_text</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
             <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">opened</span> <span class="ow">and</span> <span class="n">text_before</span> <span class="ow">and</span> <span class="n">opened</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"`"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="n">stop</span><span class="p">:</span>
+                    <span class="n">stop</span><span class="p">,</span> <span class="n">runs</span> <span class="o">=</span> <span class="n">_backtick_runs</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">same</span> <span class="o">=</span> <span class="n">runs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">opened</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">),</span> <span class="p">[])</span>
+                <span class="n">k</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="n">same</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">same</span><span class="p">):</span>  <span class="c1"># a run of code: up to the next as many backticks</span>
+                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Fence</span><span class="p">(</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">same</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">same</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+                    <span class="n">i</span> <span class="o">=</span> <span class="n">same</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="k">continue</span>
-        <span class="n">closes</span> <span class="o">=</span> <span class="n">_closer</span><span class="p">(</span><span class="n">opened</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">),</span> <span class="n">column</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="c1"># outside a list, the columns before the block are not its own</span>
+        <span class="n">closes</span> <span class="o">=</span> <span class="n">_closer</span><span class="p">(</span><span class="n">opened</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"fence"</span><span class="p">),</span> <span class="n">column</span> <span class="k">if</span> <span class="n">listed</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">end</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="k">while</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
             <span class="n">inside</span><span class="p">,</span> <span class="n">line</span> <span class="o">=</span> <span class="n">_unquoted</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">depth</span><span class="p">)</span>
-            <span class="n">text</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">inside</span> <span class="o">&lt;</span> <span class="n">depth</span> <span class="ow">or</span> <span class="p">(</span><span class="n">marks</span> <span class="ow">and</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">column</span><span class="p">):</span>
+            <span class="n">said</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">inside</span> <span class="o">&lt;</span> <span class="n">depth</span> <span class="ow">or</span> <span class="p">(</span><span class="n">marks</span> <span class="ow">and</span> <span class="n">said</span> <span class="ow">and</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">column</span><span class="p">):</span>
                 <span class="k">break</span>  <span class="c1"># the quote, or the list item, ends here</span>
             <span class="n">k</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="n">closes</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
@@ -986,6 +1042,186 @@ window.runMermaid = runMermaid;</script>
     <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">fenced_blocks</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
         <span class="n">out</span><span class="p">[</span><span class="n">block</span><span class="o">.</span><span class="n">start</span> <span class="p">:</span> <span class="n">block</span><span class="o">.</span><span class="n">stop</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">stop</span> <span class="o">-</span> <span class="n">block</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<span class="n">_LIST_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)"</span><span class="p">)</span>
+<span class="c1">#: An escaped character, which starts no tag; ``&lt;details``, however it goes on; or a whole</span>
+<span class="c1">#: ``&lt;/details&gt;``.</span>
+<span class="n">_DETAILS_TAG</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">.|&lt;details(?![\w-])|(?P&lt;end&gt;&lt;/details\s*&gt;)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_COMMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--(?:-?&gt;|.*?--!?&gt;)"</span><span class="p">)</span>
+<span class="n">_COMMENT_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">" {0,3}&lt;!--(?!.*--!?&gt;)"</span><span class="p">)</span>
+<span class="c1">#: One tag alone on its line, and no address (``&lt;https://x.y&gt;``).</span>
+<span class="n">_ONE_TAG</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">" {0,3}&lt;/?[a-z][a-z0-9-]*(?:[\s/][^&lt;&gt;]*)?&gt;[ \t]*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="n">_NOT_FIRST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \t]*(?!0*1[.)])\d{1,9}[.)]"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_without_code</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*line* without its code spans: a run of backticks, up to the next one as long.</span>
+
+<span class="sd">    &gt;&gt;&gt; _without_code("a ``&lt;b&gt; ` c`` d `e` f"), _without_code("a \\\\` b ` c")</span>
+<span class="sd">    ('a  d  f', 'a \\\\` b ` c')</span>
+<span class="sd">    """</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">span</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="s2">"`+"</span><span class="p">,</span> <span class="n">line</span><span class="p">)]</span>
+    <span class="n">of_length</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+        <span class="n">of_length</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">end</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="n">at</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">slashes</span> <span class="o">=</span> <span class="n">start</span>
+        <span class="k">while</span> <span class="n">slashes</span> <span class="ow">and</span> <span class="n">line</span><span class="p">[</span><span class="n">slashes</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">slashes</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">start</span> <span class="o">-</span> <span class="n">slashes</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">start</span> <span class="o">+=</span> <span class="mi">1</span>  <span class="c1"># the first one is escaped</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="n">of_length</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">end</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="n">same</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">same</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="n">at</span><span class="p">:</span><span class="n">start</span><span class="p">])</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">same</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">end</span> <span class="o">-</span> <span class="n">start</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="n">out</span><span class="p">,</span> <span class="n">line</span><span class="p">[</span><span class="n">at</span><span class="p">:]])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_details_tags</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">doubt</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``&lt;details&gt;`` tags GitHub reads in *line*, in order: whether each is an end tag.</span>
+<span class="sd">    One in a code span, escaped, or in a comment is none; in a block of *html* there is no</span>
+<span class="sd">    code and nothing is escaped. In *doubt* (a code span may go on from the line before),</span>
+<span class="sd">    whatever may open a section does and nothing ends one.</span>
+
+<span class="sd">    &gt;&gt;&gt; _details_tags("&lt;details open&gt; `&lt;details&gt;` \\\\&lt;details&gt; &lt;!-- &lt;details&gt; --&gt; &lt;/details&gt;")</span>
+<span class="sd">    [False, True]</span>
+<span class="sd">    &gt;&gt;&gt; _details_tags("a` `&lt;/details&gt;` `&lt;details&gt;`", doubt=True)</span>
+<span class="sd">    [False]</span>
+<span class="sd">    """</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">html</span> <span class="ow">or</span> <span class="n">doubt</span> <span class="k">else</span> <span class="n">_without_code</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">shown</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"--&gt;"</span><span class="p">),</span> <span class="n">shown</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"--!&gt;"</span><span class="p">))</span> <span class="o">+</span> <span class="mi">4</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_COMMENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">shown</span><span class="p">[:</span><span class="n">last</span><span class="p">])</span> <span class="o">+</span> <span class="n">shown</span><span class="p">[</span><span class="n">last</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="k">else</span> <span class="n">shown</span>
+    <span class="n">tags</span> <span class="o">=</span> <span class="n">_DETAILS_TAG</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span>
+    <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="nb">bool</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">tags</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">ends</span> <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">e</span> <span class="ow">and</span> <span class="n">doubt</span><span class="p">)]</span>
+
+
+<div class="viewcode-block" id="folded_mask">
+<a class="viewcode-back" href="../../_autosummary/openloops.browser_text.html#openloops.browser_text.folded_mask">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">folded_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">open_folds</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""For each line, whether GitHub hides it: in a ``&lt;details&gt;`` section, which ends at its</span>
+<span class="sd">    end tag, or with the quote or the list item it is in; or in a comment. One that nothing</span>
+<span class="sd">    ends hides everything after it, said only with *open_folds*. A ``&lt;details&gt;`` tag in code</span>
+<span class="sd">    (a block four columns in too) or in a comment is none. Where this cannot tell, a line</span>
+<span class="sd">    counts as hidden, since a command that no reader sees should not be offered. Not</span>
+<span class="sd">    followed: a tag in a table or in another tag's attribute, a fence in a block of HTML, a</span>
+<span class="sd">    ``&lt;table&gt;`` or ``&lt;pre&gt;`` left open, a script, CDATA, and a comment that starts in the</span>
+<span class="sd">    middle of a line and ends on another.</span>
+
+<span class="sd">    &gt;&gt;&gt; folded_mask(["&lt;details&gt;", "a", "&lt;/details&gt;", "b"])</span>
+<span class="sd">    [True, True, True, False]</span>
+<span class="sd">    &gt;&gt;&gt; folded_mask(["&gt; &lt;details&gt;", "", "a", "``&lt;details&gt;``", "b"], open_folds=True)</span>
+<span class="sd">    [True, True, False, False, False]</span>
+<span class="sd">    """</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="n">fenced</span><span class="p">,</span> <span class="n">starts</span> <span class="o">=</span> <span class="n">fence_mask</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span> <span class="p">{</span><span class="n">b</span><span class="o">.</span><span class="n">start</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">fenced_blocks</span><span class="p">(</span><span class="n">lines</span><span class="p">)}</span>
+    <span class="c1"># each open section: its line, and the quote depth and list item column it ends with</span>
+    <span class="n">folds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the columns of the list items open here</span>
+    <span class="n">quoted</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># the quote depth of the line before</span>
+    <span class="n">comment</span><span class="p">,</span> <span class="n">lost</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
+        <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>  <span class="c1"># the line of an open comment; whether its item or quote ended</span>
+    <span class="c1"># what the line before leaves open: a paragraph, a block of HTML, a code span, a tag</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">html</span> <span class="o">=</span> <span class="n">span</span> <span class="o">=</span> <span class="n">tag</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">end_last</span><span class="p">(</span><span class="n">at</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">folds</span><span class="o">.</span><span class="n">pop</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">folds</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">at</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">at</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">whole</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">comment</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">depth</span><span class="p">,</span> <span class="n">line</span> <span class="o">=</span> <span class="n">_unquoted</span><span class="p">(</span><span class="n">whole</span><span class="p">)</span>
+            <span class="n">left</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">&lt;</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">0</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">lost</span> <span class="o">=</span> <span class="n">lost</span> <span class="ow">or</span> <span class="n">depth</span> <span class="o">&lt;</span> <span class="n">quoted</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">left</span><span class="p">)</span>  <span class="c1"># then nothing ends it</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"--&gt;"</span> <span class="ow">in</span> <span class="n">whole</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lost</span>
+            <span class="p">):</span>  <span class="c1"># the rest of its line is still of the comment's block</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">comment</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">comment</span><span class="p">)</span>
+                <span class="n">comment</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">html</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">starts</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">html</span> <span class="o">=</span> <span class="n">span</span> <span class="o">=</span> <span class="n">tag</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">continue</span>
+        <span class="n">depth</span><span class="p">,</span> <span class="n">line</span> <span class="o">=</span> <span class="n">_unquoted</span><span class="p">(</span><span class="n">whole</span><span class="p">)</span>
+        <span class="n">said</span><span class="p">,</span> <span class="n">column</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">),</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&gt;=</span> <span class="n">quoted</span><span class="p">:</span>  <span class="c1"># nothing in it is Markdown, nor a deeper quote</span>
+            <span class="n">depth</span><span class="p">,</span> <span class="n">line</span> <span class="o">=</span> <span class="n">_unquoted</span><span class="p">(</span><span class="n">whole</span><span class="p">,</span> <span class="n">quoted</span><span class="p">)</span>
+            <span class="n">said</span><span class="p">,</span> <span class="n">column</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">),</span> <span class="n">_indent</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">html</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">said</span><span class="p">)</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&gt;=</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="n">column</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">0</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">marks</span> <span class="o">=</span> <span class="n">_LIST_MARKS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+        <span class="n">alone</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">line</span><span class="p">[</span><span class="n">marks</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">or</span> <span class="n">_RULE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">alone</span> <span class="ow">and</span> <span class="n">text</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">items</span><span class="p">):</span>
+            <span class="n">marks</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># an empty item does not end a paragraph</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="n">column</span> <span class="o">-</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">0</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&gt;=</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="n">inside</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">inside</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">_NOT_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+                <span class="n">marks</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="mi">0</span>  <span class="c1"># nor does one four columns in, nor a numbered one but the first</span>
+                <span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">bisect_right</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>  <span class="c1"># the list item this line may be in</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="n">items</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">k</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">marks</span><span class="p">:]</span> <span class="k">if</span> <span class="n">marks</span> <span class="k">else</span> <span class="s2">" "</span> <span class="o">*</span> <span class="p">(</span><span class="n">column</span> <span class="o">-</span> <span class="n">inner</span><span class="p">)</span> <span class="o">+</span> <span class="n">line</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span>
+        <span class="c1"># else the line goes on with the paragraph before it, wherever it starts</span>
+        <span class="k">if</span> <span class="n">said</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="n">marks</span> <span class="ow">or</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">_ENDS_TEXT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span>
+                     <span class="ow">or</span> <span class="n">_HTML_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">)):</span>  <span class="c1"># fmt: skip</span>
+            <span class="k">while</span> <span class="n">items</span> <span class="ow">and</span> <span class="p">(</span><span class="n">column</span> <span class="o">&lt;</span> <span class="n">items</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="n">depth</span> <span class="o">&lt;</span> <span class="n">quoted</span><span class="p">):</span>
+                <span class="n">items</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">while</span> <span class="n">folds</span> <span class="ow">and</span> <span class="p">(</span><span class="n">depth</span> <span class="o">&lt;</span> <span class="n">folds</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="n">column</span> <span class="o">&lt;</span> <span class="n">folds</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]):</span>
+                <span class="n">end_last</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="n">quoted</span> <span class="o">=</span> <span class="n">depth</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">said</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="n">html</span><span class="p">)</span> <span class="ow">and</span> <span class="n">column</span> <span class="o">-</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">0</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">3</span>
+        <span class="n">blank</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">line</span><span class="p">[</span><span class="n">marks</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># an empty list item too</span>
+        <span class="k">if</span> <span class="n">blank</span> <span class="ow">or</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">code</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">html</span> <span class="o">=</span> <span class="n">span</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">wide</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">while</span> <span class="ow">not</span> <span class="p">(</span><span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">code</span><span class="p">)</span> <span class="ow">and</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">marks</span><span class="p">:</span>
+            <span class="n">start</span><span class="p">,</span> <span class="n">at</span> <span class="o">=</span> <span class="n">at</span><span class="p">,</span> <span class="n">_LIST_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="n">line</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">at</span><span class="p">]:</span>
+                <span class="n">wide</span> <span class="o">+=</span> <span class="mi">4</span> <span class="o">-</span> <span class="n">wide</span> <span class="o">%</span> <span class="mi">4</span> <span class="k">if</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span> <span class="k">else</span> <span class="mi">1</span>
+            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">wide</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">blank</span> <span class="ow">or</span> <span class="n">fenced</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">or</span> <span class="n">code</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">_COMMENT_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
+            <span class="n">comment</span> <span class="o">=</span> <span class="n">i</span>
+            <span class="k">continue</span>
+        <span class="c1"># one tag alone starts a block too, but under no text; a comment is one by itself</span>
+        <span class="n">one_line</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">html</span> <span class="ow">and</span> <span class="n">rest</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;!--"</span><span class="p">)</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">html</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span>
+            <span class="n">_HTML_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="ow">not</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">_ONE_TAG</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="n">heading</span> <span class="o">=</span> <span class="n">_RULE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">" {0,3}#{1,6}(?:[ \t]|$)"</span><span class="p">,</span> <span class="n">rest</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="n">html</span> <span class="ow">or</span> <span class="n">heading</span> <span class="ow">or</span> <span class="p">(</span><span class="n">text</span> <span class="ow">and</span> <span class="n">_SETEXT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">tag</span> <span class="ow">and</span> <span class="n">html</span><span class="p">:</span>  <span class="c1"># `&lt;details`, whose end is on this line or further down</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">tag_end</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">)</span>
+            <span class="n">tag</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">tag_end</span>
+        <span class="k">for</span> <span class="n">ends</span> <span class="ow">in</span> <span class="n">_details_tags</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="n">html</span><span class="o">=</span><span class="n">html</span><span class="p">,</span> <span class="n">doubt</span><span class="o">=</span><span class="n">span</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">ends</span><span class="p">:</span>
+                <span class="n">folds</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">i</span><span class="p">,</span> <span class="n">quoted</span><span class="p">,</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">0</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+            <span class="k">elif</span> <span class="n">folds</span><span class="p">:</span>
+                <span class="n">end_last</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"&gt;"</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="p">(</span><span class="n">tag</span> <span class="ow">and</span> <span class="n">html</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;details\b"</span><span class="p">,</span> <span class="n">last</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">))</span>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">text</span> <span class="ow">and</span> <span class="p">(</span><span class="n">span</span> <span class="ow">or</span> <span class="s2">"`"</span> <span class="ow">in</span> <span class="n">_without_code</span><span class="p">(</span><span class="n">rest</span><span class="p">))</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">html</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">one_line</span>
+    <span class="k">if</span> <span class="n">open_folds</span><span class="p">:</span>
+        <span class="k">while</span> <span class="n">folds</span><span class="p">:</span>
+            <span class="n">end_last</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">comment</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">comment</span><span class="p">:]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">-</span> <span class="n">comment</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
 
