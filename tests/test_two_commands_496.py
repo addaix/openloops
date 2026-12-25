@@ -57,6 +57,13 @@ TWO = [
     "`gh x y`. When it is there, `gh x z` lists it",
     "`gh x y`. When it is not red, `gh x z` shows it too",
     "`gh x y` prints `3`. To see it on the server, `ssh h 'cat /x'` prints `3`",
+    "`gh x y` prints `1` when it is broken, and `gh x z` prints `0`",
+    "`gh x y` shows `on` when it is red and `gh x z` shows `off`",
+    "`gh x y`. When it fails over to the standby, `ssh h 'cat /x'` prints `3`",
+    "`gh x y`. When it is red no more, `gh x z` lists it",
+    "`gh x y`. To see more than the first page, `gh x z` lists it",
+    "`gh x y`. If it is red, rerun it, and `gh x z` must print `3`",
+    "`gh x y`. When this fails, `gh x z` must list it",
 ]
 ONE = [
     *(

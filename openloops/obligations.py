@@ -810,15 +810,19 @@ _JOINS = re.compile(
 _JOIN_REACH = 80
 #: An aside in brackets, unless it goes on with the check: "(and `b`)".
 _ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
-#: What to do when the check fails, or to see more, is no part of it: "`a`. If not, run
-#: `gh run view 3`". Only words that say a failure: "When it is done, `b`" goes on with it.
+#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
 _ADVICE = re.compile(
     r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
-    r"(?:if not|if (?:it|that|this) (?:does not|doesn't|is not|isn't)|otherwise|"
-    r"(?:if|when) (?:it|that|this) (?:fails|(?:is|turns) (?:red|failing|broken))|"
-    r"to (?:fix|see why|see more|undo))\b[^.;\n]*$",
+    r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
+    r"to (?:fix|see why|undo))\b[^.;\n]*$"
+    # "`a`. When it is red, `b`": said this short only, in a sentence of its own, since
+    # "when it is done" and "prints `1` when it is red, and `b`" go on with the check
+    r"|[.;\n][\s*_]*(?:(?:if|when) (?:it|that|this) "
+    r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
     re.IGNORECASE,
 )
+#: ... unless the words after it say that it must hold: "When it fails, `b` must list it".
+_MUST = re.compile(r"\s*(?:must|should|has to|needs to)\b", re.IGNORECASE)
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
 _LONG_RUN = re.compile(r"`{9,}")
 
@@ -868,7 +872,9 @@ def second_command(verify_text: str) -> str:
         before = shown[asked[n - 1].end() : span.start()].replace("\0", "")
         near = before[-_JOIN_REACH:].rstrip("( ")
         code, first = span.group("code").strip(), asked[0].group("code").strip()
-        if not (code and first) or _ADVICE.search(near):
+        if not (code and first):
+            continue
+        if _ADVICE.search(near) and not _MUST.match(shown, span.end()):
             continue
         if near.strip() and not _JOINS.search(near):
             continue
