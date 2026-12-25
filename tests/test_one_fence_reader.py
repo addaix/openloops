@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from openloops.browser_text import fence_mask, fenced_blocks, prose_lines
+from openloops.browser_text import fence_mask, fenced_blocks, folded_mask, prose_lines
 from openloops.obligations import (
     _without_quoted_code,
     command_blocks,
@@ -143,3 +143,134 @@ def test_every_reader_takes_linear_time(unit, tail):
         began = time.perf_counter()
         read(body)
         assert time.perf_counter() - began < 2, read.__name__
+
+
+BLOCK = "\n\n```bash\nls\n```"
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "Write ``<details>`` or ```</details> <details>``` here.",
+        "Write \\<details> here.",
+        "<!-- <details> -->",
+        "<!--\n<details>\n\n-->",
+        "Text <!-- a <details> --> b",
+        "Text:\n\n    <details>",
+        "> <details>\n> a",
+        "- <details>\n  a",
+        "1. a\n   - b\n\n     <details>",
+        "<details>\n\na\n\n> </details>",
+        "<details>\n<summary>s</summary>\n\na\n\n</details>",
+        "* * *\n<details>\n\na\n</details>",
+        "<sub>Filed here.</sub>\nIt opens a `<details>` section.",
+        "- a\n<!-- x -->\n- `<details>`",
+        "<https://x.example/z>\nIt said `<details>` there",
+        "<me@x.example>\nIt said `<details>` there",
+        "Text\n<br>\nIt said `<details>` there",
+    ],
+)
+def test_a_details_that_opens_no_section_hides_no_command(before):
+    """#512: each as GitHub renders it (its Markdown API, 25 December 2026)."""
+    assert command_blocks(before + BLOCK) == ["ls"]
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<details>",
+        "a <details> b",
+        "Text\n    <details>",
+        "Write \\\\<details> here.",
+        "<details\nopen>",
+        "<details>\n`</details>`\n\n<details>",
+        "<details>\n\n    </details>",
+        "<details>\n\n- a\n\n> b",
+        "<details>\n\n`</details>` and \\</details>",
+        "> a\n\n<details>",
+        "- a\n\n<details>",
+        "Text\n- \n<details>",
+        "* * *\n  <details>",
+        "Text <!-- a\n<details> --> b",
+        # a tag that starts no block of HTML: what is in backticks after it is code
+        "<details>\n\n<b>Note</b>: close it with `</details>`.",
+        "<details>\n\n- <b>x</b> `</details>`",
+        "<details>\n\n<br> `</details>`",
+        "<details>\n\n<https://x.example/z>\nIt ends at `</details>`.",
+        "<br>\nIt said `<details>` there",
+        # under a line of text, these start no list item
+        "Text\n7. <details>",
+        "Text:\n3. a\n   <details>",
+        "Text\n    - c\n      <details>",
+        # a list in a quote ends with it
+        "> - a\n\n  <details>",
+        # a run of code ends with its paragraph
+        "Text\n    ```\n<details>\n    ```",
+        "Text\n    ```\n---\n<details>\n    ```",
+        "Text\n    ```\n===\n<details>\n    ```",
+        "Text\n    ```\n* * *\nSee <details> b\n    ```",
+        # a comment is a block for its line only, and ends where a browser ends it
+        "- a\n<!-- x -->\nSee <details> b",
+        "<!-- x --> \\<details>",
+        "<!--> <details> -->",
+        "<!-- a --!> <details> -->",
+        "> <!--\n\n<details>\n\n-->",
+        "- <!--\n\ntext\n\n-->",
+        # a heading is no text to go on with
+        "<details>\n\na\n===\n    </details>",
+        # no end tag, and one with an attribute
+        "<details>\n\n</details-x>",
+        "<details>\n\na </details foo> b",
+        '<details title="<b>">',
+        # an unfinished code span: in doubt, hidden
+        "a `b\n`<details>`",
+        # a comment
+        "<!--",
+        "<!-- a\n\n- <details>",
+    ],
+)
+def test_a_command_that_a_section_or_a_comment_hides_is_not_offered(before):
+    assert command_blocks(before + BLOCK) == []
+
+
+def test_a_command_inside_a_comment_is_not_offered():
+    assert command_blocks("<!--\n```bash\nrm x\n```\n-->" + BLOCK) == ["ls"]
+
+
+@pytest.mark.parametrize("columns", [4, 5, 6])
+def test_a_fence_four_columns_in_closes_no_block_outside_a_list(columns):
+    """#512: the columns before a block are taken off its lines, and off no fence."""
+    fence = " " * columns + "```"
+    body = f"   ```bash\n   ls\n{fence}\n   pwd\n   ```"
+    (command,) = command_blocks(body)
+    assert [line.strip() for line in command.split("\n")] == ["ls", "```", "pwd"]
+    assert command_blocks(f"1. a\n\n   ```bash\n   ls\n{fence}") == ["ls"]
+
+
+def test_backticks_four_columns_in_under_a_line_of_text_are_code_in_it():
+    """#512: one code span, to the next run as long, so a field in it is quoted."""
+    quoted = "Write it so:\n    ```\n**Verify:** `rm x`\n    ```\n"
+    assert parse_verify(quoted) == ("", "")
+    assert parse_verify(quoted + "\n**Verify:** `test -f x`")[0] == "test -f x"
+    assert untagged_command_fences(quoted.replace("**Verify:** `rm x`", "ls -l")) == []
+    for ends in ("\n    ```", "    ````", "- a\n    ```", "# a\n    ```"):
+        text = f"Text\n    ```\n**Verify:** `test -f x`\n{ends}\n"
+        assert parse_verify(text)[0] == "test -f x", ends
+
+
+@pytest.mark.parametrize(
+    "unit", ["<details>\n", "- <details>\n", "`<details", "<!--\n"]
+)
+@pytest.mark.parametrize("before", ["", "- " * 8_000 + "\n"])
+def test_the_hidden_lines_are_found_in_linear_time(unit, before):
+    lines = (before + (unit * 65_000)[:65_000] + ">\nx").split("\n")
+    began = time.perf_counter()
+    folded_mask(lines, open_folds=True)
+    assert time.perf_counter() - began < 2
+
+
+def test_runs_of_backticks_in_a_long_paragraph_take_linear_time():
+    runs = "".join(f"    {'`' * k}\n" for k in range(3, 240))
+    began = time.perf_counter()
+    assert command_blocks("a\n" + runs + "x\n" * 15_000 + BLOCK) == ["ls"]
+    assert time.perf_counter() - began < 2

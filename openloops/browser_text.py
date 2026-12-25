@@ -9,6 +9,7 @@ stop rule from here, so the two cannot disagree about them.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -176,7 +177,7 @@ class Fence:
     stop: int  #: the first line after it
     lang: str  #: the first word after the opening fence, as written
     bare: bool  #: nothing follows that word
-    plain: bool  #: not in a quote, nor on the line of a list marker
+    plain: bool  #: not in a quote, on the line of a list marker, nor in a line of text
 
     def code(self, lines: Sequence[str]) -> str:
         """The lines between its two fences, as written."""
@@ -196,9 +197,10 @@ def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
     """The fenced code blocks of a text, in order: **the one reader of them** (#495), as
     GitHub shows them. One that nothing closes runs to the end of the text, or of the quote
     or list item on whose line it was opened. Four columns in, outside a list, a fence line
-    is text of an indented block. Not followed: a list item's end for a block opened further
-    down in it, a quote on a list marker's line, a run of code four columns in under a line
-    of text, and what an HTML tag or comment holds.
+    is text of an indented block, or, right under a line of text, the start of a run of code
+    in that text (given as a block that is not ``plain``). Not followed: a list item's end
+    for a block opened further down in it, a quote on a list marker's line, and what an HTML
+    tag or comment holds.
 
     >>> [(b.start, b.end, b.lang) for b in fenced_blocks(["```sh", "a", " ```", "~~~", "b"])]
     [(0, 2, 'sh'), (3, None, '')]
@@ -206,17 +208,60 @@ def fenced_blocks(lines: Sequence[str]) -> list[Fence]:
     []
     >>> [(b.start, b.stop) for b in fenced_blocks(["> ```", "> a", "b", "- ```", "  c", "d"])]
     [(0, 2), (3, 5)]
+    >>> [(b.stop, b.plain) for b in fenced_blocks(["text", "    ```", "a", "    ```"])]
+    [(4, False)]
     """
     return list(_blocks(tuple(lines)))
+
+
+#: A line that ends the paragraph before it: a heading, a quote, a list item.
+_ENDS_TEXT = re.compile(r" {0,3}(?:#{1,6}(?:[ \t]|$)|>|[-*+][ \t]|0*1[.)][ \t])")
+#: The line of ``=`` that makes the text above it a heading.
+_SETEXT = re.compile(r" {0,3}=+[ \t]*$")
+#: ``* * *`` or ``- - -``: a line across the page, no list item.
+_RULE = re.compile(r"[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+#: A line that starts a block of HTML, which goes on to the next empty line.
+_HTML_LINE = re.compile(
+    r" {0,3}(?:<!--|<\?|<![a-z\[]|</?(?:address|article|aside|base|basefont|blockquote|body|"
+    r"caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|"
+    r"footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|"
+    r"menuitem|nav|noframes|ol|optgroup|option|p|param|pre|script|search|section|source|style|"
+    r"summary|table|tbody|td|textarea|tfoot|th|thead|title|tr|track|ul)(?:[\s/>]|$))",
+    re.IGNORECASE,
+)
+
+
+def _is_text(line: str) -> bool:
+    """Whether *line*, under a line of text, goes on with it."""
+    others = (_ENDS_TEXT, _SETEXT, _RULE, _HTML_LINE)
+    if not line.strip(" \t") or any(other.match(line) for other in others):
+        return False
+    return not (FENCE_LINE.match(line) and _indent(line) <= 3)
+
+
+def _backtick_runs(
+    lines: Sequence[str], start: int
+) -> tuple[int, dict[str, list[int]]]:
+    """Where the paragraph that line *start* is in ends, and the lines after *start* where
+    each run of backticks is."""
+    runs: dict[str, list[int]] = {}
+    k = start + 1
+    while k < len(lines) and _is_text(lines[k]):
+        for run in set(re.findall("`+", lines[k])):
+            runs.setdefault(run, []).append(k)
+        k += 1
+    return k, runs
 
 
 @lru_cache(maxsize=16)  # one body is read by many readers, one after the other
 def _blocks(lines: tuple[str, ...]) -> tuple[Fence, ...]:
     out, i = [], 0
     listed, blank = False, True  # inside a list; the line before was empty
+    text = False  # the line before was a line of text
+    stop, runs = 0, {}  # of the paragraph read last
     while i < len(lines):
         depth, line = _unquoted(lines[i])
-        marks = _LIST_MARKS.match(line).end()
+        marks = 0 if _RULE.match(line) else _LIST_MARKS.match(line).end()
         if marks:
             listed = True
         elif blank and line[:1] not in ("", " ", "\t"):
@@ -226,14 +271,25 @@ def _blocks(lines: tuple[str, ...]) -> tuple[Fence, ...]:
         before = " " * len(line[:marks].expandtabs(4))
         column = _indent(before + line[marks:]) if opened else 0
         if not opened or (column > 3 and not listed):
+            text_before, text = text, _is_text(line)
             i += 1
+            if opened and text_before and opened.group("fence")[0] == "`":
+                if i > stop:
+                    stop, runs = _backtick_runs(lines, i - 1)
+                same = runs.get(opened.group("fence"), [])
+                k = bisect_left(same, i)
+                if k < len(same):  # a run of code: up to the next as many backticks
+                    out.append(Fence(i - 1, same[k], same[k] + 1, "", False, False))
+                    i = same[k] + 1
             continue
-        closes = _closer(opened.group("fence"), column)
+        text = False
+        # outside a list, the columns before the block are not its own
+        closes = _closer(opened.group("fence"), column if listed else 0)
         end, k = None, i + 1
         while k < len(lines):
             inside, line = _unquoted(lines[k], depth)
-            text = line.strip(" \t")
-            if inside < depth or (marks and text and _indent(line) < column):
+            said = line.strip(" \t")
+            if inside < depth or (marks and said and _indent(line) < column):
                 break  # the quote, or the list item, ends here
             k += 1
             if closes(line):
@@ -255,6 +311,183 @@ def fence_mask(lines: list[str]) -> list[bool]:
     out = [False] * len(lines)
     for block in fenced_blocks(lines):
         out[block.start : block.stop] = [True] * (block.stop - block.start)
+    return out
+
+
+_LIST_MARK = re.compile(r"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)")
+#: An escaped character, which starts no tag; ``<details``, however it goes on; or a whole
+#: ``</details>``.
+_DETAILS_TAG = re.compile(
+    r"\\.|<details(?![\w-])|(?P<end></details\s*>)", re.IGNORECASE
+)
+_COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)")
+_COMMENT_LINE = re.compile(r" {0,3}<!--(?!.*--!?>)")
+#: One tag alone on its line, and no address (``<https://x.y>``).
+_ONE_TAG = re.compile(
+    r" {0,3}</?[a-z][a-z0-9-]*(?:[\s/][^<>]*)?>[ \t]*$", re.IGNORECASE
+)
+_NOT_FIRST = re.compile(r"[ \t]*(?!0*1[.)])\d{1,9}[.)]")
+
+
+def _without_code(line: str) -> str:
+    """*line* without its code spans: a run of backticks, up to the next one as long.
+
+    >>> _without_code("a ``<b> ` c`` d `e` f"), _without_code("a \\\\` b ` c")
+    ('a  d  f', 'a \\\\` b ` c')
+    """
+    runs = [m.span() for m in re.finditer("`+", line)]
+    of_length: dict[int, list[int]] = {}
+    for start, end in runs:
+        of_length.setdefault(end - start, []).append(start)
+    out, at = [], 0
+    for start, end in runs:
+        if start < at:
+            continue
+        slashes = start
+        while slashes and line[slashes - 1] == "\\":
+            slashes -= 1
+        if (start - slashes) % 2:
+            start += 1  # the first one is escaped
+        same = of_length.get(end - start, [])
+        k = bisect_left(same, end)
+        if k < len(same):
+            out.append(line[at:start])
+            at = same[k] + end - start
+    return "".join([*out, line[at:]])
+
+
+def _details_tags(line: str, *, html: bool = False, doubt: bool = False) -> list[bool]:
+    """The ``<details>`` tags GitHub reads in *line*, in order: whether each is an end tag.
+    One in a code span, escaped, or in a comment is none; in a block of *html* there is no
+    code and nothing is escaped. In *doubt* (a code span may go on from the line before),
+    whatever may open a section does and nothing ends one.
+
+    >>> _details_tags("<details open> `<details>` \\\\<details> <!-- <details> --> </details>")
+    [False, True]
+    >>> _details_tags("a` `</details>` `<details>`", doubt=True)
+    [False]
+    """
+    shown = line.replace("\\", "") if html or doubt else _without_code(line)
+    last = max(shown.rfind("-->"), shown.rfind("--!>")) + 4
+    shown = _COMMENT.sub("", shown[:last]) + shown[last:] if last > 3 else shown
+    tags = _DETAILS_TAG.finditer(shown)
+    ends = [bool(m["end"]) for m in tags if not m[0].startswith("\\")]
+    return [e for e in ends if not (e and doubt)]
+
+
+def folded_mask(lines: list[str], *, open_folds: bool = False) -> list[bool]:
+    """For each line, whether GitHub hides it: in a ``<details>`` section, which ends at its
+    end tag, or with the quote or the list item it is in; or in a comment. One that nothing
+    ends hides everything after it, said only with *open_folds*. A ``<details>`` tag in code
+    (a block four columns in too) or in a comment is none. Where this cannot tell, a line
+    counts as hidden, since a command that no reader sees should not be offered. Not
+    followed: a tag in a table or in another tag's attribute, a fence in a block of HTML, a
+    ``<table>`` or ``<pre>`` left open, a script, CDATA, and a comment that starts in the
+    middle of a line and ends on another.
+
+    >>> folded_mask(["<details>", "a", "</details>", "b"])
+    [True, True, True, False]
+    >>> folded_mask(["> <details>", "", "a", "``<details>``", "b"], open_folds=True)
+    [True, True, False, False, False]
+    """
+    out = [False] * len(lines)
+    fenced, starts = fence_mask(lines), {b.start for b in fenced_blocks(lines)}
+    # each open section: its line, and the quote depth and list item column it ends with
+    folds: list[tuple[int, int, int]] = []
+    items: list[int] = []  # the columns of the list items open here
+    quoted = 0  # the quote depth of the line before
+    comment, lost = (
+        -1,
+        False,
+    )  # the line of an open comment; whether its item or quote ended
+    # what the line before leaves open: a paragraph, a block of HTML, a code span, a tag
+    text = html = span = tag = False
+
+    def end_last(at: int) -> None:
+        start = folds.pop()[0]
+        if not folds:
+            out[start:at] = [True] * (at - start)
+
+    for i, whole in enumerate(lines):
+        if comment >= 0:
+            depth, line = _unquoted(whole)
+            left = line.strip(" \t") and _indent(line) < (items or [0])[-1]
+            lost = lost or depth < quoted or bool(left)  # then nothing ends it
+            if (
+                "-->" in whole and not lost
+            ):  # the rest of its line is still of the comment's block
+                out[comment : i + 1] = [True] * (i + 1 - comment)
+                comment, text, html = -1, False, False
+            continue
+        if fenced[i] and i not in starts:
+            text = html = span = tag = False
+            continue
+        depth, line = _unquoted(whole)
+        said, column = line.strip(" \t"), _indent(line)
+        if html and depth >= quoted:  # nothing in it is Markdown, nor a deeper quote
+            depth, line = _unquoted(whole, quoted)
+            said, column = line.strip(" \t"), _indent(line)
+        html = html and bool(said) and depth >= quoted and column >= (items or [0])[-1]
+        marks = _LIST_MARKS.match(line).end()
+        alone = not line[marks:].strip(" \t")
+        if html or _RULE.match(line) or (alone and text and not items):
+            marks = 0  # an empty item does not end a paragraph
+        inside = column - (items or [0])[-1]
+        if text and depth >= quoted and inside >= 0:
+            if inside > 3 or _NOT_FIRST.match(line):
+                marks = (
+                    0  # nor does one four columns in, nor a numbered one but the first
+                )
+        k = bisect_right(items, column)  # the list item this line may be in
+        inner = items[k - 1] if k else 0
+        rest = line[marks:] if marks else " " * (column - inner) + line.lstrip(" \t")
+        # else the line goes on with the paragraph before it, wherever it starts
+        if said and (not text or marks or fenced[i] or _ENDS_TEXT.match(rest)
+                     or _HTML_LINE.match(rest)):  # fmt: skip
+            while items and (column < items[-1] or depth < quoted):
+                items.pop()
+            while folds and (depth < folds[-1][1] or column < folds[-1][2]):
+                end_last(i)
+            quoted = depth
+        code = bool(said) and not (text or html) and column - (items or [0])[-1] > 3
+        blank = not line[marks:].strip(" \t")  # an empty list item too
+        if blank or fenced[i] or code:
+            text = html = span = False
+        at = wide = 0
+        while not (fenced[i] or code) and at < marks:
+            start, at = at, _LIST_MARK.match(line, at).end()
+            for char in line[start:at]:
+                wide += 4 - wide % 4 if char == "\t" else 1
+            items.append(wide)
+        if blank or fenced[i] or code:
+            continue
+        if _COMMENT_LINE.match(rest):
+            comment = i
+            continue
+        # one tag alone starts a block too, but under no text; a comment is one by itself
+        one_line = not html and rest.lstrip(" ").startswith("<!--")
+        html = html or bool(
+            _HTML_LINE.match(rest) or (not text and _ONE_TAG.match(rest))
+        )
+        heading = _RULE.match(line) or re.match(r" {0,3}#{1,6}(?:[ \t]|$)", rest)
+        text = not (html or heading or (text and _SETEXT.match(rest)))
+        if tag and html:  # `<details`, whose end is on this line or further down
+            _, tag_end, rest = rest.partition(">")
+            tag = not tag_end
+        for ends in _details_tags(rest, html=html, doubt=span):
+            if not ends:
+                folds.append((i, quoted, (items or [0])[-1]))
+            elif folds:
+                end_last(i + 1)
+        last = rest.rpartition(">")[2]
+        tag = (tag and html) or bool(re.search(r"<details\b", last, re.IGNORECASE))
+        span = text and (span or "`" in _without_code(rest))
+        html = html and not one_line
+    if open_folds:
+        while folds:
+            end_last(len(lines))
+        if comment >= 0:
+            out[comment:] = [True] * (len(lines) - comment)
     return out
 
 
