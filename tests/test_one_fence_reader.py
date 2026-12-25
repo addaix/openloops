@@ -163,6 +163,8 @@ BLOCK = "\n\n```bash\nls\n```"
         "<details>\n\na\n\n> </details>",
         "<details>\n<summary>s</summary>\n\na\n\n</details>",
         "* * *\n<details>\n\na\n</details>",
+        "<sub>Filed here.</sub>\nIt opens a `<details>` section.",
+        "- a\n<!-- x -->\n- `<details>`",
     ],
 )
 def test_a_details_that_opens_no_section_hides_no_command(before):
@@ -187,6 +189,29 @@ def test_a_details_that_opens_no_section_hides_no_command(before):
         "Text\n- \n<details>",
         "* * *\n  <details>",
         "Text <!-- a\n<details> --> b",
+        # a tag that starts no block of HTML: what is in backticks after it is code
+        "<details>\n\n<b>Note</b>: close it with `</details>`.",
+        "<details>\n\n- <b>x</b> `</details>`",
+        "<details>\n\n<br> `</details>`",
+        # under a line of text, these start no list item
+        "Text\n7. <details>",
+        "Text:\n3. a\n   <details>",
+        "Text\n    - c\n      <details>",
+        # a list in a quote ends with it
+        "> - a\n\n  <details>",
+        # a run of code ends with its paragraph
+        "Text\n    ```\n<details>\n    ```",
+        "Text\n    ```\n---\n<details>\n    ```",
+        # a comment is a block for its line only, and ends where a browser ends it
+        "- a\n<!-- x -->\nSee <details> b",
+        "<!-- x --> \\<details>",
+        "<!--> <details> -->",
+        "<!-- a --!> <details> -->",
+        "> <!--\n\n<details>\n\n-->",
+        # no end tag, and one with an attribute
+        "<details>\n\n</details-x>",
+        "<details>\n\na </details foo> b",
+        '<details title="<b>">',
         # an unfinished code span: in doubt, hidden
         "a `b\n`<details>`",
         # a comment
@@ -231,4 +256,11 @@ def test_the_hidden_lines_are_found_in_linear_time(unit, before):
     lines = (before + (unit * 65_000)[:65_000] + ">\nx").split("\n")
     began = time.perf_counter()
     folded_mask(lines, open_folds=True)
+    assert time.perf_counter() - began < 2
+
+
+def test_runs_of_backticks_in_a_long_paragraph_take_linear_time():
+    runs = "".join(f"    {'`' * k}\n" for k in range(3, 240))
+    began = time.perf_counter()
+    assert command_blocks("a\n" + runs + "x\n" * 15_000 + BLOCK) == ["ls"]
     assert time.perf_counter() - began < 2
