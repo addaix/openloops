@@ -142,7 +142,7 @@ from typing import Any
 from openloops.browser_text import Fence, fence_mask, fenced_blocks
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_FAIL, cannot_fail
 
 __all__ = [
     "set_aside_snoozed",
@@ -1345,7 +1345,8 @@ def _verdict(
         return UNKNOWN, f"unverified: predicate not read-only ({effect}); not run"
     if found := vacuity(command, ref=ref or None):
         # Its exit 0 would say nothing (#400): `?`, never `discharged`.
-        return UNKNOWN, f"unverified: the check cannot fail ({found.reason}); not run"
+        fault = getattr(found, "fault", CANNOT_FAIL)
+        return UNKNOWN, f"unverified: {fault} ({found.reason}); not run"
     try:
         outcome = _as_outcome(run_predicate(command))
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
@@ -1528,8 +1529,9 @@ def owed(
     A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a
     grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit
     0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot
-    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and
-    ``ref=``) to ``None`` or a finding with a ``reason``.
+    fail`` (openloops#400). So is one that reads comments (``the check cannot tell who
+    answered``, ADR-015 §1). ``vacuity=`` is that seam: a callable from command (and
+    ``ref=``) to ``None`` or a finding with a ``reason`` (and a ``fault``, what is wrong).
 
     Two seams, each one keyword argument, each defaulting to a real implementation:
     ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and

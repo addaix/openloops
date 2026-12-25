@@ -326,6 +326,7 @@ A predicate is good when:
 - **its exit status is the answer** — `0` means done, non-zero means not done;
 - **it checks the world, not the issue.** `gh issue view N --json state` is not a
   predicate: closing the issue is not doing the thing;
+- **it never reads comments.** Agents comment under the owner's login, so no login, association, word or count says that the owner answered, on this issue or on another. `ol task-lint` warns, and no reader takes such a check as done. Check what the answer changes (a file, a setting, a merged pull request); when it changes nothing you can see, write `none possible — a judgement call`;
 - **anyone can run it** with `gh` authenticated and nothing else. No local paths, no files
   on your machine, no state from this session;
 - **it is one command.** Two conditions are joined in it (`test -f a && test -f b`): a field with two commands ("`A` prints 1, and `B` shows it") is not run at all, and `ol task-lint` reports `verify-two-commands`;

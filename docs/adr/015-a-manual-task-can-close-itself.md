@@ -32,6 +32,14 @@ Every way of doing a task ends by reporting an outcome for a task id: `done`, `b
 
 This keeps the older rule's substance. What closes the issue is the person's own act, confirmed by an observation of the world. A model's judgement appears nowhere in the chain.
 
+**Amendment (2026-12-25): a comment is never read as the person's answer.** Agents usually run `gh` signed in as the person, so a comment under the person's login may be an agent's, and GitHub records nothing that tells the two apart: not the login, not the association, not the words. So:
+
+1. **A check that reads comments observes nothing.** It is not run, and its answer is "unknown", never "done": of the task or of another issue, by author, association, word or count. The task stays open in every list, and `ol task-lint` warns (`vacuous-verify`).
+2. **The person's answer is one of their own acts**: they close the issue; they tap an answer on the board, which its receiver records; or, on a task with no check, they say it and `ol close-issue` relays it.
+3. **What the answer changed can be checked** as before: a file, a setting, a merged pull request, a release. A task whose answer changes nothing that can be seen says `none possible — a judgement call`.
+
+The rule errs on one side on purpose. A question closed unanswered leaves every list and nobody asks it again; a good check that is doubted costs one look. So it does not try to recognise the checks that would be safe, such as one that asks for another person's login.
+
 ### 2. One verb set
 
 `ol done <task>` and `ol snooze <task> <when>` accept an issue as well as a reminder loop, so a loop and a manual task answer to the same verbs. A snooze on a task creates a loop whose source is the issue, so every surface sees it and the reminder returns through the existing runner (ADR-013). A new verb wraps a command:

@@ -17,7 +17,8 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
    check in it was run and passed (``not planned`` needs none). A field no command can be
    read from (prose, a list item, a heading: whatever
    :func:`~openloops.obligations.verify_like_lines` recognises), a second field, a check
-   that is not known to only read and one that cannot fail count as not passed; only a
+   that is not known to only read and one that cannot fail, or reads comments, count as
+   not passed; only a
    field that says no check is possible, or no such line at all, leaves the owner's word
    as the evidence.
 
@@ -226,7 +227,7 @@ def _not_verified(
             f"its Verify check is not known to only read ({effect}), so it was not run"
         )
     if vacuity := cannot_fail(command, ref=ref):
-        return f"its Verify check cannot fail ({vacuity.reason})"
+        return f"its Verify: {vacuity.fault} ({vacuity.reason})"
     outcome = run_check(command)
     if outcome.status is None or outcome.unusable:
         return "its Verify check could not be run, so nothing was checked"
