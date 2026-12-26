@@ -170,7 +170,10 @@ _HOMES = pytest.mark.parametrize(
 @pytest.mark.parametrize(
     "tail", [" x", "=x", "-dir x", "-dir=x", "", ".", ", then", ")"]
 )
-@pytest.mark.parametrize("before", ["tool ", "", "`", '["', "(", "a line\n", "[--x|"])
+@pytest.mark.parametrize(
+    "before",
+    ["tool ", "", "`", "'", "[", "{", ",", ";", "=", '["', "(", "a line\n", "[--x|"],
+)
 @_HOMES
 def test_a_long_option_that_spells_an_encoded_home_is_left_alone(
     before, tail, aliases, home
@@ -195,7 +198,14 @@ def test_an_encoded_home_is_rewritten_wherever_it_stands(before, path, aliases, 
     assert out == before + home + path.removeprefix(_BARE)
 
 
-@pytest.mark.parametrize("before", ["x-", "/-", "--"])
+@pytest.mark.parametrize("tail", ["/pears", "\\pears", ".pears", "-dir/pears"])
+@pytest.mark.parametrize("before", ["-", "tool -", '"-'])
+def test_two_dashes_before_a_home_with_more_after_it_are_no_option(before, tail):
+    out = scrub(before + _BARE + tail, aliases={})
+    assert out == before + "~other" + tail
+
+
+@pytest.mark.parametrize("before", ["x-", "/-", "--", ":-"])
 @_HOMES
 def test_two_dashes_inside_a_longer_word_are_no_option(before, aliases, home):
     assert scrub(before + _BARE + " x", aliases=aliases) == before + home + " x"

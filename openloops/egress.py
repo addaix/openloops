@@ -340,9 +340,10 @@ _ABS_PATH_RE = re.compile(
 #: and ``.`` into ``-``. Reversible by eye, and every bit as identifying.
 #:
 #: One spelling is a command's long option and not a path: two dashes that start a word,
-#: the anonymous root's name (or that name and ``-dir``), and the word's end. It is left
-#: alone, so that a filed command still runs. Anything else after two dashes, or after
-#: more, is a path still.
+#: the anonymous root's name (or that name and ``-dir``), and the word's end (no letter,
+#: digit, ``_``, ``-``, slash or ``.word`` after it). It is left alone, so that a filed
+#: command still runs. Anything else after two dashes, or after more, is a path still.
+#: So a removed line of a diff that is only the bare home reads as the option, and stays.
 _OPTION_MAY_START = r"\s\"'`(\[{|,;="
 _NOT_AN_OPTION = (
     rf"(?:(?<!-)|(?<=[^{_OPTION_MAY_START}]-)"

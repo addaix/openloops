@@ -47,7 +47,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
-- The path scrubber leaves a command's root option alone, so a filed command still runs; every encoded home path is rewritten as before (#482).
+- The path scrubber leaves a command's `--root` and `--root-dir` options alone, so a filed command still runs; an encoded home path with anything after it is rewritten as before (#482).
 - On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
 
 ### Changed
