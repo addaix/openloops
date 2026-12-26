@@ -13,6 +13,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from board_browser import ORIGIN, PHONE, FakeBoard, a_task, open_board  # noqa: E402
 
+from openloops.board import as_document, board_dir  # noqa: E402
 from openloops.pile_page import render  # noqa: E402
 
 
@@ -102,6 +103,31 @@ def test_the_way_back_from_an_old_address_is_the_board_not_the_page_before(phone
     page.locator("#back").tap()
     page.wait_for_url(ORIGIN + "/board/")
     page.wait_for_selector("main .card")
+
+
+def test_an_old_address_does_not_take_away_a_view_opened_since(phone):
+    """The page is not all loaded yet (a slow picture) when another view is opened."""
+    page = _open(phone)
+    held = []
+    page.route(ORIGIN + "/slow.png", lambda route: held.append(route))
+    whole = as_document((board_dir() / "index.html").read_text(encoding="utf-8"))
+    page.route(
+        ORIGIN + "/board/",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body=whole + "<img src='/slow.png'>",
+        ),
+    )
+    page.goto("about:blank")
+    page.goto(ORIGIN + "/board/#pile", wait_until="commit")
+    page.wait_for_selector("main .card")
+    assert held and page.evaluate("document.readyState") != "complete"
+    page.evaluate("location.hash = '#run'")
+    page.wait_for_timeout(100)
+    held[0].abort()
+    page.wait_for_function("document.readyState === 'complete'")
+    page.wait_for_timeout(300)
+    assert page.url == ORIGIN + "/board/#run"
 
 
 def test_the_switcher_is_closed_on_the_way_back(phone):

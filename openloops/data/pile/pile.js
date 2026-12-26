@@ -97,7 +97,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: store('drafts', {}) /* words typed and not sent, kept in this browser */, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -229,7 +229,9 @@
   }
 
   /* ---------- the page ---------- */
-  function jot(key, words) { if (words === undefined) delete PL.drafts[key]; else PL.drafts[key] = words; keep('drafts', PL.drafts); }
+  /* Words typed and not sent. A capture outlives the page; an edit does not, as the item can have other words by the time
+     one is back, and a reason does not, as it would wait for other items. */
+  function jot(key, words) { if (words === undefined) delete PL.drafts[key]; else PL.drafts[key] = words; if (key === 'capture') keep(key, words || ''); }
   function draft(key, initial) {
     var box = el('textarea', { id: 'pl-' + key, rows: '2', 'aria-label': key === 'capture' ? 'Add to your pile' : key.indexOf('edit') === 0 ? 'The words' : 'Why drop it', placeholder: key === 'capture' ? 'Add to your pile' : key.indexOf('drop') === 0 ? 'Or say why' : '' });
     box.value = PL.drafts[key] !== undefined ? PL.drafts[key] : (initial || '');

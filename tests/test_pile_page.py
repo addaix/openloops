@@ -457,6 +457,18 @@ def test_words_typed_and_not_sent_are_there_after_the_page_was_left(served):
     assert page.locator("#pl-capture").input_value() == ""  # sent: not kept
 
 
+def test_an_edit_begins_with_the_words_of_now_after_the_page_was_left(served):
+    """A kept edit would write old words over newer ones."""
+    page = ready(served("#7"))
+    place(page).get_by_role("button", name="Edit").tap()
+    page.locator("#pl-edit-7").fill("an old thought")
+    served.board.pile["items"][1]["words"] = "the lamp is fixed"
+    page.reload()
+    ready(page)
+    place(page).get_by_role("button", name="Edit").tap()
+    assert page.locator("#pl-edit-7").input_value() == "the lamp is fixed"
+
+
 def test_a_repaint_waits_for_the_end_of_a_press(served):
     """A reading of the store lands while a mouse button is down on Delete (#359)."""
     page = ready(served("#7"))
