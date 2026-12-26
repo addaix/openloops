@@ -47,6 +47,8 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
+- A Verify field whose second command follows "if it fails" and an "and" is read as two commands, so a task no longer closes on half of its check (#525).
+- `ol needs-me` names the draft records correspond could not read (#526), and says no more than the ledger knows about whose move an ask is, whom the work is for and how long it has waited (#528).
 - The path scrubber leaves a command's `--root` and `--root-dir` options alone, so a filed command still runs; an encoded home path with anything after it is rewritten as before (#482).
 - On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
 

@@ -153,6 +153,10 @@ def _row(record: Mapping[str, Any], found: _Symptom) -> _nm.Row:
     )
 
 
+def _unread(count: int) -> str:
+    return f"{count} record{'' if count == 1 else 's'} could not be read"
+
+
 def drafts_report(
     records: Iterable[Mapping[str, Any]],
     now: datetime,
@@ -170,8 +174,7 @@ def drafts_report(
                 rows.append(_row(record, found))
         except (AttributeError, TypeError, ValueError, OverflowError):
             bad += 1  # one odd record never hides the other drafts
-    partial = f"{bad} record{'s' if bad > 1 else ''} could not be read" if bad else None
-    return {"rows": rows, "partial": partial}
+    return {"rows": rows, "partial": _unread(bad) if bad else None}
 
 
 def drafts_source(now: datetime) -> dict[str, Any]:
@@ -184,4 +187,11 @@ def drafts_source(now: datetime) -> dict[str, Any]:
     said = json.loads(heard.text)
     if not isinstance(said, Mapping) or not isinstance(said.get("drafts"), list):
         raise ValueError("correspond gave no list of drafts")
-    return drafts_report(said["drafts"], now)
+    found = drafts_report(said["drafts"], now)
+    if damaged := said.get("unreadable"):  # an older correspond does not say
+        what = "some records could not be read by correspond"
+        if isinstance(damaged, list):
+            names = visible(", ".join(str(name)[:80] for name in damaged[:20]))
+            what = f"{_unread(len(damaged))} by correspond: {_nm._clip(names, 200)}"
+        found["partial"] = "; ".join(filter(None, (found["partial"], what)))
+    return found
