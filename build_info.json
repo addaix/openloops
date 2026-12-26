@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T09:40:30Z",
+  "built_at": "2026-12-26T10:12:44Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.310",
+    "version": "0.1.311",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "caf6af64adeaa9a0c9f6860602ebc11c87c4bbce",
-    "short_commit": "caf6af6",
+    "commit": "48df67225d3e6f03914c412b27e3ab49bae58f6e",
+    "short_commit": "48df672",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/caf6af64adeaa9a0c9f6860602ebc11c87c4bbce",
+    "commit_url": "https://github.com/addaix/openloops/commit/48df67225d3e6f03914c412b27e3ab49bae58f6e",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "caf6af64adeaa9a0c9f6860602ebc11c87c4bbce",
+    "sha": "48df67225d3e6f03914c412b27e3ab49bae58f6e",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51928894294",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/51928894294",
+    "run_id": "51932458439",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/51932458439",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.311",
+    "latest": "0.1.312",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout caf6af64adeaa9a0c9f6860602ebc11c87c4bbce\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 48df67225d3e6f03914c412b27e3ab49bae58f6e\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.310) is behind the latest release on PyPI (0.1.311): `pip install openloops` gives newer code than these docs describe."
+      "The documented version (0.1.311) is behind the latest release on PyPI (0.1.312): `pip install openloops` gives newer code than these docs describe."
     ]
   }
 }
