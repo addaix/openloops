@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -66,9 +66,11 @@ def hear(
     text: str = "",
     timeout: float = DFLT_TIMEOUT,
     max_bytes: int = 1 << 20,
+    codes: Collection[int] = (0,),
 ) -> Heard:
     """What *command* writes to its standard output when given *text* on its input. Never
-    raises for a command that is missing, fails, or takes too long: ``problem`` says it."""
+    raises for a command that is missing, fails, or takes too long: ``problem`` says it. *codes*: the exit statuses that are no
+    failure."""
 
     def failed(why: str) -> Heard:
         return Heard(problem=visible(f"{command[0]}: {why}"))
@@ -116,7 +118,7 @@ def hear(
             _kill_group(process)
     if code is None:
         return failed(f"no answer in {timeout:g} s")
-    if code:
+    if code not in codes:
         return failed(f"exit {code} (run it by hand to see why)")
     return Heard(
         text=heard[0][:max_bytes].decode("utf-8", "replace"),
