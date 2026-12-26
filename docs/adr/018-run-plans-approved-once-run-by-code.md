@@ -194,3 +194,17 @@ Known limit. A smaller or a larger batch is a new plan with a memory of its own:
 When several tasks are left out, one line runs them one after another (`obligations.runbook_lines`): `ol runbook-issue A#1 B#2 --each` (`runbook_walk`, #561). Each task is planned when its turn comes, as when it is run alone, with its own plan, hash, question and check. The reviewer is asked once, about all of them; what it said of a task is used while its steps and the facts gathered about them (the text of a script it starts, the help of a program, the state of its folder) are as they were judged, and a task that changed since is reviewed by itself. It is told that a task before may not have run. A no, a failure or a refusal goes on to the next task; Ctrl-C stops the walk, which ends with one line per task. Commands given with `--also` belong to no issue and stay outside. Ctrl-C ends `ol` as a signal does, so bash and zsh also drop the rest of a line such as `ol runbook-issue A; ol runbook-issue B`; some older shells (the bash 3.2 of macOS) go on to its next question, where nothing runs without a yes.
 
 Confirmation: `tests/test_batch_stops_552.py`, `tests/test_each_in_turn_561.py`.
+
+## Amendment (2026-12-26): a batch is approved without some of its tasks
+
+A batch had two answers, all of it or none. Now whole tasks can be left out and the rest approved ([#550](https://github.com/addaix/openloops/issues/550)), on the page (a box at each task) or at the question (`leave out 12 34 because WHY`).
+
+**What runs is still exactly what was approved.** `leave_out.without()` cuts the tasks out of the very plan that was shown, and what stays is a plan of its own with its own hash, the one these tasks make as a batch alone. The approval binds to that hash. There is no approval with exceptions beside it, and the plan that was shown is not approved. On the page the button says how many are left out and how many are approved; in the terminal what stays is shown and asked again.
+
+**An answer that says two things decides nothing.** "Approve all" with a box ticked, or "leave out" with none or all ticked, is refused and asked again. If the smaller plan cannot be made (the batch changed since it was shown), nothing runs on the page's yes.
+
+**A task the batch already began goes too.** A plan never repeats its own steps, but a smaller plan is a new one and would, so a task with a step that already succeeded is left out with the others, and named; what stays is then asked at the terminal, also after a yes on the page, since that yes was to more. When the batch's own report cannot be read, nothing is left out.
+
+**Left out is not declined.** The task stays open and nothing is written on its issue. The day, the plan and the reason are kept in the runbooks store, and the next batch shows them at the task.
+
+**A prompt to copy.** Each task has one for any agent session: its link, commands, check and what the reviewer said, quoted as data, through the egress scrubbing. A task whose text looks like it holds a credential is named only.

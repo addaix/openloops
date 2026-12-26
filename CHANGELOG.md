@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- `ol runbook-issue` with several issues: leave whole tasks out and approve the rest. Tick them on the page, or type `leave out 12 34 because WHY` at the question. What stays is a plan of its own, with its own hash; the tasks left out stay open, and the next batch says when and why. Each task has a prompt to copy, to ask an agent about it (#550).
 - The Pile page searches its items by words and numbers, copies one with a tap on its closed card and all that are shown with "Copy all (4)", and a selection names the picks the search hides (#536).
 - The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
 - The phone board's Pile tab is a link to the Pile page, with its count; the board no longer lists the captures itself (#463).

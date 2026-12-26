@@ -45,6 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from openloops.leave_out import MAX_REASON, PROMPT_HEAD, task_prompt, tasks_of
 from openloops.obligations import ONE_BY_ONE
 from openloops.runbook import visible
 from openloops.stake_cues import (
@@ -152,8 +153,44 @@ form.answer button[aria-busy]{opacity:.6}
 form.answer .cue-grave~.buttons button.approve{background:transparent;color:var(--fg);
 border:2px solid var(--fg)}
 form.answer .cue-grave~.buttons button.decline{background:var(--fg);color:var(--bg)}
+.task-head{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 8px}
+.task-head h2{margin:0;flex:1 1 260px;overflow-wrap:anywhere}
+label.pick{display:inline-flex;gap:10px;align-items:center;min-height:44px;padding:0 14px;
+border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:.95rem}
+label.pick input{width:20px;height:20px;margin:0;accent-color:var(--fg)}
+label.pick:has(input:checked){border-color:var(--fg);font-weight:600}
+details.prompt{margin:8px 0;font-size:.95rem}
+details.prompt summary{cursor:pointer;color:var(--muted-fg);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}
+details.prompt pre{-webkit-user-select:all;user-select:all}
+form.answer .some{flex:1 1 100%;display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+form.answer .some label{flex:1 1 240px;font-size:.95rem}
+form.answer .some input{font:1rem var(--sans);min-height:44px;padding:0 12px;width:100%;display:block;
+margin-top:6px;background:var(--card);color:var(--fg);border:1px solid var(--border);
+border-radius:var(--radius);box-sizing:border-box}
+form.answer .some button{background:var(--card);color:var(--fg)}
+form.answer button.rest{border:2px solid var(--fg)}
+form.answer button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 """
+
+
+class Answer(tuple):
+    """``(approved, surface)``, the answer to a plan, and what it leaves out of a batch:
+    ``leave`` (the tasks, as they were named) and ``reason``. Approved with something left
+    out is a yes to the rest alone.
+
+    >>> approved, surface = Answer(True, "page", leave=["i2"])
+    >>> approved, surface, Answer(True, "page") == (True, "page")
+    (True, 'page', True)
+    """
+
+    leave: tuple[str, ...]
+    reason: str
+
+    def __new__(cls, approved: bool, surface: str, *, leave=(), reason: str = ""):
+        made = super().__new__(cls, (approved, surface))
+        made.leave, made.reason = tuple(leave), reason
+        return made
 
 
 def _e(text: Any) -> str:
@@ -269,8 +306,30 @@ def _single(row: Mapping[str, Any]) -> str:
     )
 
 
-def _batch(row: Mapping[str, Any]) -> str:
+def _pick(key: str) -> str:
+    return (
+        f'<label class="pick"><input type="checkbox" name="out" value="{_e(key)}" '
+        'form="answer" autocomplete="off">Leave out</label>'
+    )
+
+
+def _prompt(task: Mapping[str, Any]) -> str:
+    """The prompt to hand an agent about *task*, to copy by hand; a tap selects it all."""
+    return (
+        '<details class="prompt"><summary>Not sure? A prompt to ask an agent about it'
+        f'</summary><pre><span class="head">{_e(PROMPT_HEAD)}</span>\n\n'
+        f'<span class="task">{_e(task_prompt(task))}</span></pre></details>'
+    )
+
+
+def _can_leave_out(row: Mapping[str, Any]) -> bool:
+    return "issues" in row and len(tasks_of(row)) > 1
+
+
+def _batch(row: Mapping[str, Any], *, live: bool = False) -> str:
     by_id = {s["id"]: s for s in row.get("steps") or ()}
+    tasks = {t["task"]: t for t in tasks_of(row)}
+    pick = (lambda t: _pick(t["key"])) if live and _can_leave_out(row) else lambda t: ""
     issues: Sequence[Mapping[str, Any]] = row.get("issues") or ()
     parts = [
         _top(row, title=f"{len(issues)} issue(s) in one plan", ref="batch"),
@@ -283,17 +342,24 @@ def _batch(row: Mapping[str, Any]) -> str:
             if item.get("already_done")
             else ("" if item.get("closes") else f" ({item.get('keep_open', '')})")
         )
+        task = tasks[item["issue"]]
         parts.append(
-            f"<h2>{_e(item.get('issue'))}: {_e(item.get('title'))}{_e(state)}</h2>"
+            f'<div class="task-head"><h2>{_e(item.get("issue"))}: '
+            f"{_e(item.get('title'))}{_e(state)}</h2>{pick(task)}</div>"
         )
+        if item.get("left_before"):
+            parts.append(f'<p class="note plain">{_e(item["left_before"])}</p>')
         parts += [
             _step(by_id[sid]) for sid in item.get("steps") or ()
         ]  # never hide one
         parts.append(_check(item.get("check") or ""))
+        parts.append(_prompt(task))
     loose = [s for s in row.get("steps") or () if not s.get("issue")]
     if loose:
         parts.append("<h2>No issue (runs, reports, closes nothing)</h2>")
-        parts += [_step(s) for s in loose]
+        for step in loose:
+            task = tasks[step["command"]]
+            parts += [_step(step), pick(task), _prompt(task)]
     skipped = row.get("skipped") or ()
     if skipped:
         parts.append("<h2>Skipped</h2><ul>")
@@ -350,6 +416,21 @@ def _gesture(phrase: str) -> str:
     )
 
 
+def _some(row: Mapping[str, Any]) -> str:
+    """The answer for a part of a batch: the ticked tasks are left out, the rest approved."""
+    if not _can_leave_out(row):
+        return ""
+    return (
+        # Return in the reason must press no answer: the first submit button is a dead one
+        '<button type="submit" disabled hidden></button>'
+        '<div class="some"><label>Why leave out the ticked tasks (optional)'
+        f'<input name="reason" maxlength="{MAX_REASON}" autocomplete="off"></label>'
+        '<button class="copy" type="button" hidden>Copy a prompt</button>'
+        '<button class="rest" type="submit" name="decision" value="rest">'
+        "Leave out the ticked, approve the rest</button></div>"
+    )
+
+
 def _answer_form(row: Mapping[str, Any], action: str) -> str:
     """Approve and Decline, posted to *action* with the plan's full hash (#254). What is
     at stake is said again here, beside the buttons, where the answer is given."""
@@ -357,17 +438,18 @@ def _answer_form(row: Mapping[str, Any], action: str) -> str:
     cue = cue_banner(plan, says=_changes(row))
     short = _e(str(row.get("hash") or "")[:HASH_SHOWN])
     return (
-        f'<form class="answer" method="post" action="{_e(action)}">'
+        f'<form class="answer" id="answer" method="post" action="{_e(action)}">'
         f'<input type="hidden" name="hash" value="{_e(row.get("hash"))}">'
         f"{cue if plan['look'] != 'calm' else ''}"
         f'<span class="ask">Run plan <b>{_e(row.get("plan"))}</b> at hash <b>{short}</b>: '
         f"{_e(_counts(row))}?</span>"
-        f'{_gesture(gesture_phrase(plan))}<span class="buttons">'
+        f"{_gesture(gesture_phrase(plan))}{_some(row)}"
+        '<span class="buttons">'
         '<button class="decline" type="submit" name="decision" value="decline" '
         "formnovalidate>"
         "Decline</button>"
         '<button class="approve" type="submit" name="decision" value="approve">'
-        "Approve</button></span></form>"
+        f"{'Approve all' if _can_leave_out(row) else 'Approve'}</button></span></form>"
     )
 
 
@@ -459,6 +541,41 @@ document.addEventListener('visibilitychange', look);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) { busy = false; look(); }
 });
+const boxes = [...document.querySelectorAll('input[name=out]')];
+if (boxes.length) {  // a batch: the ticked tasks are left out, or asked about
+  const rest = form.querySelector('.rest'), all = form.querySelector('.approve');
+  const copy = form.querySelector('.copy'), says = rest.textContent;
+  const ticked = () => boxes.filter((box) => box.checked);
+  const count = () => {
+    const n = ticked().length, left = boxes.length - n;
+    rest.disabled = !n || !left;
+    all.disabled = n > 0;
+    copy.disabled = !n;
+    copy.textContent = n > 1 ? `Copy a prompt about ${n}` : 'Copy a prompt';
+    rest.textContent = n && left ? `Leave out ${n}, approve the other ${left}` : says;
+  };
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    const prompts = ticked().map((box) => {
+      let at = box.closest('.task-head') || box.closest('.pick');
+      while (!at.matches('details.prompt')) at = at.nextElementSibling;
+      return at;
+    });
+    const parts = prompts.map((at) => at.querySelector('.task').textContent);
+    const text = [prompts[0].querySelector('.head').textContent, ...parts].join('\\n\\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+      setTimeout(count, 2000);
+    } catch {  // no clipboard here: the text itself, to select
+      for (const at of prompts) at.open = true;
+      prompts[0].scrollIntoView();
+    }
+  });
+  for (const box of boxes) box.addEventListener('change', count);
+  window.addEventListener('pageshow', count);
+  count();
+}
 })();""".replace("@OPEN@", STATE_OPEN)
 
 
@@ -475,7 +592,8 @@ def plan_page(
     the page has expired when its server is gone (as long as the tab stays loaded)."""
     title = f"Plan {row.get('plan', '')}"
     look = read_plan(row.get("steps") or ())["look"]
-    body = _batch(row) if "issues" in row else _single(row)
+    batch = "issues" in row
+    body = _batch(row, live=bool(answer_action)) if batch else _single(row)
     csp = (
         _CSP.replace("form-action 'none'", "form-action 'self'")
         if answer_action

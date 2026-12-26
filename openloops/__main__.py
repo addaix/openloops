@@ -3007,6 +3007,8 @@ def _batch_plan_text(row):
             else ("" if item["closes"] else f"  ({item['keep_open']})")
         )
         lines.append(f"{item['issue']}: {visible(item['title'])}{state}")
+        if item.get("left_before"):
+            lines.append(f"  ({visible(item['left_before'])})")
         for sid in item["steps"]:
             lines += _step_lines(by_id[sid])
         lines.append(
@@ -3042,15 +3044,53 @@ def _terminal_yes(row, *, what):
     ``(approved, "terminal")``. What was typed before the question is no answer to it."""
     from openloops.runbook_run import flush_stdin
 
+    from openloops.leave_out import parse_leave_out
+    from openloops.plan_page import Answer
+
     flush_stdin()
+    some = len(row.get("issues") or ()) > 1
     try:
         answer = input(
             f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
-            "Type yes to approve it: "
+            "Type yes to approve it"
+            + (
+                ", or leave out 12 34 (issue numbers) to see the rest: "
+                if some
+                else ": "
+            )
         )
     except EOFError:
         answer = ""
-    return answer.strip().lower() in ("y", "yes"), "terminal"
+    if "issues" in row and (asked := parse_leave_out(answer)):
+        return Answer(False, "terminal", leave=asked[0], reason=asked[1])
+    return Answer(answer.strip().lower() in ("y", "yes"), "terminal")
+
+
+def _leave_out(row, answer):
+    """The batch *row* without the tasks *answer* names, planned as a plan of its own, and
+    what to say of it; then whether what stays is what was asked: not when a task that had
+    begun went too. *row* itself, and why, when nothing can be left out."""
+    from openloops import leave_out as lo
+
+    try:
+        tasks = lo.named_tasks(answer.leave, row)
+        out = tools.runbook_leave_out(
+            row["plan"], tasks, shown_hash=row["hash"], reason=answer.reason
+        )
+    except (ValueError, LookupError, OSError) as error:
+        return row, f"nothing was left out: {error}", False
+    rest = lo.smaller_row(row, plan=out["plan"], digest=out["hash"], ids=out["ids"])
+    lines = [f"left out, still open: {visible(', '.join(tasks))}"]
+    if out["ran"]:
+        lines.append(
+            f"left out too, already begun in this batch: {visible(', '.join(out['ran']))} "
+            f"(to go on with it: {row['run_line']})"
+        )
+    lines.append(f"what stays is plan {rest['plan']} at hash {rest['hash'][:12]}:")
+    lines += [
+        f"  {visible(t['task'])}: {visible(t['title'])}" for t in lo.tasks_of(rest)
+    ]
+    return rest, "\n".join(lines), not out["ran"]
 
 
 def _approve_and_run(row, *, what, via, confirm=None):
@@ -3069,7 +3109,17 @@ def _ask_and_run(row, *, what, via, confirm=None):
 
     if not _at_terminal():
         return f"to run it at your terminal:\n  {row['run_line']}", "not run"
-    approved, surface = (confirm or _terminal_yes)(row, what=what)
+    answer = (confirm or _terminal_yes)(row, what=what)
+    while getattr(answer, "leave", ()):
+        rest, said, as_asked = _leave_out(row, answer)
+        print(said)
+        if as_asked and answer[0]:  # the page's yes was to the rest
+            via = f"{via}, {len(answer.leave)} task(s) left out"
+            row = rest
+            break
+        row = rest
+        answer = _terminal_yes(row, what=what)
+    approved, surface = answer
     if not approved:
         ended = "declined (no answer)" if surface == "timeout" else "declined"
         again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
@@ -3172,7 +3222,9 @@ def runbook_issue(
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
     each ended on its own check. Left out, and listed with the reason: a refused one, and
     one with a step that needs a yes of its own (the rules or the reviewer mark it
-    `discuss`, or it cannot be undone). Run that one alone, by its REF.
+    `discuss`, or it cannot be undone). Run that one alone, by its REF. To leave out others
+    and run the rest, tick them on the page or type `leave out 12 34 because WHY` (issue
+    numbers) at the question: they stay open, and the next batch says when and why.
 
     --each takes the REFs one after another instead: each its own plan, question and check,
     after one review call for all. A no goes on to the next, Ctrl-C stops, and the end is

@@ -2589,6 +2589,7 @@ def runbook_issues(
     """
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
+    from openloops.leave_out import left_before
     from openloops.obligations import ONE_BY_ONE, parse_verify, runbook_lines
     from openloops.runbook import normal_ref, parse_ref
 
@@ -2700,6 +2701,9 @@ def runbook_issues(
         )
     done = {i for r in rows_out if r["already_done"] for i in r["steps"]}
     rows_out.sort(key=lambda r: plan.steps.index(by_issue[r["issue"]][0]))
+    before = left_before(plans)
+    for row in rows_out:
+        row["left_before"] = before.get(row["issue"], "")
     return {
         "plan": plan.id,
         "hash": digest,
@@ -2721,6 +2725,45 @@ def runbook_issues(
             },
         ),
         "run_line": f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}",
+    }
+
+
+def runbook_leave_out(
+    plan: str,
+    tasks: Sequence[str],
+    *,
+    shown_hash: str,
+    reason: str = "",
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Leave whole *tasks* out of a saved batch: save what stays as a plan of its own, keep a
+    record, approve nothing. *shown_hash* is the full hash of the batch that was read; one
+    that changed since is refused. A task with a step that already succeeded in a run of the
+    batch goes too: the smaller plan is a new one, and would run it again.
+
+    Returns ``{plan, hash, ids, left_out, ran}``: ``ids`` maps the step ids of the batch to
+    those of the smaller plan, ``ran`` lists the tasks that went because they had begun.
+    """
+    from openloops import leave_out as lo
+    from openloops.runbook import plan_hash
+
+    rr = _runbook_run_module()
+    plans = rr.runbooks_store(store)
+    batch = rr.load_plan(plan, store=plans)
+    if plan_hash(batch) != shown_hash:
+        raise ValueError(f"plan {plan} changed after it was shown: plan it again")
+    done = rr.done_steps(batch, store=plans)
+    begun = {s.issue or s.command for s in batch.steps if s.id in done}
+    ran = sorted(begun - set(tasks))
+    smaller, ids = lo.without(batch, [*tasks, *ran])
+    digest = rr.save_plan(smaller, store=plans)
+    lo.record(tasks, shown=batch.id, approved=smaller.id, reason=reason, store=plans)
+    return {
+        "plan": smaller.id,
+        "hash": digest,
+        "ids": ids,
+        "left_out": list(tasks),
+        "ran": ran,
     }
 
 

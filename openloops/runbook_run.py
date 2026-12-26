@@ -37,7 +37,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -86,6 +85,7 @@ __all__ = [
     "run_task",
     "run_plan",
     "goes_on",
+    "done_steps",
     "history",
     "ran_before",
     "ran_before_text",
@@ -544,6 +544,21 @@ def _reports(
         if row and row["hash"] == digest:
             rows.append(row)
     return rows
+
+
+def _succeeded(reports: Iterable[Mapping[str, Any]]) -> set[str]:
+    return {
+        r["step"]
+        for report in reports
+        for r in report.get("steps", ())
+        if r.get("result") in ("ok", "done-earlier")
+    }
+
+
+def done_steps(plan: Plan, *, store: MutableMapping[str, str]) -> set[str]:
+    """The ids of the steps that succeeded in a run of this very plan, at this hash: its next
+    run skips them. ``ValueError`` when a report of it cannot be read."""
+    return _succeeded(_reports(store, plan, digest=plan_hash(plan)))
 
 
 #: What a report ends as when GitHub did not take it, or not all of it (the comment can be
@@ -1171,12 +1186,7 @@ def run_plan(
     if not (only_checks or dry_run):
         old_reports = _reports(store, plan, digest=digest)
         said = _last_said(old_reports)
-        for old in old_reports:
-            earlier |= {
-                r["step"]
-                for r in old.get("steps", ())
-                if r.get("result") in ("ok", "done-earlier")
-            }
+        earlier = _succeeded(old_reports)
     outcome: dict[str, str] = {}
     stopped_at = ""
     total = len(plan.steps)
