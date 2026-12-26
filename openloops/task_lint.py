@@ -35,6 +35,9 @@ What is checked, by code:
   **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
   refuses, a Verify that writes; :func:`openloops.obligations.not_runnable`). Only under
   a Run it line, which promises the run.
+- ``goes-on``: a command block goes on after a command in it that failed, so a batch leaves
+  the task out (:mod:`openloops.block_failures`). It says how to write the block instead.
+  It does not find every such block, and looks only under a Run it line.
 - ``browser-prompt-missing`` / ``browser-prompt-unsafe``: browser steps in a list item or
   the Ask line need a ``**Browser prompt:**`` for Claude in Chrome, with stop rules; the
   escape hatch is ``**Browser prompt:** none: <reason>``. Blocking (an error) only when a
@@ -496,6 +499,20 @@ def _runnable_findings(body: str) -> list[Finding]:
     ]
 
 
+def _goes_on_findings(body: str) -> list[Finding]:
+    from openloops.block_failures import goes_on_text
+    from openloops.obligations import command_blocks, has_run_line
+
+    if not has_run_line(body):
+        return []
+    marks = [goes_on_text(block) for block in command_blocks(body)]
+    return [
+        Finding("goes-on", "warning", f"s{n} {mark}", "author")
+        for n, mark in enumerate(marks, 1)
+        if mark
+    ]
+
+
 def _current_lines(body: str) -> list[str]:
     """The prose lines that may ask something now: not quoted (``>``), not under a
     heading that keeps a record (:data:`HISTORY_WORDS`, until a heading of its level or
@@ -842,6 +859,7 @@ def check_task(
         *_verify_findings(body, ref),
         *_run_line_findings(body, ref),
         *_runnable_findings(body),
+        *_goes_on_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
         *_due_findings(body),

@@ -195,6 +195,20 @@ When several tasks are left out, one line runs them one after another (`obligati
 
 Confirmation: `tests/test_batch_stops_552.py`, `tests/test_each_in_turn_561.py`.
 
+## Amendment (2026-12-26): lines that nothing chains are marked
+
+A step is one shell block, and bash goes on to the next line after a line that failed: in `cd ts`, then `npm publish`, a failed `cd` publishes from the wrong folder. The run sees only the status of the last command.
+
+`block_failures.goes_on_after_failure` marks the plainest such blocks: a `cd` with a command after it, on its own line or before a `;`, and a line of commands the next one rests on (`git pull`, `npm ci`, `make`: a short list, with no test and no check in it), with how to write it instead (`&&`, or `|| exit 1` at the line's end). The mark stands at the step before the yes: at the terminal, on the page, in the plan's rows and in `ol runbook-check`. A batch leaves such a task out, by the rule above and in the same list, and `ol task-lint` reports it under a Run it line (`goes-on`, a warning) to whoever writes the task. One task planned alone runs as it stands, on its own yes.
+
+**Nothing is added to a block.** A `set -e` or an `|| exit` put in by code would make many blocks stop, and would change others: a retry (`a && break` in a loop), a test that is false (`[ -f x ] && b`), a cleanup in a `trap`. Only the author knows which failure is an answer, so what runs is always the text that was shown.
+
+**The mark is a help and does not see everything.** Any other command gets no mark, since only its author knows whether its failure matters: `docker rm x` may well find nothing. Nor does a block that is more than plain command lines (a `set`, an `||` other than `|| exit 1`, a `trap`, an `if`, a loop, a group, a here-document, a `$(...)`, a `&`). No mark does not say that a block stops at a failure, or is safe: it runs as every block did before this rule, and is still to be read before the yes. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
+
+Not chosen: a reader of the whole shell grammar that marks what it cannot follow. It saw far more, and also marked everyday blocks that do stop, which teaches a reader to pass over the mark (#563).
+
+Confirmation: `tests/test_block_goes_on_551.py`.
+
 ## Amendment (2026-12-26): a batch is approved without some of its tasks
 
 A batch had two answers, all of it or none. Now whole tasks can be left out and the rest approved ([#550](https://github.com/addaix/openloops/issues/550)), on the page (a box at each task) or at the question (`leave out 12 34 because WHY`).

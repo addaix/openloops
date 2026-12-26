@@ -220,10 +220,10 @@ def _step(step: Mapping[str, Any]) -> str:
         f'<span class="sid">{_e(step.get("id"))}</span>{_look(read)}'
         f'<span class="level {_e(level)}">{_e(level)}: {_e(LEVEL_WORDS.get(level, ""))}</span>'
         f"{hands}</div>{cue_chips(read)}"
-        + (
-            f'<p class="note plain">{_e(step["ran_before"])}</p>'
-            if step.get("ran_before")
-            else ""
+        + "".join(
+            f'<p class="note plain">{_e(step[key])}</p>'
+            for key in ("ran_before", "goes_on")
+            if step.get(key)
         )
         + f"<pre>{_e(step.get('command'))}</pre>"
         + (f"<dl>{fields}</dl>" if fields else "")
