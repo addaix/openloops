@@ -65,7 +65,7 @@ Files published with the board when they exist (the refresh and the server read 
 The open captures (#268), written beside the board only when the refresh scope asks
 for them ([`write_pile()`](#openloops.board.write_pile)); the page links to the Pile page only while the pile is on or has items.
 
-### openloops.board.PILE_KIT_NAMES *= ('PILE_DROPS', 'PILE_REMOVED_H', 'PILE_SAID', 'pileData', 'pileAge', 'pileStatus', 'pileRows', 'pileGroups', 'pileEvent', 'eventIdOf')*
+### openloops.board.PILE_KIT_NAMES *= ('PILE_DROPS', 'PILE_REMOVED_H', 'PILE_SAID', 'pileData', 'pileAge', 'pileStatus', 'pileRows', 'pileGroups', 'pileEvent', 'eventIdOf', 'fold')*
 
 What [`pile_kit()`](#openloops.board.pile_kit)’s script defines, for a page that embeds it.
 
@@ -154,7 +154,8 @@ board’s outbox events and their receipts into rows, captures and removed items
 (`pileRows`, with `{oldestFirst: true}` for the order `ol pile` uses), and
 builds an event exactly as the board does (`pileEvent`, `eventIdOf`). It is
 pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a
-function and take the `names`. `schema` is the board’s event schema, which every
+function and take the `names`. `fold` is how the board’s search compares words
+(lower case, accents dropped), for a host with a search of its own. `schema` is the board’s event schema, which every
 event carries. It is the board’s own code, cut from the page that runs it, so two
 pages never disagree about an item’s state; the rules the receiver checks stay in
 [`openloops.pile_events`](openloops.pile_events.html.md#module-openloops.pile_events).

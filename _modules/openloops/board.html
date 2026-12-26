@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=49b8c8aa"></script>
+    <script src="../../_static/documentation_options.js?v=edc04cb3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.312" />
+  <meta name="docsearch:version" content="0.1.313" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1233,6 +1233,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pileGroups"</span><span class="p">,</span>
     <span class="s2">"pileEvent"</span><span class="p">,</span>
     <span class="s2">"eventIdOf"</span><span class="p">,</span>
+    <span class="s2">"fold"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_KIT_START</span> <span class="o">=</span> <span class="s2">"/* ---------- pile state"</span>
 <span class="n">_KIT_END</span> <span class="o">=</span> <span class="s2">"/* ---------- end pile state ---------- */"</span>
@@ -1249,7 +1250,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (``pileRows``, with ``{oldestFirst: true}`` for the order ``ol pile`` uses), and</span>
 <span class="sd">    builds an event exactly as the board does (``pileEvent``, ``eventIdOf``). It is</span>
 <span class="sd">    pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a</span>
-<span class="sd">    function and take the ``names``. ``schema`` is the board's event schema, which every</span>
+<span class="sd">    function and take the ``names``. ``fold`` is how the board's search compares words</span>
+<span class="sd">    (lower case, accents dropped), for a host with a search of its own. ``schema`` is the board's event schema, which every</span>
 <span class="sd">    event carries. It is the board's own code, cut from the page that runs it, so two</span>
 <span class="sd">    pages never disagree about an item's state; the rules the receiver checks stay in</span>
 <span class="sd">    :mod:`openloops.pile_events`.</span>
@@ -1269,8 +1271,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">schema</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^const SCHEMA = (\d+);"</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the page lost its schema line: an embedder must not guess one</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the board page declares no `const SCHEMA = N;`"</span><span class="p">)</span>
+    <span class="n">fold</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^function fold\(x\) \{.*\}$"</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">M</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fold</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the board page declares no one-line `function fold(x)`"</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">"script"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">],</span>
+        <span class="s2">"script"</span><span class="p">:</span> <span class="n">page</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">fold</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
         <span class="s2">"names"</span><span class="p">:</span> <span class="n">PILE_KIT_NAMES</span><span class="p">,</span>
         <span class="s2">"schema"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span>
         <span class="s2">"actions"</span><span class="p">:</span> <span class="p">[</span><span class="o">*</span><span class="n">PILE_ACTIONS</span><span class="p">,</span> <span class="s2">"undo"</span><span class="p">],</span>

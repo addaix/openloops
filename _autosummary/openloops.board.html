@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=49b8c8aa"></script>
+    <script src="../_static/documentation_options.js?v=edc04cb3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.312" />
+  <meta name="docsearch:version" content="0.1.313" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -564,7 +564,7 @@ for them (<a class="reference internal" href="#openloops.board.write_pile" title
 
 <dl class="py data">
 <dt class="sig sig-object py" id="openloops.board.PILE_KIT_NAMES">
-<span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">PILE_KIT_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('PILE_DROPS',</span> <span class="pre">'PILE_REMOVED_H',</span> <span class="pre">'PILE_SAID',</span> <span class="pre">'pileData',</span> <span class="pre">'pileAge',</span> <span class="pre">'pileStatus',</span> <span class="pre">'pileRows',</span> <span class="pre">'pileGroups',</span> <span class="pre">'pileEvent',</span> <span class="pre">'eventIdOf')</span></span><a class="headerlink" href="#openloops.board.PILE_KIT_NAMES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.board.</span></span><span class="sig-name descname"><span class="pre">PILE_KIT_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('PILE_DROPS',</span> <span class="pre">'PILE_REMOVED_H',</span> <span class="pre">'PILE_SAID',</span> <span class="pre">'pileData',</span> <span class="pre">'pileAge',</span> <span class="pre">'pileStatus',</span> <span class="pre">'pileRows',</span> <span class="pre">'pileGroups',</span> <span class="pre">'pileEvent',</span> <span class="pre">'eventIdOf',</span> <span class="pre">'fold')</span></span><a class="headerlink" href="#openloops.board.PILE_KIT_NAMES" title="Link to this definition">#</a></dt>
 <dd><p>What <a class="reference internal" href="#openloops.board.pile_kit" title="openloops.board.pile_kit"><code class="xref py py-func docutils literal notranslate"><span class="pre">pile_kit()</span></code></a>’s script defines, for a page that embeds it.</p>
 </dd></dl>
 
@@ -665,7 +665,8 @@ board’s outbox events and their receipts into rows, captures and removed items
 (<code class="docutils literal notranslate"><span class="pre">pileRows</span></code>, with <code class="docutils literal notranslate"><span class="pre">{oldestFirst:</span> <span class="pre">true}</span></code> for the order <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">pile</span></code> uses), and
 builds an event exactly as the board does (<code class="docutils literal notranslate"><span class="pre">pileEvent</span></code>, <code class="docutils literal notranslate"><span class="pre">eventIdOf</span></code>). It is
 pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a
-function and take the <code class="docutils literal notranslate"><span class="pre">names</span></code>. <code class="docutils literal notranslate"><span class="pre">schema</span></code> is the board’s event schema, which every
+function and take the <code class="docutils literal notranslate"><span class="pre">names</span></code>. <code class="docutils literal notranslate"><span class="pre">fold</span></code> is how the board’s search compares words
+(lower case, accents dropped), for a host with a search of its own. <code class="docutils literal notranslate"><span class="pre">schema</span></code> is the board’s event schema, which every
 event carries. It is the board’s own code, cut from the page that runs it, so two
 pages never disagree about an item’s state; the rules the receiver checks stay in
 <a class="reference internal" href="openloops.pile_events.html#module-openloops.pile_events" title="openloops.pile_events"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.pile_events</span></code></a>.</p>
