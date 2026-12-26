@@ -95,7 +95,7 @@ Where the page template and the default run specs ship, inside the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### openloops.board.build_board(records, out_dir, `*`, candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
+### openloops.board.build_board(records, out_dir, `*`, candidates=(), specs=None, extras=None, title='Phone Task Board', session=None, read_only_orgs=(), close_owners=(), machine=None, store='artifact', api=None, moved_to=None, links=None)
 
 Write the board’s five files into `out_dir` and say what went in.
 
@@ -105,7 +105,9 @@ count. Without links the page and `board.json` are exactly what they were.
 
 `session` is the name of the Claude session that receives the board’s events (the
 page names it in the prompts it copies); `read_only_orgs` are organisations whose
-items the page never offers to close or comment on; `machine` is the default
+items the page never offers to close or comment on; `close_owners` are the owners
+whose tasks a “Done” closes on its check ([`openloops.closer.close_settings()`](openloops.closer.html.md#openloops.closer.close_settings)):
+for a task of any other one the page asks for a second tap first; `machine` is the default
 machine named by a run’s “have an agent start this run”.
 
 `store` picks where the page keeps its state: `artifact` (the claude.ai
