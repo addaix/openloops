@@ -82,7 +82,8 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   function setPlace() { /* the address says what is searched for, else which card is open */
-    setHash(PL.q.trim() ? 'q=' + encodeURIComponent(PL.q.trim()) : Object.keys(PL.open)[0] || '');
+    var q = ''; try { q = encodeURIComponent(PL.q.trim()); } catch (e) { /* half of an emoji: the search holds, the address does not say it */ }
+    setHash(q ? 'q=' + q : Object.keys(PL.open)[0] || '');
   }
   function setHash(h) {
     var url = location.pathname + location.search + (h ? '#' + h : '');
@@ -101,7 +102,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '', q: '' };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '', q: '', fresh: {} };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -281,29 +282,33 @@
   }
   /* ---------- the search: words and numbers, in any order, accents and case folded ---------- */
   function found(rs, words) {
-    var tokens = PK.fold(PL.q).split(/\s+/).filter(Boolean);
+    var link = 'https://github.com/' + PL.repo + '/issues/'; /* an item's link, pasted, is its number */
+    var tokens = PK.fold(PL.repo ? PL.q.split(link).join('#') : PL.q).split(/\s+/).filter(Boolean);
     return rs.filter(function (r) { var h = PK.fold(words(r)); return tokens.every(function (t) { return h.indexOf(t) >= 0; }); });
   }
-  function search(q) { PL.q = q; if (FIND.box.value !== q) FIND.box.value = q; setPlace(); paint(); }
+  /* What was added or edited since the search began stays in sight with it: words that vanish when they are sent look lost. */
+  function shown(rs, hits, id) { return rs.filter(function (r) { return hits.indexOf(r) >= 0 || PL.fresh[id(r)]; }); }
+  function search(q) { PL.q = q; PL.fresh = {}; if (FIND.box.value !== q) FIND.box.value = q; setPlace(); paint(); }
   /* One field for the life of the page: a repaint draws the list around it, so the caret, the phone's keyboard and a word
      being composed stay. */
   var FIND = (function () {
-    var box = el('input', { type: 'search', id: 'pl-q', 'aria-label': 'Search the pile', placeholder: 'Search the pile', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', on: {
+    var box = el('input', { type: 'search', id: 'pl-q', 'aria-label': 'Search the pile', placeholder: 'Search the pile', enterkeyhint: 'search', maxlength: '200', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', on: {
       input: function () { search(box.value); },
       keydown: function (e) { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); box.blur(); } else if (e.key === 'Escape' && box.value) { e.preventDefault(); search(''); } }
     } });
-    var said = el('span', { role: 'status' }), clear = el('button', { type: 'button', class: 'pl-clear', text: 'Clear', on: { click: function () { search(''); } } });
+    var said = el('span', { role: 'status' }), clear = el('button', { type: 'button', class: 'pl-clear', text: 'Clear', on: { click: function (e) { search(''); if (!e.detail) box.focus(); /* from the keyboard: the button is gone */ } } });
     var all = el('button', { type: 'button', class: 'btn', title: 'Copies every item shown, to paste into one session' });
     var line = el('div', { class: 'pl-found' }, [said, clear]);
     return { box: box, said: said, line: line, all: all, row: el('div', { class: 'pl-find' }, [el('div', { class: 'pl-findrow' }, [box, all]), line]) };
   })();
-  function drawFind(every, rs) { /* the field, "Copy all (4)" for what is shown, and what the search found */
-    var on = !!PL.q.trim(), n = rs.length, waits = (every.captures || []).length ? found(every.captures, function (c) { return c.first; }).length : 0;
+  function drawFind(every, rs, hits) { /* the field, "Copy all (4)" for what is shown, and what the search found: *hits*, new captures with the rest */
+    var on = !!PL.q.trim(), n = rs.length, all = every.length + (every.captures || []).length;
     FIND.line.hidden = !on;
-    var said = !on ? '' : n || waits ? n + ' of ' + every.length + ' match' : 'Nothing on the pile matches \u201c' + PL.q.trim() + '\u201d';
+    var said = !on || !PL.checked ? '' : hits ? hits + ' of ' + all + ' match' : 'Nothing on the pile matches \u201c' + PL.q.trim() + '\u201d'; /* before the first read, nothing is known */
     if (FIND.said.textContent !== said) FIND.said.textContent = said; /* a status line speaks when it changes */
     FIND.all.hidden = PL.selecting || n < 2;
-    if (!FIND.all.dataset.was) FIND.all.textContent = 'Copy all (' + n + ')';
+    FIND.all.label = 'Copy all (' + n + ')';
+    if (!FIND.all.dataset.was) FIND.all.textContent = FIND.all.label;
     FIND.all.onclick = function () { copyFor(FIND.all, rs); };
   }
   function card(r, rs) {
@@ -330,7 +335,7 @@
         if (!words) { say('The words cannot be empty: delete it instead.'); return; }
         press(this); jot('edit-' + n); delete PL.mode[n];
         var e = write(task, 'pile_edit', Object.assign({ text: words }, r.base ? { base_key: r.base } : {}));
-        PL.why['edit:' + e.id] = true; /* say at once what happens next, on the card */
+        PL.fresh[n] = true; PL.why['edit:' + e.id] = true; /* say at once what happens next, on the card */
         paint();
       } } }));
       acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { jot('edit-' + n); delete PL.mode[n]; paint(); } } }));
@@ -352,32 +357,40 @@
   function copyFor(btn, picked) {
     var was = btn.dataset.was || btn.textContent; /* a second tap in these two seconds finds "Copied" there */
     btn.dataset.was = was;
+    btn.style.minWidth = btn.offsetWidth + 'px'; /* "Copied" is shorter: what stands beside it stays put */
     press(btn);
-    copyText(textOf(picked)).then(function (ok) { btn.textContent = ok ? 'Copied' : 'Could not copy'; clearTimeout(btn.back); btn.back = setTimeout(function () { btn.textContent = was; delete btn.dataset.was; if (btn === FIND.all) paint(); }, 2000); });
+    copyText(textOf(picked)).then(function (ok) { btn.textContent = ok ? 'Copied' : 'Could not copy'; clearTimeout(btn.back); btn.back = setTimeout(function () { btn.textContent = btn.label || was; btn.style.minWidth = ''; delete btn.dataset.was; if (btn === FIND.all) paint(); }, 2000); });
   }
-  function textOf(picked) { return picked.map(function (r) { return r.copy || r.words; }).join('\n—\n\n'); }
+  function copyOf(r) { /* pile.json's text for a session, with the words the card shows when an edit is newer */
+    var was = item(r.number).words;
+    if (!r.copy || !was || r.words === was) return r.copy || r.words;
+    return r.copy.indexOf(was) < 0 ? r.words : r.copy.replace(was, function () { return r.words; });
+  }
+  function textOf(picked) { return picked.map(copyOf).join('\n—\n\n'); }
   function copyIcon(r) { /* a closed card's Copy, in one tap: what "Copy for a session" copies once it is open */
     var name = 'Copy #' + r.number + ' for a session', b = el('button', { type: 'button', class: 'pl-mark pl-copy', 'aria-label': name, title: name, html: ICON.copy, on: { click: function () {
       press(b);
       copyText(textOf([r])).then(function (ok) {
-        if (!ok) { say('Could not copy #' + r.number + ': open it and select the words.'); return; }
-        b.innerHTML = ICON.done; b.classList.add('done'); b.setAttribute('aria-label', 'Copied #' + r.number);
-        clearTimeout(b.back); b.back = setTimeout(function () { b.innerHTML = ICON.copy; b.classList.remove('done'); b.setAttribute('aria-label', name); }, 2000);
+        if (ok) say(''); else say('Could not copy #' + r.number + ': open it and select the words.');
+        b.innerHTML = ok ? ICON.done : ICON.failed; b.classList.toggle('done', ok); b.classList.toggle('failed', !ok); /* said where the finger is, too */
+        b.setAttribute('aria-label', (ok ? 'Copied #' : 'Could not copy #') + r.number);
+        clearTimeout(b.back); b.back = setTimeout(function () { b.innerHTML = ICON.copy; b.classList.remove('done', 'failed'); b.setAttribute('aria-label', name); }, ok ? 2000 : 5000);
       });
     } } });
     return b;
   }
+  var NAMED = 6; /* hidden picks named one by one: more would push the list off a small screen */
   function selBar(every, rs) { /* while selecting: the selection's own bar, in place of the capture field */
     var k = PL.sel.size, picked = every.filter(function (r) { return PL.sel.has(r.number); });
     /* What the search hides stays picked, and is acted on: it is named, and the actions carry the whole count (#339). */
     var hidden = picked.filter(function (r) { return rs.indexOf(r) < 0; });
     var count = hidden.length ? ' ' + k : '';
-    var aside = hidden.length ? el('p', { class: 'pl-hidden', role: 'status', text: 'Hidden by the search: ' + hidden.map(function (r) { return '#' + r.number; }).join(', ') }) : null;
+    var aside = hidden.length ? el('p', { class: 'pl-hidden', role: 'status', text: 'Hidden by the search: ' + hidden.slice(0, NAMED).map(function (r) { return '#' + r.number; }).join(', ') + (hidden.length > NAMED ? ' and ' + (hidden.length - NAMED) + ' more' : '') }) : null;
     var allShown = rs.length > 0 && rs.every(function (r) { return PL.sel.has(r.number); }); /* All and None act on what is shown */
-    var end = function () { PL.selecting = false; PL.selDrop = false; PL.sel.clear(); paint(); };
+    var end = function () { PL.selecting = false; PL.selDrop = false; PL.sel.clear(); jot('drop-sel'); paint(); };
     var bar = el('div', { class: 'pl-selbar', role: 'toolbar', 'aria-label': 'What is selected' });
     if (PL.selDrop) {
-      bar.appendChild(el('div', { class: 'pl-selrow' }, [el('strong', { text: 'Drop ' + k + (k === 1 ? ' item' : ' items') }), el('button', { type: 'button', class: 'btn', text: 'Back', on: { click: function () { PL.selDrop = false; paint(); } } })]));
+      bar.appendChild(el('div', { class: 'pl-selrow' }, [el('strong', { class: 'pl-k', text: 'Drop ' + k + (k === 1 ? ' item' : ' items') }), el('button', { type: 'button', class: 'btn', text: 'Back', on: { click: function () { PL.selDrop = false; paint(); } } })]));
       if (aside) bar.appendChild(aside);
       bar.appendChild(reasons(function (reason) { var ns = picked.map(function (r) { return r.number; }); end(); remove(ns, 'pile_drop', { reason: reason }, every); }, 'drop-sel', 'Why drop them'));
       return bar;
@@ -400,7 +413,8 @@
   function draw() {
     var into = document.createDocumentFragment();
     var t = $('top'); if (t) document.body.style.setProperty('--top-h', t.offsetHeight + 'px');
-    var every = rows(), rs = found(every, function (r) { return '#' + r.number + ' ' + (r.words || r.first || ''); }), oldest = every.length ? item(every[0].number).created : '';
+    var every = rows(), hits = found(every, function (r) { return '#' + r.number + ' ' + (r.words || r.first || ''); }), rs = shown(every, hits, function (r) { return r.number; });
+    var newHits = found(every.captures || [], function (c) { return c.first; }), oldest = every.length ? item(every[0].number).created : '';
     var open = {}; every.forEach(function (r) { open[r.number] = true; });
     PL.sel.forEach(function (n) { if (!open[n]) PL.sel.delete(n); });
     if (PL.selecting && !every.length) { PL.selecting = false; PL.selDrop = false; }
@@ -427,15 +441,16 @@
         var words = cap.value.trim();
         if (!words) { say('Type what to add first.'); cap.focus(); return; }
         press(this); jot('capture'); cap.value = '';
-        write('pile:new', 'pile_capture', { text: words });
+        PL.fresh[write('pile:new', 'pile_capture', { text: words }).id] = true;
+        paint();
       } } })]));
     }
     into.appendChild(el('p', { class: 'pl-said', id: 'pl-said', role: 'status', text: PL.flash || '' }));
     var k = PL.state === 'ok' ? waiting() : 0;
     if (k) { var h = heardLine(); into.appendChild(el('p', { class: 'pl-pending' + (h.down ? ' down' : ''), id: 'pl-pending' }, [el('span', { html: ICON.waits }), k + (k === 1 ? ' change waits' : ' changes wait') + ' for the Mac · ' + h.text.replace('The Mac last checked the board', 'last check').replace('The Mac has not checked the board yet', 'no check yet')])); }
     var searchable = every.length > 1 || !!PL.q;
-    if (searchable) { drawFind(every, rs); into.appendChild(el('i', { id: 'pl-here' })); }
-    if (!PL.selecting) found(every.captures || [], function (c) { return c.first; }).forEach(function (cp) {
+    if (searchable) { drawFind(every, rs, hits.length + newHits.length); into.appendChild(el('i', { id: 'pl-here' })); }
+    if (!PL.selecting) shown(every.captures || [], newHits, function (c) { return c.id; }).forEach(function (cp) {
       var ev = PL.evs[cp.id] || (MINE[cp.id] && MINE[cp.id].body), s = ev ? standing(ev) : null, key = 'cap:' + cp.id;
       into.appendChild(el('article', { class: 'pl-card new' }, [
         el('div', { class: 'pl-top' }, [el('p', { class: 'pl-first', text: cp.first }), s ? mark('pile_capture', s, key, 0) : null]),
@@ -465,7 +480,7 @@
     into.appendChild(el('p', { class: 'reg-note pl-route' }, [PL.listAt ? 'The list was written at ' + clock(PL.listAt) + '; a new capture by voice shows once the Mac writes it again. ' : '', 'What you said to “Add to My Pile”, oldest first. Each tap is carried out by the Mac within minutes; a mark on a card says what still waits. To route an item (a reminder, an idea, an issue in its repository): Copy for a session, and paste it there.',
       PL.repo ? el('span', {}, [' Kept as issues in ', el('a', { href: 'https://github.com/' + PL.repo + '/issues', target: '_blank', rel: 'noopener', text: PL.repo }), '.']) : null]));
     put(into, searchable);
-    if (PL.landOn) { var t2 = $('pile-' + PL.landOn); PL.landOn = 0; if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
+    if (PL.landOn) { var t2 = $('pile-' + PL.landOn); if (t2 || PL.checked) PL.landOn = 0; /* not before the first read */ if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
   }
   function put(drawn, searchable) { /* what was drawn, around the search field: taken out of the page, it would lose the focus */
     var at = $('pile'), kids = Array.from(drawn.childNodes), i = kids.findIndex(function (k) { return k.id === 'pl-here'; });
@@ -495,8 +510,8 @@
   function fromHash() { /* `#12` opens item 12 and brings it into view; `#q=lamp` searches */
     var m = /^#(\d+)$/.exec(location.hash), s = /^#q=(.*)$/.exec(location.hash), q = '';
     if (m) { PL.open = {}; PL.open[+m[1]] = true; PL.landOn = +m[1]; }
-    if (s) { try { q = decodeURIComponent(s[1]).slice(0, 200); } catch (e) { /* a broken address searches nothing */ } }
-    if (m || s) { PL.q = q; FIND.box.value = q; } /* a search would hide the item the address names */
+    if (s) { try { q = Array.from(decodeURIComponent(s[1])).slice(0, 200).join(''); } catch (e) { /* a broken address searches nothing */ } }
+    if (m || s || !location.hash) { PL.q = q; PL.fresh = {}; FIND.box.value = q; } /* a search would hide the item the address names */
   }
   if (window.UndoToast) window.UndoToast.mountUndoToast(); /* the toast's host, once */
   fromHash();

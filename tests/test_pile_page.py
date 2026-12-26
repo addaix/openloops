@@ -679,3 +679,94 @@ def test_the_search_row_fits_and_the_list_starts_high(served, width):
     assert spare >= 0 and size >= 16  # under 16 px, iOS zooms into the field
     assert page.evaluate("document.documentElement.scrollWidth") == width
     assert place(page).locator(".pl-card").first.bounding_box()["y"] < 844 * 0.3
+
+
+def test_what_is_added_or_edited_during_a_search_stays_in_sight(served):
+    page = ready(served())
+    _search(page, "lamp")
+    place(page).locator(".pl-capture textarea").fill("call the plumber")
+    place(page).get_by_role("button", name="Add", exact=True).tap()
+    expect(place(page).locator(".pl-card.new")).to_contain_text("call the plumber")
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).get_by_role("button", name="Edit", exact=True).tap()
+    place(page).locator("#pile-7 textarea").fill("fix the light")
+    place(page).get_by_role("button", name="Save").tap()
+    expect(place(page).locator("#pile-7")).to_contain_text("fix the light")
+    # a new search is a new question
+    _search(page, "tea")
+    assert _cards(page) == [15]
+    expect(place(page).locator(".pl-card.new")).to_have_count(0)
+
+
+def test_a_new_capture_counts_among_what_a_search_finds(served):
+    page = ready(served())
+    place(page).locator(".pl-capture textarea").fill("a zebra crossing")
+    place(page).get_by_role("button", name="Add", exact=True).tap()
+    _search(page, "zebra")
+    said = place(page).locator(".pl-found [role=status]")
+    expect(said).to_have_text("1 of 4 match")
+    _search(page, "tea")
+    expect(place(page).locator(".pl-card.new")).to_have_count(0)
+
+
+def test_before_the_first_read_a_search_says_nothing(served):
+    served.board.status = 401
+    page = served("#q=zzz")
+    expect(place(page).locator(".ap-warn")).to_contain_text("you are signed out")
+    assert place(page).locator(".pl-found [role=status]").inner_text() == ""
+
+
+def test_an_items_link_finds_it_and_long_or_broken_words_do_no_harm(served):
+    page = ready(served())
+    repo = served.board.pile["repo"]
+    _search(page, f"https://github.com/{repo}/issues/12")
+    assert _cards(page) == [12]
+    page.evaluate(
+        "location.hash = 'q=' + encodeURIComponent('a'.repeat(199) + '\\u{1F600}b')"
+    )
+    page.wait_for_function("document.getElementById('pl-q').value.length > 190")
+    place(page).locator(".pl-clear").tap()
+    _search(page, "tea")
+    assert page.locator("#pl-q").get_attribute("maxlength") == "200"
+    page.evaluate("location.hash = ''")
+    page.wait_for_function("document.getElementById('pl-q').value === ''")
+    assert _cards(page) == [7, 12, 15]
+    place(page).locator("#pile-7 .pl-head").tap()
+    expect(place(page).locator("#pile-7 .pl-head")).to_have_attribute("aria-expanded", "true")  # fmt: skip
+
+
+def test_a_batch_drop_reaches_the_hidden_picks_with_their_own_words(served):
+    page = ready(served())
+    place(page).get_by_role("button", name="Select", exact=True).tap()
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).locator("#pile-12 .pl-head").tap()
+    _search(page, "tea")
+    expect(place(page).locator(".pl-findrow .btn")).to_be_hidden()  # Copy is the bar's
+    place(page).get_by_role("button", name="Drop 2").tap()
+    place(page).get_by_role("button", name="Done already").tap()
+    expect(place(page).locator(".pl-removed")).to_have_count(1)
+    said = {e["task_id"]: json.dumps(e) for e in served.board.written}
+    assert sorted(said) == ["pile:12", "pile:7"]
+    assert "buy string" in said["pile:12"] and "reading lamp" in said["pile:7"]
+
+
+def test_a_copy_after_an_edit_has_the_new_words(served):
+    page = ready(served())
+    page.evaluate(COPIES)
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).get_by_role("button", name="Edit", exact=True).tap()
+    place(page).locator("#pile-7 textarea").fill("fix the light $& now")
+    place(page).get_by_role("button", name="Save").tap()
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).get_by_role("button", name="Copy #7 for a session").tap()
+    assert "fix the light $& now" in page.evaluate("window.copied.at(-1)")
+
+
+def test_a_copy_that_fails_says_so_on_the_card(served):
+    page = ready(served())
+    page.evaluate(
+        "Object.defineProperty(navigator, 'clipboard', { value: undefined });"
+        "document.execCommand = () => false"
+    )
+    place(page).get_by_role("button", name="Copy #12 for a session").tap()
+    expect(place(page).get_by_role("button", name="Could not copy #12")).to_be_visible()

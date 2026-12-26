@@ -39,9 +39,10 @@ body:not(.has-back) .top{display:none} /* standalone: the page's heading is the 
 .pl-find{margin:.6rem 0 0}
 .pl-findrow{display:flex;gap:.5rem}
 .pl-findrow input{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:2.75rem;margin:0;padding:0 .65rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--ground);color:var(--ink);font:inherit;font-size:1rem;appearance:none}
-.pl-findrow input:placeholder-shown::-webkit-search-cancel-button{display:none} /* it takes room in an empty field too */
+.pl-findrow input::-webkit-search-cancel-button{display:none} /* Clear stands under it */
+.pl-findrow input::placeholder,.pl-capture textarea::placeholder{color:var(--ink-soft);opacity:1}
 .pl-findrow .btn{flex:none;white-space:nowrap}
-.pl-found{display:flex;align-items:center;min-height:2.75rem;font-size:.875rem;color:var(--ink-soft)}
+.pl-found{margin-top:.25rem;display:flex;align-items:center;min-height:2.75rem;font-size:.875rem;color:var(--ink-soft)}
 .pl-found span{min-width:0;overflow-wrap:anywhere}
 .pl-findrow [hidden],.pl-found[hidden]{display:none}
 .pl-hidden{margin:.3rem 0 .5rem;font-size:.875rem;color:var(--ink-soft);overflow-wrap:anywhere}
@@ -73,8 +74,10 @@ body:not(.has-back) .top{display:none} /* standalone: the page's heading is the 
 .pl-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin:.2rem .2rem 0 0;border:0;border-radius:.5rem;background:none;cursor:pointer;color:var(--waits)}
 .pl-mark svg.i{width:1.05rem;height:1.05rem}
 .pl-mark.pl-copy{color:var(--ink-soft)}
+.pl-mark[data-pressed]{background:var(--sunk)}
+.pl-mark + .pl-copy{margin-left:-.6rem}
 .pl-mark.done,.pl-mark.pl-copy.done{color:var(--free)}
-.pl-mark.failed{color:var(--unsure)}
+.pl-mark.failed,.pl-mark.pl-copy.failed{color:var(--unsure)}
 .pl-mark[aria-expanded="true"]{background:var(--sunk)}
 .pl-whynote{margin:0 .75rem .6rem 2.15rem;padding:.5rem .65rem;border-left:3px solid var(--waits);background:var(--sunk);border-radius:0 .4rem .4rem 0;font-size:.875rem;line-height:1.45}
 .pl-whynote.done{border-left-color:var(--free)}
