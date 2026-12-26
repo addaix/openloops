@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T06:57:55Z",
+  "built_at": "2026-12-26T07:17:03Z",
   "package": {
     "name": "openloops",
     "version": "0.1.304",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "5209395951e01ca38e6961bd69c3e1c5dc8ebe1c",
-    "short_commit": "5209395",
+    "commit": "b38835d724816c9e16ab7d28c45b7b03ea7b0cd6",
+    "short_commit": "b38835d",
     "branch": "main",
-    "tags": [
-      "0.1.304"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/5209395951e01ca38e6961bd69c3e1c5dc8ebe1c",
+    "commit_url": "https://github.com/addaix/openloops/commit/b38835d724816c9e16ab7d28c45b7b03ea7b0cd6",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "d431ddd29616aa7092a0aac5450fb1704e0820e2",
+    "sha": "b38835d724816c9e16ab7d28c45b7b03ea7b0cd6",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51911765546",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/51911765546",
+    "run_id": "51913712145",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/51913712145",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout 5209395951e01ca38e6961bd69c3e1c5dc8ebe1c\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout b38835d724816c9e16ab7d28c45b7b03ea7b0cd6\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
