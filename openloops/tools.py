@@ -2430,6 +2430,80 @@ def _issue_plan(
     return issue, plan
 
 
+def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
+    """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
+    no issue): a step the rules or the review refuse, or one that needs a yes of its own
+    (``discuss``), which the one yes to a batch does not name."""
+    from openloops.obligations import runbook_line
+    from openloops.runbook import held_steps, validate, visible
+
+    steps = {s.id: s for s in plan.steps}
+    held = [h["id"] for h in held_steps(plan)]
+    refused: dict[str, list[str]] = {}
+    for problem in validate(plan, discussed=held):
+        refused.setdefault(problem.split(":", 1)[0], []).append(problem)
+    if unplaced := [p for sid in refused if sid not in steps for p in refused[sid]]:
+        raise ValueError("this batch cannot be run as a plan: " + "; ".join(unplaced))
+
+    def why(step: Any) -> list[str]:
+        if step.id not in held:
+            return refused.get(step.id, [])
+        said = (step.review or {}).get("reasons") or step.reasons
+        because = f" ({visible(str(said[0]))})" if said else ""
+        return [
+            f"{step.id}: needs a yes of its own{because}",
+            *refused.get(step.id, []),
+        ]
+
+    rows = []
+    for key in dict.fromkeys(s.issue or s.id for s in plan.steps):
+        task = [s for s in plan.steps if (s.issue or s.id) == key]
+        reasons = [line for s in task for line in why(s)]
+        if not reasons:
+            continue
+        if not any(s.id in refused for s in task):
+            reasons.append(
+                f"run it alone: {runbook_line(key)}"
+                if task[0].issue
+                else "run it on its own, not in a batch"
+            )
+        text = "; ".join(reasons)
+        rows.append(
+            {"issue": key, "why": text}
+            if task[0].issue
+            else {
+                "issue": "(no issue)",
+                "command": task[0].command,
+                "why": f"{task[0].command}: {text}",
+            }
+        )
+    return rows
+
+
+def _reviewed_once(reviewer: Any) -> Any:
+    """``plan -> plan`` with *reviewer*'s verdicts applied. It is asked once, about the whole
+    batch; the smaller batch left when a task is kept out keeps what was said of its steps."""
+    from openloops import runbook_issue as ri
+
+    said: dict[Any, Any] | None = None
+
+    def same(step: Any) -> tuple[str, str, str]:  # the batch renumbers its tasks
+        return step.issue, step.id.partition(".")[2], step.command
+
+    def judge(plan: Any) -> Any:
+        nonlocal said
+        if said is None:
+            rows = (reviewer or ri.claude_reviewer())(plan, ri.gather_facts(plan))
+            by_id = {str(r.get("id")): r for r in rows}
+            said = {same(s): by_id[s.id] for s in plan.steps if s.id in by_id}
+        return ri.apply_review(
+            plan,
+            [{**said[same(s)], "id": s.id} for s in plan.steps if same(s) in said],
+        )
+
+    return judge
+
+
 def _review_and_save(
     plan: Any, *, review: bool, reviewer: Any, store: str | None
 ) -> tuple[Any, str, list[str], list[str]]:
@@ -2473,7 +2547,9 @@ def runbook_issues(
     Each issue is planned as :func:`runbook_issue` does (same refusals, same Verify
     check). An issue that is refused (closed, waiting, not yours, GitHub unreadable), or
     whose steps the review or the floor refuses, is listed under ``skipped`` with its
-    reason and does not stop the others. The steps of the rest are merged in one plan,
+    reason and does not stop the others. So is one with a step marked ``discuss`` (no undo,
+    or it reaches beyond the owner's machine): one yes to a batch never covers such a step,
+    and :func:`runbook_issue` runs that task on a yes of its own. The steps of the rest are merged in one plan,
     the ones needing the owner's hands last, and the reviewer judges all of them in one
     call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
     only that owner's). ``also`` are commands with no issue: each joins as an untracked
@@ -2547,55 +2623,24 @@ def runbook_issues(
             skipped.append({"issue": ref, "why": str(exc)})
     skipped += _vet_untracked(commands, help_of=help_of)
     commands = [c for c in commands if c not in {s.get("command") for s in skipped}]
+    judge = _reviewed_once(reviewer) if review else lambda plan: plan
     while planned:
-        plan, digest, discuss, problems = _review_and_save(
-            ri.merge_plans([p for _, p in planned], also=commands),
-            review=review,
-            reviewer=reviewer,
-            store=store,
-        )
-        if not problems:
+        plan = judge(ri.merge_plans([p for _, p in planned], also=commands))
+        kept_out = _kept_out_of_batch(plan)
+        if not kept_out:
             break
-        # The floor or the review refuses a step: that issue is left out, not the batch.
-        owner_of = {s.id: s.issue for s in plan.steps}
-        bad = {
-            owner_of[p.split(":", 1)[0]]
-            for p in problems
-            if p.split(":", 1)[0] in owner_of
-        }
-        refused = {  # an untracked command the review or the floor refuses: dropped
-            s.command: "; ".join(p for p in problems if p.split(":", 1)[0] == s.id)
-            for s in plan.steps
-            if not s.issue and s.id in {p.split(":", 1)[0] for p in problems}
-        }
-        bad.discard("")
-        if refused:
-            skipped += [
-                {"issue": "(no issue)", "command": c, "why": f"{c}: {w}"}
-                for c, w in refused.items()
-            ]
-            commands = [c for c in commands if c not in refused]
-            if not bad:
-                continue
-        if not bad:
-            raise ValueError(
-                "this batch cannot be run as a plan: " + "; ".join(problems)
-            )
-        skipped += [
-            {
-                "issue": ref,
-                "why": "; ".join(
-                    p for p in problems if owner_of.get(p.split(":", 1)[0]) == ref
-                ),
-            }
-            for ref in sorted(bad)
-        ]
-        planned = [(i, p) for i, p in planned if i["ref"] not in bad]
+        # That task is left out, not the batch: what stays is a new plan, its own hash.
+        skipped += kept_out
+        refs_out = {row["issue"] for row in kept_out}
+        commands_out = {row.get("command") for row in kept_out}
+        commands = [c for c in commands if c not in commands_out]
+        planned = [(i, p) for i, p in planned if i["ref"] not in refs_out]
     if not planned:
         raise ValueError(
             "nothing to run: " + "; ".join(f"{s['issue']}: {s['why']}" for s in skipped)
         )
     rr = _runbook_run_module()
+    digest = rr.save_plan(plan, store=rr.runbooks_store(store))
     check = run_check or rr.plan_check
     by_issue: dict[str, list[Any]] = {}
     for s in plan.steps:
@@ -2620,7 +2665,6 @@ def runbook_issues(
             }
         )
     rows_out.sort(key=lambda r: plan.steps.index(by_issue[r["issue"]][0]))
-    line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
     return {
         "plan": plan.id,
         "hash": digest,
@@ -2630,9 +2674,9 @@ def runbook_issues(
         "issues": rows_out,
         "skipped": skipped,
         "truncated": truncated,
-        "discuss": discuss,
+        "discuss": [],
         "steps": _step_rows(plan),
-        "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
+        "run_line": f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}",
     }
 
 

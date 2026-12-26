@@ -7,6 +7,11 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ## [Unreleased]
 
+### Changed
+
+- After a failed step, `ol runbook-run --tty` and `ol runbook-issue` go on only at an Enter or a clear yes; any other answer stops the run. When a step still to come cannot be undone, or needed a yes by name, only a typed `go` goes on (#552).
+- A batch (`ol runbook-issue A#1 B#2`, `--from-owed`) leaves out a task with a step marked `discuss`, lists it with the reason, and names the line that runs it alone (#552).
+
 ### Added
 
 - The Pile page searches its items by words and numbers, copies one with a tap on its closed card and all that are shown with "Copy all (4)", and a selection names the picks the search hides (#536).

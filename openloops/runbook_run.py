@@ -17,7 +17,8 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   succeeded stays done; the same line resumes);
 - at a terminal, ``say=`` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and ``ask=`` is asked before going
-  on past a step that failed, so no step's end runs silently into the next one's prompt;
+  on past a step that failed, so no step's end runs silently into the next one's prompt:
+  only a clear yes goes on (:func:`goes_on`), anything else stops the run;
 - after an issue's last step it hands the outcome to :mod:`openloops.closer`, which
   closes the issue only on a passing check (ADR-015).
 
@@ -67,6 +68,7 @@ from openloops.runbook import (
     validate,
 )
 from openloops.predicate_safety import write_effect
+from openloops.stakes import read_step
 from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
@@ -80,6 +82,7 @@ __all__ = [
     "run_step",
     "run_task",
     "run_plan",
+    "goes_on",
     "shell_runner",
     "approve_line",
 ]
@@ -1006,8 +1009,9 @@ def run_plan(
     """Run *plan*'s approved steps, in order; return the run report (also stored).
 
     ``say`` (the owner's terminal) is told what each step is before it runs and how it
-    ended after; ``ask`` is asked, after a step fails, whether to go on: ``q`` holds the
-    rest (rerun the same line later: what succeeded does not run twice).
+    ended after; ``ask`` is asked, after a step fails, whether to go on
+    (:func:`goes_on`): any other answer holds the rest (rerun the same line later: what
+    succeeded does not run twice).
 
     ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an
     issue with a held step is not reported (it closes when its last step has run).
@@ -1143,12 +1147,14 @@ def run_plan(
             )
             say(("\n" if ended_mid_line else "") + _result_line(row))
         if ask and row["result"] == "failed" and position < total and not stopped_at:
-            following = plan.steps[position].id
-            answer = ask(
-                f"   {step.id} failed. Enter: go on to {following} · q: stop here "
-                "(rerun the same line later; what succeeded will not run again) > "
-            )
-            if (answer or "").strip().lower().startswith("q"):
+            ahead = [
+                s
+                for s in plan.steps[position:]
+                if s.id not in earlier and (selected is None or s.id in selected)
+            ]
+            final = [s.id for s in ahead if _no_way_back(s)]
+            question = _question(step.id, plan.steps[position].id, final=final)
+            if not goes_on(ask(question), typed_go=bool(final)):
                 stopped_at = step.id
 
     if not dry_run:
@@ -1169,6 +1175,51 @@ def run_plan(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+def _no_way_back(step: Step) -> bool:
+    """Whether *step* cannot be undone, or needs the owner's yes by name."""
+    read = read_step(
+        {"command": step.command, "level": step.level, "review": step.review}
+    )
+    return read["undo"] == "none" or read["level"] in ("discuss", "refuse")
+
+
+def goes_on(answer: str | None, *, typed_go: bool = False) -> bool:
+    """Whether *answer*, given after a step failed, lets the run go on: an Enter alone or
+    a clear yes, and only the word ``go`` where ``typed_go`` (a step still to come cannot be
+    undone). Anything else, no answer included, stops the run.
+
+    >>> [goes_on(a) for a in ("", "yes", "go", "no", "n", "q", "what?", None)]
+    [True, True, True, False, False, False, False, False]
+    >>> [goes_on(a, typed_go=True) for a in ("go", "", "yes")]
+    [True, False, False]
+    """
+    if answer is None:
+        return False
+    said = answer.strip().lower()
+    return said == "go" if typed_go else said in ("", "y", "yes", "go")
+
+
+def _question(failed: str, following: str, *, final: Iterable[str]) -> str:
+    """What is asked after step *failed*: what each answer does (:func:`goes_on`).
+
+    >>> print(_question("s1", "s2", final=["s4"]))
+       s1 failed, and s4 cannot be undone or needed your yes by name.
+       Type go: go on to s2 · anything else, Enter too: stop here (rerun the same line later; what succeeded will not run again) >
+    """
+    if final := list(final):
+        ids = ", ".join(final[:5]) + (", ..." if len(final) > 5 else "")
+        asked = (
+            f"   {failed} failed, and {ids} cannot be undone or needed your yes by name."
+            f"\n   Type go: go on to {following} · anything else, Enter too: stop here "
+        )
+    else:
+        asked = (
+            f"   {failed} failed. Enter: go on to {following} (or type yes) · "
+            "anything else: stop here "
+        )
+    return asked + "(rerun the same line later; what succeeded will not run again) > "
 
 
 def _last_line(output: str | None) -> str:

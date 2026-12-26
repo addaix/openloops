@@ -2925,10 +2925,14 @@ def _say(text):
 
 
 def _ask(prompt):
-    """The owner's answer; a closed input or a Ctrl-C here means stop."""
+    """The owner's answer; a closed input, a Ctrl-C or keys that are no text mean stop.
+    What was typed before the question (an Enter while a step ran) is dropped."""
+    from openloops.plan_approval import flush_stdin
+
+    flush_stdin()
     try:
         return input(prompt)
-    except (EOFError, KeyboardInterrupt):
+    except (EOFError, KeyboardInterrupt, ValueError):
         print(file=sys.stderr)
         return "q"
 
@@ -3132,7 +3136,9 @@ def runbook_issue(
 
     Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
-    each ended on its own check, refused ones listed and left out.
+    each ended on its own check. Left out, and listed with the reason: a refused one, and
+    one with a step that needs a yes of its own (`discuss`: it cannot be undone, or reaches
+    beyond your machine). Run that one alone, by its REF.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent

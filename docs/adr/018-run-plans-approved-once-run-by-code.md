@@ -176,3 +176,11 @@ A split plan and its two halves are three saved plans, and each could be approve
 - On the board, a request reads "Out of date: ask for it again" (receipt status `stale`) when what is left of its work has only stale plans, also when another part ran, and its tasks can be asked for again.
 
 Known limits. Halves saved before `split_from` was kept are known by their date and step ids, and only together; a plan made again beside them does not mark them left behind (they turn stale after seven days). A half that never had `split_from` and whose step ids were changed too is taken for a plan of its own. A plan that ran in part and is then split runs those steps again in its half when their checks do not pass: reports are kept by plan id.
+
+## Amendment (2026-12-26): only a clear yes goes on, and one yes covers no `discuss` step of a batch
+
+- **After a failed step** at the terminal, an Enter alone, `y`, `yes` or `go` goes on; any other answer, the end of the input and Ctrl-C stop the run (`runbook_run.goes_on`). When a step this run has still to do cannot be undone (`stakes.read_step`), or needed a yes by name, stopping is the default and only a typed `go` goes on. The question says what each answer does. What was typed before the question answers nothing.
+- **A batch** (`ol runbook-issue` with several issues, `--from-owed` or `--also`) holds no step marked `discuss`, by the floor or by the review. Its whole task is left out, since a check says little of half a task, and is listed under `skipped` with the reason and the line that runs it alone. What stays is a plan of its own: its id, its steps and its hash are those of a batch the task was never in. The review is asked once, and what it said of the steps that stay is kept.
+- Unchanged: one issue planned alone runs its `discuss` steps on the one yes to that task, and a plan an agent wrote names each such step in `--discussed`.
+
+Confirmation: `tests/test_batch_stops_552.py`.
