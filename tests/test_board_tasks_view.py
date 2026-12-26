@@ -406,6 +406,8 @@ on.pointerup({ pointerType: "pen" }); on.mouseup(); run(); out.penUp = renders;
 // a tap: pointerdown, then (a later task) mousedown, mouseup, click together; a render before them is not held
 on.pointerdown?.({ pointerType: "touch" }); on.pointerup({ pointerType: "touch" }); render(); out.tapBlur = renders;
 on.mousedown(); on.mouseup(); run(); out.tapClick = renders;
+// #446: a drag of a link or of text ends with dragend alone
+on.mousedown(); render(); out.dragging = renders; on.dragend(); run(); out.dragEnd = renders;
 console.log(JSON.stringify(out));
 """
     )
@@ -427,6 +429,8 @@ console.log(JSON.stringify(out));
         "penUp": 9,
         "tapBlur": 10,
         "tapClick": 10,
+        "dragging": 10,
+        "dragEnd": 11,
     }
 
 
@@ -462,5 +466,5 @@ def test_a_press_is_held_from_mousedown_only_and_a_drag_ends_it():
     block = PAGE[
         PAGE.index("let pointerDown = false") : PAGE.index("function noteBox(")
     ]
-    assert '"pointerdown"' not in block
+    assert "pointerdown" not in block.replace("pointerDown", "")
     assert '"dragend"]) addEventListener(type, pressEnded, true)' in PAGE
