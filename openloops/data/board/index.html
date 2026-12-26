@@ -161,6 +161,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
 .sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
 /* sheetgrab's grabber sits in the panel's own top padding: no row of its own */
+.sheetbody:focus { outline: none }
 .sheetbody, .moredlg { --sheetgrab-opacity: .55 }
 .sheetbody > [data-sheet-grabber] { top: -16px !important; margin: -16px 0 -10px !important }
 .moredlg > [data-sheet-grabber] { margin-bottom: -10px !important }
@@ -1169,7 +1170,7 @@ function closeTasksSheet() {
   const url = tasksToHash(TV);
   if (url === tq.sheetFrom) { tq.sheetClosing = true; history.back(); return }      // popstate renders, then refocuses
   if (location.hash !== url) history.replaceState(null, "", url);
-  committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true);
+  committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true); scrollTo(0, 0);  // another list: from its top
 }
 $("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
@@ -1362,12 +1363,15 @@ function holdPanel(panel, close) {
 const COARSE = matchMedia("(pointer: coarse)");
 const underFinger = panel => SheetGrab.isBottomSheet(panel) || COARSE.matches && panel.getBoundingClientRect().bottom >= document.documentElement.clientHeight - 1;
 function letPanelGo(panel) { panelHolds.get(panel)?.detach(); panelHolds.delete(panel) }
+/* The page is let go before the dialog closes, not at its close event a moment later: by then a step back or a note has put the page elsewhere. */
+function shutDialog(dl) { if (!dl.open) return; letPanelGo(dl); dl.close() }
 /* New content for a panel. Its grabber is never taken out: a finger may be on it. */
 function fillPanel(panel, ...kids) {
   for (const n of [...panel.childNodes]) if (!n.dataset || !("sheetGrabber" in n.dataset)) n.remove();
   panel.append(...kids);
 }
-/* A sheet of the Tasks and Run views: made anew at each redraw, like the view. */
+/* A sheet of the Tasks and Run views: made anew at each redraw, like the view. `close` reads the page's state, never the
+   redraw it was made in: the first one serves the sheet for as long as it is open. */
 function sheetOf(label, title, close, ...kids) {
   const sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": label, onclick: e => { if (e.target === e.currentTarget) close() } },
     el("div", { class: "sheetbody" },
@@ -1377,28 +1381,28 @@ function sheetOf(label, title, close, ...kids) {
   return sheet;
 }
 /* The one open sheet stands beside the view, not in it: a redraw gives it new content, and keeps the panel under the
-   finger and its scroll. `next` is null when none is open. */
+   finger and its scroll. The page behind takes no key while it is open; the toasts above it stay in use. `next` is null
+   when none is open. */
 let sheetUp = null;
 function drawSheet(next) {
   const label = next?.getAttribute("aria-label");
   if (sheetUp && sheetUp.getAttribute("aria-label") !== label) { letPanelGo(sheetUp.firstElementChild); sheetUp.remove(); sheetUp = null }
+  document.querySelector(".wrap").inert = !!next;
   if (!next) return;
-  if (!sheetUp) { sheetUp = next; $("#toast").before(next); holdPanel(next.firstElementChild, () => sheetUp?.shut()); return }
-  const panel = sheetUp.firstElementChild, top = panel.scrollTop;
-  sheetUp.shut = next.shut;
-  fillPanel(panel, ...next.firstElementChild.childNodes);
-  panel.scrollTop = top;
+  const panel = next.firstElementChild;
+  if (sheetUp) { fillPanel(sheetUp.firstElementChild, ...panel.childNodes); return }
+  sheetUp = next; $("#toast").before(next); holdPanel(panel, next.shut);
+  panel.tabIndex = -1; panel.focus({ preventScroll: true });
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
 let moreTask = null, moreStep = "menu", moreOpener = null, moreRefocus = null;
 function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) { dl.showModal(); holdPanel(dl, closeMore) } }
-function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
+function closeMore() { shutDialog($("#more")) }
 $("#more").addEventListener("close", () => {
   const key = moreTask && docId(moreTask.id); moreTask = null;
   (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.();
 });
-$("#more").addEventListener("click", e => { if (e.target === e.currentTarget) closeMore() });
 function drawMore() {
   const t = moreTask; if (!t) return;
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
@@ -1624,14 +1628,14 @@ function selAskText(plan, extra) {
 function selAsk(plan, extra) {
   const dl = $("#selask"), said = selAskText(plan, extra);
   if (!dl.open) selAskFrom = selHeld();
-  const cancel = el("button", { class: "btn", onclick: () => dl.close() }, "Cancel");
+  const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel");
   fillPanel(dl, el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
     ...said.lines.map(l => el("p", { class: "small" }, l)),
     el("div", { class: "sub askrow" }, cancel,
-      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { if (!dl.open) return; dl.close(); selRun(plan.k, extra, plan.key) } }, said.button))));
+      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { if (!dl.open) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button))));
   dl.setAttribute("aria-labelledby", "selask-title");
-  if (!dl.open) { dl.showModal(); holdPanel(dl, () => dl.close()) }
+  if (!dl.open) { dl.showModal(); holdPanel(dl, () => shutDialog(dl)) }
   cancel.focus();
 }
 /* One event per task in one tap, under one tap guard, each carrying the batch's id; one toast; one Undo for the batch.
@@ -2479,7 +2483,7 @@ $("#selask").addEventListener("close", () => {
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
-addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); if ($("#selask").open) $("#selask").close(); render(); sheetFocusBack(had) });
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had) });
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });

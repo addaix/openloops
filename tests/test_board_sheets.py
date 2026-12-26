@@ -143,7 +143,9 @@ def test_the_grabber_is_at_the_top_and_covers_no_control(sheet):
         # its whole height answers a tap: the grabber may touch its edge, not lie over it
         assert box["y"] + 2 >= grabber["y"] + grabber["height"] - 10
         x, y = box["x"] + box["width"] / 2, box["y"] + 3
-        assert button.evaluate("(b, [x, y]) => b.contains(document.elementFromPoint(x, y))", [x, y])
+        assert button.evaluate(
+            "(b, [x, y]) => b.contains(document.elementFromPoint(x, y))", [x, y]
+        )
 
 
 def test_a_sheet_opens_again_after_a_swipe(sheet):
@@ -155,6 +157,63 @@ def test_a_sheet_opens_again_after_a_swipe(sheet):
     page.wait_for_timeout(SETTLE_MS)
     again = panel.bounding_box()
     assert panel.is_visible() and abs(again["y"] - box["y"]) <= 1
+
+
+def _press_beside(page, panel):
+    page.touchscreen.tap(195, 30)
+
+
+WAYS = {
+    "its button": lambda page, panel: panel.locator(
+        ".sheethead button, .askrow button"
+    ).first.tap(),
+    "a press beside it": _press_beside,
+    "Escape": lambda page, panel: page.keyboard.press("Escape"),
+}
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_every_way_to_close_a_sheet_gives_the_page_back(sheet, way):
+    page, panel, at, _ = sheet
+    WAYS[way](page, panel)
+    page.wait_for_timeout(SETTLE_MS)
+    assert not panel.is_visible()
+    assert _scroll_y(page) == at
+    assert page.evaluate(
+        "[document.body.style.overflow, document.querySelector('.wrap').inert]"
+    ) == ["", False]
+
+
+@pytest.mark.parametrize("dialog", ["more", "selask"])
+def test_back_from_under_a_dialog_returns_to_the_place_left(phone, dialog):
+    page = phone("#run")
+    page.evaluate("scrollTo(0, 300)")
+    page.evaluate("location.hash = '#tasks'")
+    page.wait_for_selector("#fbtn:visible")
+    page.evaluate("scrollTo(0, 1500)")
+    page.wait_for_timeout(400)
+    ask = "selAsk(selPlan('done', TASKS.slice(0, 2), new Set()), {})"
+    page.evaluate("openMore(TASKS[0])" if dialog == "more" else ask)
+    page.wait_for_timeout(SETTLE_MS)
+    page.evaluate("history.back()")
+    page.wait_for_timeout(SETTLE_MS)
+    assert not page.locator("#" + dialog).is_visible()
+    assert abs(_scroll_y(page) - 300) <= 2
+
+
+def test_the_page_behind_a_sheet_takes_no_key_and_another_list_starts_at_its_top(phone):
+    page = phone("#tasks")
+    _tasks_filter(page)
+    page.wait_for_timeout(SETTLE_MS)
+    for _ in range(12):
+        page.keyboard.press("Tab")
+        assert page.evaluate(
+            "!document.querySelector('.wrap').contains(document.activeElement)"
+        )
+    page.evaluate("setTasksFilter('kind', ['command'], false)")
+    page.locator(".sheetfoot .btn.primary").tap()
+    page.wait_for_timeout(SETTLE_MS)
+    assert _scroll_y(page) == 0
 
 
 def test_a_long_sheet_scrolls_and_keeps_its_place_when_a_box_is_ticked(phone):
@@ -171,6 +230,7 @@ def test_a_long_sheet_scrolls_and_keeps_its_place_when_a_box_is_ticked(phone):
         assert down > 100
         page.evaluate("render()")
         assert panel.evaluate("e => Math.round(e.scrollTop)") == down
+        assert panel.locator("[data-sheet-grabber]").count() == 1  # a redraw keeps it
         # and from there a drag down scrolls it back, it does not close it
         drag(page, (195, 400), (195, 480), step_ms=30)
         page.wait_for_timeout(SETTLE_MS)
