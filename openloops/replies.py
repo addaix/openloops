@@ -57,8 +57,11 @@ SOURCES = ("owed", "asked", "awaited")
 DFLT_HORIZON = timedelta(hours=24)
 #: Business days without a word before an ask with no date is shown.
 DFLT_DELAY = 3
-#: The least a measured delay of the person's own counts for, in business days.
-MIN_DELAY = 1
+#: What a measured delay is held between, in business days: the person's own pace only
+#: shortens the wait, and nobody's habit of being late hides an ask for good.
+MIN_DELAY, MAX_DELAY = 1, 10
+#: A date nobody confirmed holds back the wait for this long, no more: it may be misread.
+GUESS_HOLDS = timedelta(days=30)
 #: Replies on record before someone's usual delay is measured, and the share it covers.
 MIN_REPLIES = 5
 USUAL = 0.8
@@ -75,6 +78,10 @@ MAX_SECONDS = 45.0
 AT_ONCE = 4
 
 ME = "me"
+_STATES = frozenset({"open", "answered", "declined", "withdrawn", "superseded"})
+_ASKED = ("request", "question")
+_KINDS = (*_ASKED, "offer", "promise")
+_MAX_WHY = 300
 _SEGMENT = re.compile(r"[a-z0-9][a-z0-9-]*")
 _COUNTED = re.compile(r"(\d+) of (\d+) ask")
 #: The phases in which someone did reply to an ask.
@@ -100,8 +107,8 @@ class _Due(NamedTuple):
 
 
 def _party(value: Any) -> str:
-    text = " ".join(str(value or "").split())
-    return ME if text.casefold() == ME else text
+    """Who, as acquaint compares them: in any case."""
+    return " ".join(str(value or "").split()).casefold()
 
 
 def _time(value: Any) -> datetime | None:
@@ -144,9 +151,11 @@ def _moves(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return moved
 
 
-def _since(row: Mapping[str, Any]) -> datetime:
-    """When the ask last moved: the message that moved it, else the day it was noted."""
-    for entry in reversed(_moves(row)):
+def _since(row: Mapping[str, Any], *, handed: bool) -> datetime:
+    """When the ask last moved: the message that moved it, else the day it was noted.
+    *handed*: a round gave the move to someone by hand, in the last entry."""
+    entries = (row.get("history") or [])[-1:] if handed else _moves(row)
+    for entry in reversed(entries):
         noted = _nm._iso(entry.get("recorded"))
         if at := _time(entry.get("anchor")) or _time(noted):
             return at
@@ -171,10 +180,15 @@ def _reply_delays(rows: Iterable[LedgerRow]) -> dict[tuple[str, str], timedelta]
     """How long the one asked usually takes to reply to the one asking, for each two with
     enough replies on record: most of the replies (:data:`USUAL`) came within it."""
     seen: dict[tuple[str, str], list[timedelta]] = {}
+    known = set()
     for _, row in rows:
         try:
             first = next(iter(_moves(row)), None)
-            if row.get("kind") == "promise" or first is None:
+            opened = first and row["history"][0].get("phase")
+            if not first or opened not in (None, "requested") or _same(row) in known:
+                continue
+            known.add(_same(row))
+            if row.get("kind") == "promise":
                 continue
             word = first.get("phase") or first.get("state")
             if first.get("by") == "timer" or word not in {*_REPLIED, "answered"}:
@@ -195,17 +209,22 @@ def _reply_delays(rows: Iterable[LedgerRow]) -> dict[tuple[str, str], timedelta]
 def _binding(
     row: Mapping[str, Any], holder: str, phase: str, now: datetime
 ) -> list[_Due]:
-    """The dates that bind *holder*: the one asked is to answer, the one who does the work
-    is to deliver it."""
+    """The dates that bind *holder*, the soonest first: the asker is never the one to
+    answer, nor the one the work is for the one to deliver it."""
     asker, asked = _party(row["from"]), _party(row["to"])
-    worker = asked if row.get("kind") in ("request", "question") else asker
+    customer = asker if row["kind"] in _ASKED else asked
     found = []
-    if phase == "requested" and holder == asked:
+    if phase == "requested" and holder != asker:
         found.append((row.get("respond_by"), True))
-    if phase != "delivered" and holder == worker:
+    if holder != customer:
         found.append((row.get("complete_by"), False))
     dates = [(_date(value, now), answer) for value, answer in found]
     return sorted(_Due(*date, answer) for date, answer in dates if date)
+
+
+def _same(row: Mapping[str, Any]) -> tuple[str, ...]:
+    """What two copies of one ask, on two records, have in common."""
+    return tuple(str(row.get(k)) for k in ("kind", "from", "to", "ref", "at", "ask"))
 
 
 # -- the rows -------------------------------------------------------------------------
@@ -242,6 +261,23 @@ def _waited(phase: str, days: int, mine: bool, holder: str, other: str) -> str:
     return f"no answer from {holder} {long}: follow up"
 
 
+def _holder(row: Mapping[str, Any]) -> str:
+    """Who holds the next move of an open ask, or ``""``: nobody."""
+    view = row.get("view") or {}
+    if row["state"] not in _STATES or row["kind"] not in _KINDS:
+        raise ValueError("a state or kind nobody knows")
+    if row.get("register") and (row["state"] == "open" or not row.get("proposed")):
+        # its state is kept there; a proposal that was rejected is over here
+        if (view.get("register") or {}).get("error"):
+            raise ValueError("its register does not answer")
+        holder = view.get("move")
+    elif row["state"] == "open":
+        holder = row["next"]  # a round may have handed the move over
+    else:
+        return ""
+    return _party(holder).replace("nobody", "")
+
+
 def _found(
     key: str,
     row: Mapping[str, Any],
@@ -250,37 +286,23 @@ def _found(
     horizon: timedelta,
 ) -> tuple[str, _nm.Row] | None:
     """The source an ask belongs to and its row there; ``None``: nothing yet."""
-    view = row.get("view") or {}
-    if (view.get("register") or {}).get("error"):
-        raise ValueError("its register does not answer")
-    if row.get("register") and view:
-        if view.get("move") == "nobody":
-            return None
-        holder = _party(view.get("move"))
-    elif row["state"] != "open":
-        return None
-    else:  # a round may have handed the move over
-        holder = _party(row.get("next"))
-    phase, asker, asked = _phase(row), _party(row["from"]), _party(row["to"])
+    holder, phase = _holder(row), _phase(row)
+    asker, asked = _party(row["from"]), _party(row["to"])
     mine = holder == ME
-    if holder in ("", "nobody") or (not mine and ME not in (asker, asked)):
+    if not holder or (not mine and ME not in (asker, asked)):
         return None
     if phase == "delivered" and not mine:
         return None  # the person did their part
-    other = asker if asked == holder else asked
+    other = asked if holder == asker else asker
     dates = _binding(row, holder, phase, now)
     source = "owed" if mine else "awaited"
-    if (
-        not mine
-        and dates
-        and asker == ME
-        and row.get("kind") in ("request", "question")
-    ):
+    if not mine and dates and asker == ME and row["kind"] in _ASKED:
         source = "asked"
 
-    due = next((d for d in dates if d.at - now <= horizon), None)
     proposed = bool(row.get("proposed"))
-    if due:
+    near = [d for d in dates if d.at - now <= horizon]
+    if near:  # a broken date that a message stated says more than a guessed one
+        due = min(near, key=lambda d: not (d.stated and d.at < now))
         late, sure = due.at < now, due.stated and not proposed
         tier = "escalated" if late and sure else "decide"
         levels = ("high", "medium") if mine else ("medium", "low")
@@ -289,18 +311,30 @@ def _found(
         why += "" if due.stated else " (the date is inferred)"
         at = due.at if late else due.at - horizon
     else:
-        if any(d.answer or phase == "promised" for d in dates):
-            return None  # its date is still to come
-        since = _since(row).astimezone(now.tzinfo)
-        measured = usual.get((holder, other))
-        least = MIN_DELAY if mine and measured is not None else DFLT_DELAY
-        at = max(_after(since, least), since + (measured or timedelta()))
+        kept = bool(row.get("register"))
+        moved = _party((row.get("view") or {}).get("move") or holder)
+        since = _since(row, handed=not kept and moved != holder).astimezone(now.tzinfo)
+        if since - now > timedelta(days=1):
+            raise ValueError("asked in the future")
+        for due in dates:  # still to come: it stands for the wait
+            sure = due.stated and not proposed
+            if (due.answer or phase == "promised") and (
+                sure or now - since < GUESS_HOLDS
+            ):
+                return None
+        at = _patience(since, usual.get((holder, other)), mine)
         if at > now:
             return None
         tier, severity = ("decide", "medium") if mine else ("fired", "low")
         if proposed:
             tier, severity = "capture", "low"
-        why = _waited(phase, (now - since).days, mine, holder, other)
+        days = (now - since).days
+        if kept:  # the ledger does not know what was said since
+            why = (
+                f"asked {_nm._ago(days)}, and the move is {'yours' if mine else holder}"
+            )
+        else:
+            why = _waited(phase, days, mine, holder, other)
     if proposed:
         why += " (proposed by an agent: confirm or reject it)"
     ref = visible(f"{key}/{row['id']}")
@@ -311,10 +345,22 @@ def _found(
         tier=tier,
         severity=severity,
         title=visible(_nm._clip(row.get("ask") or "", 200)),
-        why=visible(why),
+        why=visible(_nm._clip(why, _MAX_WHY)),
         at=_nm._iso(at),
         act=f"acquaint asks {key} --open-only",
     )
+
+
+def _patience(since: datetime, usual: timedelta | None, mine: bool) -> datetime:
+    """Until when a wait that began at *since* is no longer than usual."""
+    if usual is None:
+        return _after(since, DFLT_DELAY)
+    least, most = (MIN_DELAY, DFLT_DELAY) if mine else (DFLT_DELAY, MAX_DELAY)
+    return min(max(since + usual, _after(since, least)), _after(since, most))
+
+
+def _urgency(row: _nm.Row) -> tuple[int, int]:
+    return _nm.TIERS.index(row["tier"]), _nm.SEVERITIES.index(row["severity"])
 
 
 def replies_report(
@@ -329,20 +375,22 @@ def replies_report(
     """
     rows = list(rows)
     usual = _reply_delays(rows)
-    report: dict[str, Any] = {name: [] for name in SOURCES}
-    bad, seen = 0, {}
+    bad = 0
+    copies: dict[tuple[str, ...], dict[str, list[tuple[str, _nm.Row]]]] = {}
     for key, row in rows:
         try:
-            same = tuple(
-                str(row.get(k)) for k in ("kind", "from", "to", "ref", "at", "ask")
-            )
-            found = _found(key, row, now, usual, horizon)
+            if found := _found(key, row, now, usual, horizon):
+                copies.setdefault(_same(row), {}).setdefault(key, []).append(found)
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
             bad += 1  # one odd ask never hides the others
-            continue
-        # one ask may be written on two records; two alike on one record are two
-        if found and seen.setdefault(same, key) == key:
-            report[found[0]].append(found[1])
+    report: dict[str, Any] = {name: [] for name in SOURCES}
+    for on in copies.values():
+        # one ask written on two records is listed from the one where it presses most;
+        # two alike on one record are two
+        for source, found in min(
+            on.values(), key=lambda asks: min(_urgency(r) for _, r in asks)
+        ):
+            report[source].append(found)
     return {**report, "bad": bad}
 
 
@@ -389,9 +437,9 @@ def _asks_of(key: str, now: datetime, timeout: float) -> tuple[list[Any], int] |
         return None
     words = (*COMMAND, "asks", key, "--now", now.isoformat(), "--json")
     heard = hear(words, timeout=min(timeout, DFLT_TIMEOUT), max_bytes=MAX_BYTES)
-    if heard.problem or heard.cut:
+    if heard.problem:
         return None
-    try:
+    try:  # an answer cut short is no JSON
         said = json.loads(heard.text)
         asks = said["asks"]
         listed, total = map(int, _COUNTED.match(said["summary"]).groups())

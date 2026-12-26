@@ -106,6 +106,8 @@ MINE = {"sender": "ada", "to": "me"}
         (_ask(**{**MINE, "sender": "ada"}, kind="promise", phase="promised", next="ada",
               complete_by=_due(days=-3)), "awaited", "escalated", "medium",
          "ada was to deliver 3 days ago"),
+        (_ask(kind="offer", respond_by=_due(days=-3)), "awaited", "escalated", "medium",
+         "ada was to answer 3 days ago"),
         # near
         (_ask(**MINE, respond_by=_due(hours=5)), "owed", "decide", "high",
          "you are to answer ada within 5 h"),
@@ -165,6 +167,14 @@ def test_a_symptom_puts_an_ask_on_the_list(row, source, tier, severity, why):
         _ask(**OLD, next="nobody"),
         _ask(**MINE, **OLD, phase="delivered", next="ada"),  # the person did their part
         _ask("ada", "bob", **OLD, respond_by=_due(days=-3)),
+        # a promise from before phases
+        {
+            k: v
+            for k, v in _ask(
+                **OLD, kind="promise", next="me", complete_by=_due(days=3)
+            ).items()
+            if k != "phase"
+        },
     ],
 )
 def test_an_ask_that_merely_exists_is_silent(row):
@@ -187,6 +197,9 @@ def test_the_wait_starts_again_when_the_ask_moves_not_when_it_is_looked_at():
     _, row = _one(_ask(**OLD, history=[OPENED, checked]))
     assert "for 30 days" in row["why"]
     link = {"state": "open", "phase": "promised", "anchor": "https://example.com/1"}
+    late_note = _moved("promised", {"days": -10}, recorded="2026-12-17")
+    noted = _ask(**OLD, phase="promised", history=[OPENED, late_note])
+    assert "for 10 days" in _one(noted)[1]["why"]
     noted = _ask(
         **OLD, phase="promised", history=[OPENED, {**link, "recorded": "2026-12-17"}]
     )
@@ -371,3 +384,189 @@ def test_an_exit_status_may_be_no_failure():
     says = [sys.executable, "-c", "print('hi'); raise SystemExit(1)"]
     assert hear(says).problem and not hear(says).text
     assert hear(says, codes=(0, 1)).text.strip() == "hi"
+
+
+# -- what an independent review broke -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "odd", [{"state": "Open"}, {"state": "pending"}, {"kind": "x"}]
+)
+def test_a_state_or_kind_nobody_knows_is_said(ledger, odd):
+    ledger(ADA, json.dumps([_ask(**{**OLD, **odd})]))
+    data = _asked()
+    assert not data["listed"]
+    assert "1 ask(s) could not be read" in data["sources"]["owed"]["error"]
+
+
+def test_a_habit_of_being_late_hides_nothing_for_good():
+    late = [_settled("ada", "me", timedelta(days=90), n) for n in range(5)]
+    assert _one(*late, _ask(**MINE, at=_at(days=-6)))[0] == "owed"
+    late = [_settled("me", "ada", timedelta(days=90), n) for n in range(5)]
+    assert _report(*late, _ask(at=_at(days=-11)))["awaited"] == []
+    assert _one(*late, _ask(at=_at(days=-15)))[0] == "awaited"
+
+
+def test_a_quick_reply_of_someone_else_does_not_shorten_the_wait():
+    quick = [_settled("me", "ada", timedelta(hours=2), n) for n in range(5)]
+    assert _report(*quick, _ask(at=_at(days=-2)))["awaited"] == []
+
+
+def test_the_usual_time_covers_most_replies_not_all():
+    took = [1, 1, 1, 8, 30]
+    past = [_settled("me", "ada", timedelta(days=d), n) for n, d in enumerate(took)]
+    assert _report(*past, _ask(at=_at(days=-7)))["awaited"] == []
+    assert _one(*past, _ask(at=_at(days=-9)))[0] == "awaited"
+
+
+def _slow(**kw):
+    """Five asks that would make Ada slow, each changed so that it says nothing of her."""
+    rows = [_settled("me", "ada", timedelta(days=12), n) for n in range(5)]
+    for row in rows:
+        row["history"] = [dict(entry) for entry in row["history"]]
+        row["history"][-1].update(kw)
+    return rows
+
+
+@pytest.mark.parametrize(
+    "past",
+    [
+        _slow(by="timer"),
+        _slow(state="withdrawn", phase="lapsed"),
+        _slow(anchor="https://example.com/1"),
+        [*_slow()[:4], _slow(anchor=_at(days=-300))[4]],  # before it was asked
+        [{**row, "kind": "promise"} for row in _slow()],
+        [{**row, "history": [{**OPENED, "phase": "promised"}, row["history"][1]]}
+         for row in _slow()],
+        [{**_slow()[0], "id": f"s{n}"} for n in range(5)],  # one reply, noted five times
+    ],
+)  # fmt: skip
+def test_only_replies_say_how_long_a_reply_takes(past):
+    waiting = _ask(at=_at(days=-9))
+    assert _report(*_slow(), waiting)["awaited"] == []
+    assert _one(*past, waiting)[0] == "awaited"
+
+
+def test_the_copy_that_presses_most_is_the_one_listed():
+    row = _ask(**MINE, **OLD)
+    guess, broken = {**row, "proposed": True}, {**row, "respond_by": _due(days=-3)}
+    rows = [(ADA, guess), ("projects/engine", broken)]
+    for order in (rows, rows[::-1]):
+        [found] = R.replies_report(order, NOW)["owed"]
+        assert (found["ref"], found["tier"]) == ("projects/engine/a1", "escalated")
+    other = [(ADA, row), ("projects/engine", {**row, "ref": "slack:x"})]
+    assert len(R.replies_report(other, NOW)["owed"]) == 2
+
+
+def test_a_broken_date_that_was_stated_says_more_than_a_guess():
+    guess, stated = _due("inferred", days=-8), _due(days=-2)
+    _, row = _one(_ask(**MINE, respond_by=guess, complete_by=stated))
+    assert (
+        row["tier"] == "escalated" and "to deliver it to ada 2 days ago" in row["why"]
+    )
+    _, row = _one(_ask(**MINE, respond_by=_due(days=-1), complete_by=_due(days=-4)))
+    assert "4 days ago" in row["why"]
+
+
+def test_a_guess_does_not_hold_back_the_wait_for_ever():
+    far = {"respond_by": _due("inferred", days=600)}
+    assert _report(_ask(at=_at(days=-20), **far))["asked"] == []
+    assert _one(_ask(at=_at(days=-31), **far))[0] == "asked"
+    assert _report(_ask(at=_at(days=-31), respond_by=_due(days=600)))["asked"] == []
+    made = R.replies_report([(ADA, _ask(at=_at(days=300)))], NOW)
+    assert made["bad"] == 1
+
+
+def test_a_rejected_proposal_kept_in_a_register_is_over():
+    view = {"phase": "requested", "move": "ada", "register": {"error": None}}
+    row = _ask(**OLD, register="reg:1", view=view, proposed=True)
+    assert _one(row)[0] == "awaited"
+    assert _report({**row, "state": "withdrawn"})["awaited"] == []
+
+
+def test_a_register_row_claims_nothing_about_silence():
+    view = {"phase": "promised", "move": "ada", "register": {"error": None}}
+    _, row = _one(_ask(**OLD, register="reg:1", view=view))
+    assert row["why"] == "asked 4 weeks ago, and the move is ada"
+    _, row = _one(_ask(**OLD, register="reg:1", view={**view, "move": "me"}))
+    assert row["why"] == "asked 4 weeks ago, and the move is yours"
+
+
+def test_an_ask_handed_over_waits_from_then():
+    view = {"phase": "requested", "move": "ada", "overdue": None}
+    handed = [OPENED, {"state": "open", "anchor": _at(days=-1)}]
+    row = _ask(**OLD, next="me", view=view, history=handed)
+    assert _report(row)["owed"] == []
+    # the date goes with the move
+    dated = {**row, "next": "bob", "respond_by": _due(days=-3)}
+    assert _one(dated)[1]["why"] == "bob was to answer 3 days ago"
+    # Ada asked, and the person handed it on: not a question of theirs
+    row = _ask(**MINE, **OLD, next="bob", respond_by=_due(days=-3))
+    assert _one(row)[0] == "awaited"
+
+
+def test_people_are_the_same_in_any_case_and_the_asker_is_named():
+    row = _ask(to="Ada", next="ada", respond_by=_due(days=-3))
+    assert _one(row)[0] == "asked"
+    _, row = _one(_ask("carl", "bob", **OLD, next="me"))
+    assert row["why"] == "carl has waited for your answer for 30 days"
+
+
+def test_dates_bind_nobody_once_the_ask_moved_on():
+    late = {"respond_by": _due(days=-3), "complete_by": _due(days=-3)}
+    _, row = _one(_ask(**OLD, phase="countered", next="me", **late))
+    assert "for 30 days" in row["why"]
+    _, row = _one(_ask(**OLD, phase="delivered", next="me", **late))
+    assert "for 30 days" in row["why"]
+
+
+def test_a_near_date_needs_the_person_since_it_came_near():
+    row = _ask(**MINE, respond_by=_due(hours=30))
+    assert _report(row)["owed"] == []
+    made = R.replies_report([(ADA, row)], NOW, horizon=timedelta(hours=48))
+    assert made["owed"][0]["at"] == "2026-12-17T18:00:00Z"
+
+
+def test_long_or_hostile_words_stay_one_short_line():
+    _, row = _one(
+        _ask("a\x1b[8m" + "d" * 5000, "me", **OLD, ask="x" * 5000, id="a\x1b")
+    )
+    assert len(row["why"]) <= 310 and len(row["title"]) <= 200
+    assert "\x1b" not in row["why"] + row["ref"]
+
+
+@pytest.mark.parametrize("what", ["folder", "ledger", "long answer"])
+def test_each_thing_unread_is_said(ledger, monkeypatch, what):
+    ledger(ADA, json.dumps([_ask(**OLD)]))
+    if what == "long answer":
+        monkeypatch.setattr(R, "MAX_BYTES", 10)
+    else:  # root reads every folder, so the refusal is made up
+        closed = ledger.root / ("people" if what == "folder" else f"{ADA}/asks.yaml")
+
+        def refuse(real):
+            def call(path, *args, **kw):
+                if str(path) == str(closed):
+                    raise PermissionError(13, "denied")
+                return real(path, *args, **kw)
+
+            return call
+
+        monkeypatch.setattr(R.os, "listdir", refuse(R.os.listdir))
+        monkeypatch.setattr(R.Path, "stat", refuse(R.Path.stat))
+    data = _asked()
+    assert not data["listed"] and data["total"] == 0
+    assert "1 record(s)" in data["sources"]["asked"]["error"]
+
+
+def test_the_command_is_told_when_it_is(ledger):
+    ledger(ADA, json.dumps([_ask()]))
+    _asked()
+    said = ledger.log.read_text().splitlines()[1].split()
+    assert datetime.fromisoformat(said[said.index("--now") + 1]) == NOW
+
+
+def test_none_of_the_three_is_put_on_the_board(tmp_path):
+    rows = [N._row(name, "people/ada/a1", title="secret") for name in R.SOURCES]
+    data = N.needs_me(sources={"x": lambda now: rows}, now=NOW)
+    assert data["total"] == 3
+    assert "secret" not in N.write_board(tmp_path, data).read_text()

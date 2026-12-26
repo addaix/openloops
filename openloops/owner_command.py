@@ -69,8 +69,9 @@ def hear(
     codes: Collection[int] = (0,),
 ) -> Heard:
     """What *command* writes to its standard output when given *text* on its input. Never
-    raises for a command that is missing, fails, or takes too long: ``problem`` says it. *codes*: the exit statuses that are no
-    failure."""
+    raises for a command that is missing, fails, or takes too long: ``problem`` says it.
+
+    *codes*: the exit statuses that are no failure."""
 
     def failed(why: str) -> Heard:
         return Heard(problem=visible(f"{command[0]}: {why}"))
