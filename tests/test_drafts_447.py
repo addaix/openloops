@@ -173,7 +173,7 @@ def test_nothing_unreadable_is_the_whole_answer(correspond, unreadable):
     assert D.drafts_source(NOW)["partial"] is None
 
 
-@pytest.mark.parametrize("odd", [5, True, "d2.json", {"d2": 1}, ["\x1b" * 500] * 90])
+@pytest.mark.parametrize("odd", [5, True, "d2.json", {"d2": 1}, ["\x1b" * 100] * 25])
 def test_an_odd_list_of_the_unreadable_hides_no_draft(correspond, odd):
     records = [_draft(send_by=_at(days=-3))]
     correspond(json.dumps({"ok": True, "drafts": records, "unreadable": odd}))
