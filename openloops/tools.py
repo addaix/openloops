@@ -2649,7 +2649,8 @@ def runbook_issues(
     reason and does not stop the others. So is one with a step marked ``discuss``, or that
     cannot be undone, or whose block goes on after a command in it that failed: one yes to
     a batch never covers such a step, and
-    :func:`runbook_issue` runs that task on a yes of its own. The steps of the rest are
+    :func:`runbook_issue` runs that task on a yes of its own. So is one whose body names the
+    sitting that does it (``**Part of:** owner/repo#N``). The steps of the rest are
     merged in one plan, the ones needing the owner's hands last, and the reviewer judges
     all of them in one call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
     only that owner's). ``also`` are commands with no issue: each joins as an untracked
@@ -2664,8 +2665,14 @@ def runbook_issues(
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
     from openloops.leave_out import left_before
-    from openloops.obligations import ONE_BY_ONE, parse_verify, runbook_lines
+    from openloops.obligations import (
+        ONE_BY_ONE,
+        parse_verify,
+        runbook_line,
+        runbook_lines,
+    )
     from openloops.runbook import normal_ref, parse_ref
+    from openloops.unblocks import sitting_of
 
     if org and not from_owed:
         raise ValueError("--org narrows --from-owed; it picks nothing by itself")
@@ -2718,6 +2725,15 @@ def runbook_issues(
             issue, one = _issue_plan(
                 ref, gh=gh, blockers_of=blockers_of, help_of=help_of, who=who
             )
+            sitting = sitting_of(
+                issue.get("body") or "", repo=issue["ref"].partition("#")[0]
+            )
+            if sitting and sitting.casefold() != issue["ref"].casefold():
+                raise ValueError(
+                    f"its body says that it is part of {sitting}, where it is done with "
+                    f"other tasks: {runbook_line(sitting)}. To run it alone all the same: "
+                    f"{runbook_line(issue['ref'])}"
+                )
             # two names of one issue (a repository renamed) are one task
             if issue["ref"] not in {i["ref"] for i, _ in planned}:
                 planned.append((issue, one))

@@ -472,12 +472,47 @@ def _outside_single_quotes(text: str) -> str:
     return "".join(out)
 
 
+#: What starts a word that can only stand for somebody's value (``HER_USERNAME``).
+_SOMEBODYS = ("HER_", "HIS_", "THEIR_")
+#: A run of X this long stands for a value (``AuthKey_XXXXXXXXXX``)...
+_X_RUN = "X" * 8
+#: ...but in a command with one of these it may be a template, or what is looked for.
+_TAKES_X = frozenset("mktemp grep egrep fgrep rg sed awk perl".split())
+
+
+def _words_to_fill_in(command: str) -> set[str]:
+    """The words of *command* that can only stand for a value nobody gave. A bare noun
+    (``ACCOUNT_ID``) is not among them: it is as often the name of a variable or a secret.
+
+    >>> sorted(_words_to_fill_in("cp ~/AuthKey_XXXXXXXXXX.p8 k; gh api users/HER_USERNAME"))
+    ['AuthKey_XXXXXXXXXX', 'HER_USERNAME']
+    >>> _words_to_fill_in("d=$(mktemp /tmp/a.XXXXXXXXXX); HER_NAME=x; echo $HER_NAME HER_NAME")
+    set()
+    """
+    command = re.sub(r"(?m)(^|\s)#.*$", r"\1", command)  # a comment runs nothing
+    words = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[\w-]+", command)]
+    names = {
+        w
+        for w, start, end in words
+        if command[max(start - 1, 0) : start] in ("$", "{")
+        or command[end : end + 1] == "="
+    }
+    takes_x = any(w in _TAKES_X for w, *_ in words)
+    return {
+        w
+        for w, *_ in words
+        if (w.startswith(_SOMEBODYS) and w.isupper() and w not in names)
+        or (_X_RUN in w and not takes_x)
+    }
+
+
 def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
     sorted, each once. In a ``command``, single-quoted text is literal and not searched.
     A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
     placeholders; a heredoc's body is searched (a config it writes can hold one), and
     so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
+    In a ``command``, a long run of X and a word like ``HER_USERNAME`` are too.
 
     >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
     ['<the token>']
@@ -511,6 +546,7 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
             m.group(0).replace(_APOSTROPHE_KEPT, "'")
             for m in _PLACEHOLDER.finditer(searched)
         }
+        | (_words_to_fill_in(searched) if command else set())
     )
 
 
