@@ -106,7 +106,7 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 
 ## B3. Layout (Tasks view)
 
-- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; on the Pile tab "Search N in the pile", #339; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel). `/` or Cmd/Ctrl-K focuses the search.
+- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel). `/` or Cmd/Ctrl-K focuses the search.
 - **Above the list (scrolls away):** the status segment (To do, Maybe, Snoozed, Done, Skipped, each with its count under the current search and filters); then "N of M to do", the applied filters as removable pills joined by "and", and Clear all.
 - **The list:** 60 cards, then "Show 60 more (k not shown yet)"; the board total line closes the list.
 - **From 840 px (#339):** list and detail. On the left, one row per task (its title on two lines at most, then its tier chip, the ref and minutes in mono); on the right, the selected task's card in full, its title at the largest size, sticky as the list scrolls. The first task is selected until another is picked; up and down arrows move along the rows.
@@ -154,3 +154,4 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 | 2026-12-10 | A Needs me view, first in the switcher and the default when the board has `needs-me.json` (#387) | One ranked list across reminders, decisions, tasks, asks and captures is the view he opens; Tasks stays the full list. A section per tier with five rows each (Show all), jump chips for the tiers, a task row opening its card, so acting stays on the card he knows |
 | 2026-12-26 | Every sheet takes its behaviour from `sheetgrab` (#466): the page held still, the swipe down, the grabber | One small library, tried with a finger in Chromium, WebKit and Firefox, instead of a lock written here; the look is unchanged but for the grabber |
 | 2026-12-26 | The selection's row is four actions and More; Check it moved into More with the two new batch actions (#373) | Four and More is the most a phone row holds. The new ones are rare and costly, so a menu and a question with the count stand before them. Closing asks for the count typed from ten issues up: Undo reopens them, but it cannot unsend ten comments |
+| 2026-12-26 | The switcher's Pile entry is a link to the Pile page, "Pile · 3", with a way back (#463) | One page shows the pile and writes its events, so two do not drift. A board published as an Artifact has no Pile page beside it, so it shows no link |

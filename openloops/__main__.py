@@ -1046,8 +1046,8 @@ def board_refresh(
     failed. `--checks` (saved; `--no-checks` undoes it) also reads each manual task's last
     check ("checked 2 d ago: still needed") and the stale-command flag from your own
     comments, so each card can show them, on every later refresh too. `--pile on`
-    (saved; `--pile off` undoes it) also puts your open captures on the board, in a
-    read-only Pile tab with a Copy button each: the pile's words then travel wherever
+    (saved; `--pile off` undoes it) also puts your open captures beside the board, for the
+    Pile page it links to: the pile's words then travel wherever
     the board is published. `--pile-only` (alone) writes and publishes just that list, with
     no sweep and no rebuild: the receiver job does the same every few minutes.
     """

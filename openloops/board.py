@@ -173,7 +173,7 @@ DFLT_MINUTES = 5
 TEMPLATE_FILES = ("index.html", "kit.html")
 BOARD_FILES = ("tasks.json", "runs.json", "board.json", *TEMPLATE_FILES)
 #: The open captures (#268), written beside the board only when the refresh scope asks
-#: for them (:func:`write_pile`); the page shows its Pile tab only when it has items.
+#: for them (:func:`write_pile`); the page links to the Pile page only while the pile is on or has items.
 PILE_FILE = "pile.json"
 #: What needs you, ranked (#387): written beside the board by `ol needs-me
 #: --write-board` and the weekly review; the page's Needs me view reads it.

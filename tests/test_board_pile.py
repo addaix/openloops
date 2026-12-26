@@ -165,29 +165,22 @@ def _page():
 
 def test_the_tab_is_hidden_until_the_pile_has_items():
     page = _page()
-    assert re.search(r'<a href="#pile" id="v-pile"[^>]*hidden', page)
+    assert re.search(r'<a href="\.\./pile/" id="v-pile"[^>]*hidden', page)
 
 
-def test_the_pile_view_writes_only_through_one_event_per_tap():
-    """Slice 3 (ADR-023): the view writes, but only through ``newEvent`` inside
-    ``pileWrite``/``pileWriteMany`` (one immutable outbox event per item, a batch
-    being one per selected item, #300); it never reaches the store another way."""
+def test_the_board_lists_no_captures_and_writes_none():
+    """#463: one page shows the pile and writes its events, the Pile page; the board
+    keeps the kit both read it by, and a link."""
     page = _page()
-    block = page[
-        page.index("/* ---------- pile view") : page.index(
-            "/* ---------- end pile view"
+    assert "viewPile" not in page and "pileWrite" not in page
+    kit = page[
+        page.index("/* ---------- pile state") : page.index(
+            "/* ---------- end pile state"
         )
     ]
-    assert "copy(" in block
-    assert block.count("newEvent(") == 1
-    write_fn = block[
-        block.index("function pileWrite") : block.index("function pileBox")
-    ]
-    assert "newEvent(" in write_fn and "canWrite()" in write_fn
-    for write in ("db.", "outbox/", "flush(", "put("):
-        assert write not in block
-    for action in ("pile_capture", "pile_edit", "pile_drop", "pile_delete", '"undo"'):
-        assert action in block
+    rest = page.replace(kit, "")
+    for action in ("pile_capture", "pile_edit", "pile_drop", "pile_delete"):
+        assert action in kit and action not in rest
 
 
 def test_the_pile_rows_are_newest_first_with_age_and_source():
@@ -196,8 +189,8 @@ def test_the_pile_rows_are_newest_first_with_age_and_source():
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("/* ---------- pile view") : page.index(
-            "/* ---------- end pile view"
+        page.index("let PILE = []") : page.index(
+            "/* ---------- end pile state"
         )
     ]
     stubs = "const el = () => null; const copy = () => null;\n"
@@ -341,8 +334,8 @@ def test_the_page_hides_the_tab_without_items_and_drops_bad_rows():
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("/* ---------- pile view") : page.index(
-            "/* ---------- end pile view"
+        page.index("let PILE = []") : page.index(
+            "/* ---------- end pile state"
         )
     ]
     script = (
@@ -371,8 +364,8 @@ def _run_view(script):
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("/* ---------- pile view") : page.index(
-            "/* ---------- end pile view"
+        page.index("let PILE = []") : page.index(
+            "/* ---------- end pile state"
         )
     ]
     stubs = "const el = () => null; const copy = () => null;\n"
@@ -549,15 +542,6 @@ const g = pileGroups([rm(1, "b1"), rm(2), rm(3, "b1"), rm(4, "b2"), rm(5, ""), r
 console.log(JSON.stringify(g.map(x => [x.batch, x.items.map(y => y.number)])));
 """)
     assert got == [["b1", [1, 3]], [None, [2]], ["b2", [4, 6]], [None, [5]]]
-
-
-def test_batch_actions_write_one_event_per_item_with_a_shared_batch():
-    page = _page()
-    block = page[
-        page.index("if (pileSelecting) {") : page.index("for (const r of rows) {")
-    ]
-    assert "batch }]" in block and "pileWriteMany(each(" in block
-    assert "pile_edit" not in block  # Edit stays a single-item action
 
 
 # ---------------------------------------------------------------------- the kit
