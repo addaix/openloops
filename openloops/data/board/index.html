@@ -977,8 +977,7 @@ function backBox(t) {
       el("button", { class: "btn primary", disabled: !w, onclick: tell("again", { of: h.ev.id }, "Saved. A new agent is asked within a few minutes.") }, "Give it to a new agent"),
       el("button", { class: "btn", disabled: !w, onclick: tell("undo", { undoes: h.ev.id, undoes_action: h.ev.action }, "Taken back.") }, h.ev.action === "answer" ? "Take my answer back" : "Leave it")));
 }
-/* Work that came back comes first: somebody said no, or nobody answered. */
-function score(t) { return (derived(t.id).back ? -1e6 : 0) + TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
+function score(t) { return TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
 
 /* ---------- views ---------- */
 /* ---------- the Tasks view: find, narrow, order (#336). Pure: TASKS and stOf in, lists out; the page and its tests share it ----------
@@ -1074,8 +1073,9 @@ function taskPasses(t, f, skip) {
   return true;
 }
 const _day = t => +(openedDay(t.created) || 0);
+let ranksFirst = () => false;   // what the suggested order puts first; set below by the card code, so that this part stays pure
 const TASK_ORDER = {
-  suggested: (a, b) => score(a) - score(b),
+  suggested: (a, b) => ranksFirst(b) - ranksFirst(a) || score(a) - score(b),
   quickest: (a, b) => (a.minutes ?? 99) - (b.minutes ?? 99) || score(a) - score(b),
   newest: (a, b) => _day(b) - _day(a) || score(a) - score(b),
   oldest: (a, b) => _day(a) - _day(b) || score(a) - score(b),
@@ -1416,6 +1416,8 @@ function card(t) {
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
 }
+/* Work that came back comes first: somebody said no, or nobody answered. */
+ranksFirst = t => !!derived(t.id).back;
 /* Everything else a card knows, behind its heading. */
 function cardDetails(t, d, readOnlyOrg) {
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -2171,7 +2173,7 @@ function runList(p = run.p) {
 }
 function setRunSort(k, push = false) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(push); render() }
 const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
-const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
+const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : TASK_ORDER.suggested;
 function sortSelect() {
   return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { setRunSort(e.target.value); document.querySelector(".sheetbody .sortby select")?.focus({ preventScroll: true }) } }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
