@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from itertools import permutations
 from urllib.parse import urlencode
@@ -106,19 +107,24 @@ def _cut(row, out, store_dir):
     )
 
 
-def _yes(plan_id, store):
+def _soon():
+    """Later than a plan made a few seconds from now."""
+    return datetime.now(timezone.utc) + timedelta(seconds=3)
+
+
+def _yes(plan_id, store, *, now=None):
     """Approve and run *plan_id*: the commands that ran, or why none did."""
     try:
-        rr.approve(rr.load_plan(plan_id, store=store), via="x", store=store)
+        rr.approve(rr.load_plan(plan_id, store=store), via="x", store=store, now=now)
     except ValueError as error:
         return str(error)
     return _run(plan_id, store)[1]
 
 
-def _planned_later(plan_id, store):
-    """The same batch, planned again a minute from now."""
+def _planned_later(plan_id, store, *, seconds=60):
+    """The same batch, planned again a minute from now, or *seconds*."""
     plan = rr.load_plan(plan_id, store=store)
-    later = datetime.now(timezone.utc) + timedelta(minutes=1)
+    later = datetime.now(timezone.utc) + timedelta(seconds=seconds)
     plan.created = later.isoformat(timespec="seconds")
     rr.save_plan(plan, store=store)
 
@@ -160,6 +166,46 @@ def test_a_batch_approved_before_a_part_of_it_was_is_not_run(tmp_path, batch):
     for plan_id in (row["plan"], part["plan"]):
         report, ran = _run(plan_id, store)
         assert ran == [] and "superseded" in report["refused"]
+
+
+@pytest.mark.parametrize("damage", [None, "", "{", "[]", "{}"])
+@pytest.mark.parametrize("order", [("part", "whole"), ("whole", "part")])
+def test_a_part_planned_afresh_and_cut_again_stays_in_the_family(
+    tmp_path, batch, order, damage
+):
+    """The first record then does not lead to the second one, nor when it is damaged."""
+    row, store = batch
+    middle = _cut(row, ["me/r#1"], tmp_path)
+    if damage is None:
+        _planned_later(middle["plan"], store, seconds=2)
+    else:
+        (key,) = [k for k in store if k.startswith(lo.KEPT_UNDER)]
+        store[key] = damage
+    part = _cut(middle, ["me/r#2"], tmp_path)
+    plans = {"whole": row["plan"], "part": part["plan"]}
+    first, other = [plans[name] for name in order]
+    assert isinstance(_yes(first, store, now=_soon()), list)
+    assert "superseded" in rr.not_current(rr.load_plan(other, store=store), store=store)
+    assert _run(other, store)[1] == []
+
+
+def test_batches_that_share_only_a_part_are_not_one_family(tmp_path, batch):
+    row, store = batch
+    part = _cut(row, ["me/r#1"], tmp_path)
+    whole = rr.load_plan(row["plan"], store=store)
+    other = replace(whole, id="batch-other")
+    lo.record(
+        ["x"], shown=other, rest=rr.load_plan(part["plan"], store=store), store=store
+    )
+    assert lo.family(whole.id, store) == {whole.id, part["plan"]}
+    assert lo.family(part["plan"], store) == {whole.id, part["plan"], other.id}
+
+
+def test_the_halves_of_a_half_go_with_the_batch(tmp_path, batch):
+    row, store = batch
+    part = _cut(row, ["me/r#1"], tmp_path)
+    for plan_id in (f"{row['plan']}-auto", f"{row['plan']}-auto-auto"):
+        assert part["plan"] in lo.family(plan_id, store)
 
 
 def test_the_halves_of_a_batch_go_with_it(tmp_path, batch):

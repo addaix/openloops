@@ -293,18 +293,23 @@ _DIGITS = 16
 
 
 def _whole(plan_id: str) -> str:
-    """The id of the plan that *plan_id* is a half of, or itself."""
+    """The id of the plan that *plan_id* is a half of (a half can be split again), or
+    itself."""
     head, _, suffix = plan_id.rpartition("-")
-    return head if suffix in HALF_SUFFIXES else plan_id
+    return _whole(head) if suffix in HALF_SUFFIXES else plan_id
 
 
 def family(plan_id: str, store: Mapping[str, str]) -> set[str]:
     """The ids of the batches that hold the same tasks as *plan_id* because one was cut from
-    another, itself (or the plan it is a half of) included."""
-    me = _whole(plan_id)
-    cuts = _cuts(store)
-    roots = {c.root for c in cuts if me in (c.root, c.rest)}
-    return {me, *roots, *(c.rest for c in cuts if c.root in roots)}
+    another, itself (or the plan it is a half of) included: all it was cut from, however
+    many cuts ago, and all that was cut from those. Not a batch that only shares a part with
+    one of them."""
+    cuts, found = _cuts(store), {_whole(plan_id)}
+    while more := {c.root for c in cuts if c.rest in found} - found:
+        found |= more
+    while more := {c.rest for c in cuts if c.root in found} - found:
+        found |= more
+    return found
 
 
 def _approvals(store: Mapping[str, str]) -> list[tuple[str, dict[str, Any]]]:
