@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=40903c7f"></script>
+    <script src="../_static/documentation_options.js?v=8b19acb2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.323" />
+  <meta name="docsearch:version" content="0.1.324" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -654,7 +654,8 @@ plain words what it asks for before the owner copies a command that says yes to 
 sorted, each once. In a <code class="docutils literal notranslate"><span class="pre">command</span></code>, single-quoted text is literal and not searched.
 A heredoc’s marker (<code class="docutils literal notranslate"><span class="pre">&lt;&lt;EOF</span></code>) and a spaced redirect (<code class="docutils literal notranslate"><span class="pre">&lt;in</span> <span class="pre">&gt;out</span></code>) are not
 placeholders; a heredoc’s body is searched (a config it writes can hold one), and
-so is anything the shell would read as one: an unspaced <code class="docutils literal notranslate"><span class="pre">&lt;in.txt&gt;</span></code> is flagged.</p>
+so is anything the shell would read as one: an unspaced <code class="docutils literal notranslate"><span class="pre">&lt;in.txt&gt;</span></code> is flagged.
+In a <code class="docutils literal notranslate"><span class="pre">command</span></code>, a long run of X and a word like <code class="docutils literal notranslate"><span class="pre">HER_USERNAME</span></code> are too.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">placeholder_hits</span><span class="p">(</span><span class="s2">"gh secret set X --body &lt;the token&gt; &amp;&amp; cat &lt;&lt;EOF &gt; f"</span><span class="p">)</span>
 <span class="go">['&lt;the token&gt;']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">placeholder_hits</span><span class="p">(</span><span class="s2">"echo '&lt;b&gt;'"</span><span class="p">)</span>

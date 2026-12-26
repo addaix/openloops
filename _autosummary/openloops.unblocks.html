@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=40903c7f"></script>
+    <script src="../_static/documentation_options.js?v=8b19acb2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.323" />
+  <meta name="docsearch:version" content="0.1.324" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -497,10 +497,13 @@ go through three seams so a test needs no network.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.unblocks.blocks_line_refs" title="openloops.unblocks.blocks_line_refs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blocks_line_refs</span></code></a>(body, *, repo)</p></td>
 <td><p>The issues the body's <code class="docutils literal notranslate"><span class="pre">**Blocks:**</span></code> line names, as <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code> (bare <code class="docutils literal notranslate"><span class="pre">#N</span></code> is <em>repo</em>'s).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.unblocks.gh_blocking" title="openloops.unblocks.gh_blocking"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_blocking</span></code></a>(repo, number)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.unblocks.sitting_of" title="openloops.unblocks.sitting_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sitting_of</span></code></a>(body, *, repo)</p></td>
+<td><p>The issue that does this task with others in one sitting, as <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>: the ref that comes first on its <code class="docutils literal notranslate"><span class="pre">**Part</span> <span class="pre">of:**</span></code> line (<code class="docutils literal notranslate"><span class="pre">**Now</span> <span class="pre">part</span> <span class="pre">of</span> <span class="pre">one</span> <span class="pre">sitting:**</span></code> too), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.unblocks.gh_blocking" title="openloops.unblocks.gh_blocking"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_blocking</span></code></a>(repo, number)</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">blocking_source</span></code>: the issues GitHub says <em>repo#number</em> blocks.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.unblocks.gh_issue" title="openloops.unblocks.gh_issue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_issue</span></code></a>(ref)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.unblocks.gh_issue" title="openloops.unblocks.gh_issue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_issue</span></code></a>(ref)</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">issue_source</span></code>: <code class="docutils literal notranslate"><span class="pre">{state,</span> <span class="pre">body,</span> <span class="pre">pull_request}</span></code> of one issue or pull request (state lower-case).</p></td>
 </tr>
 </tbody>
@@ -542,6 +545,27 @@ request (state lower-case).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.unblocks.sitting_of">
+<span class="sig-prename descclassname"><span class="pre">openloops.unblocks.</span></span><span class="sig-name descname"><span class="pre">sitting_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/unblocks.html#sitting_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.unblocks.sitting_of" title="Link to this definition">#</a></dt>
+<dd><p>The issue that does this task with others in one sitting, as <code class="docutils literal notranslate"><span class="pre">owner/repo#N</span></code>: the
+ref that comes first on its <code class="docutils literal notranslate"><span class="pre">**Part</span> <span class="pre">of:**</span></code> line (<code class="docutils literal notranslate"><span class="pre">**Now</span> <span class="pre">part</span> <span class="pre">of</span> <span class="pre">one</span> <span class="pre">sitting:**</span></code>
+too), or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>. A line in a code block or an HTML comment does not count.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">sitting_of</span><span class="p">(</span><span class="s2">"**Part of:** acme/x#3"</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"acme/w"</span><span class="p">)</span>
+<span class="go">'acme/x#3'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sitting_of</span><span class="p">(</span><span class="s2">"**Now part of one sitting:** #9 does it with the others."</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"acme/w"</span><span class="p">)</span>
+<span class="go">'acme/w#9'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sitting_of</span><span class="p">(</span><span class="s2">"**Part of:** nothing (it was #9)"</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"acme/w"</span><span class="p">)</span>
+<span class="go">''</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -620,6 +644,7 @@ that fails lands in <code class="docutils literal notranslate"><span class="pre"
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.unblocks.blocks_line_refs"><code class="docutils literal notranslate"><span class="pre">blocks_line_refs()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.unblocks.gh_blocking"><code class="docutils literal notranslate"><span class="pre">gh_blocking()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.unblocks.gh_issue"><code class="docutils literal notranslate"><span class="pre">gh_issue()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.unblocks.sitting_of"><code class="docutils literal notranslate"><span class="pre">sitting_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.unblocks.unblocks"><code class="docutils literal notranslate"><span class="pre">unblocks()</span></code></a></li>
 </ul>
   </nav></div>

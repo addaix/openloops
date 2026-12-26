@@ -30,11 +30,12 @@ go through three seams so a test needs no network.
 
 ### Functions
 
-| [`unblocks`](#openloops.unblocks.unblocks)(ref, \*[, blocking_source, ...])   | What closing manual task *ref* frees up. Returns::.                                                        |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s).                 |
-| [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                                |
-| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case). |
+| [`unblocks`](#openloops.unblocks.unblocks)(ref, \*[, blocking_source, ...])   | What closing manual task *ref* frees up. Returns::.                                                                                                                             |
+|----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s).                                                                                      |
+| [`sitting_of`](#openloops.unblocks.sitting_of)(body, \*, repo)                  | The issue that does this task with others in one sitting, as `owner/repo#N`: the ref that comes first on its `**Part of:**` line (`**Now part of one sitting:**` too), or `""`. |
+| [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                                                                                                     |
+| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case).                                                                      |
 
 ### openloops.unblocks.blocks_line_refs(body, `*`, repo)
 
@@ -64,6 +65,24 @@ request (state lower-case).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.unblocks.sitting_of(body, `*`, repo)
+
+The issue that does this task with others in one sitting, as `owner/repo#N`: the
+ref that comes first on its `**Part of:**` line (`**Now part of one sitting:**`
+too), or `""`. A line in a code block or an HTML comment does not count.
+
+```pycon
+>>> sitting_of("**Part of:** acme/x#3", repo="acme/w")
+'acme/x#3'
+>>> sitting_of("**Now part of one sitting:** #9 does it with the others.", repo="acme/w")
+'acme/w#9'
+>>> sitting_of("**Part of:** nothing (it was #9)", repo="acme/w")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### openloops.unblocks.unblocks(ref, \*, blocking_source=<function gh_blocking>, blocked_by_source=<function gh_blocked_by>, issue_source=<function gh_issue>, loops_source=<function \_default_loops>, closed_loops=())
 

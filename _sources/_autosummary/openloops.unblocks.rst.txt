@@ -10,6 +10,7 @@ openloops.unblocks
    
       unblocks
       blocks_line_refs
+      sitting_of
       gh_blocking
       gh_issue
    

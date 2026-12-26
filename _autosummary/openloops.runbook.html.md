@@ -143,6 +143,7 @@ sorted, each once. In a `command`, single-quoted text is literal and not searche
 A heredoc’s marker (`<<EOF`) and a spaced redirect (`<in >out`) are not
 placeholders; a heredoc’s body is searched (a config it writes can hold one), and
 so is anything the shell would read as one: an unspaced `<in.txt>` is flagged.
+In a `command`, a long run of X and a word like `HER_USERNAME` are too.
 
 ```pycon
 >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
