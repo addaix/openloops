@@ -17,9 +17,10 @@ The page in this folder (`index.html`, `pile.js`, `pile.css`, built by `openloop
 ## 3. Layout
 
 - One column, 52rem wide on a wide window (the probe's `wide-unused` is expected: the order of a short list matters more than the width).
-- **Standalone:** no bar; the heading "Pile, N open, oldest X" with Select at its end, then the capture field and Add, then the cards.
+- **Standalone:** no bar; the heading "Pile, N open, oldest X" with Select at its end, then the capture field and Add, then the search field and "Copy all (4)", then the cards. A pile of one has no search row.
 - **Opened from another page** (`?back=<a path on this site>&from=<its name, 40 characters at most>`): one thin bar with the way back ("‹ Crow's nest", going back in history when the owner came from there) and Select at its end. Still at most two rows of controls above the first card on a phone.
-- **The address names what is open:** `#N` opens card N and brings it into view; opening or closing a card replaces the address (a refinement, not a new place), and the page tells the shell around it (`postMessage({type: "place", hash})`) so the address bar shows it.
+- **The search** (two items or more): words and numbers in any order, case and accents folded, over each item's number and words and over captures not filed yet; the list narrows as one types, under "2 of 14 match" and Clear. The heading's count stays the whole pile. The field is one element for the life of the page and the list is drawn around it, so a repaint keeps the caret and the phone's keyboard.
+- **The address names what is open or searched:** `#q=<words>` is a search, which it says before an open card; `#N` opens card N and brings it into view; opening or closing a card replaces the address (a refinement, not a new place), and the page tells the shell around it (`postMessage({type: "place", hash})`) so the address bar shows it.
 
 ## 4. Actions
 
@@ -29,7 +30,7 @@ The page in this folder (`index.html`, `pile.js`, `pile.css`, built by `openloop
 | Open a card | the card's first line, with the disclosure mark | the words | one |
 | Edit | an opened card | label; while an edit waits it says why it cannot be used yet | one (the words are that item's) |
 | Drop… | an opened card | label, then "Drop because:" and three reasons or one's own words | several (one reason for all) |
-| Copy for a session | an opened card | label | several (joined) |
+| Copy for a session | a closed card's end; an opened card | icon with a name; label | several (joined): "Copy all (4)" for what is shown |
 | On GitHub | an opened card, before Delete | label and external-link icon, new tab | one (an issue per item) |
 | Delete | an opened card, apart at the row's end | label | several |
 | Undo | the toast at once, then "Removed today" for a day | label | one per tap or batch |
@@ -54,3 +55,5 @@ A tap is saved on the board at once, and reaches GitHub only when the Mac's rece
 | 2026-12-20 | The Pile is an app of its own, here, served beside the board; the crow's nest links to it with a way back | The owner: "all these crowsnest tools be independent tools as well ... pile should be an app itself ... wiring ... to go back to the crowsnest if I went to it from the crowsnest". Built from the crow's nest's Pile place (design-reviewed twice), moved here, where the pile's other code lives. |
 | 2026-12-20 | Each tap that is not on GitHub yet carries a mark that explains itself, and each item links to its issue | The owner: "it is not immediately reflected in the backend storage ... the users should know so they're not surprised ... a certain state ... 'edit-requested' or 'deletion-requested', with some subtle color icon". |
 | 2026-12-20 | The list's time ("written at 11:44") is said once, at the end, not in the heading | The design review: freshness was said twice in two formats, and the heading had to wrap. |
+| 2026-12-26 | Search and one-tap Copy came over from the board's Pile tab, which is gone (#463, #536) | They were the two things the tab had and this page had not. |
+| 2026-12-26 | A selection names the picks the search hides ("Hidden by the search: #7, #12") and its actions carry the whole count ("Delete 3"); no second tap is asked | The tab asked for a second tap, since its Undo was a list further down. Here Undo is the toast at once, and names say more than a count. |

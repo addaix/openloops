@@ -508,3 +508,174 @@ def test_an_edit_waits_before_another(served):
         "Edit it again once this one is on GitHub"
     )
     assert len(served.board.written) == 1
+
+
+# -- search, and copy in one tap (#536) --
+
+COPIES = """() => { window.copied = []; document.execCommand = what => {
+    window.copied.push(document.activeElement.value); return what === 'copy' } }"""
+
+
+def _cards(page):
+    ids = "[...document.querySelectorAll('.pl-card:not(.new)')].map(c => c.id.slice(5))"
+    return [int(n) for n in page.evaluate(ids)]
+
+
+def _search(page, words):
+    page.locator("#pl-q").fill(words)
+    page.wait_for_timeout(50)
+
+
+@pytest.mark.parametrize(
+    "words, shown",
+    [
+        ("lamp", [7]),
+        ("LÁMP reading", [7]),  # any order, case and accents folded
+        ("sticks", [7]),  # the words under the first line too
+        ("#12", [12]),
+        ("the", [7, 12, 15]),
+        ("the 15", [15]),
+        ("kite lamp", []),
+    ],
+)
+def test_the_search_matches_words_and_numbers_folded(served, words, shown):
+    page = ready(served())
+    _search(page, words)
+    assert _cards(page) == shown
+    said = place(page).locator(".pl-found [role=status]")
+    if shown:
+        expect(said).to_have_text(f"{len(shown)} of 3 match")
+    else:
+        expect(said).to_have_text(f"Nothing on the pile matches “{words}”")
+    expect(place(page).locator(".count").first).to_contain_text("3 open")
+    place(page).get_by_role("button", name="Clear").tap()
+    assert _cards(page) == [7, 12, 15]
+    expect(place(page).locator(".pl-found")).to_be_hidden()
+    assert page.locator("#pl-q").input_value() == ""
+
+
+def test_the_search_keeps_the_caret_while_the_list_is_drawn_again(served):
+    page = ready(served())
+    page.locator("#pl-q").tap()
+    page.keyboard.type("lmp")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    page.evaluate("window.field = document.activeElement")
+    served.board.pile["items"].append(
+        {**_items()[1], "number": 21, "words": "a lamp for the hall", "key": "d" * 16}
+    )
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # a read
+    page.wait_for_function("document.querySelector('.count').textContent[0] === '4'")
+    page.keyboard.type("a")
+    assert page.locator("#pl-q").input_value() == "lamp"
+    assert page.evaluate("document.activeElement === window.field")
+    assert sorted(_cards(page)) == [7, 21]
+    page.keyboard.press("Escape")
+    assert page.locator("#pl-q").input_value() == ""
+    page.keyboard.press("Enter")  # the phone's keyboard goes
+    assert page.evaluate("document.activeElement === document.body")
+
+
+def test_a_search_is_in_the_address_and_an_items_address_ends_it(served):
+    page = ready(served())
+    _search(page, "green tea")
+    assert page.evaluate("location.hash") == "#q=green%20tea"
+    page.reload()
+    ready(page)
+    assert page.locator("#pl-q").input_value() == "green tea" and _cards(page) == [15]
+    page.evaluate("location.hash = '#7'")
+    expect(place(page).locator("#pile-7.open")).to_have_count(1)
+    assert page.locator("#pl-q").input_value() == ""
+    page.evaluate("location.hash = '#q=%E0%A4%A'")  # broken: nothing is searched
+    page.wait_for_timeout(100)
+    assert _cards(page) == [7, 12, 15]
+
+
+def test_a_selection_names_the_picks_the_search_hides(served):
+    page = ready(served())
+    place(page).locator(".pl-select").tap()
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).locator("#pile-12 .pl-head").tap()
+    bar = place(page).locator(".pl-selbar")
+    expect(bar.locator(".pl-hidden")).to_have_count(0)
+    _search(page, "tea")
+    expect(bar.locator(".pl-k")).to_have_text("2 selected")
+    expect(bar.locator(".pl-hidden")).to_have_text("Hidden by the search: #7, #12")
+    bar.get_by_role("button", name="All", exact=True).tap()  # what is shown joins
+    expect(bar.locator(".pl-k")).to_have_text("3 selected")
+    bar.get_by_role("button", name="None", exact=True).tap()  # and only that leaves
+    expect(bar.locator(".pl-k")).to_have_text("2 selected")
+    bar.get_by_role("button", name="Drop 2…").tap()
+    expect(bar.locator(".pl-hidden")).to_have_text("Hidden by the search: #7, #12")
+    bar.get_by_role("button", name="Back").tap()
+    bar.get_by_role("button", name="Delete 2").tap()
+    page.get_by_role("button", name="Undo").first.wait_for()
+    deletes = list(served.board.written)
+    assert sorted(e["task_id"] for e in deletes) == ["pile:12", "pile:7"]
+    assert {e["words"].split()[0] for e in deletes} == {"fix", "buy"}
+    page.get_by_role("button", name="Undo").first.tap()
+    place(page).get_by_role("button", name="Clear").tap()
+    assert _cards(page) == [7, 12, 15]
+
+
+def test_one_tap_copies_a_closed_card(served):
+    page = ready(served())
+    page.evaluate(COPIES)
+    icon = (
+        place(page)
+        .locator("#pile-12")
+        .get_by_role("button", name="Copy #12 for a session")
+    )
+    box = icon.bounding_box()
+    assert min(box["width"], box["height"]) >= TARGET
+    icon.tap()
+    expect(place(page).get_by_role("button", name="Copied #12")).to_have_count(1)
+    assert page.evaluate("window.copied") == ["Pile item 12: buy string for the kite"]
+    assert place(page).locator(".pl-card.open").count() == 0
+    expect(icon).to_have_count(1)  # it says Copy again
+    place(page).locator("#pile-12 .pl-head").tap()  # open, its own Copy is there
+    expect(place(page).locator("#pile-12 .pl-copy")).to_have_count(0)
+
+
+def test_copy_all_takes_what_is_shown(served):
+    page = ready(served())
+    page.evaluate(COPIES)
+    button = place(page).locator(".pl-findrow .btn")
+    expect(button).to_have_text("Copy all (3)")
+    button.tap()
+    button.tap()  # twice at once: it still goes back to its own words
+    expect(button).to_have_text("Copy all (3)")
+    served.board.pile["items"].pop(0)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(button).to_have_text("Copy all (2)")
+    button.tap()
+    texts = [
+        "Pile item 7: fix the reading lamp",
+        "Pile item 15: try the green tea",
+    ]
+    assert page.evaluate("window.copied.at(-1)") == "\n—\n\n".join(texts)
+    _search(page, "lamp")
+    expect(button).to_be_hidden()  # one card has its own Copy
+
+
+def test_a_pile_of_one_has_no_search(served):
+    served.board.pile["items"] = _items()[:1]
+    page = ready(served())
+    expect(page.locator("#pl-q")).to_have_count(0)
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_the_search_row_fits_and_the_list_starts_high(served, width):
+    page = ready(served("?back=/home/&from=Home"))
+    page.set_viewport_size({"width": width, "height": 844})
+    page.wait_for_timeout(100)
+    row = [page.locator(s).bounding_box() for s in ("#pl-q", ".pl-findrow .btn")]
+    assert row[0]["y"] == row[1]["y"] and row[1]["x"] + row[1]["width"] <= width - 16
+    assert min(b["height"] for b in row) >= TARGET
+    room = """() => { const q = document.getElementById('pl-q'), s = getComputedStyle(q), c = document.createElement('canvas').getContext('2d');
+        c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        return [q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - c.measureText(q.placeholder).width, parseFloat(s.fontSize)] }"""
+    spare, size = page.evaluate(room)
+    assert spare >= 0 and size >= 16  # under 16 px, iOS zooms into the field
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    assert place(page).locator(".pl-card").first.bounding_box()["y"] < 844 * 0.3

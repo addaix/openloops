@@ -16,7 +16,7 @@ body:not(.has-back) .top{display:none} /* standalone: the page's heading is the 
 .btn.solid{background:var(--ink);color:var(--ground)}
 .btn[disabled]{opacity:.5;cursor:default}
 .btn[data-pressed]{transform:scale(.97)}
-.btn:focus-visible,.pl-head:focus-visible,.pl-mark:focus-visible,.pl-select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:focus-visible,.pl-head:focus-visible,.pl-mark:focus-visible,.pl-select:focus-visible,.pl-clear:focus-visible,.pl-findrow input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .reg-note{margin:0 0 .15rem;font-size:.75rem;color:var(--ink-soft)}
 .row-meta{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin-top:.15rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
 .more>summary{cursor:pointer;font-size:.875rem;color:var(--ink);font-weight:600;min-height:2.75rem;display:flex;align-items:center;list-style:none}
@@ -30,11 +30,21 @@ body:not(.has-back) .top{display:none} /* standalone: the page's heading is the 
 .ap-warn{margin:.6rem 0;padding:.6rem .7rem;border:1px solid var(--unsure);border-radius:.5rem;background:var(--surface);font-size:.875rem}
 .ap-warn p{margin:0 0 .5rem}
 /* ---- the pile: one card per capture, oldest first; a card opens in place to its actions ---- */
-.pl-select{margin-left:.5rem;min-height:2.75rem;padding:0 .25rem;border:0;background:none;font:inherit;font-size:.875rem;color:var(--ink);text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.pl-select,.pl-clear{margin-left:.5rem;min-height:2.75rem;padding:0 .25rem;border:0;background:none;font:inherit;font-size:.875rem;color:var(--ink);text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
 .pl-capture{display:flex;gap:.5rem;align-items:flex-end;margin:.6rem 0 0}
 .pl-capture .btn{min-width:5rem;justify-content:center;font-weight:600}
 .pile textarea{display:block;box-sizing:border-box;width:100%;min-height:2.75rem;max-height:14rem;padding:.6rem .65rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--ground);color:var(--ink);font:inherit;font-size:1rem;line-height:1.4;resize:none;field-sizing:content}
 .pl-capture textarea,.pl-line textarea{flex:1 1 auto}
+/* the search, and Copy all for what it shows */
+.pl-find{margin:.6rem 0 0}
+.pl-findrow{display:flex;gap:.5rem}
+.pl-findrow input{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:2.75rem;margin:0;padding:0 .65rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--ground);color:var(--ink);font:inherit;font-size:1rem;appearance:none}
+.pl-findrow input:placeholder-shown::-webkit-search-cancel-button{display:none} /* it takes room in an empty field too */
+.pl-findrow .btn{flex:none;white-space:nowrap}
+.pl-found{display:flex;align-items:center;min-height:2.75rem;font-size:.875rem;color:var(--ink-soft)}
+.pl-found span{min-width:0;overflow-wrap:anywhere}
+.pl-findrow [hidden],.pl-found[hidden]{display:none}
+.pl-hidden{margin:.3rem 0 .5rem;font-size:.875rem;color:var(--ink-soft);overflow-wrap:anywhere}
 .pl-said{margin:.3rem 0;font-size:.875rem;color:var(--unsure)}
 .pl-said:empty{display:none}
 .pl-pending{display:flex;align-items:center;gap:.35rem;margin:.4rem 0 0;font-size:.8125rem;color:var(--ink-soft)}
@@ -62,7 +72,8 @@ body:not(.has-back) .top{display:none} /* standalone: the page's heading is the 
    its state; tapped, it says what it means under the line. */
 .pl-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin:.2rem .2rem 0 0;border:0;border-radius:.5rem;background:none;cursor:pointer;color:var(--waits)}
 .pl-mark svg.i{width:1.05rem;height:1.05rem}
-.pl-mark.done{color:var(--free)}
+.pl-mark.pl-copy{color:var(--ink-soft)}
+.pl-mark.done,.pl-mark.pl-copy.done{color:var(--free)}
 .pl-mark.failed{color:var(--unsure)}
 .pl-mark[aria-expanded="true"]{background:var(--sunk)}
 .pl-whynote{margin:0 .75rem .6rem 2.15rem;padding:.5rem .65rem;border-left:3px solid var(--waits);background:var(--sunk);border-radius:0 .4rem .4rem 0;font-size:.875rem;line-height:1.45}
