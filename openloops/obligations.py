@@ -1872,6 +1872,25 @@ def runbook_line(ref: str) -> str:
     return f"cd ~ && ol runbook-issue {ref}"
 
 
+#: Said before the line of :func:`runbook_lines`.
+ONE_BY_ONE = "the tasks left out, one after another, with a yes for each:"
+
+
+def runbook_lines(refs: Sequence[str]) -> str:
+    """One line that runs each of several issues by itself, one after another; ``""`` for
+    fewer than two. One line, since a question drops the lines typed before it; joined
+    with ``;``, so a no goes on to the next. A Ctrl-C ends the whole line.
+
+    >>> runbook_lines(["acme/widget#7", "acme/widget#8"])
+    'cd ~ && ol runbook-issue acme/widget#7; ol runbook-issue acme/widget#8'
+    >>> runbook_lines(["acme/widget#7"])
+    ''
+    """
+    if len(refs) < 2:
+        return ""
+    return "cd ~ && " + "; ".join(f"ol runbook-issue {ref}" for ref in refs)
+
+
 #: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the
 #: same): what the runbook command does, before it; the plain fallback, after it.
 RUN_LINE_LEAD = (

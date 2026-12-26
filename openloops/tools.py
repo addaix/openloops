@@ -2445,17 +2445,13 @@ def _held_by_name(plan: Any) -> Any:
     )
 
 
-#: Said on every batch, before the yes: its memory is its own (#560).
-_RUNS_AGAIN = (
-    "A step that already ran in another batch runs again here while its issue is open, "
-    "and so do the steps of a skipped task when you run it alone."
-)
-
-
-def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
+def _kept_out_of_batch(
+    plan: Any, *, ran: Mapping[str, Mapping[str, str]]
+) -> list[dict[str, str]]:
     """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
     no issue): a step the rules or the review refuse, or one that needs a yes of its own
-    (:func:`_held_by_name`)."""
+    (:func:`_held_by_name`). A row says which of the task's steps ran before: *ran* is
+    ``{issue: {id in that issue's own plan: day}}``. ``alone``: it can be run by its REF."""
     from openloops.command_risk import risk_floor
     from openloops.obligations import runbook_line
     from openloops.runbook import held_steps, validate, visible
@@ -2488,19 +2484,23 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
         why += [line for s in task for line in refused.get(s.id, ())]
         if not why:
             continue
-        if not any(s.id in refused for s in task):
+        text = _runbook_run_module().ran_before_text
+        why += [f"{i} {text(day)}" for i, day in ran.get(key, {}).items()]
+        alone = not any(s.id in refused for s in task)
+        if alone:
             why.append(
                 f"run it alone: {runbook_line(key)}"
                 if task[0].issue
                 else "run it on its own, not in a batch"
             )
-        row = {"issue": key, "why": "; ".join(why)}
+        row: dict[str, Any] = {"issue": key, "why": "; ".join(why), "alone": alone}
         if not task[0].issue:
             command = task[0].command
             row = {
                 "issue": "(no issue)",
                 "command": command,
                 "why": f"{command}: {row['why']}",
+                "alone": False,
             }
         rows.append(row)
     return rows
@@ -2589,7 +2589,7 @@ def runbook_issues(
     """
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
-    from openloops.obligations import parse_verify
+    from openloops.obligations import ONE_BY_ONE, parse_verify, runbook_lines
     from openloops.runbook import normal_ref, parse_ref
 
     if org and not from_owed:
@@ -2653,11 +2653,13 @@ def runbook_issues(
     judge = _reviewed_once(reviewer) if review else lambda plan: plan
     rr = _runbook_run_module()
     plans = rr.runbooks_store(store)
+    reports, unread = rr.history(plans)
+    ran = {i["ref"]: rr.ran_before(p, reports) for i, p in planned}
     while planned:
         plan = _held_by_name(
             judge(ri.merge_plans([p for _, p in planned], also=commands))
         )
-        kept_out = _kept_out_of_batch(plan)
+        kept_out = _kept_out_of_batch(plan, ran=ran)
         if not kept_out:
             break
         # That task is left out, not the batch: what stays is a new plan, its own hash.
@@ -2666,10 +2668,12 @@ def runbook_issues(
         commands_out = {row.get("command") for row in kept_out}
         commands = [c for c in commands if c not in commands_out]
         planned = [(i, p) for i, p in planned if i["ref"] not in refs_out]
+    alone = runbook_lines([s["issue"] for s in skipped if s.get("alone")])
     if not planned:
-        raise ValueError(
-            "nothing to run: " + "\n".join(f"{s['issue']}: {s['why']}" for s in skipped)
-        )
+        said = [f"{s['issue']}: {s['why']}" for s in skipped]
+        said += [unread] if unread else []
+        said += [f"{ONE_BY_ONE}\n  {alone}"] if alone else []
+        raise ValueError("nothing to run: " + "\n".join(said))
     digest = rr.save_plan(plan, store=plans)
     check = run_check or rr.plan_check
     by_issue: dict[str, list[Any]] = {}
@@ -2694,6 +2698,7 @@ def runbook_issues(
                 and check(rr.check_command(steps[-1])).status == 0,
             }
         )
+    done = {i for r in rows_out if r["already_done"] for i in r["steps"]}
     rows_out.sort(key=lambda r: plan.steps.index(by_issue[r["issue"]][0]))
     return {
         "plan": plan.id,
@@ -2705,8 +2710,16 @@ def runbook_issues(
         "skipped": skipped,
         "truncated": truncated,
         "discuss": [],
-        "note": _RUNS_AGAIN,
-        "steps": _step_rows(plan),
+        "note": unread,
+        "alone_line": alone,
+        "steps": _step_rows(
+            plan,
+            ran_before={
+                i: day
+                for i, day in rr.ran_before(plan, reports).items()
+                if i not in done
+            },
+        ),
         "run_line": f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}",
     }
 
@@ -2732,7 +2745,11 @@ def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, s
     ]
 
 
-def _step_rows(plan: Any) -> list[dict[str, Any]]:
+def _step_rows(
+    plan: Any, *, ran_before: Mapping[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """The steps of *plan* as every surface shows them. ``ran_before`` (``{id: day}``): the
+    ones to mark, see :func:`openloops.runbook_run.ran_before`."""
     from openloops.stakes import read_step
 
     return [
@@ -2745,6 +2762,9 @@ def _step_rows(plan: Any) -> list[dict[str, Any]]:
             "check": s.check,
             "floor_reasons": s.reasons,
             "review": s.review,
+            "ran_before": _runbook_run_module().ran_before_text(ran_before[s.id])
+            if s.id in (ran_before or {})
+            else "",
             "reading": read_step(
                 {"command": s.command, "level": s.level, "review": s.review}
             ),
@@ -2793,6 +2813,7 @@ def runbook_issue(
         and (run_check or rr.plan_check)(rr.check_command(plan.steps[-1])).status == 0
     )
     last = plan.steps[-1]
+    reports, unread = rr.history(rr.runbooks_store(store))
     line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
     return {
         "plan": plan.id,
@@ -2805,7 +2826,10 @@ def runbook_issue(
         "closes": last.close,
         "keep_open": "" if last.close else last.note,
         "discuss": discuss,
-        "steps": _step_rows(plan),
+        "note": unread,
+        "steps": _step_rows(
+            plan, ran_before={} if already else rr.ran_before(plan, reports)
+        ),
         "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
     }
 

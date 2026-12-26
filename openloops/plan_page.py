@@ -45,6 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from openloops.obligations import ONE_BY_ONE
 from openloops.runbook import visible
 from openloops.stake_cues import (
     cue_banner,
@@ -182,7 +183,12 @@ def _step(step: Mapping[str, Any]) -> str:
         f'<span class="sid">{_e(step.get("id"))}</span>{_look(read)}'
         f'<span class="level {_e(level)}">{_e(level)}: {_e(LEVEL_WORDS.get(level, ""))}</span>'
         f"{hands}</div>{cue_chips(read)}"
-        f"<pre>{_e(step.get('command'))}</pre>"
+        + (
+            f'<p class="note plain">{_e(step["ran_before"])}</p>'
+            if step.get("ran_before")
+            else ""
+        )
+        + f"<pre>{_e(step.get('command'))}</pre>"
         + (f"<dl>{fields}</dl>" if fields else "")
         + (
             "<ul>" + "".join(f"<li>{_e(r)}</li>" for r in reasons) + "</ul>"
@@ -234,6 +240,10 @@ def _counts(row: Mapping[str, Any]) -> str:
     return f"{len(steps)} step(s)" + (f": {counts}" if counts else "")
 
 
+def _note(row: Mapping[str, Any]) -> str:
+    return f'<p class="note plain">{_e(row["note"])}</p>' if row.get("note") else ""
+
+
 def _single(row: Mapping[str, Any]) -> str:
     steps = list(row.get("steps") or ())
     done = (
@@ -250,6 +260,7 @@ def _single(row: Mapping[str, Any]) -> str:
     return (
         _top(row, title=row.get("title") or "", ref=row.get("issue") or "")
         + done
+        + _note(row)
         + _discuss(row)
         + "".join(_step(s) for s in steps)
         + _check(steps[-1].get("check", "") if steps else "")
@@ -262,7 +273,7 @@ def _batch(row: Mapping[str, Any]) -> str:
     issues: Sequence[Mapping[str, Any]] = row.get("issues") or ()
     parts = [
         _top(row, title=f"{len(issues)} issue(s) in one plan", ref="batch"),
-        f'<p class="note plain">{_e(row["note"])}</p>' if row.get("note") else "",
+        _note(row),
         _discuss(row),
     ]
     for item in issues:
@@ -287,6 +298,11 @@ def _batch(row: Mapping[str, Any]) -> str:
         parts.append("<h2>Skipped</h2><ul>")
         parts += [f"<li>{_e(i.get('issue'))}: {_e(i.get('why'))}</li>" for i in skipped]
         parts.append("</ul>")
+        if row.get("alone_line"):
+            parts.append(
+                f'<p class="note plain">{_e(ONE_BY_ONE)}</p>'
+                f"<pre>{_e(row['alone_line'])}</pre>"
+            )
     if row.get("truncated"):
         parts.append(
             '<p class="note plain">The list of manual tasks was cut short: run it again for the rest.</p>'
