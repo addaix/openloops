@@ -15,6 +15,7 @@ def test_the_receiver_finds_the_note_on_the_issue_and_trusts_no_address():
     [rule] = [x for x in said.splitlines() if x.startswith("**A `run` with `note_of`**")]  # fmt: skip
     for words in (
         "on the task's own issue",
+        "carries a `note` of its own",
         "written by the receiver's own `gh` login",
         "nothing for this comes from a receipt",
         "never widen it",

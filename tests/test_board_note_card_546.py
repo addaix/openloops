@@ -30,7 +30,9 @@ def _board(status="posted", *, read_only=(), later=None, **task):
 
 
 @pytest.mark.parametrize("width", [320, 390])
-@pytest.mark.parametrize("status, said", [("posted", "is on"), (None, "goes on")])
+@pytest.mark.parametrize(
+    "status, said", [("posted", "is on"), ("queued", "goes on"), (None, "goes on")]
+)
 def test_a_sent_note_says_no_agent_acts_on_it_and_offers_one(
     phone,  # noqa: F811
     width,
@@ -80,7 +82,8 @@ def test_a_run_since_or_a_run_plan_ends_the_line(phone):  # noqa: F811
     page = phone("#tasks", board=_board())
     assert len(page.evaluate("notesAlone(TASKS[0])")) == 1
     page.evaluate("requestOf = () => ({ live: true })")
-    assert page.evaluate("notesAlone(TASKS[0])") == []
+    assert page.evaluate("noteLine(TASKS[0], false)") is None
+    assert page.evaluate("agentArgs(TASKS[0]).note_of") == [E1]  # still told of it
 
 
 def test_after_a_snooze_the_line_is_back(phone):  # noqa: F811
@@ -106,6 +109,10 @@ def test_an_open_question_keeps_the_button_away_and_a_pull_request_too(phone):  
     decision = {"question": "Which?", "options": ["A", "B"], "recommendation": "A"}
     page = phone("#tasks", board=_board(decision=decision))
     assert "No agent acts on it" in page.locator(".alone").inner_text()
+    assert page.locator(".alone button").count() == 0
+    only = {"question": "Which?", "recommendation": "A"}
+    page = phone("#tasks", board=_board(decision=only))
+    assert page.get_by_role("button", name="Do what").count() == 1
     assert page.locator(".alone button").count() == 0
     page = phone("#tasks", board=_board(kind="pr"))
     assert "on the pull request" in page.locator(".alone").inner_text()
