@@ -48,6 +48,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Fixed
 
 - The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).
+- The path scrubber leaves a command's `--root` and `--root-dir` options alone, so a filed command still runs; an encoded home path with anything after it is rewritten as before (#482).
 - On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
 
 ### Changed
@@ -59,6 +60,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.308] - 2026-12-26
+
+- The path scrubber leaves a --root option alone ([#482](https://github.com/addaix/openloops/pull/482))
 
 ## [0.1.307] - 2026-12-26
 

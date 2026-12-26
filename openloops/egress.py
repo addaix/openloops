@@ -338,10 +338,21 @@ _ABS_PATH_RE = re.compile(
 
 #: The same roots after Claude Code's directory-name encoding, which turns ``/``, ``_``
 #: and ``.`` into ``-``. Reversible by eye, and every bit as identifying.
+#:
+#: One spelling is a command's long option and not a path: two dashes that start a word,
+#: the anonymous root's name (or that name and ``-dir``), and the word's end (no letter,
+#: digit, ``_``, ``-``, slash or ``.word`` after it). It is left alone, so that a filed
+#: command still runs. Anything else after two dashes, or after more, is a path still.
+#: So a removed line of a diff that is only the bare home reads as the option, and stays.
+_OPTION_MAY_START = r"\s\"'`(\[{|,;="
+_NOT_AN_OPTION = (
+    rf"(?:(?<!-)|(?<=[^{_OPTION_MAY_START}]-)"
+    rf"|(?!-{_ANON}(?:-dir)?(?![\w\-/\\]|\.\w)))"
+)
 _ENCODED_PATH_RE = re.compile(
     r"(?<![\w])(?:"
     + "|".join(rf"-{r}-[A-Za-z0-9]+" for r in _NAMED)
-    + rf"|-{_ANON}(?![\w]))"
+    + rf"|{_NOT_AN_OPTION}-{_ANON}(?![\w]))"
 )
 
 #: What a home that is not this machine's is rewritten to. Keeps the tail, drops the who.
@@ -391,6 +402,9 @@ def _anchored(src: str) -> re.Pattern:
     dash-encoded form ``-`` is the *separator*, so the same rule would stop the alias
     matching at all — an encoded home is always followed by more of the path.
 
+    Where this machine's own home is the anonymous root, its encoded form also spells a
+    command's long option, which is left alone here as in :data:`_ENCODED_PATH_RE`.
+
     >>> bool(_anchored("/a/bob").search("/a/bobby"))
     False
     >>> bool(_anchored("-a-bob").search("-a-bob-proj"))
@@ -399,7 +413,8 @@ def _anchored(src: str) -> re.Pattern:
     False
     """
     trailing = r"(?![\w.\-])" if ("/" in src or "\\" in src) else r"(?![\w.])"
-    return re.compile(re.escape(src) + trailing)
+    leading = _NOT_AN_OPTION if src == f"-{_ANON}" else ""
+    return re.compile(leading + re.escape(src) + trailing)
 
 
 def apply_aliases(text: str, aliases: Mapping[str, str] | None = None) -> str:
