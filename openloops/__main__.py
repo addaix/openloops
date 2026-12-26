@@ -2785,6 +2785,12 @@ def runbook_floor(command: str) -> str:
     return json.dumps(tools.runbook_floor(command), indent=1)
 
 
+def runbook_read(*refs: str) -> str:
+    """The issues REFS as they stand, to write a run plan from (JSON): their text, and the
+    `taken` that goes in the plan as it is. A run stops when one was changed since."""
+    return json.dumps(tools.runbook_read(refs), indent=1, ensure_ascii=False)
+
+
 def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT) -> str:
     """Open manual tasks whose body carries a shell command block (JSON). Runs nothing."""
     return json.dumps(
@@ -2840,6 +2846,13 @@ def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False) -> str:
     """
     row = tools.runbook_save(plan_file, allow_unknown_flags=allow_unknown_flags)
     warn = "".join(f"\n  warning: {line}" for line in row.get("syntax", ()))
+    if unsaid := row.get("unsaid"):
+        warn += (
+            f"\n  warning: this plan does not say which text of {', '.join(unsaid)} it was "
+            "made from: a run asks the owner first, and does not start unattended. To "
+            f"settle it: ol runbook-read {' '.join(unsaid)}, check the steps against that "
+            "text, put the `taken` it prints in the plan, and save it again"
+        )
     return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
@@ -2869,13 +2882,19 @@ def runbook_approve(
     row = tools.runbook_approve(
         plan, via=via, discussed=_split(discussed), hash_prefix=hash
     )
-    return f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    said = f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    whys = tools.runbook_changed(plan)
+    return "\n".join([said + (", but:" if whys else ""), *(f"  {w}" for w in whys)])
 
 
 def _run_report_text(report):
     if report.get("refused"):
         return f"refused: {report['refused']}"
     lines = [f"plan {report['plan']} ({report['hash'][:12]}), {report['mode']}"]
+    if report.get("asks"):
+        lines.append(
+            f"  a run asks first, and stops with nobody to ask: {report['asks']}"
+        )
     for row in report["steps"]:
         why = f": {row['why']}" if row.get("why") else ""
         lines.append(
@@ -3635,6 +3654,7 @@ def voice_log(*, days: int = 1, json_out: bool = False) -> str:
 _commands = [
     runbook_candidates,
     runbook_floor,
+    runbook_read,
     runbook_plans,
     runbook_looks,
     runbook_check,

@@ -110,7 +110,13 @@ def without(plan: Plan, tasks: Iterable[str]) -> tuple[Plan, dict[str, str]]:
     title = f"batch of {len(refs)} manual tasks: {', '.join(refs)}"
     title += f" and {len(commands)} more command(s)" if commands else ""
     title = title if refs else f"batch of {len(commands)} command(s)"
-    smaller = replace(plan, id=batch_id(refs, commands), steps=steps, title=title)
+    smaller = replace(
+        plan,
+        id=batch_id(refs, commands),
+        steps=steps,
+        title=title,
+        taken={k: v for k, v in plan.taken.items() if k in refs},
+    )
     return smaller, ids
 
 

@@ -115,7 +115,9 @@ class Plan:
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
     (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
     it (a link). ``split_from`` is, in a half :func:`split` made, the version of the plan
-    it was made from (:func:`version_of`). Only ``steps`` is hashed: the approval binds to what runs.
+    it was made from (:func:`version_of`). ``taken`` is what the plan read
+    in each issue (``{issue: digest}``, :mod:`openloops.issue_now`), so that a run can tell
+    when one was changed since. Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -127,6 +129,7 @@ class Plan:
     title: str = ""
     page: str = ""
     split_from: str = ""
+    taken: dict[str, str] = field(default_factory=dict)
     schema: int = SCHEMA
 
     @classmethod
@@ -142,6 +145,13 @@ class Plan:
         values["steps"] = [Step.from_mapping(s) for s in values.get("steps") or ()]
         if not isinstance(values.get("split_from", ""), str):
             values["split_from"] = ""
+        taken = values.get("taken")
+        values["taken"] = {}
+        for ref, digest in taken.items() if isinstance(taken, Mapping) else ():
+            try:
+                values["taken"][normal_ref(ref)] = str(digest)
+            except (ValueError, TypeError, AttributeError):
+                continue  # no issue of a step: such a plan cannot tell, and says so
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:
@@ -631,6 +641,9 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
             if plan.title
             else "",
             split_from=version_of(plan),
+            taken={
+                s.issue: plan.taken[s.issue] for s in steps if s.issue in plan.taken
+            },
             **extra,
         )
 
