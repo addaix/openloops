@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=757e8650"></script>
+    <script src="../../_static/documentation_options.js?v=9d642592"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.307" />
+  <meta name="docsearch:version" content="0.1.308" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1559,7 +1559,12 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="c1">#: ... unless the short one goes on: "When it fails, `b` must list it".</span>
+<span class="c1">#: ... unless what comes after an "and" is the check again: "prints `1` if it fails, and</span>
+<span class="c1">#: `b`", "If it fails, rerun it, and then check that `b`". "and run `b`" is still advice.</span>
+<span class="n">_BACK_TO_THE_CHECK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\band(?:\s+(?:then|also|next|check|that))*[\s:*_]*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
+<span class="c1">#: ... or the short one goes on: "When it fails, `b` must list it".</span>
 <span class="n">_MUST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*(?:must|should|has to|needs to)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
 <span class="c1">#: Backticks in a row, no code span of a check: reading many of them would be slow.</span>
 <span class="n">_LONG_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`{9,}"</span><span class="p">)</span>
@@ -1613,7 +1618,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">code</span> <span class="ow">and</span> <span class="n">first</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">advice</span> <span class="o">=</span> <span class="n">_ADVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">advice</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">advice</span><span class="p">[</span><span class="s2">"short"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">_MUST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">())):</span>
+        <span class="n">goes_on</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_MUST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">advice</span> <span class="ow">and</span> <span class="n">advice</span><span class="p">[</span><span class="s2">"short"</span><span class="p">]</span>
+            <span class="k">else</span> <span class="n">_BACK_TO_THE_CHECK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">advice</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">goes_on</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">near</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_JOINS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">):</span>
             <span class="k">continue</span>
