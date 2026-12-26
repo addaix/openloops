@@ -811,15 +811,17 @@ _JOIN_REACH = 80
 #: An aside in brackets, unless it goes on with the check: "(and `b`)".
 _ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
 #: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
-#: It begins a sentence of its own: in the middle of one, "if it fails" says what the
-#: first command prints, and what follows goes on with the check.
+#: It begins a sentence, or stands after a ";" or on a new line with a capital: in the
+#: middle of one, "if it fails" says what the first command prints, and what follows goes
+#: on with the check.
+_NEW_SENTENCE = r"(?:[.;]|\n(?=[\s*_]*(?-i:[A-Z])))[\s*_]*"
 _ADVICE = re.compile(
-    r"[.;\n][\s*_]*(?:(?:and|but|or)\s+)?"
+    rf"{_NEW_SENTENCE}(?:(?:and|but|or)\s+)?"
     r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
     r"to (?:fix|see why|undo))\b[^.;\n]*$"
     # "`a`. When it is red, `b`": said this short only, since "when it is done" goes on
     # with the check
-    r"|(?P<short>[.;\n])[\s*_]*(?:(?:if|when) (?:it|that|this) "
+    rf"|(?P<short>{_NEW_SENTENCE})(?:(?:if|when) (?:it|that|this) "
     r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
     re.IGNORECASE,
 )
@@ -832,7 +834,9 @@ _BACK_TO_THE_CHECK = re.compile(
 )
 #: ... or it goes on with a demand: "If it fails, `b` must list it". "should" is one after
 #: the short form only: "If it fails, `b` should tell you why" is advice.
-_MUST = re.compile(r"\s*(?:must|has to|needs to|(?P<should>should))\b", re.IGNORECASE)
+_MUST = re.compile(
+    r"[\s*_\0]*(?:must|has to|needs to|(?P<should>should))\b", re.IGNORECASE
+)
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
 _LONG_RUN = re.compile(r"`{9,}")
 
