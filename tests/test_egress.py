@@ -158,11 +158,47 @@ def test_the_dash_encoded_form_of_a_home_path_is_rewritten_too(encoded):
     assert find_absolute_paths(out, aliases={}) == []
 
 
-@pytest.mark.parametrize("tail", [" x", "=x", "-dir x"])
-def test_a_long_option_that_spells_an_encoded_home_is_left_alone(tail):
+_BARE = "-ro" + "ot"  # the anonymous home, encoded
+#: As on another machine, and as on one whose own home it is.
+_HOMES = pytest.mark.parametrize(
+    ("aliases", "home"),
+    [({}, "~other"), ({"/" + _BARE[1:]: "~", _BARE: "~"}, "~")],
+    ids=["another's", "ours"],
+)
+
+
+@pytest.mark.parametrize(
+    "tail", [" x", "=x", "-dir x", "-dir=x", "", ".", ", then", ")"]
+)
+@pytest.mark.parametrize("before", ["tool ", "", "`", '["', "(", "a line\n", "[--x|"])
+@_HOMES
+def test_a_long_option_that_spells_an_encoded_home_is_left_alone(
+    before, tail, aliases, home
+):
     """A filed command keeps its options: rewriting one makes the command fail."""
-    command = "tool --ro" + "ot" + tail
-    assert scrub(command, aliases={}) == command
+    command = before + "-" + _BARE + tail
+    assert scrub(command, aliases=aliases) == command
+
+
+@pytest.mark.parametrize("path", [_BARE + "-orchard-pears", _BARE + "-dir-pears"])
+@pytest.mark.parametrize(
+    "before",
+    ["", "a line\n", "see ", '"', "'", "`", "(", "=", ":", "projects/", ".", "~"]
+    + ["-", "a line\n-", "see -", '"-', "projects/-", "--", "C-", "x--"]
+    + [f"tool -{_BARE}{gap}" for gap in (" ", "=", ' "', "='", "=projects/")]
+    + [f"tool -{_BARE}-dir{gap}" for gap in (" ", "=")],
+)
+@_HOMES
+def test_an_encoded_home_is_rewritten_wherever_it_stands(before, path, aliases, home):
+    """Also after a second dash, as in a diff's removed line, and as an option's value."""
+    out = scrub(before + path, aliases=aliases)
+    assert out == before + home + path.removeprefix(_BARE)
+
+
+@pytest.mark.parametrize("before", ["x-", "/-", "--"])
+@_HOMES
+def test_two_dashes_inside_a_longer_word_are_no_option(before, aliases, home):
+    assert scrub(before + _BARE + " x", aliases=aliases) == before + home + " x"
 
 
 def test_this_machines_encoded_home_becomes_a_tilde():
