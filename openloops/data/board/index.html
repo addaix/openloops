@@ -49,7 +49,12 @@ nav.views a[aria-current="page"] { background: var(--accent); color: var(--accen
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 .chip .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 4px }
 .pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 400 var(--fs-2) var(--f-body); cursor: pointer }
-.pick input { width: 22px; height: 22px; accent-color: var(--accent) }
+/* the selection's own box (.selrow .box): the browser's is a grey fill in the dark theme, ticked at a glance */
+.pick input { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 3px 4px; border: 2px solid var(--muted); border-radius: 5px; background: transparent }
+.pick input:checked { border-color: var(--accent); background: var(--accent) }
+.pick input:checked::before { content: ""; width: 11px; height: 6px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) }
+.pick input:disabled { opacity: .5 }
+.pick input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
 main { display: grid; gap: 12px; padding-top: 14px }
@@ -123,6 +128,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .runline .btn { padding: 4px 14px }
 .receipt.ready { background: var(--done-ink); color: var(--surface) }
 .receipt.busy { background: transparent; color: var(--muted); border: 1px solid var(--line) }
+.sortby { display: flex; align-items: center; gap: 10px }
 .sortby select { font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
 .draft { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .btn.warn { color: var(--warn); border-color: var(--warn) }
@@ -146,7 +152,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 /* sheetgrab's grabber sits in the panel's own top padding: no row of its own */
 .sheetbody:focus { outline: none }
 .sheetbody, .moredlg { --sheetgrab-opacity: .55 }
-.sheetbody > [data-sheet-grabber] { top: -16px !important; margin: -16px 0 -10px !important }
+.sheetbody > [data-sheet-grabber] { z-index: 2 !important; top: -16px !important; margin: -16px 0 -10px !important }
 .moredlg > [data-sheet-grabber] { margin-bottom: -10px !important }
 .fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
 .fam legend { font: 700 var(--fs-2) var(--f-display); padding: 0 8px 0 0 }
@@ -155,6 +161,10 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
+/* a long sheet keeps its title and its way out; the shadow covers the panel's padding above, under the grabber */
+.sheetbody > .sheethead { position: sticky; top: 0; z-index: 1; padding-bottom: 10px; margin-bottom: -10px; background: var(--bg); box-shadow: 0 -26px 0 var(--bg) }
+.sheetbody > [data-sheet-grabber]:not([style*="display: none"]) ~ .sheethead { top: 10px }  /* on a wide window it is there, hidden */
+.sheetbody { scroll-padding-block: 84px 76px }  /* a control reached by key is not left under the title or the buttons */
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
 .xbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
 .selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
@@ -164,6 +174,7 @@ main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .sumline .pill { min-height: 44px }
+.sumline .sortby select { max-width: min(42vw, 100vw - 208px); text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -173,6 +184,8 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted) }
 .find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent-soft) }
 .find input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: 400 var(--fs-3) var(--f-body); padding: 0; outline: none }
+/* the clear button takes its room in an empty field too, and cut the words there */
+.find input:placeholder-shown::-webkit-search-cancel-button { display: none }
 /* `hidden` wins over a component's own display (the Filter button showed on every view, #339) */
 [hidden] { display: none !important }
 .iconbtn { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer }
@@ -254,6 +267,8 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
   .ld { grid-template-columns: 260px minmax(280px, 2fr) 3fr }
   .fpanel { display: grid; gap: 10px; align-content: start; position: sticky; top: calc(var(--bar-h, 120px) + 8px); max-height: calc(100vh - var(--bar-h, 120px) - 24px); overflow: auto; padding-right: 4px }
   .fpanel h2 { font-size: var(--fs-3) }
+  .ld.none { grid-template-columns: 260px 1fr }
+  .ld.none .empty { justify-self: center; width: min(100%, 420px) }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 /* the Tasks selection mode (#355): a row is a checkbox at every width */
@@ -264,8 +279,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .selpanel .pile-sel-head strong { flex: 1; min-width: 0 }
 .selpanel .iconbtn { min-width: 44px; width: 44px; padding: 0; flex: none }
 .selpanel .linkbtn { min-height: 44px; padding-inline: 10px; font: 600 var(--fs-2) var(--f-body) }
-.selacts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
-.selacts .btn { min-height: 56px; min-width: 44px; padding: 4px 2px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
+/* a column is never narrower than its longest word ("Snooze…" on a 320 px phone) */
+.selacts { display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)); gap: 6px }
+.selacts .btn { min-height: 56px; min-width: 44px; padding: 4px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
 .selacts.step { grid-template-columns: repeat(3, 1fr) }
 .selacts.step .btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: var(--fs-2) }
 .seldock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) }
@@ -688,6 +704,7 @@ function flush() {
     const body = pending[path];
     inflight.add(path);
     db.doc(path).set(body).then(() => {
+      if (path.startsWith("outbox/") && !(body.id in server.outbox)) landed[body.id] = body;
       if (pending[path] === body) { delete pending[path]; confirmed.add(path); savePending() }
       backoff = 0;
     }).catch(e => {
@@ -710,8 +727,11 @@ function newEvent(t, kind, extra = {}) {
 }
 
 /* ---------- derived state ---------- */
+/* Events the store has taken and its listing does not show yet: without them a task just answered reads "To do" again
+   until the next reading. */
+const landed = {};
 function allEvents() {
-  const m = { ...server.outbox };
+  const m = { ...landed, ...server.outbox };
   for (const [p, e] of Object.entries(pending)) if (p.startsWith("outbox/")) m[e.id] = { ...e, _local: true };
   for (const [p, s] of Object.entries(stuck)) if (p.startsWith("outbox/")) m[s.body.id] = { ...s.body, _stuck: s.code };
   return m;
@@ -1072,7 +1092,7 @@ function primaryAction(t) {
 
 /* ---------- the Tasks view (#336): the bar's search and filter button, the status segment, what is shown, the cards, the sheet ----------
    Named commands (for an assistant): setTasksQuery(q), setTasksStatus(st), setTasksFilter(family, values), setTasksSort(k),
-   clearTasksFilters(). Typing replaces the address entry; a committed change (a status, a sort, closing the sheet, removing a
+   clearTasksFilters(). Typing replaces the address entry; a committed change (a status, a sort, opening the sheet, removing a
    pill, Clear) pushes one, so Back undoes it. */
 let TV = { ...TASKS_DEFAULT, f: {} };
 let LEFT_OUT = 0, GATHERED = null;          // tasks the board leaves out (status not-for-user), and when tasks.json was written
@@ -1105,15 +1125,25 @@ const famLabel = (k, x) => taskFam(k)?.values.find(y => y.value === x)?.label ||
 const applied = () => Object.entries(TV.f).filter(([k, x]) => x.length && taskFam(k));
 
 /* --- the bar: search field and the Filter-and-sort button, shown in the Tasks view only --- */
+/* The first of these that fits the field: a count cut in the middle reads as another count. */
+const ink = document.createElement("canvas").getContext("2d");
+let hints = [];
+function searchHint(...said) {
+  hints = said;
+  const q = $("#q");
+  const s = getComputedStyle(q); ink.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+  q.placeholder = hints.find(h => ink.measureText(h).width <= q.clientWidth) || hints.at(-1) || "";
+}
+addEventListener("resize", () => searchHint(...hints));
 function tasksBar(on) {
   $("#find").hidden = !on; $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on;
   const q = $("#q");
   if (!on) return;
   q.setAttribute("aria-label", "Search tasks");
   if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
-  q.placeholder = `Search ${TASKS.length} tasks`;
   const n = applied().length + (TV.s !== "suggested" ? 1 : 0);
   $("#fbadge").hidden = !n; $("#fbadge").textContent = n;
+  searchHint(`Search ${TASKS.length} tasks`, "Search tasks", "Search");
   $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
 }
 $("#q").addEventListener("input", e => setTasksQuery(e.target.value));
@@ -1142,7 +1172,9 @@ function closeTasksSheet() {
 }
 $("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
+  // the filter panel keeps the focus after a tick or a choice: nothing is typed there, but "/" may pick in its menu
+  const held = document.activeElement, picked = held?.closest?.(".fpanel") && (held.type === "checkbox" || e.key !== "/");
+  const typing = !picked && (/^(INPUT|TEXTAREA|SELECT)$/.test(held?.tagName || "") || held?.isContentEditable);
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
@@ -1452,18 +1484,18 @@ function tasksSheet({ panel = false } = {}) {
       el("legend", {}, fam.label, el("span", { class: "small" }, " · any of these")),
       fam.help ? el("p", { class: "small" }, fam.help) : null,
       ...vals.map(x => el("label", { class: "pick" + (n[x] || sel.includes(x) ? "" : " zero") },
-        el("input", { type: "checkbox", checked: sel.includes(x) ? "" : null, onchange: e => setTasksFilter(fam.key, e.target.checked ? [...sel, x] : sel.filter(y => y !== x), false) }),
+        el("input", { type: "checkbox", "data-k": `${fam.key}:${x}`, checked: sel.includes(x) ? "" : null, onchange: e => setTasksFilter(fam.key, e.target.checked ? [...sel, x] : sel.filter(y => y !== x), false) }),
         famLabel(fam.key, x), el("span", { class: "n" }, n[x] || 0))));
   };
   const result = tasksView(TASKS, TV, acted).shown.length;
   const close = closeTasksSheet;
   const body = [
-    el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
+    el("label", { class: "sortby" }, "Order ", el("select", { "data-k": "order", onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
       TASK_SORTS.map(x => el("option", { value: x.k, selected: TV.s === x.k ? "" : null }, x.label)))),
     el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
     ...fams.map(section),
-    el("button", { class: "btn", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)")];
-  const reset = el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
+    el("button", { class: "btn", "data-k": "more", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)")];
+  const reset = el("button", { class: "btn", "data-k": "reset", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
   // From 1200 px the same controls are a panel that stays open beside the list (#339): no sheet, no Show button.
   if (panel) return el("aside", { class: "fpanel", "aria-label": "Filter and sort" }, el("h2", {}, "Filter and sort"), ...body, el("div", { class: "sub" }, reset));
   return sheetOf("Filter and sort", "Filter and sort", close, ...body,
@@ -1491,6 +1523,19 @@ function listRow(t, on) {
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
+/* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used,
+   or goes to the first of the groups that "More groups" added. */
+function keepPanel(draw) {
+  const was = document.querySelector(".fpanel"), top = was?.scrollTop, held = document.activeElement;
+  const k = was?.contains(held) ? held.dataset.k : null, before = new Set([...was?.querySelectorAll("[data-k]") || []].map(c => c.dataset.k));
+  draw();
+  const now = document.querySelector(".fpanel");
+  if (!was || !now) return;
+  now.scrollTop = top;
+  if (!k || !focusLost()) return;
+  const controls = [...now.querySelectorAll("[data-k]")], added = k === "more" && controls.find(c => !before.has(c.dataset.k));
+  (added || controls.find(c => c.dataset.k === k))?.focus({ preventScroll: k !== "more" });
+}
 function viewTasks(m) {
   // a redraw (the store's next snapshot) keeps the focus on the selection's control, or the count line, that held it
   tsel.focus = tsel.focus || selHeld();
@@ -1554,7 +1599,9 @@ function viewTasks(m) {
     if (moreTask) drawMore();
     return;
   }
-  m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
+  const body = list.length ? cards : [tasksEmpty(view)];
+  // the filter panel stays where it was when nothing matches: it is what widens the list again
+  m.replaceChildren(...[...head, ...(WIDEST.matches ? [el("div", { class: "ld none" }, tasksSheet({ panel: true }), ...body)] : body), more,
     boardFooter()].filter(Boolean));  // a null child would print "null"
   selRefocus(m);
   if (moreTask) drawMore();
@@ -1936,7 +1983,7 @@ function planRequestsCard() {
 /* The selection bar of "Runnable by command": select all / clear, and one button that asks an agent for a run plan over the picked tasks.
    Nothing runs from here: the agent re-checks each issue, has the commands reviewed and rewritten, and asks you once to approve the plan (ADR-018). */
 /* ---------- the address as history: a view's state is written with replaceState while it is being composed (typing, ticking
-   boxes in a sheet) and committed with one pushState when the person would call it a new view (closing the sheet, a status,
+   boxes in a sheet) and committed with one pushState when the person would call it a new view (opening a sheet, a status,
    removing a pill), so Back returns to the last committed view. Committing after replaces first puts the committed address
    back, then pushes the new one: pushing the address the replaces already wrote would add no entry and Back would leave. */
 let committedUrl = null;
@@ -1954,7 +2001,8 @@ function viewToUrl(url, push) {
    Presence is a split, not a checkbox facet: the owner launches what runs without him, and does the rest later.
    Filters: OR within a family, AND across families (said in words in the sheet and the summary). Counts are
    conjunctive, recomputed on every toggle. The view's state lives in the address (#run?p=…&f=…): a toggle in the
-   sheet replaces the entry, closing the sheet or switching the split pushes one, so Back undoes a filter.
+   sheet replaces the entry the sheet was opened with, which closing keeps when the list changed and takes back when it did
+   not; switching the split pushes one. So Back undoes a filter, and closes an open sheet.
    Named commands (for an assistant): setRunPresence(p), setRunFilter(family, values), selectTasks(ids),
    unselectTasks(ids), reviewRunPlan(), makeRunPlan(ids, extra). */
 let FAMILIES = [];
@@ -2130,24 +2178,37 @@ function planLabel(pl) {
   if (!pl.auto.length) return `Plan ${pl.ids.length} (all with you)`;
   return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
 }
-function reviewRunPlan() { run.review = true; render() }
-function closeRunReview() { run.review = false; render(); if (focusLost()) document.getElementById("run-send")?.focus({ preventScroll: true }) }
-function openRunSheet() { run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); render() }
+/* A sheet of this view is a step of the history, so Back closes it and stays here; closing it another way takes that step
+   back. The popstate that follows redraws, then focuses the button that opened the sheet and runs `after`; where none
+   comes (a page this one is embedded in took the step), a timer does. */
+let stepping = null, refocus = null;
+function sheetStep() { history.pushState(null, "", location.href); committedUrl = location.hash }
+function stepBack(id, after = () => {}) {
+  const step = stepping = { id, after }; history.back();
+  setTimeout(() => { if (stepping === step) { stepping = null; focusOn(id); after() } }, BACK_MS);
+}
+const runOpener = () => run.sheet ? "run-filters" : run.review ? "run-send" : null;
+function focusOn(id) { if (id && focusLost()) document.getElementById(id)?.focus({ preventScroll: true }) }
+function reviewRunPlan() { if (run.review) return; run.review = true; sheetStep(); render() }
+function closeRunReview(after) { if (!run.review) return; run.review = false; render(); focusOn("run-send"); stepBack("run-send", after) }
+function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); sheetStep(); render() }
 function closeRunSheet() {
+  if (!run.sheet) return;  // a press on the ✕ that Back or Escape came before
   const changed = run.sheetFrom !== JSON.stringify(runFilters());
-  run.sheet = false; runToUrl(true); render();
-  if (focusLost()) document.getElementById("run-filters")?.focus({ preventScroll: true });
-  if (changed) scrollTo(0, 0);  // another list: from its top
+  run.sheet = false;
+  if (changed) { runToUrl(false); committedUrl = location.hash }  // the sheet's step is the new list's
+  render(); focusOn("run-filters");
+  if (changed) scrollTo(0, 0); else stepBack("run-filters");  // another list: from its top
 }
 function reviewSheet() {
   const pl = planOf([...picked]);
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
   const line = id => el("li", {}, el("span", { class: "small" }, id), el("div", {}, byId[id]?.ask || byId[id]?.title || ""));
-  const close = closeRunReview;
+  const close = () => closeRunReview();
   const send = () => {
     if (guard()) return;
     const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
-    if (ev) { run.review = false; run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render() }
+    if (ev) { run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); closeRunReview(() => setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)) }
   };
   return sheetOf("Review the plan", pl.terminal.length && pl.auto.length ? "Send 2 plans" : "Send the plan", close,
       pl.auto.length ? el("section", {}, el("p", { class: "small" }, "Runs without you: approve it when it arrives"), el("ul", {}, pl.auto.map(line))) : null,
@@ -2406,14 +2467,15 @@ function render() {
   if (v === "tasks") TV = tasksFromHash(location.hash);
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
   if (v !== "tasks") { $("#main").classList.remove("selmode"); document.documentElement.style.removeProperty("--undo-toast-dock") }
-  document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks");
+  document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks");
   const VIEW = { needs: "Needs me", tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
   $("#navlabel").textContent = VIEW;
+  tasksBar(v === "tasks");  // after the switcher's word, whose width leaves the search field its own
   $("#tally").textContent = v === "needs" && NEEDS ? `${NEEDS.total} need you` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine();
   document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "needs") viewNeeds(m); else viewTasks(m);
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "needs") viewNeeds(m); else keepPanel(() => viewTasks(m));
   drawSheet(v === "tasks" ? tq.sheet && !WIDEST.matches ? tasksSheet() : null
     : v === "run" && run.review ? reviewSheet() : v === "run" && run.sheet ? filterSheet() : null);
 }
@@ -2433,10 +2495,10 @@ $("#selask").addEventListener("close", () => {
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
-addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had) });
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing, step = stepping; stepping = null; refocus = runOpener() || step?.id || null; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had); focusOn(refocus); step?.after() });
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { run.sheet ? closeRunSheet() : closeRunReview() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
-addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
+addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render(); focusOn(refocus) });
 
 /* ---------- Needs me (#387): needs-me.json, written on the Mac by `ol needs-me --write-board` ---------- */
 let NEEDS = null;           // {at, rows, total, counts, labels, sources, last_review} or null when the board has none
@@ -2624,7 +2686,7 @@ async function boot() {
   if (!db) return;
   // Events are immutable, so writing before a server-confirmed snapshot cannot clobber anything; this only guards against a viewer that never confirms.
   setTimeout(() => { if (!server.loaded && db) { server.loaded = true; render(); flush() } }, 8000);
-  subscribe("outbox", docs => server.outbox = byId(docs));
+  subscribe("outbox", docs => { server.outbox = byId(docs); for (const id of Object.keys(landed)) if (id in server.outbox) delete landed[id] });
   subscribe("receipts", docs => server.receipts = byId(docs));
   subscribe("drafts", docs => { server.drafts = byId(docs); for (const [k, v] of Object.entries(server.drafts)) if (drafts[k] && v.at > drafts[k].at) { drafts[k] = { text: v.text, at: v.at }; save("drafts3", drafts) } });
   subscribe("meta", docs => { const m = byId(docs); server.receiver = m.receiver || null; server.metaSeen = true; server.schema = m.schema?.version || null });
