@@ -54,6 +54,7 @@
 - [openloops.receiver_password](openloops.receiver_password.html.md): Change the board receiver’s password, unseen: ol receiver-password.
 - [openloops.receiver_tick](openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
+- [openloops.replies](openloops.replies.html.md): Replies owed, questions asked and replies awaited, for openloops.needs_me (#447, ADR-032).
 - [openloops.runbook](openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
 - [openloops.runbook_issue](openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.

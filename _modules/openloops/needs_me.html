@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1a8f9284"></script>
+    <script src="../../_static/documentation_options.js?v=2d7718ee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.301" />
+  <meta name="docsearch:version" content="0.1.302" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -723,7 +723,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A row is a flat, JSON-ready dict:</span>
 
 <span class="sd">``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,</span>
-<span class="sd">``ask``, ``question``, ``capture``, ``waiting``, ``answer``, ``draft``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of</span>
+<span class="sd">``ask``, ``question``, ``capture``, ``waiting``, ``answer``, ``draft``,</span>
+<span class="sd">``reply``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of</span>
 <span class="sd">:data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or</span>
 <span class="sd">``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since</span>
 <span class="sd">when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or</span>
@@ -802,7 +803,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DFLT_STALE_CAPTURE</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 
 <span class="c1">#: The sources whose rows never leave the machine, whoever asks for the list.</span>
-<span class="n">LOCAL_ONLY</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"drafts"</span><span class="p">})</span>
+<span class="n">LOCAL_ONLY</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"drafts"</span><span class="p">,</span> <span class="s2">"owed"</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">,</span> <span class="s2">"awaited"</span><span class="p">})</span>
 
 <span class="n">Row</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="n">Source</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">datetime</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span>
@@ -1416,9 +1417,10 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Source</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The sources :func:`needs_me` reads by default: reminders (the loops store), tasks</span>
 <span class="sd">    (the board's ``tasks.json``, else the open manual tasks), the pile (the board's</span>
-<span class="sd">    ``pile.json``, else the pile repository), and sessions' asks (``tools.asks``, when</span>
-<span class="sd">    this openloops has it), and correspond's unsent drafts that need the person</span>
-<span class="sd">    (:mod:`openloops.drafts`). Each reads files already on disk where it can.</span>
+<span class="sd">    ``pile.json``, else the pile repository), sessions' asks (``tools.asks``, when</span>
+<span class="sd">    this openloops has it), correspond's unsent drafts that need the person</span>
+<span class="sd">    (:mod:`openloops.drafts`), and the replies owed, asked for and awaited in acquaint's</span>
+<span class="sd">    ledger (:mod:`openloops.replies`). Each reads files already on disk where it can.</span>
 
 <span class="sd">    ``board_only``: for what is published (the board, the weekly page), the pile is read</span>
 <span class="sd">    only from ``pile.json``, so a pile kept off the board stays off it, and an outside</span>
@@ -1430,7 +1432,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">work</span> <span class="o">=</span> <span class="n">board_work</span><span class="p">(</span><span class="n">work_dir</span><span class="p">)</span>
     <span class="n">more</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">board_only</span><span class="p">:</span>  <span class="c1"># LOCAL_ONLY: words to other people</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.replies</span><span class="w"> </span><span class="kn">import</span> <span class="n">reply_sources</span>
+
         <span class="n">more</span><span class="p">[</span><span class="s2">"drafts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_drafts_source</span><span class="p">()</span>
+        <span class="n">more</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">reply_sources</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">is_set</span><span class="p">(</span><span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">):</span>
         <span class="n">more</span><span class="p">[</span><span class="s2">"outside"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_outside_source</span><span class="p">(</span><span class="n">outside</span><span class="p">,</span> <span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>

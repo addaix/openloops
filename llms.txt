@@ -56,6 +56,7 @@
 - [openloops.receiver_password](_autosummary/openloops.receiver_password.html.md): Change the board receiver’s password, unseen: ol receiver-password.
 - [openloops.receiver_tick](_autosummary/openloops.receiver_tick.html.md): One tick of the board-receiver job: check for work without a model, then hand over.
 - [openloops.remind](_autosummary/openloops.remind.html.md): Reminders: loops kept in a store and delivered through a channel that holds the time.
+- [openloops.replies](_autosummary/openloops.replies.html.md): Replies owed, questions asked and replies awaited, for openloops.needs_me (#447, ADR-032).
 - [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
 - [openloops.runbook_issue](_autosummary/openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](_autosummary/openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
@@ -80,7 +81,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 23:03 UTC from commit 275b243 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 05:22 UTC from commit 96dba9b on branch main, for openloo...
 
 ## Optional
 

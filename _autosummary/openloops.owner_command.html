@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1a8f9284"></script>
+    <script src="../_static/documentation_options.js?v=2d7718ee"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.301" />
+  <meta name="docsearch:version" content="0.1.302" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -369,6 +369,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.replies.html">openloops.replies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook_issue.html">openloops.runbook_issue</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook_run.html">openloops.runbook_run</a></li>
@@ -484,7 +485,7 @@ repeat what it was given.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.owner_command.hear" title="openloops.owner_command.hear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hear</span></code></a>(command, *[, text, timeout, max_bytes])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.owner_command.hear" title="openloops.owner_command.hear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hear</span></code></a>(command, *[, text, timeout, max_bytes, ...])</p></td>
 <td><p>What <em>command</em> writes to its standard output when given <em>text</em> on its input.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.owner_command.words_of" title="openloops.owner_command.words_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words_of</span></code></a>(value, *, name)</p></td>
@@ -525,9 +526,10 @@ repeat what it was given.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.owner_command.hear">
-<span class="sig-prename descclassname"><span class="pre">openloops.owner_command.</span></span><span class="sig-name descname"><span class="pre">hear</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1048576</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/owner_command.html#hear"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.owner_command.hear" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.owner_command.</span></span><span class="sig-name descname"><span class="pre">hear</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1048576</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">codes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/owner_command.html#hear"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.owner_command.hear" title="Link to this definition">#</a></dt>
 <dd><p>What <em>command</em> writes to its standard output when given <em>text</em> on its input. Never
 raises for a command that is missing, fails, or takes too long: <code class="docutils literal notranslate"><span class="pre">problem</span></code> says it.</p>
+<p><em>codes</em>: the exit statuses that are no failure.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#openloops.owner_command.Heard" title="openloops.owner_command.Heard"><code class="xref py py-class docutils literal notranslate"><span class="pre">Heard</span></code></a></span></p>

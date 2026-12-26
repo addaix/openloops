@@ -23,9 +23,9 @@ repeat what it was given.
 
 ### Functions
 
-| [`hear`](#openloops.owner_command.hear)(command, \*[, text, timeout, max_bytes])   | What *command* writes to its standard output when given *text* on its input.                                    |
-|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`words_of`](#openloops.owner_command.words_of)(value, \*, name)                       | The words of one command written as a string (split as a shell splits it) or as a list of words; `[]` for none. |
+| [`hear`](#openloops.owner_command.hear)(command, \*[, text, timeout, max_bytes, ...])   | What *command* writes to its standard output when given *text* on its input.                                    |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`words_of`](#openloops.owner_command.words_of)(value, \*, name)                            | The words of one command written as a string (split as a shell splits it) or as a list of words; `[]` for none. |
 
 ### Classes
 
@@ -46,10 +46,12 @@ What a command answered: its `text`, or `problem`, why there is none.
 
 more was said than was kept
 
-### openloops.owner_command.hear(command, `*`, text='', timeout=20.0, max_bytes=1048576)
+### openloops.owner_command.hear(command, `*`, text='', timeout=20.0, max_bytes=1048576, codes=(0,))
 
 What *command* writes to its standard output when given *text* on its input. Never
 raises for a command that is missing, fails, or takes too long: `problem` says it.
+
+*codes*: the exit statuses that are no failure.
 
 * **Return type:**
   [`Heard`](#openloops.owner_command.Heard)

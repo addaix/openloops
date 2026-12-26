@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1a8f9284"></script>
+    <script src="../../_static/documentation_options.js?v=2d7718ee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.301" />
+  <meta name="docsearch:version" content="0.1.302" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -735,7 +735,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -788,9 +788,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_TIMEOUT</span><span class="p">,</span>
     <span class="n">max_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="n">codes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Heard</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What *command* writes to its standard output when given *text* on its input. Never</span>
-<span class="sd">    raises for a command that is missing, fails, or takes too long: ``problem`` says it."""</span>
+<span class="sd">    raises for a command that is missing, fails, or takes too long: ``problem`` says it.</span>
+
+<span class="sd">    *codes*: the exit statuses that are no failure."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">failed</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Heard</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Heard</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">visible</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">command</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
@@ -838,7 +841,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_kill_group</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">code</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">failed</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no answer in </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">code</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">codes</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">failed</span><span class="p">(</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">code</span><span class="si">}</span><span class="s2"> (run it by hand to see why)"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Heard</span><span class="p">(</span>
         <span class="n">text</span><span class="o">=</span><span class="n">heard</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="n">max_bytes</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">),</span>

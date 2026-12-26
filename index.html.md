@@ -257,6 +257,8 @@ Each row is `{"id", "title", "state": "open" or "answered", "waiting_on", "since
 
 Messages you still owe a send are listed too, when [correspond](https://github.com/addaix/correspond) keeps your drafts on this machine: `ol needs-me` shows an unsent draft only when its time to go out has passed or is within a day, when it went stale, when its send failed and may have gone out, or when it was made elsewhere and the rulebook would stop it. They are never put on the board, nor in the delivered weekly page.
 
+Replies are listed the same way, when [acquaint](https://github.com/addaix/acquaint) keeps your ledger of asks on this machine: what you owe an answer to (`owed`), what you asked with a date (`asked`), and what else you wait for (`awaited`). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person’s own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too ([ADR-032]()).
+
 ## `?` means nothing was checked — read this once
 
 `ol owed` and `ol blocked` each report **three** states, never two, and the third is
