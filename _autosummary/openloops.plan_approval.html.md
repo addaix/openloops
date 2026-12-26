@@ -104,7 +104,7 @@ closed: a connection a browser opened ahead of time outlives the listening.
 
 How long the question waits for an answer before it declines (seconds).
 
-### openloops.plan_approval.confirm_on_page(row, \*, what, timeout=600, opener=None, read_ready=<function \_stdin_ready>, read_line=<function \_stdin_line>, flush=<function \_flush_stdin>, drop_typed_ahead=<function \_flush_stdin>, say=<built-in function print>, pages_dir=None, poll=0.2)
+### openloops.plan_approval.confirm_on_page(row, \*, what, timeout=600, opener=None, read_ready=<function \_stdin_ready>, read_line=<function \_stdin_line>, flush=<function flush_stdin>, drop_typed_ahead=<function flush_stdin>, say=<built-in function print>, pages_dir=None, poll=0.2)
 
 Serve *row*’s page with Approve and Decline, open it, and wait for the first
 answer: the page’s, or a line typed here (`yes` approves, an Enter alone is

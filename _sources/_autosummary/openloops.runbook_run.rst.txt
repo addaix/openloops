@@ -17,6 +17,9 @@ openloops.runbook\_run
       run_step
       run_task
       run_plan
+      goes_on
+      no_way_back
+      flush_stdin
       shell_runner
       approve_line
    

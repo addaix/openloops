@@ -19,7 +19,8 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   succeeded stays done; the same line resumes);
 - at a terminal, `say=` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and `ask=` is asked before going
-  on past a step that failed, so no step’s end runs silently into the next one’s prompt;
+  on past a step that failed, so no step’s end runs silently into the next one’s prompt:
+  only a clear yes goes on ([`goes_on()`](#openloops.runbook_run.goes_on)), anything else stops the run;
 - after an issue’s last step it hands the outcome to [`openloops.closer`](openloops.closer.html.md#module-openloops.closer), which
   closes the issue only on a passing check (ADR-015).
 
@@ -41,6 +42,9 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`run_step`](#openloops.runbook_run.run_step)(step, \*[, runner, tty, log_path, ...])  | Run one step's command; `ok` when it exits 0 and its output matches `expect`.                                                                                                                                                                                                                       |
 | [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                                                                                                |
 | [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                                                                                         |
+| [`goes_on`](#openloops.runbook_run.goes_on)(answer, \*[, typed_go])                   | Whether *answer*, given after a step failed, lets the run go on: an Enter alone or a clear yes, and only the word `go` where `typed_go` (a step still to come cannot be undone).                                                                                                                    |
+| [`no_way_back`](#openloops.runbook_run.no_way_back)(step)                                 | Whether *step* cannot be undone, or needs the owner's yes by name: the question after a failed step then asks for a typed `go`.                                                                                                                                                                     |
+| [`flush_stdin`](#openloops.runbook_run.flush_stdin)()                                     | Drop what was typed but not yet read: it answers no question asked after it, and a half-typed `yes` does not reach a step.                                                                                                                                                                          |
 | [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                                                                                          |
 | [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                                                                                                    |
 
@@ -83,12 +87,49 @@ yes to (`--discussed`): a plan with such a step is never offered without them.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### openloops.runbook_run.flush_stdin()
+
+Drop what was typed but not yet read: it answers no question asked after it, and a
+half-typed `yes` does not reach a step.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### openloops.runbook_run.goes_on(answer, `*`, typed_go=False)
+
+Whether *answer*, given after a step failed, lets the run go on: an Enter alone or
+a clear yes, and only the word `go` where `typed_go` (a step still to come cannot be
+undone). Anything else, no answer included, stops the run.
+
+```pycon
+>>> [goes_on(a) for a in ("", "yes", "go", "no", "n", "q", "what?", None)]
+[True, True, True, False, False, False, False, False]
+>>> [goes_on(a, typed_go=True) for a in ("go", "", "yes")]
+[True, False, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### openloops.runbook_run.load_plan(ref, `*`, store)
 
 A plan by id, or by the path of a plan file.
 
 * **Return type:**
   [`Plan`](openloops.runbook.html.md#openloops.runbook.Plan)
+
+### openloops.runbook_run.no_way_back(step)
+
+Whether *step* cannot be undone, or needs the owner’s yes by name: the
+question after a failed step then asks for a typed `go`.
+
+```pycon
+>>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
+[True, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### openloops.runbook_run.plans(`*`, store, now=None, include_ran=False, stale_days=7, unreadable=None)
 
@@ -116,8 +157,9 @@ hides no other: it is added to `unreadable` as `{plan, why}`.
 Run *plan*’s approved steps, in order; return the run report (also stored).
 
 `say` (the owner’s terminal) is told what each step is before it runs and how it
-ended after; `ask` is asked, after a step fails, whether to go on: `q` holds the
-rest (rerun the same line later: what succeeded does not run twice).
+ended after; `ask` is asked, after a step fails, whether to go on
+([`goes_on()`](#openloops.runbook_run.goes_on)): any other answer holds the rest (rerun the same line later: what
+succeeded does not run twice).
 
 `only` limits the run to some step ids (a pilot): the others are `held`, and an
 issue with a held step is not reported (it closes when its last step has run).

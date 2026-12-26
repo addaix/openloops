@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=11b15614"></script>
+    <script src="../_static/documentation_options.js?v=f9abf5d6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.317" />
+  <meta name="docsearch:version" content="0.1.318" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -481,7 +481,8 @@ terminal (<code class="xref py py-attr docutils literal notranslate"><span class
 succeeded stays done; the same line resumes);</p></li>
 <li><p>at a terminal, <code class="docutils literal notranslate"><span class="pre">say=</span></code> is told what each step is before it runs (its id, issue and
 note: what to have ready) and how it ended after, and <code class="docutils literal notranslate"><span class="pre">ask=</span></code> is asked before going
-on past a step that failed, so no step’s end runs silently into the next one’s prompt;</p></li>
+on past a step that failed, so no step’s end runs silently into the next one’s prompt:
+only a clear yes goes on (<a class="reference internal" href="#openloops.runbook_run.goes_on" title="openloops.runbook_run.goes_on"><code class="xref py py-func docutils literal notranslate"><span class="pre">goes_on()</span></code></a>), anything else stops the run;</p></li>
 <li><p>after an issue’s last step it hands the outcome to <a class="reference internal" href="openloops.closer.html#module-openloops.closer" title="openloops.closer"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.closer</span></code></a>, which
 closes the issue only on a passing check (ADR-015).</p></li>
 </ul>
@@ -519,10 +520,19 @@ command is run; <code class="docutils literal notranslate"><span class="pre">ol<
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.run_plan" title="openloops.runbook_run.run_plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_plan</span></code></a>(plan, *, store[, runner, ...])</p></td>
 <td><p>Run <em>plan</em>'s approved steps, in order; return the run report (also stored).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_run.shell_runner" title="openloops.runbook_run.shell_runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_runner</span></code></a>(command, *, cwd, timeout, tty, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_run.goes_on" title="openloops.runbook_run.goes_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">goes_on</span></code></a>(answer, *[, typed_go])</p></td>
+<td><p>Whether <em>answer</em>, given after a step failed, lets the run go on: an Enter alone or a clear yes, and only the word <code class="docutils literal notranslate"><span class="pre">go</span></code> where <code class="docutils literal notranslate"><span class="pre">typed_go</span></code> (a step still to come cannot be undone).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.no_way_back" title="openloops.runbook_run.no_way_back"><code class="xref py py-obj docutils literal notranslate"><span class="pre">no_way_back</span></code></a>(step)</p></td>
+<td><p>Whether <em>step</em> cannot be undone, or needs the owner's yes by name: the question after a failed step then asks for a typed <code class="docutils literal notranslate"><span class="pre">go</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_run.flush_stdin" title="openloops.runbook_run.flush_stdin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flush_stdin</span></code></a>()</p></td>
+<td><p>Drop what was typed but not yet read: it answers no question asked after it, and a half-typed <code class="docutils literal notranslate"><span class="pre">yes</span></code> does not reach a step.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.shell_runner" title="openloops.runbook_run.shell_runner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_runner</span></code></a>(command, *, cwd, timeout, tty, ...)</p></td>
 <td><p>Run <em>command</em> with <code class="docutils literal notranslate"><span class="pre">bash</span></code>; return <code class="docutils literal notranslate"><span class="pre">(exit</span> <span class="pre">status,</span> <span class="pre">output)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_run.approve_line" title="openloops.runbook_run.approve_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approve_line</span></code></a>(plan_id, hash12, *[, discussed])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_run.approve_line" title="openloops.runbook_run.approve_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">approve_line</span></code></a>(plan_id, hash12, *[, discussed])</p></td>
 <td><p>The one command that approves a plan's current text and runs it at the terminal.</p></td>
 </tr>
 </tbody>
@@ -576,12 +586,59 @@ yes to (<code class="docutils literal notranslate"><span class="pre">--discussed
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_run.flush_stdin">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">flush_stdin</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#flush_stdin"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.flush_stdin" title="Link to this definition">#</a></dt>
+<dd><p>Drop what was typed but not yet read: it answers no question asked after it, and a
+half-typed <code class="docutils literal notranslate"><span class="pre">yes</span></code> does not reach a step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_run.goes_on">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">goes_on</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">answer</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">typed_go</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#goes_on"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.goes_on" title="Link to this definition">#</a></dt>
+<dd><p>Whether <em>answer</em>, given after a step failed, lets the run go on: an Enter alone or
+a clear yes, and only the word <code class="docutils literal notranslate"><span class="pre">go</span></code> where <code class="docutils literal notranslate"><span class="pre">typed_go</span></code> (a step still to come cannot be
+undone). Anything else, no answer included, stops the run.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">goes_on</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"go"</span><span class="p">,</span> <span class="s2">"no"</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"what?"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)]</span>
+<span class="go">[True, True, True, False, False, False, False, False]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">goes_on</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">typed_go</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"go"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">)]</span>
+<span class="go">[True, False, False]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_run.load_plan">
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">load_plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#load_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.load_plan" title="Link to this definition">#</a></dt>
 <dd><p>A plan by id, or by the path of a plan file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="openloops.runbook.html#openloops.runbook.Plan" title="openloops.runbook.Plan"><code class="xref py py-class docutils literal notranslate"><span class="pre">Plan</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.runbook_run.no_way_back">
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">no_way_back</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">step</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#no_way_back"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.no_way_back" title="Link to this definition">#</a></dt>
+<dd><p>Whether <em>step</em> cannot be undone, or needs the owner’s yes by name: the
+question after a failed step then asks for a typed <code class="docutils literal notranslate"><span class="pre">go</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">no_way_back</span><span class="p">(</span><span class="n">Step</span><span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="s2">"o/r#1"</span><span class="p">,</span> <span class="n">c</span><span class="p">))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"npm publish"</span><span class="p">,</span> <span class="s2">"touch x"</span><span class="p">)]</span>
+<span class="go">[True, False]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -615,8 +672,9 @@ hides no other: it is added to <code class="docutils literal notranslate"><span 
 <span class="sig-prename descclassname"><span class="pre">openloops.runbook_run.</span></span><span class="sig-name descname"><span class="pre">run_plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">shell_runner&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">plan_check&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">close</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only_checks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">say</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attended_timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_run.html#run_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_run.run_plan" title="Link to this definition">#</a></dt>
 <dd><p>Run <em>plan</em>’s approved steps, in order; return the run report (also stored).</p>
 <p><code class="docutils literal notranslate"><span class="pre">say</span></code> (the owner’s terminal) is told what each step is before it runs and how it
-ended after; <code class="docutils literal notranslate"><span class="pre">ask</span></code> is asked, after a step fails, whether to go on: <code class="docutils literal notranslate"><span class="pre">q</span></code> holds the
-rest (rerun the same line later: what succeeded does not run twice).</p>
+ended after; <code class="docutils literal notranslate"><span class="pre">ask</span></code> is asked, after a step fails, whether to go on
+(<a class="reference internal" href="#openloops.runbook_run.goes_on" title="openloops.runbook_run.goes_on"><code class="xref py py-func docutils literal notranslate"><span class="pre">goes_on()</span></code></a>): any other answer holds the rest (rerun the same line later: what
+succeeded does not run twice).</p>
 <p><code class="docutils literal notranslate"><span class="pre">only</span></code> limits the run to some step ids (a pilot): the others are <code class="docutils literal notranslate"><span class="pre">held</span></code>, and an
 issue with a held step is not reported (it closes when its last step has run).
 <code class="docutils literal notranslate"><span class="pre">only_checks</span></code> runs no command, needs no approval, and closes only on the issue’s
@@ -756,7 +814,10 @@ step that could not run, ran out of time, or was stopped with Ctrl-C
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.approval_of"><code class="docutils literal notranslate"><span class="pre">approval_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.approve"><code class="docutils literal notranslate"><span class="pre">approve()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.approve_line"><code class="docutils literal notranslate"><span class="pre">approve_line()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.flush_stdin"><code class="docutils literal notranslate"><span class="pre">flush_stdin()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.goes_on"><code class="docutils literal notranslate"><span class="pre">goes_on()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.load_plan"><code class="docutils literal notranslate"><span class="pre">load_plan()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.no_way_back"><code class="docutils literal notranslate"><span class="pre">no_way_back()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.plans"><code class="docutils literal notranslate"><span class="pre">plans()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.run_plan"><code class="docutils literal notranslate"><span class="pre">run_plan()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.runbook_run.run_step"><code class="docutils literal notranslate"><span class="pre">run_step()</span></code></a></li>

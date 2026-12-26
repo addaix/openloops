@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=11b15614"></script>
+    <script src="../../_static/documentation_options.js?v=f9abf5d6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.317" />
+  <meta name="docsearch:version" content="0.1.318" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -731,7 +731,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  succeeded stays done; the same line resumes);</span>
 <span class="sd">- at a terminal, ``say=`` is told what each step is before it runs (its id, issue and</span>
 <span class="sd">  note: what to have ready) and how it ended after, and ``ask=`` is asked before going</span>
-<span class="sd">  on past a step that failed, so no step's end runs silently into the next one's prompt;</span>
+<span class="sd">  on past a step that failed, so no step's end runs silently into the next one's prompt:</span>
+<span class="sd">  only a clear yes goes on (:func:`goes_on`), anything else stops the run;</span>
 <span class="sd">- after an issue's last step it hands the outcome to :mod:`openloops.closer`, which</span>
 <span class="sd">  closes the issue only on a passing check (ADR-015).</span>
 
@@ -744,6 +745,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -766,6 +768,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">termios</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DFLT_CHECK_TIMEOUT</span><span class="p">,</span>
     <span class="n">PredicateOutcome</span><span class="p">,</span>
@@ -781,6 +784,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">validate</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_step</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">AtomicTextFiles</span><span class="p">,</span> <span class="n">data_dir</span>
 
@@ -794,6 +798,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"run_step"</span><span class="p">,</span>
     <span class="s2">"run_task"</span><span class="p">,</span>
     <span class="s2">"run_plan"</span><span class="p">,</span>
+    <span class="s2">"goes_on"</span><span class="p">,</span>
+    <span class="s2">"no_way_back"</span><span class="p">,</span>
+    <span class="s2">"flush_stdin"</span><span class="p">,</span>
     <span class="s2">"shell_runner"</span><span class="p">,</span>
     <span class="s2">"approve_line"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -1438,6 +1445,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">sane</span>
 
 
+<div class="viewcode-block" id="flush_stdin">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.flush_stdin">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">flush_stdin</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Drop what was typed but not yet read: it answers no question asked after it, and a</span>
+<span class="sd">    half-typed ``yes`` does not reach a step."""</span>
+    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">termios</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="o">.</span><span class="n">isatty</span><span class="p">():</span>
+            <span class="n">termios</span><span class="o">.</span><span class="n">tcflush</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="p">,</span> <span class="n">termios</span><span class="o">.</span><span class="n">TCIFLUSH</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_terminal</span><span class="p">(</span><span class="n">attrs</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">termios</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">attrs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
@@ -1752,8 +1770,9 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Run *plan*'s approved steps, in order; return the run report (also stored).</span>
 
 <span class="sd">    ``say`` (the owner's terminal) is told what each step is before it runs and how it</span>
-<span class="sd">    ended after; ``ask`` is asked, after a step fails, whether to go on: ``q`` holds the</span>
-<span class="sd">    rest (rerun the same line later: what succeeded does not run twice).</span>
+<span class="sd">    ended after; ``ask`` is asked, after a step fails, whether to go on</span>
+<span class="sd">    (:func:`goes_on`): any other answer holds the rest (rerun the same line later: what</span>
+<span class="sd">    succeeded does not run twice).</span>
 
 <span class="sd">    ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an</span>
 <span class="sd">    issue with a held step is not reported (it closes when its last step has run).</span>
@@ -1850,11 +1869,7 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># Order guards commands; a check-only pass runs none, so a step whose work is</span>
         <span class="c1"># already done closes even when the step before it is held or not yet done.</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="n">only_checks</span> <span class="ow">and</span> <span class="p">(</span>
-            <span class="n">blocked</span> <span class="o">:=</span> <span class="p">[</span>
-                <span class="n">d</span>
-                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span>
-                <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"already-done"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">)</span>
-            <span class="p">]</span>
+            <span class="n">blocked</span> <span class="o">:=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">step</span><span class="o">.</span><span class="n">after</span> <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SUCCEEDED</span><span class="p">]</span>
         <span class="p">):</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"skipped"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"waits on </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">blocked</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">only_checks</span><span class="p">:</span>
@@ -1888,13 +1903,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">tty</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">interactive</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span>
             <span class="p">)</span>
             <span class="n">say</span><span class="p">((</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ended_mid_line</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">_result_line</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="n">total</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stopped_at</span><span class="p">:</span>
-            <span class="n">following</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="o">.</span><span class="n">id</span>
-            <span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> failed. Enter: go on to </span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2"> · q: stop here "</span>
-                <span class="s2">"(rerun the same line later; what succeeded will not run again) &gt; "</span>
+        <span class="k">if</span> <span class="n">ask</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stopped_at</span><span class="p">:</span>
+            <span class="n">ahead</span> <span class="o">=</span> <span class="n">_can_still_run</span><span class="p">(</span>
+                <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">position</span><span class="p">:],</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">earlier</span><span class="o">=</span><span class="n">earlier</span><span class="p">,</span> <span class="n">selected</span><span class="o">=</span><span class="n">selected</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">answer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"q"</span><span class="p">):</span>
+            <span class="n">final</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">ahead</span> <span class="k">if</span> <span class="n">no_way_back</span><span class="p">(</span><span class="n">s</span><span class="p">)]</span>
+            <span class="k">if</span> <span class="n">ahead</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">goes_on</span><span class="p">(</span>
+                <span class="n">_answer</span><span class="p">(</span><span class="n">ask</span><span class="p">,</span> <span class="n">_question</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">ahead</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">final</span><span class="o">=</span><span class="n">final</span><span class="p">)),</span>
+                <span class="n">typed_go</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">final</span><span class="p">),</span>
+            <span class="p">):</span>
                 <span class="n">stopped_at</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
@@ -1916,6 +1933,97 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">report</span></div>
 
+
+
+<span class="c1">#: The results of a step that the steps after it may build on.</span>
+<span class="n">_SUCCEEDED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"already-done"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_can_still_run</span><span class="p">(</span>
+    <span class="n">steps</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Step</span><span class="p">],</span>
+    <span class="n">outcome</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">earlier</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">selected</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Those of *steps* (what is left of the plan) that this run can still start: not done</span>
+<span class="sd">    in an earlier run, not held back, and waiting on no step that did not succeed."""</span>
+    <span class="n">stuck</span> <span class="o">=</span> <span class="p">{</span><span class="n">sid</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">result</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SUCCEEDED</span><span class="p">}</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">earlier</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">stuck</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">after</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="n">selected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">selected</span>
+        <span class="p">):</span>
+            <span class="n">stuck</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<div class="viewcode-block" id="no_way_back">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.no_way_back">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">no_way_back</span><span class="p">(</span><span class="n">step</span><span class="p">:</span> <span class="n">Step</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *step* cannot be undone, or needs the owner's yes by name: the</span>
+<span class="sd">    question after a failed step then asks for a typed ``go``.</span>
+
+<span class="sd">    &gt;&gt;&gt; [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]</span>
+<span class="sd">    [True, False]</span>
+<span class="sd">    """</span>
+    <span class="n">level</span> <span class="o">=</span> <span class="n">combine</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">review</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">))</span>
+    <span class="n">read</span> <span class="o">=</span> <span class="n">read_step</span><span class="p">({</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">review</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">read</span><span class="p">[</span><span class="s2">"undo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"none"</span> <span class="ow">or</span> <span class="n">read</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"discuss"</span><span class="p">,</span> <span class="s2">"refuse"</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_answer</span><span class="p">(</span><span class="n">ask</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">question</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What *ask* gives, or ``None`` when it could not ask: that stops the run, and the</span>
+<span class="sd">    report of what ran is kept."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ask</span><span class="p">(</span><span class="n">question</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">Exception</span><span class="p">,</span> <span class="ne">KeyboardInterrupt</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<div class="viewcode-block" id="goes_on">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.goes_on">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">goes_on</span><span class="p">(</span><span class="n">answer</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">typed_go</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *answer*, given after a step failed, lets the run go on: an Enter alone or</span>
+<span class="sd">    a clear yes, and only the word ``go`` where ``typed_go`` (a step still to come cannot be</span>
+<span class="sd">    undone). Anything else, no answer included, stops the run.</span>
+
+<span class="sd">    &gt;&gt;&gt; [goes_on(a) for a in ("", "yes", "go", "no", "n", "q", "what?", None)]</span>
+<span class="sd">    [True, True, True, False, False, False, False, False]</span>
+<span class="sd">    &gt;&gt;&gt; [goes_on(a, typed_go=True) for a in ("go", "", "yes")]</span>
+<span class="sd">    [True, False, False]</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">answer</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">said</span> <span class="o">==</span> <span class="s2">"go"</span> <span class="k">if</span> <span class="n">typed_go</span> <span class="k">else</span> <span class="n">said</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"go"</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_question</span><span class="p">(</span><span class="n">failed</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">following</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">final</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What is asked after step *failed*: what each answer does (:func:`goes_on`).</span>
+
+<span class="sd">    &gt;&gt;&gt; print(_question("s1", "s2", final=["s4"]))</span>
+<span class="sd">       s1 failed, and s4 cannot be undone or needed your yes by name.</span>
+<span class="sd">       Type go: go on to s2 · anything else, Enter too: stop here (rerun the same line later; what succeeded will not run again) &gt;</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">final</span> <span class="o">:=</span> <span class="nb">list</span><span class="p">(</span><span class="n">final</span><span class="p">):</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">final</span><span class="p">[:</span><span class="mi">5</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="s2">", ..."</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">final</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">5</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">asked</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">failed</span><span class="si">}</span><span class="s2"> failed, and </span><span class="si">{</span><span class="n">ids</span><span class="si">}</span><span class="s2"> cannot be undone or needed your yes by name."</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Type go: go on to </span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2"> · anything else, Enter too: stop here "</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">asked</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">failed</span><span class="si">}</span><span class="s2"> failed. Enter: go on to </span><span class="si">{</span><span class="n">following</span><span class="si">}</span><span class="s2"> (or type yes) · "</span>
+            <span class="s2">"anything else: stop here "</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">asked</span> <span class="o">+</span> <span class="s2">"(rerun the same line later; what succeeded will not run again) &gt; "</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_last_line</span><span class="p">(</span><span class="n">output</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
