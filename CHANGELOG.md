@@ -67,6 +67,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.315] - 2026-12-26
+
+- Run view on a phone: every filter and "Select all" in sight, the order in the sheet ([#545](https://github.com/addaix/openloops/pull/545))
+
 ## [0.1.314] - 2026-12-26
 
 - Pile page: a search, and Copy in one tap ([#547](https://github.com/addaix/openloops/pull/547))
