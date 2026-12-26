@@ -801,7 +801,7 @@ function act(t, action, extra = {}, key = docId(t.id)) {
   newEvent(t, action, extra);
   if (note) setDraft(key, "", true);
   acted.add(t.id); evCache = null;
-  toast(action === "note" ? "Note saved. It goes on the issue; no agent acts on it." : "Saved. Claude acts on it within a few minutes.");
+  toast(action === "note" ? readOnly(t.org) ? "Note saved on this board." : "Note saved. Claude posts it within a few minutes; no agent acts on it." : "Saved. Claude acts on it within a few minutes.");
   render();
 }
 function undo(t) { const d = derived(t.id); if (d.ev) act(t, "undo", { undoes: d.ev.id, undoes_action: d.ev.action }) }
@@ -1272,21 +1272,14 @@ function noteBox(key, taskId, label) {
   ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
   return [ta, status];
 }
-/* A note only goes on the issue (#546): the newest one that no later tap acted on, while the task is still to do. Null when there is none. */
-function noteAlone(t, d) {
-  if (d.status !== "todo" || readOnly(t.org)) return null;
-  const evs = eventsByTask()[t.id] || [], u = undoneIds(evs); let note = null;
-  for (const e of evs) if (!u.has(e.id)) { if (e.action === "note") note = e; else if (e.action === "run" || e.action === "answer") note = null }
-  return note && !note._stuck && server.receipts[note.id]?.status !== "failed" ? note : null;
-}
-/* Says that nobody acts on the note, with the tap that gives it to an agent: a run that names the note, whose text the receiver
-   takes from the issue and never from this event. */
-function noteLine(t, d) {
-  const note = noteAlone(t, d); if (!note) return null;
-  const there = server.receipts[note.id]?.status === "posted";
-  return el("div", { class: "alone", role: "group", "aria-label": "Your note" },
-    el("p", {}, `Your note ${there ? "is" : "goes"} on the issue. No agent acts on it.`),
-    t.kind === "issue" ? el("button", { class: "btn", disabled: !canWrite(), onclick: () => act(t, "run", { ...agentArgs(t), note_of: note.id }) }, ico("bot"), "Have an agent do it") : null);
+/* What a card says of notes nobody acts on, with the tap that gives them to an agent (see agentArgs). Not while the question of the
+   card is open: its answer is the tap that starts work. */
+function noteLine(t, answering) {
+  const notes = notesAlone(t); if (!notes.length) return null;
+  const all = notes.every(e => server.receipts[e.id]), one = notes.length === 1, where = t.kind === "pr" ? "pull request" : "issue";
+  return el("div", { class: "alone", role: "group", "aria-label": one ? "Your note" : "Your notes" },
+    el("p", {}, `Your ${one ? "note" : "notes"} ${all ? (one ? "is" : "are") : (one ? "goes" : "go")} on the ${where}. No agent acts on ${one ? "it" : "them"}.`),
+    t.kind === "issue" && !answering ? el("button", { class: "btn", disabled: !canWrite(), onclick: () => act(t, "run", agentArgs(t)) }, ico("bot"), "Have an agent do it") : null);
 }
 const askLine = t => `${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`;
 const refText = t => t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n");
@@ -1312,12 +1305,12 @@ function card(t) {
     el("button", { class: "cardhead", "aria-expanded": String(isOpen), onclick: () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render() } },
       el("span", { class: "ask" }, head), sub ? el("span", { class: "sub1" }, sub) : null, ico("chevron-down"))];
   if (requestedLine(t)) kids.push(requestedLine(t));
-  const alone = noteLine(t, d);
-  if (alone) kids.push(alone);
   /* the one action that moves the loop */
   const pickOpt = o => act(t, "answer", { answer: o, question: t.decision.question || t.ask, recommendation: rec || null });
   const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
   const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered;
+  const alone = noteLine(t, answering);
+  if (alone) kids.push(alone);
   if (answering) kids.push(el("div", { class: "opts" },
     /* A decision's options are its action, so More sits at the end of its question line, not on a row of its own. */
     el("div", { class: "qrow" }, el("p", { class: "q" }, t.decision.question && t.decision.question !== head ? t.decision.question : ""), moreBtn),
@@ -1648,7 +1641,18 @@ const SEL_ACTIONS = [
   { k: "done_close", label: "Done & close issues", past: "Closing", nouns: ["issue", "issues"], gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
 ];
 const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
-function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
+/* The notes on a task that no later tap acted on (#546), oldest first, while the task is still to do and in no run-plan request. A note
+   that failed, or that the receiver had nowhere to post, is not one: its receipt says what happened. */
+function notesAlone(t) {
+  const evs = eventsByTask()[t.id] || [];
+  if (!evs.some(e => e.action === "note") || !["todo", "maybe"].includes(stOf(t)) || readOnly(t.org) || inLiveRequest(t.id)) return [];
+  const u = undoneIds(evs); let notes = [];
+  for (const e of evs) if (!u.has(e.id)) { if (e.action === "note") notes.push(e); else if (e.action === "run" || e.action === "answer") notes = [] }
+  return notes.filter(e => { const st = server.receipts[e.id]?.status; return !e._stuck && (!st || ["posted", "processing", "queued"].includes(st)) });
+}
+/* An agent asked while a note stands is told of it, from the card's line, its More menu or a selection alike: the event names the
+   notes, and the receiver finds them on the issue. */
+function agentArgs(t) { const notes = notesAlone(t).map(e => e.id); return { prompt: t.prompt || null, machine: t.machine || null, ...(notes.length ? { note_of: notes } : {}) } }
 function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
 /* A manual task closes through Done and its check; without the check only once Done was tried and left it open. */
 function canClose(t, st, d) {

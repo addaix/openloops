@@ -47,26 +47,69 @@ def test_a_sent_note_says_no_agent_acts_on_it_and_offers_one(
     line.get_by_role("button", name="Have an agent do it").tap()
     page.wait_for_timeout(500)
     [_, run] = fake.events
-    assert (run["action"], run["note_of"], run["task_id"]) == ("run", E1, "o/r#1")
+    assert (run["action"], run["note_of"], run["task_id"]) == ("run", [E1], "o/r#1")
     assert "without X" not in str(run)
     assert page.locator(".alone").count() == 0
 
 
 @pytest.mark.parametrize(
-    "board",
+    "board, view",
     [
-        _board(later={"action": "undo", "undoes": E1}),
-        _board(later={"action": "run"}),
-        _board(later={"action": "done"}),
-        _board("failed"),
-        _board(read_only=["o"]),
+        (_board(later={"action": "undo", "undoes": E1}), "todo"),
+        (_board(later={"action": "run"}), "done"),
+        (_board(later={"action": "done"}), "done"),
+        (_board("failed"), "todo"),
+        (_board("recorded"), "todo"),  # the issue was closed: nothing was posted
+        (_board("cancelled"), "todo"),
+        (_board(read_only=["o"]), "todo"),
     ],
-    ids=["taken back", "agent asked", "done", "failed", "read only"],
-)
-def test_nothing_is_said_where_it_would_not_be_true(phone, board):  # noqa: F811
-    page = phone("#tasks", board=board)
-    page.locator("article.card").first.wait_for()
+    ids=["taken back", "agent asked", "done", "failed", "not posted", "undone", "read only"],
+)  # fmt: skip
+def test_nothing_is_said_where_it_would_not_be_true(phone, board, view):  # noqa: F811
+    page = phone("#tasks?st=" + view, board=board)
+    page.locator("article.card", has_text="Task 1").wait_for()
     assert page.locator(".alone").count() == 0
+
+
+def test_a_run_since_or_a_run_plan_ends_the_line(phone):  # noqa: F811
+    """An undone Done after a run: back in To do, and an agent was told already."""
+    fake = _board(later={"action": "run"})
+    fake.docs["receipts"]["20261226091000000-d-b"] = {"status": "failed", "result": {}}
+    page = phone("#tasks", board=fake)
+    assert page.evaluate("notesAlone(TASKS[0])") == []
+    page = phone("#tasks", board=_board())
+    assert len(page.evaluate("notesAlone(TASKS[0])")) == 1
+    page.evaluate("requestOf = () => ({ live: true })")
+    assert page.evaluate("notesAlone(TASKS[0])") == []
+
+
+def test_after_a_snooze_the_line_is_back(phone):  # noqa: F811
+    over = {"action": "snooze", "until": "2026-01-01T00:00:00Z"}
+    page = phone("#tasks", board=_board(later=over))
+    assert page.locator(".alone").count() == 1
+
+
+def test_every_way_to_ask_an_agent_names_every_note(phone):  # noqa: F811
+    fake = _board(later={"action": "note", "note": "and keep it small"}, prompt="Do it")
+    page = phone("#tasks", board=fake)
+    both = [E1, "20261226091000000-d-b"]
+    assert "Your notes go on the issue" in page.locator(".alone").inner_text()
+    assert page.evaluate("agentArgs(TASKS[0])") == {
+        "prompt": "Do it",
+        "machine": None,
+        "note_of": both,
+    }
+    assert "note_of" not in page.evaluate("agentArgs(TASKS[1])")
+
+
+def test_an_open_question_keeps_the_button_away_and_a_pull_request_too(phone):  # noqa: F811
+    decision = {"question": "Which?", "options": ["A", "B"], "recommendation": "A"}
+    page = phone("#tasks", board=_board(decision=decision))
+    assert "No agent acts on it" in page.locator(".alone").inner_text()
+    assert page.locator(".alone button").count() == 0
+    page = phone("#tasks", board=_board(kind="pr"))
+    assert "on the pull request" in page.locator(".alone").inner_text()
+    assert page.locator(".alone button").count() == 0
 
 
 def test_the_words_after_sending_a_note_promise_no_agent(phone):  # noqa: F811
@@ -75,5 +118,5 @@ def test_the_words_after_sending_a_note_promise_no_agent(phone):  # noqa: F811
     page.evaluate("setDraft(docId('o/r#1'), 'use the small one', false); render()")
     page.wait_for_timeout(500)
     page.get_by_role("button", name="Post note").tap()
-    page.get_by_text("no agent acts on it", exact=False).first.wait_for()
+    page.locator("#toast", has_text="no agent acts on it").wait_for()
     assert [e["action"] for e in fake.events] == ["note"]
