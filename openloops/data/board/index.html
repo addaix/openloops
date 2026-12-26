@@ -111,7 +111,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
 .req:last-child { border-bottom: 0 }
-.reqs summary, .runline summary, .runbar summary, .pile summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-2) }
+.reqs summary, .runline summary, .runbar summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-2) }
 .runbar summary { list-style: none }
 .runbar summary::before { content: "\25B8"; width: 1.2em; color: var(--muted) }
 .runbar details[open] > summary::before { content: "\25BE" }
@@ -119,9 +119,9 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .reqs details, .runbar details, .runline details { margin: 0 }
 .reqs p, .runbar p { margin: 2px 0 }
 .reqnote { margin: 4px 0 }
-.reqs summary, .runline summary, .pile summary { list-style: none }
-.reqs summary::-webkit-details-marker, .runline summary::-webkit-details-marker, .pile summary::-webkit-details-marker { display: none }
-.reqs summary::before, .runline summary::before, .pile summary::before { content: "\25B8"; width: 1.2em; font-size: 1em; color: var(--muted) }
+.reqs summary, .runline summary { list-style: none }
+.reqs summary::-webkit-details-marker, .runline summary::-webkit-details-marker { display: none }
+.reqs summary::before, .runline summary::before { content: "\25B8"; width: 1.2em; font-size: 1em; color: var(--muted) }
 .reqs details[open] > summary::before, .runline details[open] > summary::before { content: "\25BE" }
 .runline { display: grid; gap: 6px; justify-items: start }
 .runline pre, .runline details { justify-self: stretch }
@@ -131,28 +131,11 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sortby { display: flex; align-items: center; gap: 10px }
 .sortby select { font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
 .draft { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
-.pile-found { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2) }
-.pile-found .linkbtn { font-size: var(--fs-2) }
 .btn.warn { color: var(--warn); border-color: var(--warn) }
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px }
 .picker .btn { min-height: 48px }
-.pile-form { display: grid; gap: 8px }
-.pile-line { display: flex; gap: 8px; align-items: flex-start }
-.pile-line textarea { flex: 1; min-height: 44px; height: 44px; resize: vertical }
-.pile-line > .grow { flex: 1; min-width: 0 }
-.pile-line .btn, .pile-form .sub .btn { flex: none; min-height: 44px; white-space: nowrap }
-.pile-copyall .btn { white-space: nowrap }
-/* The selection bar sticks under the page's own sticky header (its height measured into --bar-h while selecting). */
-.pile-sel { position: sticky; top: var(--bar-h, 0px); z-index: 2 }
-.pile-sel .sub { flex-wrap: wrap }
-.pile-sel .btn { min-height: 44px; min-width: 44px; padding-inline: 12px }
 .pile-sel-head { display: flex; gap: 10px; align-items: center }
 .pile-sel-head strong { font: 600 var(--fs-2) var(--f-body); color: var(--fg) }
-.pile-sel-head .end { margin-left: auto }
-.card.pile[role="checkbox"] { cursor: pointer }
-.pile-check { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 2px solid var(--muted); border-radius: 8px; font-weight: 700 }
-.card.pile.picked { border-color: var(--accent); background: var(--accent-soft) }
-.card.pile[aria-checked="true"] .pile-check { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
 .btn[disabled] { opacity: .45; cursor: not-allowed }
 .blocker { background: #c0362c; color: #fff; border-radius: 8px; padding: 10px 12px; font-weight: 700; margin-top: 8px }
 .acted { outline: 2px solid var(--done); outline-offset: -2px }
@@ -214,8 +197,7 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
 /* a filter with many values wraps inside its pill: nothing runs off the side */
 .pills > * { max-width: 100% }
-.pills .glue .pill { min-width: 0; white-space: normal; text-align: left }
-.pill .ico { flex: none }
+.pills .pill { min-width: 0; white-space: normal; text-align: left }
 .pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px }
 .pill .ico { width: 14px; height: 14px }
 .boardtotal { text-align: center; padding: 8px 4px }
@@ -497,7 +479,7 @@ ol.nm { padding: 0; margin: 0; list-style: none }
     <div class="sync" id="sync" role="status" aria-live="polite">Starting…</div>
     <div id="navpanel" hidden>
       <nav class="views">
-        <a href="#needs" id="v-needs" hidden>Needs me</a><a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="#pile" id="v-pile" hidden>Pile</a>
+        <a href="#needs" id="v-needs" hidden>Needs me</a><a href="#tasks" id="v-tasks">Tasks</a><a href="#run" id="v-run">Run</a><a href="#desk" id="v-desk">Decide</a><a href="#runs" id="v-runs">Runs</a><a href="#kit" id="v-kit">Phone kit</a><a href="../pile/" id="v-pile" hidden>Pile</a>
       </nav>
     </div>
     <div id="banner" class="banner" hidden></div>
@@ -1107,11 +1089,6 @@ function primaryAction(t) {
   if (t.prompt) return "prompt";
   return "open";
 }
-/* The Pile tab's search (#339): an item stays when every token is in its number or its words. */
-function pileMatch(r, tokens) {
-  const h = fold("#" + r.number + " " + (r.words || r.first || ""));
-  return tokens.every(tok => h.includes(tok));
-}
 /* ---------- end of the Tasks view's pure part ---------- */
 
 /* ---------- the Tasks view (#336): the bar's search and filter button, the status segment, what is shown, the cards, the sheet ----------
@@ -1159,14 +1136,9 @@ function searchHint(...said) {
   q.placeholder = hints.find(h => ink.measureText(h).width <= q.clientWidth) || hints.at(-1) || "";
 }
 addEventListener("resize", () => searchHint(...hints));
-function tasksBar(on, pile = false) {
-  $("#find").hidden = !(on || pile); $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on || pile;
+function tasksBar(on) {
+  $("#find").hidden = !on; $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on;
   const q = $("#q");
-  if (pile) {  // the same field searches the pile's items (#339)
-    if (document.activeElement !== q && q.value !== PQ) q.value = PQ;
-    searchHint(`Search ${PILE.length} in the pile`, "Search the pile", "Search"); q.setAttribute("aria-label", "Search the pile");
-    return;
-  }
   if (!on) return;
   q.setAttribute("aria-label", "Search tasks");
   if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
@@ -1175,21 +1147,8 @@ function tasksBar(on, pile = false) {
   searchHint(`Search ${TASKS.length} tasks`, "Search tasks", "Search");
   $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
 }
-const onPile = () => (location.hash || "").startsWith("#pile");
-/* The pile's query lives in the address (`#pile?q=...`), so a reload or a shared link keeps it. */
-let PQ = "";
-function setPileQuery(q) {
-  PQ = String(q || "");
-  history.replaceState(null, "", PQ ? "#pile?q=" + encodeURIComponent(PQ) : "#pile"); committedUrl = location.hash;
-  render(); lastRender = 0;
-}
-$("#q").addEventListener("input", e => onPile() ? setPileQuery(e.target.value) : setTasksQuery(e.target.value));
+$("#q").addEventListener("input", e => setTasksQuery(e.target.value));
 $("#q").addEventListener("keydown", e => {
-  if (onPile()) {
-    if (e.key === "Enter") { e.preventDefault(); e.target.blur() }
-    else if (e.key === "Escape" && (PQ || e.target.value)) { e.preventDefault(); e.target.value = ""; setPileQuery("") }
-    return;
-  }
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); tasksGo(TV, true) }
   else if (e.key === "Escape" && (TV.q || e.target.value)) { e.preventDefault(); e.target.value = ""; setTasksQuery("", true) }
 });
@@ -1220,7 +1179,7 @@ addEventListener("keydown", e => {
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
-  if ((location.hash || "#" + defaultView()) && !(location.hash || "#" + defaultView()).startsWith("#tasks") && !onPile()) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
+  if ((location.hash || "#" + defaultView()) && !(location.hash || "#" + defaultView()).startsWith("#tasks")) { location.hash = tasksToHash(TV); setTimeout(focus, 0) } else focus();
 });
 
 /* --- the status segment: one choice, each with its count under the current search and filters --- */
@@ -1243,7 +1202,7 @@ function tasksSummary(view) {
       `${fam.label}: ${vals.map(x => famLabel(k, x)).join(" or ")}`, ico("x"));
     pills.push(pills.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
-  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": "Back to the suggested order", onclick: () => setTasksSort("suggested") },
+  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${TASK_SORTS.find(x => x.k === TV.s).label}, back to the suggested order`, onclick: () => setTasksSort("suggested") },
     "Sort: " + TASK_SORTS.find(x => x.k === TV.s).label, ico("x")));
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
@@ -2082,7 +2041,7 @@ function setRunSort(k, push = false) { if (!SORTS.some(x => x.k === k)) return; 
 const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
 const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
 function sortSelect() {
-  return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => setRunSort(e.target.value) }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
+  return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { setRunSort(e.target.value); document.querySelector(".sheetbody .sortby select")?.focus({ preventScroll: true }) } }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
 
 /* --- the address --- */
@@ -2117,7 +2076,7 @@ function presenceSplit() {
 /* --- the summary: one line of controls, then what is applied as removable pills, connectives in words (#544) --- */
 /* Families whose values say it alone: their pill leaves the family's name out, so that the two filters that are on from the
    start share a row of a phone. The name stays in the sheet and in what a screen reader says. A family not here keeps it. */
-const SAID_ALONE = ["ready", "risk", "where", "touches", "org", "time"];
+const SAID_ALONE = ["ready", "risk", "where", "org", "time"];
 function summaryLine() {
   const parts = [];
   for (const [k, vals] of Object.entries(runFilters())) {
@@ -2125,15 +2084,15 @@ function summaryLine() {
     const fam = famOf(k); if (!fam) continue;
     const said = vals.map(v => valLabel(k, v)).join(" or "), full = `${fam.label}: ${said}`;
     const pill = el("button", { class: "pill", "aria-label": `Remove the filter ${full}`, onclick: () => setRunFilter(k, []) },
-      SAID_ALONE.includes(k) ? said : full, ico("x"));
+      SAID_ALONE.includes(k) && vals.length > 1 ? said : full, ico("x"));
     parts.push(parts.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
-  if (run.sort !== "suggested") parts.push(el("button", { class: "pill sortpill", "aria-label": "Back to the suggested order", onclick: () => setRunSort("suggested", true) },
+  if (run.sort !== "suggested") parts.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${SORTS.find(x => x.k === run.sort).label}, back to the suggested order`, onclick: () => setRunSort("suggested", true) },
     "Sort: " + SORTS.find(x => x.k === run.sort).label, ico("x")));
   const active = Object.values(runFilters()).filter(v => v.length).length;
   const list = runList();
   return el("div", { class: "summary" }, el("div", { class: "sumline" },
-    el("button", { class: "btn", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
+    el("button", { class: "btn", "aria-label": active ? `Filters and sort: ${active} applied` : "Filters and sort", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
     list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null),
     parts.length ? el("div", { class: "pills" }, ...parts) : null);
@@ -2368,13 +2327,9 @@ function viewRuns(m) {
   m.replaceChildren(...(kids.length ? kids : [el("p", { class: "empty" }, "No repeated patterns.")]));
 }
 
-/* ---------- pile view (#268): the open captures. Copy is each row's main action (no event). Since slice 3 (ADR-023) the
-   view also writes, and only through newEvent, one outbox event per tap: Capture (task_id "pile:new", the words), Edit
-   (the new words), Drop (a reason), Delete (closed as not planned), and Undo of a drop or delete. The receiver turns each
-   event into a signed pile plan (`ol pile-event-plan`) after checking it against pile.json and GitHub: the page decides
-   nothing. Copy all joins every capture's text with "—" lines: one dispatch to a session for the whole pile. Select (#300)
-   picks several rows for one Copy, Drop (one reason for all) or Delete: one event per item, sharing a `batch` id that only
-   the page reads, so the batch is listed once under Removed and one Undo writes one undo per item. ---------- */
+/* ---------- the pile (#463): the board shows only a link to the Pile page, with a count. That page (`openloops.pile_page`,
+   served at `pile/` beside a self-hosted board) is the one place that lists the captures and writes the Pile-tab events of
+   ADR-023; the board keeps the kit it reads them by. A board published as an Artifact has no page beside it: no link. ---------- */
 let PILE = [], PILE_HELD = 0, PILE_ON = false;
 /* ---------- pile state: pure, no DOM and no store. `openloops.board.pile_kit()` hands this block to other pages
    (the Pile app, `openloops.pile_page`; crowsnest's count), so a page that shows the pile reads it and writes its events by these rules, never a copy.
@@ -2406,7 +2361,7 @@ function pileStatus(e, receipts) {
 const PILE_SAID = { local: "on this phone", waiting: "waiting for the Mac", working: "the Mac is on it", failed: "failed", already: "already done", cancelled: "cancelled" };
 /* The view's state, pure: the pending captures, the rows (pile.json's items with this board's edits laid over them, drops
    and deletes taken out) and the removed ones (with the event to undo). `evs` are this board's events, any order.
-   `oldestFirst`: the rows as `ol pile` lists them, oldest first (this tab lists the newest first). */
+   `oldestFirst`: the rows as `ol pile` lists them, oldest first (without it, the newest first). */
 function pileRows(items, now = Date.now(), evs = [], receipts = {}, { oldestFirst = false } = {}) {
   const sorted = [...evs].filter(e => String(e.task_id || "").startsWith("pile:")).sort((a, b) => a.id < b.id ? -1 : 1);
   // An Undo the receiver refused undoes nothing: its target stays removed, and the refusal shows on it.
@@ -2479,150 +2434,30 @@ function pileEvent(task, action, extra, { id, at, device, schema }) {
 /* An event id, as `newEvent` makes every one: the time's digits, the device, six characters of a random id. */
 function eventIdOf(at, device, random) { return String(at).replace(/[-:.TZ]/g, "") + "-" + device + "-" + String(random).slice(0, 6) }
 /* ---------- end pile state ---------- */
-const pileSel = new Set();      // rows picked in selection mode (#300)
-const PILE_ARM_MS = 60000;  // how long a batch action waits for its second tap
-let pileSelecting = false, pileSelDrop = false, pileArmed = null;  // {verb, key}: the batch action waiting for its second tap
-const pileOpen = new Set();   // rows whose Edit/Drop/Delete panel is open
-let pileMode = {};            // number -> "edit" | "drop"
-/* The view's one write path: one immutable outbox event per item, never the store another way. */
-function pileWrite(task, action, extra, said) { return pileWriteMany([[task, action, extra]], said) }
-/* One event per item in a single tap, under one tap guard and one toast. `writes` is [[task, action, extra], ...]. */
-function pileWriteMany(writes, said) {
-  if (guard()) { toast("Tap again: the list just changed under your finger"); return false }
-  if (!canWrite()) { toast("Not saved: this view cannot reach the board's store. Reload, or open the board in a browser."); return false }
-  document.activeElement?.blur?.();
-  for (const [task, action, extra] of writes) newEvent({ id: task, kind: "pile", org: null }, action, extra);
-  evCache = null; toast(said); render();
-  return true;
+let PILE_PAGE = null;           // where the Pile page is, from this page; null: there is none
+/* Its address, with the way back to what is shown here, and one item open when `n` names it. */
+function pileUrl(n = "") {
+  const back = location.pathname + (location.hash.startsWith("#pile") ? "" : location.hash);
+  return PILE_PAGE + "?back=" + encodeURIComponent(back) + "&from=Board" + (/^\d+$/.test(n) ? "#" + n : "");
 }
-function pileBox(key, placeholder, label, initial = "") {
-  const ta = el("textarea", { id: "note-" + key, placeholder, "aria-label": label });
-  ta.value = draftOf(key) || initial;
-  ta.addEventListener("input", () => { if (ta.isConnected) setDraft(key, ta.value, false) });
-  ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
-  return ta;
+function pileAsked() { return new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "" }
+/* Opened at an old address of the tab, from elsewhere: the board takes its own place in the history first, so the Pile
+   page's way back comes here and not to the page before. Once loaded: a browser makes an earlier step replace this one. */
+function pileFirst() {
+  if (!PILE_PAGE || !location.hash.startsWith("#pile")) return;
+  const to = pileUrl(pileAsked()), go = () => setTimeout(() => { if (!location.hash) location.assign(to) }, 0);  // not from under a view opened since
+  history.replaceState(null, "", location.pathname + location.search);
+  if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
 }
-function viewPile(m) {
-  const every = pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts), kids = [], w = canWrite();
-  // the search narrows what is shown; a capture picked before it stays picked (and counted) while hidden
-  const tokens = queryTokens(PQ), hits = every.filter(r => pileMatch(r, tokens));
-  const rows = Object.assign(hits, { captures: every.captures.filter(c => pileMatch({ number: "", first: c.first }, tokens)), removed: every.removed });
-  const found = tokens.length ? el("div", { class: "pile-found", role: "status" },
-    el("span", {}, rows.length ? `${rows.length} of ${every.length} match` : `No pile item matches \u201c${PQ.trim()}\u201d`),
-    el("button", { class: "linkbtn", onclick: () => { $("#q").value = ""; setPileQuery("") } }, "Clear")) : null;
-  /* Each form clears its draft (and closes its panel) BEFORE pileWrite redraws, so the redraw shows it empty: a second tap
-     can never send the same words twice. A refused write (no store, a tap under a moving list) puts the words back. */
-  const submit = (key, task, action, extra, said, after = () => {}) => {
-    setDraft(key, "", true); after();
-    if (!pileWrite(task, action, extra, said)) { setDraft(key, extra.text || extra.reason || "", true); render() }
-  };
-  if (PILE_ON && !pileSelecting) {  // while picking, the mode owns the top of the list
-    const send = () => { const text = noteFor("pile-capture"); if (!text) { toast("Type what to capture first"); return }
-      submit("pile-capture", "pile:new", "pile_capture", { text }, "Captured. The Mac files it on the pile within a few minutes.") };
-    kids.push(el("section", { class: "card pile" }, el("div", { class: "pile-line" },
-      pileBox("pile-capture", "Capture a thought", "Capture"),
-      el("button", { class: "btn primary", disabled: !w, onclick: send }, "Capture"))));
-  }
-  if (found) kids.push(found);  // under Capture: the search narrows the list, not the capture box
-  for (const c of rows.captures) kids.push(el("section", { class: "card pile" },
-    el("div", { class: "meta" }, el("span", {}, c.status)), el("p", { class: "ask" }, c.first),
-    c.canTakeBack ? el("div", { class: "actions" }, el("button", { class: "btn", disabled: !w, title: "Takes this capture back: once filed, its item is closed as not planned",
-      onclick: () => pileWrite("pile:new", "undo", { undoes: c.id, undoes_action: "pile_capture" }, "Taken back.") }, "Take back")) : null));
-  for (const n of [...pileSel]) if (!every.some(r => r.number === n)) pileSel.delete(n);  // left the pile since
-  const endSel = () => { pileSel.clear(); pileSelecting = pileSelDrop = false; pileArmed = null };
-  if (pileSelecting) {
-    document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
-    const picked = every.filter(r => pileSel.has(r.number)), k = picked.length, hidden = picked.filter(r => !rows.includes(r)).length, batch = "b" + Date.now().toString(36) + rid().slice(0, 4);
-    const each = (action, extra = {}) => picked.map(r => ["pile:" + r.number, action, { ...extra, words: r.words, batch }]);
-    // A pick hidden by the search is still acted on: it is named, and the action takes a second tap
-    // (#339 review). Not a confirm dialog: the claude.ai frame the board runs in ignores it.
-    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    const hiddenNote = hidden ? ` (${hidden} hidden by search)` : "";
-    // the arm answers one toast: the same action on the same picks under the same search, within a minute
-    const armKey = picked.map(r => r.number).sort((a, b) => a - b).join(",") + "|" + PQ;
-    const isArmed = verb => pileArmed && pileArmed.verb === verb && pileArmed.key === armKey && Date.now() - pileArmed.at < PILE_ARM_MS;
-    const sure = verb => {
-      if (!hidden) return true;
-      if (guard()) { toast("Tap again: the list just changed under your finger"); return false }  // the arm stays
-      if (isArmed(verb)) { pileArmed = null; return true }
-      pileArmed = { verb, key: armKey, at: Date.now() }; render(); setTimeout(render, PILE_ARM_MS + 100);  // the label goes when the arm does
-      toast(k === 1 ? `It is hidden by the search: tap ${verb} again to ${verb.toLowerCase()} it`
-        : `${plural(hidden, "of them is", "of them are")} hidden by the search: tap ${verb} again to ${verb.toLowerCase()} all ${k}`);
-      return false;
-    };
-    const armed = verb => isArmed(verb) ? `Tap again: ${verb} ${plural(k, "capture", "captures")}` : null;
-    const drop = reason => { const ok = sure("Drop") && pileWriteMany(each("pile_drop", { reason }), `Dropped ${k}. Undo is under Removed.`); if (ok) { endSel(); render() } return ok };
-    const all = rows.length > 0 && rows.every(r => pileSel.has(r.number));  // All and None act on what is shown
-    // Done leads (it leaves the mode); the actions are the batch forms of the row's Copy, Drop… and Delete. Edit stays on
-    // the row: it changes one item's words, so it has no batch form.
-    const head = pileSelDrop
-      ? el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { pileSelDrop = false; pileArmed = null; render() } }, "Back"), el("strong", {}, `Why drop ${k}${hiddenNote}?`))
-      : el("div", { class: "pile-sel-head" }, el("button", { class: "btn", onclick: () => { endSel(); render() } }, "Done"),
-          el("strong", { "aria-live": "polite" }, k ? `${k} selected` + (hidden ? ` \u00b7 ${hidden} hidden by search` : "") : "Tap captures to pick them"),
-          el("button", { class: "btn end", onclick: () => { rows.forEach(r => all ? pileSel.delete(r.number) : pileSel.add(r.number)); render() } }, all ? "None" : "All"));
-    kids.push(el("section", { class: "card pile pile-sel", role: "group", "aria-label": "Selected captures" }, head,
-      pileSelDrop ? el("div", { class: "pile-form" },
-          el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w || !k, onclick: () => drop(reason) }, isArmed("Drop") ? `${reason}: tap again` : reason))),
-          el("div", { class: "pile-line" }, pileBox("pile-drop-batch", "Or say why", `Why drop ${k}`),
-            el("button", { class: "btn", disabled: !w || !k, onclick: () => { const reason = noteFor("pile-drop-batch"); if (!reason) { toast("Say why, or pick a reason"); return }
-              if (drop(reason)) setDraft("pile-drop-batch", "", true) } }, armed("Drop") || "Drop")))
-        : el("div", { class: "sub" },
-          el("button", { class: "btn", disabled: !k, onclick: () => copy(picked.map(r => r.copy).join("\n—\n\n"), `Copied ${k}: paste them into a session`) }, "Copy"),
-          PILE_ON ? el("button", { class: "btn", disabled: !w || !k, title: "Clarify: they need no action. One reason for all", onclick: () => { pileSelDrop = true; render() } }, hidden ? `Drop ${k}…` : "Drop…") : null,
-          PILE_ON ? el("button", { class: "btn warn", disabled: !w || !k, title: "Closes them as not planned. One Undo under Removed", onclick: () => { if (sure("Delete") && pileWriteMany(each("pile_delete"), `Deleted ${k}. Undo is under Removed.`)) { endSel(); render() } } }, armed("Delete") || (hidden ? `Delete ${k}` : "Delete")) : null)));
-  } else if (rows.length > 1) kids.push(el("div", { class: "actions pile-copyall" },
-    el("button", { class: "btn", title: "Copies every capture's text, separated by — lines, to paste into one session", onclick: () => copy(rows.map(r => r.copy).join("\n—\n\n"), `Copied ${rows.length} captures: paste them into a session`) }, `Copy all (${rows.length})`),
-    el("button", { class: "btn", title: "Pick several captures to copy, drop or delete at once", onclick: () => { if (guard()) return; pileSelecting = true; pileOpen.clear(); render() } }, "Select")));
-  for (const r of rows) {
-    const open = pileOpen.has(r.number), mode = pileMode[r.number], task = "pile:" + r.number;
-    const close = () => { pileOpen.delete(r.number); delete pileMode[r.number] };
-    const toggle = () => { if (guard()) return; open ? close() : pileOpen.add(r.number); render() };
-    const editKey = "pile-edit-" + r.number, dropKey = "pile-drop-" + r.number;
-    const panel = !open ? null : mode === "edit" ? el("div", { class: "pile-form" },
-        pileBox(editKey, "The words", "Edit #" + r.number, r.words),
-        // A refused edit's words are offered to copy, never put back over the newer words it was refused for.
-        r.retry ? el("div", { class: "sub" }, el("button", { class: "btn", onclick: () => copy(r.retry, "Copied your unsaved words") }, "Copy my unsaved words")) : null,
-        el("div", { class: "sub" },
-          el("button", { class: "btn primary", disabled: !w, onclick: () => { const text = noteFor(editKey); if (!text) { toast("The words cannot be empty: delete it instead"); return }
-            submit(editKey, task, "pile_edit", { text, ...(r.base ? { base_key: r.base } : {}) }, "Saved. The Mac edits the item; the old words stay in a comment.", close) } }, "Save"),
-          el("button", { class: "btn", onclick: () => { setDraft(editKey, "", true); delete pileMode[r.number]; render() } }, "Cancel")))
-      : mode === "drop" ? el("div", { class: "pile-form", role: "group", "aria-label": "Why drop it" },
-        el("div", { class: "sub" }, ...PILE_DROPS.map(reason => el("button", { class: "btn", disabled: !w, onclick: () => { close(); pileWrite(task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.") } }, reason))),
-        el("div", { class: "pile-line" }, pileBox(dropKey, "Or say why", "Why drop #" + r.number),
-          el("button", { class: "btn", disabled: !w, onclick: () => { const reason = noteFor(dropKey); if (!reason) { toast("Say why, or pick a reason"); return }
-            submit(dropKey, task, "pile_drop", { reason, words: r.words }, "Dropped. Undo is under Removed.", close) } }, "Drop")),
-        el("div", { class: "sub" }, el("button", { class: "btn", onclick: () => { delete pileMode[r.number]; render() } }, "Cancel")))
-      : el("div", { class: "sub" },
-        el("button", { class: "btn", disabled: !w || r.editing, title: r.editing ? "Wait for the Mac to save your last edit" : null, onclick: () => { pileMode[r.number] = "edit"; render() } }, "Edit"),
-        el("button", { class: "btn", disabled: !w, title: "Clarify: it needs no action. Takes a reason", onclick: () => { pileMode[r.number] = "drop"; render() } }, "Drop…"),
-        el("button", { class: "btn warn", disabled: !w, title: "Closes it as not planned. Undo is under Removed", onclick: () => { close(); pileWrite(task, "pile_delete", { words: r.words }, "Deleted. Undo is under Removed.") } }, "Delete"));
-    if (pileSelecting) {
-      // the whole card is the checkbox: a tap anywhere on it picks it; the box only shows the state
-      const on = pileSel.has(r.number), flip = () => { on ? pileSel.delete(r.number) : pileSel.add(r.number); render() };
-      kids.push(el("section", { class: "card pile" + (on ? " picked" : ""), role: "checkbox", "aria-checked": String(on), tabindex: "0", "aria-label": `#${r.number} ${r.first}`,
-          onclick: flip, onkeydown: e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip() } } },
-        el("div", { class: "pile-line" }, el("span", { class: "pile-check", "aria-hidden": "true" }, on ? "✓" : ""),
-          el("div", { class: "grow" }, el("div", { class: "meta" }, el("span", {}, "#" + r.number), ...r.meta.map(x => el("span", {}, x))), el("p", { class: "ask" }, r.first)))));
-      continue;
-    }
-    kids.push(el("section", { class: "card pile" },
-      el("div", { class: "meta" }, el("span", {}, "#" + r.number), ...r.meta.map(x => el("span", {}, x))),
-      r.rest ? el("details", {}, el("summary", { class: "ask" }, r.first), el("p", { class: "orig", style: "white-space:pre-wrap;font-size: var(--fs-2)" }, r.rest)) : el("p", { class: "ask" }, r.first),
-      el("div", { class: "actions" }, el("button", { class: "btn", title: "Copies the capture and the pile item to report back on", onclick: () => copy(r.copy, "Copied: paste it into a session") }, "Copy"),
-        PILE_ON ? el("button", { class: "btn", "aria-expanded": String(open), onclick: toggle }, open ? "Less ▴" : "More ▾") : null),
-      panel));
-  }
-  if (rows.removed.length) kids.push(el("section", { class: "card pile" }, el("div", { class: "meta" }, el("span", {}, "Removed")),
-    ...pileGroups(rows.removed).map(g => { const x = g.items[0], k = g.items.length, how = x.action === "pile_drop" ? "dropped" : "deleted";
-      return el("div", { class: "pile-line" }, el("span", { class: "small grow" }, k === 1 ? `#${x.number} ${how}${x.status ? " · " + x.status : ""}: ${x.first}`
-          : `${k} ${how}: ${g.items.map(y => "#" + y.number + " " + y.first).join(" · ")}`),
-        el("button", { class: "btn", disabled: !w, onclick: () => pileWriteMany(g.items.map(y => ["pile:" + y.number, "undo", { undoes: y.ev.id, undoes_action: y.ev.action }]),
-          k === 1 ? "Undone. The Mac puts it back on the pile." : `Undone ${k}. The Mac puts them back on the pile.`) }, "Undo")) })));
-  if (PILE_HELD) kids.push(el("p", { class: "small" }, `${PILE_HELD} capture${PILE_HELD > 1 ? "s" : ""} held back: ${PILE_HELD > 1 ? "they look like they hold" : "it looks like it holds"} a credential. See ${PILE_HELD > 1 ? "them" : "it"} with \`ol pile\` on the Mac.`));
-  if (!every.length && !every.captures.length) kids.push(el("p", { class: "empty" }, "The pile is empty."));
-  m.replaceChildren(...kids);
+/* The items still on the pile, as the Pile page counts them: one dropped there a moment ago is not. */
+function pileCount() { return pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts).length }
+function pileLink() {
+  const a = $("#v-pile"), n = pileCount();
+  a.hidden = !PILE_PAGE || pileTabHidden(PILE, PILE_HELD, PILE_ON);
+  if (a.hidden) return;
+  a.href = pileUrl(); a.textContent = n ? `Pile · ${n}` : "Pile"; a.setAttribute("aria-label", n ? `Pile: ${plural(n, "capture", "captures")}` : "Pile");
 }
-/* ---------- end pile view ---------- */
+/* ---------- end pile ---------- */
 
 function viewKit(m) { const d = el("section", { class: "card kit" }); d.innerHTML = KIT; m.replaceChildren(d) }
 
@@ -2631,27 +2466,30 @@ function render() {
   evCache = null;
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
+  // an address of the tab that was here, or a Needs me row about a capture
+  if (PILE_PAGE && location.hash.startsWith("#pile")) { location.replace(pileUrl(pileAsked())); return }
   const v = (location.hash || "#" + defaultView()).slice(1).split("?")[0];
   if (v === "run") runFromUrl();
-  for (const k of ["needs", "tasks", "run", "desk", "runs", "kit", "pile"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
+  pileLink();
+  for (const k of ["needs", "tasks", "run", "desk", "runs", "kit"]) $("#v-" + k).setAttribute("aria-current", k === v ? "page" : "false");
   if (v === "tasks") TV = tasksFromHash(location.hash);
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
   if (v !== "tasks") { $("#main").classList.remove("selmode"); document.documentElement.style.removeProperty("--undo-toast-dock") }
-  if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
   document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks");
-  const VIEW = { needs: "Needs me", tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
+  const VIEW = { needs: "Needs me", tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit" }[v] || "Tasks";
   $("#navlabel").textContent = VIEW;
-  tasksBar(v === "tasks", v === "pile");  // after the switcher's word, whose width leaves the search field its own
-  $("#tally").textContent = v === "needs" && NEEDS ? `${NEEDS.total} need you` : v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
+  tasksBar(v === "tasks");  // after the switcher's word, whose width leaves the search field its own
+  $("#tally").textContent = v === "needs" && NEEDS ? `${NEEDS.total} need you` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine();
   document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else if (v === "needs") viewNeeds(m); else keepPanel(() => viewTasks(m));
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "needs") viewNeeds(m); else keepPanel(() => viewTasks(m));
   drawSheet(v === "tasks" ? tq.sheet && !WIDEST.matches ? tasksSheet() : null
     : v === "run" && run.review ? reviewSheet() : v === "run" && run.sheet ? filterSheet() : null);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
+$("#v-pile").addEventListener("click", () => setNav(false));  // it leaves the page, so no hashchange closes the panel
 setNav(load("navopen", false) === true);
 /* Closing the question or the filter sheet never leaves the focus on the page body: a redraw under it may have
    replaced the control that opened it, so the focus goes to what replaced it. */
@@ -2700,10 +2538,10 @@ function nmLoopFocus() {
     acts?.body,
     acts?.settled ? null : el("p", { class: "small" }, "On the Mac: ", el("button", { class: "linkbtn", type: "button", title: cmd, onclick: () => copy(cmd, "Copied: paste it in a terminal") }, "Copy: " + cmd)), all);
 }
-/* Where a row's tap goes: a task opens its card on the board, a capture the Pile tab, an ask its turn. */
+/* Where a row's tap goes: a task opens its card on the board, a capture on the Pile page (through #pile, see render) where there is one, an ask its turn. */
 function nmTarget(r) {
   if (r.source === "tasks") return "#tasks?q=" + encodeURIComponent(r.ref || "");
-  if (r.source === "pile") return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
+  if (r.source === "pile" && PILE_PAGE) return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
   return /^https:\/\//.test(r.url || "") ? r.url : null;
 }
 /* The buttons of one reminder; set below, where the store is (null: the row offers the command to copy instead). */
@@ -2841,10 +2679,11 @@ async function boot() {
     if (c && /^https:\/\//.test(c.moved_to || "")) MOVED_TO = c.moved_to;
     if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
     ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
-    $("#v-pile").hidden = pileTabHidden(PILE, PILE_HELD, PILE_ON);
+    if (c?.store?.kind === "http") PILE_PAGE = "../pile/";
     NEEDS = needsData(nm); $("#v-needs").hidden = !NEEDS;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }
+  pileFirst();
   committedUrl = location.hash;
   render();
   const store = c?.store;

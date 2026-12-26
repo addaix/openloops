@@ -31,7 +31,8 @@ def test_the_line_and_every_filter_are_in_sight(phone, width, more):  # noqa: F8
     line, pills = page.evaluate(BOXES, LINE), page.evaluate(BOXES, PILLS)
     count = "40 tasks" if not more else f"{40 + more} tasks"
     assert [b["said"] for b in line] == ["Filters ▾ (2)", count, "Select all"]
-    assert len({round(b["top"] + b["height"] / 2) for b in line}) == 1  # one line
+    middles = [b["top"] + b["height"] / 2 for b in line]
+    assert max(middles) - min(middles) <= 1  # one line
     assert [b["said"] for b in pills] == ["Ready or Not read", "Runs or Shows first"]
     for box in line + pills:
         assert box["left"] >= 16 and box["right"] <= width - 16, box
@@ -51,11 +52,19 @@ def test_a_pill_says_its_full_words_to_a_screen_reader(phone):  # noqa: F811
     ]
     page.evaluate("setRunFilter('checked', ['recent'])")
     assert page.evaluate(BOXES, PILLS)[-1]["said"] == "Last checked: This week"
+    # one value alone, or what a command touches, says which filter it is
+    page.evaluate("setRunFilter('risk', ['run'])")
+    page.evaluate("setRunFilter('touches', ['secret', 'network'])")
+    said = [b["said"] for b in page.evaluate(BOXES, PILLS)]
+    assert [s.split(":")[0] for s in said[1:]] == ["Risk", "Last checked", "Changes"], (
+        said
+    )
 
 
 def test_a_filter_with_every_value_stays_on_the_screen(phone):  # noqa: F811
     page = _run(phone, 320)
     page.evaluate("setRunFilter('touches', famOf('touches').values.map(v => v.value))")
+    page.evaluate("setRunFilter('ready', famOf('ready').values.map(v => v.value))")
     for box in page.evaluate(BOXES, PILLS):
         assert box["left"] >= 16 and box["right"] <= 304 and not box["cut"], box
     assert page.evaluate("document.documentElement.scrollWidth") == 320
@@ -64,6 +73,8 @@ def test_a_filter_with_every_value_stays_on_the_screen(phone):  # noqa: F811
 def _order(page, value):
     page.locator(".sheetbody .sortby select").select_option(value)
     page.wait_for_timeout(100)
+    # the redrawn menu keeps the focus
+    assert page.evaluate("document.activeElement.matches('.sheetbody .sortby select')")
 
 
 def test_the_order_is_in_the_sheet_and_back_takes_it_back(phone):  # noqa: F811
@@ -71,6 +82,8 @@ def test_the_order_is_in_the_sheet_and_back_takes_it_back(phone):  # noqa: F811
     assert page.locator("main .sortby").count() == 0
     page.locator("#run-filters").tap()
     page.wait_for_timeout(SETTLE_MS)
+    sheet = page.locator(".sheet[aria-label='Filter and sort the commands']")
+    assert "Filter and sort" in sheet.inner_text()
     _order(page, "oldest")
     page.locator(".sheetfoot .btn.primary").tap()
     page.wait_for_timeout(SETTLE_MS)

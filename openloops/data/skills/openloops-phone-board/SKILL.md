@@ -62,7 +62,7 @@ Two ways to host it. Pick with the owner; the page, the rules and the receiver p
 
 ### 4a. As a claude.ai Artifact (default)
 
-**Publish** `WORK/board/index.html` as an Artifact with the `tasks.json`, `runs.json`, `kit.html` and `board.json` files beside it (and `pile.json` when the folder has one: the owner turned the Pile tab on with `ol board-refresh WORK --pile on`; republish it when the refresh says `needs_republish`, an emptied one included) and the **`db` capability** (load the `artifact-capabilities` skill first; the page uses collections `outbox`, `receipts`, `drafts`, `meta`, `questions`). Republish the same file path to update it. Give the owner the link.
+**Publish** `WORK/board/index.html` as an Artifact with the `tasks.json`, `runs.json`, `kit.html` and `board.json` files beside it (and `pile.json` when the folder has one: the owner turned the pile on with `ol board-refresh WORK --pile on`, though an Artifact has no Pile page to show it, as that page is served only beside a self-hosted board, 4b: for an Artifact board, tell the owner so and that `--pile off` keeps the captures at home; republish it when the refresh says `needs_republish`, an emptied one included) and the **`db` capability** (load the `artifact-capabilities` skill first; the page uses collections `outbox`, `receipts`, `drafts`, `meta`, `questions`). Republish the same file path to update it. Give the owner the link.
 
 ### 4b. Self-hosted, on the owner's own server
 

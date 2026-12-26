@@ -970,7 +970,7 @@ def board_refresh(
     The scope arguments, when given, are saved in ``work_dir/refresh.json`` and read
     from it when not, as is the scope the environment sets. ``publish_to`` (a directory or ``host:dir``) receives the files
     whenever they differ from what was last published there. ``pile`` (saved) also
-    writes the open captures for the page's read-only Pile tab (off by default).
+    writes the open captures for the Pile page the board links to (off by default).
     ``checks`` (saved too, off by default) also reads each manual task's last check and
     stale-command flag for its card, so a timer keeps them once a run turned them on.
     Reads GitHub; writes into ``work_dir`` and ``publish_to``.

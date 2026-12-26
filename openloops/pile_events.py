@@ -1,6 +1,6 @@
 """Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
 
-The board's Pile tab (ADR-022) can capture, edit, drop and delete pile items. Each tap is
+The Pile page beside the board (ADR-022, #463) can capture, edit, drop and delete pile items. Each tap is
 one immutable outbox event (ADR-008/009), and the receiver turns it into a plan with
 :func:`event_plan`, then runs the plan's steps as the ``openloops-pile`` skill runs any
 other (ADR-014: openloops plans, the caller writes). Nothing here writes to GitHub.
@@ -55,7 +55,7 @@ __all__ = [
     "event_plan",
 ]
 
-#: What the board's Pile tab can ask for (an event's ``action``).
+#: What the Pile page can ask for (an event's ``action``).
 PILE_ACTIONS = ("pile_capture", "pile_edit", "pile_drop", "pile_delete")
 #: The actions an Undo can take back: both closed the item as not planned.
 UNDOABLE = ("pile_drop", "pile_delete")
@@ -81,7 +81,7 @@ _ZWSP = "​"
 
 
 def is_pile_event(event: Mapping[str, Any]) -> bool:
-    """True for an event of the Pile tab: a pile action, or an Undo on a ``pile:`` item.
+    """True for an event of the Pile page: a pile action, or an Undo on a ``pile:`` item.
 
     >>> is_pile_event({"action": "undo", "task_id": "pile:4"}), is_pile_event({"action": "done"})
     (True, False)
