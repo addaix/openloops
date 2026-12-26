@@ -46,7 +46,7 @@ _ANY_REF = re.compile(
 )
 _BLOCKS = re.compile(r"^\*\*Blocks:\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE)
 _PART_OF = re.compile(
-    r"^\*\*(?:Now )?part of(?: one sitting)?:\*\*[ \t]*(?P<rest>.*)$",
+    r"^\*\*(?:Now )?part of(?: one sitting)?:\*\*[ \t]*[`\[<]?(?P<rest>\S*)",
     re.MULTILINE | re.IGNORECASE,
 )
 
@@ -65,18 +65,23 @@ def blocks_line_refs(body: str, *, repo: str) -> list[str]:
 
 def sitting_of(body: str, *, repo: str) -> str:
     """The issue that does this task with others in one sitting, as ``owner/repo#N``: the
-    first one its ``**Part of:**`` line names (``**Now part of one sitting:**`` too), or
-    ``""``. A line in a code block is an example.
+    ref that comes first on its ``**Part of:**`` line (``**Now part of one sitting:**``
+    too), or ``""``. A line in a code block or an HTML comment does not count.
 
     >>> sitting_of("**Part of:** acme/x#3", repo="acme/w")
     'acme/x#3'
     >>> sitting_of("**Now part of one sitting:** #9 does it with the others.", repo="acme/w")
     'acme/w#9'
-    >>> sitting_of("It is part of acme/x#3.", repo="acme/w")
+    >>> sitting_of("**Part of:** nothing (it was #9)", repo="acme/w")
     ''
     """
-    found = _PART_OF.search(_without_quoted_code(body or ""))
-    return next(iter(_refs_in(found["rest"] if found else "", repo=repo)), "")
+    shown = "".join(
+        part.partition("-->")[2] if n else part
+        for n, part in enumerate(_without_quoted_code(body or "").split("<!--"))
+    )
+    found = _PART_OF.search(shown)
+    first = _ANY_REF.match(found["rest"]) if found else None
+    return f"{first['repo'] or repo}#{first['n']}" if first else ""
 
 
 def _refs_in(text: str, *, repo: str) -> list[str]:

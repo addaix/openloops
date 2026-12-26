@@ -2662,10 +2662,11 @@ def runbook_issues(
             sitting = sitting_of(
                 issue.get("body") or "", repo=issue["ref"].partition("#")[0]
             )
-            if sitting and sitting != issue["ref"]:
+            if sitting and sitting.casefold() != issue["ref"].casefold():
                 raise ValueError(
-                    f"part of one sitting, {sitting}, which does it with other tasks. "
-                    f"To run it alone all the same: {runbook_line(issue['ref'])}"
+                    f"its body says that it is part of {sitting}, where it is done with "
+                    f"other tasks: {runbook_line(sitting)}. To run it alone all the same: "
+                    f"{runbook_line(issue['ref'])}"
                 )
             # two names of one issue (a repository renamed) are one task
             if issue["ref"] not in {i["ref"] for i, _ in planned}:

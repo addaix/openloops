@@ -25,14 +25,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
-from openloops.shell_words import commands_in
 from openloops.command_risk import LEVELS, combine, interactive_reasons, risk_floor
 from openloops.obligations import command_blocks, is_runnable
 from openloops.predicate_safety import write_effect
@@ -464,60 +462,47 @@ def _outside_single_quotes(text: str) -> str:
     return "".join(out)
 
 
-#: A run of X where a value goes (``AuthKey_XXXXXXXXXX``), and an upper-case word that
-#: names the value to put there (``HER_USERNAME``).
-_X_RUN = re.compile(r"[\w-]*X{4,}[\w-]*")
-_NAMES_A_VALUE = re.compile(
-    r"(?<![\w$\\{])[A-Z][A-Z0-9_]*_"
-    r"(?:USERNAME|USER|LOGIN|HANDLE|ID|EMAIL|NAME|HOST|DOMAIN|URL|ADDRESS|NUMBER)(?![\w=])"
-)
-#: Before such a word: what takes the name of a variable or a secret, not its value.
-_TAKES_NAMES = frozenset(
-    "secret variable export unset read printenv declare local grep rg env -e --env "
-    "--build-arg --name --secret --var".split()
-)
+#: What starts a word that can only stand for somebody's value (``HER_USERNAME``).
+_SOMEBODYS = ("HER_", "HIS_", "THEIR_")
+#: A run of X this long stands for a value (``AuthKey_XXXXXXXXXX``)...
+_X_RUN = "X" * 8
+#: ...but in a command with one of these it may be a template, or what is looked for.
+_TAKES_X = frozenset("mktemp grep egrep fgrep rg sed awk perl".split())
 
 
-def _words_to_fill_in(command: str, environ: Mapping[str, str]) -> set[str]:
-    """The words of *command* that stand for a value nobody gave. A name set in *environ*,
-    or used as a variable in the command, is a name; so is one given to what takes names.
+def _words_to_fill_in(command: str) -> set[str]:
+    """The words of *command* that can only stand for a value nobody gave. A bare noun
+    (``ACCOUNT_ID``) is not among them: it is as often the name of a variable or a secret.
 
-    >>> sorted(_words_to_fill_in("cp ~/AuthKey_XXXXXXXXXX.p8 k; gh api users/HER_USERNAME", {}))
+    >>> sorted(_words_to_fill_in("cp ~/AuthKey_XXXXXXXXXX.p8 k; gh api users/HER_USERNAME"))
     ['AuthKey_XXXXXXXXXX', 'HER_USERNAME']
-    >>> _words_to_fill_in("gh secret set KEY_ID; d=$(mktemp /tmp/a.XXXXXX); A_URL=x b", {})
+    >>> _words_to_fill_in("d=$(mktemp /tmp/a.XXXXXXXXXX); HER_NAME=x; echo $HER_NAME HER_NAME")
     set()
     """
-    try:
-        commands = commands_in(command)
-    except ValueError:
-        return set()  # its other readers say why
-    found: set[str] = set()
-    for words in commands:
-        for n, word in enumerate(words):
-            if re.search(r"[\s`]|\$\(", word):
-                continue  # a text or a script in quotes
-            if words[0] != "mktemp":
-                found.update(m.group(0) for m in _X_RUN.finditer(word))
-            if not _TAKES_NAMES.intersection(words[:n]):
-                found.update(m.group(0) for m in _NAMES_A_VALUE.finditer(word))
+    command = re.sub(r"(?m)(^|\s)#.*$", r"\1", command)  # a comment runs nothing
+    words = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[\w-]+", command)]
+    names = {
+        w
+        for w, start, end in words
+        if command[max(start - 1, 0) : start] in ("$", "{")
+        or command[end : end + 1] == "="
+    }
+    takes_x = any(w in _TAKES_X for w, *_ in words)
     return {
         w
-        for w in found
-        if w not in environ
-        and not re.search(rf"\${{?{re.escape(w)}\b|\b{re.escape(w)}=", command)
+        for w, *_ in words
+        if (w.startswith(_SOMEBODYS) and w.isupper() and w not in names)
+        or (_X_RUN in w and not takes_x)
     }
 
 
-def placeholder_hits(
-    text: str, *, command: bool = True, environ: Mapping[str, str] | None = None
-) -> list[str]:
+def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
     sorted, each once. In a ``command``, single-quoted text is literal and not searched.
     A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
     placeholders; a heredoc's body is searched (a config it writes can hold one), and
     so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
-    In a ``command``, a run of X and an upper-case word that names a value
-    (``HER_USERNAME``) are placeholders too, unless *environ* (``os.environ``) has it.
+    In a ``command``, a long run of X and a word like ``HER_USERNAME`` are too.
 
     >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
     ['<the token>']
@@ -551,7 +536,7 @@ def placeholder_hits(
             m.group(0).replace(_APOSTROPHE_KEPT, "'")
             for m in _PLACEHOLDER.finditer(searched)
         }
-        | _words_to_fill_in(text, os.environ if environ is None else environ)
+        | (_words_to_fill_in(searched) if command else set())
     )
 
 
