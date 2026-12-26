@@ -62,6 +62,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.309] - 2026-12-26
+
+- A second Verify command after "if it fails", unreadable drafts named, three sentences of the replies ([#538](https://github.com/addaix/openloops/pull/538))
+
 ## [0.1.308] - 2026-12-26
 
 - The path scrubber leaves a --root option alone ([#482](https://github.com/addaix/openloops/pull/482))
