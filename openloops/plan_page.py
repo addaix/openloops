@@ -307,9 +307,10 @@ def _single(row: Mapping[str, Any]) -> str:
 
 
 def _pick(key: str) -> str:
+    # dead until the page's script is there: in some browsers Return on a box sends the form
     return (
         f'<label class="pick"><input type="checkbox" name="out" value="{_e(key)}" '
-        'form="answer" autocomplete="off">Leave out</label>'
+        'form="answer" autocomplete="off" disabled>Leave out</label>'
     )
 
 
@@ -417,17 +418,20 @@ def _gesture(phrase: str) -> str:
 
 
 def _some(row: Mapping[str, Any]) -> str:
-    """The answer for a part of a batch: the ticked tasks are left out, the rest approved."""
+    """The answer for a part of a batch: the ticked tasks are left out, the rest approved.
+    Its controls are dead until the page's script has taken hold of them."""
     if not _can_leave_out(row):
         return ""
     return (
         # Return in the reason must press no answer: the first submit button is a dead one
         '<button type="submit" disabled hidden></button>'
         '<div class="some"><label>Why leave out the ticked tasks (optional)'
-        f'<input name="reason" maxlength="{MAX_REASON}" autocomplete="off"></label>'
+        f'<input name="reason" maxlength="{MAX_REASON}" autocomplete="off" disabled></label>'
         '<button class="copy" type="button" hidden>Copy a prompt</button>'
-        '<button class="rest" type="submit" name="decision" value="rest">'
-        "Leave out the ticked, approve the rest</button></div>"
+        '<button class="rest" type="submit" name="decision" value="rest" disabled>'
+        "Leave out the ticked, approve the rest</button>"
+        '<p class="noscript">These controls need the page\'s script, which did not run: '
+        "to leave tasks out, type leave out 12 34 (issue numbers) in the terminal.</p></div>"
     )
 
 
@@ -545,14 +549,17 @@ const boxes = [...document.querySelectorAll('input[name=out]')];
 if (boxes.length) {  // a batch: the ticked tasks are left out, or asked about
   const rest = form.querySelector('.rest'), all = form.querySelector('.approve');
   const copy = form.querySelector('.copy'), says = rest.textContent;
+  const why = form.querySelector('input[name=reason]');
   const ticked = () => boxes.filter((box) => box.checked);
   const count = () => {
     const n = ticked().length, left = boxes.length - n;
+    const reason = why.value.trim() !== '';
     rest.disabled = !n || !left;
-    all.disabled = n > 0;
+    all.disabled = n > 0 || reason;
     copy.disabled = !n;
     copy.textContent = n > 1 ? `Copy a prompt about ${n}` : 'Copy a prompt';
-    rest.textContent = n && left ? `Leave out ${n}, approve the other ${left}` : says;
+    rest.textContent = n && left ? `Leave out ${n}, approve the other ${left}`
+      : reason && !n ? 'Tick the tasks to leave out' : says;
   };
   copy.hidden = false;
   copy.addEventListener('click', async () => {
@@ -572,7 +579,19 @@ if (boxes.length) {  // a batch: the ticked tasks are left out, or asked about
       prompts[0].scrollIntoView();
     }
   });
-  for (const box of boxes) box.addEventListener('change', count);
+  for (const box of boxes) {
+    box.addEventListener('change', count);
+    // what is sent is what was ticked when the button was pressed
+    box.addEventListener('click', (event) => { if (pressed) event.preventDefault(); });
+  }
+  for (const input of [why, ...boxes]) {  // Return answers nothing: a button does
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.preventDefault();
+    });
+    input.disabled = false;
+  }
+  form.querySelector('.noscript').hidden = true;
+  why.addEventListener('input', count);
   window.addEventListener('pageshow', count);
   count();
 }

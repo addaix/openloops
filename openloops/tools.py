@@ -2737,7 +2737,8 @@ def runbook_leave_out(
     store: str | None = None,
 ) -> dict[str, Any]:
     """Leave whole *tasks* out of a saved batch: save what stays as a plan of its own, keep a
-    record, approve nothing. *shown_hash* is the full hash of the batch that was read; one
+    record, approve nothing. Once what stays is approved, wherever, the batch is superseded.
+    *shown_hash* is the full hash of the batch that was read; one
     that changed since is refused. A task with a step that already succeeded in a run of the
     batch goes too: the smaller plan is a new one, and would run it again.
 
@@ -2757,7 +2758,7 @@ def runbook_leave_out(
     ran = sorted(begun - set(tasks))
     smaller, ids = lo.without(batch, [*tasks, *ran])
     digest = rr.save_plan(smaller, store=plans)
-    lo.record(tasks, shown=batch.id, approved=smaller.id, reason=reason, store=plans)
+    lo.record(tasks, shown=batch, rest=smaller, reason=reason, store=plans)
     return {
         "plan": smaller.id,
         "hash": digest,

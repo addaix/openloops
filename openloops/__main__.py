@@ -3039,9 +3039,10 @@ def _at_terminal():
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def _terminal_yes(row, *, what):
+def _terminal_yes(row, *, what, only_leave_out=False):
     """The owner's yes, typed here, to the plan and hash the question names:
-    ``(approved, "terminal")``. What was typed before the question is no answer to it."""
+    ``(approved, "terminal")``. What was typed before the question is no answer to it.
+    *only_leave_out*: tasks were to be left out and could not be, so a yes is none."""
     from openloops.runbook_run import flush_stdin
 
     from openloops.leave_out import parse_leave_out
@@ -3051,7 +3052,10 @@ def _terminal_yes(row, *, what):
     some = len(row.get("issues") or ()) > 1
     try:
         answer = input(
-            f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
+            "Nothing runs yet. Type leave out 12 34 (issue numbers) to see the rest; "
+            "anything else ends here: "
+            if only_leave_out
+            else f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
             "Type yes to approve it"
             + (
                 ", or leave out 12 34 (issue numbers) to see the rest: "
@@ -3063,14 +3067,20 @@ def _terminal_yes(row, *, what):
         answer = ""
     if "issues" in row and (asked := parse_leave_out(answer)):
         return Answer(False, "terminal", leave=asked[0], reason=asked[1])
-    return Answer(answer.strip().lower() in ("y", "yes"), "terminal")
+    yes = answer.strip().lower() in ("y", "yes")
+    return Answer(yes and not only_leave_out, "terminal")
+
+
+def _one_line(text):
+    return " ".join(visible(text).split())
 
 
 def _leave_out(row, answer):
     """The batch *row* without the tasks *answer* names, planned as a plan of its own, and
     what to say of it; then whether what stays is what was asked: not when a task that had
-    begun went too. *row* itself, and why, when nothing can be left out."""
+    begun went too. ``None``, and why, when nothing can be left out."""
     from openloops import leave_out as lo
+    from openloops.obligations import runbook_line
 
     try:
         tasks = lo.named_tasks(answer.leave, row)
@@ -3078,17 +3088,23 @@ def _leave_out(row, answer):
             row["plan"], tasks, shown_hash=row["hash"], reason=answer.reason
         )
     except (ValueError, LookupError, OSError) as error:
-        return row, f"nothing was left out: {error}", False
+        return None, f"nothing was left out: {error}", False
     rest = lo.smaller_row(row, plan=out["plan"], digest=out["hash"], ids=out["ids"])
-    lines = [f"left out, still open: {visible(', '.join(tasks))}"]
+    lines = [f"left out, still open: {_one_line(', '.join(tasks))}"]
     if out["ran"]:
         lines.append(
-            f"left out too, already begun in this batch: {visible(', '.join(out['ran']))} "
-            f"(to go on with it: {row['run_line']})"
+            f"left out too, already begun in this batch: {_one_line(', '.join(out['ran']))}"
         )
+        begun = [t["task"] for t in lo.tasks_of(row) if t["task"] in out["ran"]]
+        issues = {i["issue"] for i in row["issues"]}
+        lines += [
+            f"  to go on with it: {runbook_line(t)}" for t in begun if t in issues
+        ]
     lines.append(f"what stays is plan {rest['plan']} at hash {rest['hash'][:12]}:")
     lines += [
-        f"  {visible(t['task'])}: {visible(t['title'])}" for t in lo.tasks_of(rest)
+        f"  {_one_line(t['task'])}"
+        + (f": {_one_line(t['title'])}" if t["title"] else "")
+        for t in lo.tasks_of(rest)
     ]
     return rest, "\n".join(lines), not out["ran"]
 
@@ -3113,6 +3129,9 @@ def _ask_and_run(row, *, what, via, confirm=None):
     while getattr(answer, "leave", ()):
         rest, said, as_asked = _leave_out(row, answer)
         print(said)
+        if rest is None:  # a yes now would be to the whole batch, the task included
+            answer = _terminal_yes(row, what=what, only_leave_out=True)
+            continue
         if as_asked and answer[0]:  # the page's yes was to the rest
             via = f"{via}, {len(answer.leave)} task(s) left out"
             row = rest
@@ -3122,7 +3141,8 @@ def _ask_and_run(row, *, what, via, confirm=None):
     approved, surface = answer
     if not approved:
         ended = "declined (no answer)" if surface == "timeout" else "declined"
-        again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
+        page = row.get("page_line") if confirm else ""
+        again = f"\nor, with a new page:\n  {page}" if page else ""
         return f"not run. Later:\n  {row['run_line']}{again}", ended
     report = tools.runbook_run(
         row["plan"],

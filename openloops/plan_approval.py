@@ -116,8 +116,9 @@ _HEADERS = {
 REST = "rest"
 TICK_SOME = "Tick the tasks to leave out: at least one, and not all of them."
 TICKED = (
-    "Some tasks are ticked to be left out. Approve them all with none ticked, or press "
-    "“Leave out the ticked, approve the rest”."
+    "Some tasks are ticked to be left out, or a reason to leave some out is written. "
+    "Approve them all with none ticked and no reason, or press “Leave out the ticked, "
+    "approve the rest”."
 )
 
 
@@ -355,7 +356,8 @@ class ApprovalServer:
                     return self._send(HTTPStatus.BAD_REQUEST)
                 if some and not 0 < len(out) < len(server._keys):
                     return self._send(HTTPStatus.BAD_REQUEST, _again_page(TICK_SOME))
-                if decision[0] == "approve" and out:
+                reason = " ".join(form.get("reason", [""])[0].split())[:MAX_REASON]
+                if decision[0] == "approve" and (out or reason):
                     return self._send(HTTPStatus.BAD_REQUEST, _again_page(TICKED))
                 typed = normal_phrase(form.get("typed", [""])[0])
                 phrase = approve_phrase(server.row)
@@ -365,7 +367,7 @@ class ApprovalServer:
                     "approve" if some else decision[0],
                     via="page",
                     leave=out if some else (),
-                    reason=form.get("reason", [""])[0][:MAX_REASON] if some else "",
+                    reason=reason if some else "",
                 ):
                     return self._send_answered(HTTPStatus.CONFLICT)
                 return self._send_answered(HTTPStatus.OK)
