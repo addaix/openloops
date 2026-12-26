@@ -37,10 +37,11 @@ There is a second thing here, added later and kept deliberately small:
 ``openloops.owed()`` lists the open ``manual-task`` issues your agents filed when they
 got blocked on you, and — this is its whole reason to exist — re-runs the shell
 predicate each issue carries before showing it, so an obligation discharged out of band
-reads *discharged* rather than sitting open for months. It reads and reports; it never
-closes, relabels or writes anything, and it keeps no copy of anything: the label is the
-record. Its trust boundary (evaluating a predicate executes text from an issue body)
-and its kill criterion are both written out in :mod:`openloops.obligations`.
+reads *discharged* rather than sitting open for months. ``owed()`` reads and reports; it
+never closes, relabels or writes anything, and it keeps no copy of anything: the label is
+the record. (Closing a task, comments, the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule: :mod:`openloops.closer`.) Its trust boundary
+(evaluating a predicate executes text from an issue body) and its kill criterion are both written out in :mod:`openloops.obligations`.
 
     >>> report = openloops.owed()                       # doctest: +SKIP
     >>> report['counts']                                # doctest: +SKIP
@@ -126,7 +127,7 @@ if TYPE_CHECKING:  # for type checkers and editors only; never run
     from openloops.digest import make_digest, render
     from openloops.egress import CredentialFound, scrub
     from openloops.exchanges import Exchange, exchanges, question_sentences
-    from openloops.held_prs import hold_reason, held_prs
+    from openloops.held_prs import hold_reason, hold_waits_on, held_prs
     from openloops.obligations import (
         DISCHARGED,
         OBLIGATION_FIELDS,
@@ -203,6 +204,7 @@ _EXPORTS: dict[str, tuple[str, ...]] = {
     ),
     "held_prs": (
         "hold_reason",
+        "hold_waits_on",
         "held_prs",
     ),
     "obligations": (
@@ -289,6 +291,7 @@ __all__ = [
     "owed",
     "held_prs",
     "hold_reason",
+    "hold_waits_on",
     "parse_session",
     "parse_verify",
     "render",

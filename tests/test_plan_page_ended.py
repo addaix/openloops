@@ -10,7 +10,6 @@ that nobody is listening any more.
 
 from __future__ import annotations
 
-import os
 import sys
 import threading
 import time
@@ -22,6 +21,7 @@ import pytest
 
 from openloops import plan_approval as pa
 from openloops import plan_page as pp
+from terminal import Terminal
 
 AGAIN = "cd ~ && ol runbook-issue o/r#1 --page"
 RUN = "cd ~ && ol runbook-run issue-o-r-1 --tty --approve 3f9c0a71b2e4"
@@ -102,44 +102,42 @@ def test_any_other_text_declines_at_once_and_a_yes_after_it_is_not_read(tmp_path
 
 
 def _at_a_real_terminal(tmp_path, typed, *, review=0.5, opening=0.0, timeout=1.5):
-    """Ask in a child process at its own terminal, where *typed* is ``(seconds, bytes)``
-    from its start; returns the child's exit status (10 + how it was answered)."""
-    import pty
+    """Ask in a child process at its own terminal, where *typed* is ``(seconds, bytes or a
+    signal)`` from its start; returns the child's exit status (10 + how it was answered)."""
+    source = f"""
+import os, sys, time
+from pathlib import Path
+from openloops import plan_approval as pa
 
-    pid, fd = pty.fork()
-    if pid == 0:  # pragma: no cover - the child
-        code = 3
-        try:
-            sys.stdin = os.fdopen(0)  # pytest put its own in its place
-            time.sleep(review)
-            got = pa.confirm_on_page(
-                ROW,
-                what="it",
-                timeout=timeout,
-                opener=lambda uri: time.sleep(opening) or True,
-                say=lambda s: None,
-                pages_dir=tmp_path,
-            )
-            code = 10 + [(True, "terminal"), (False, "terminal")].index(got)
-        except ValueError:
-            code = 12  # nothing typed answered: the time ran out
-        except SystemExit as gone:
-            code = gone.code
-        finally:
-            os._exit(code)
-    start = time.monotonic()
-    for at, data in typed:
-        time.sleep(max(0, start + at - time.monotonic()))
-        if isinstance(data, bytes):
-            os.write(fd, data)
-        else:
-            os.kill(pid, data)
-    done, deadline = (0, 0), time.monotonic() + 30
-    while done[0] == 0 and time.monotonic() < deadline:
-        done = os.waitpid(pid, os.WNOHANG)
-        time.sleep(0.05)
-    os.close(fd)
-    return os.waitstatus_to_exitcode(done[1]) if done[0] else None
+row = {ROW!r}
+print("READY", flush=True)
+time.sleep({review!r})
+code = 3
+try:
+    got = pa.confirm_on_page(
+        row,
+        what="it",
+        timeout={timeout!r},
+        opener=lambda uri: time.sleep({opening!r}) or True,
+        say=lambda s: None,
+        pages_dir=Path({str(tmp_path)!r}),
+    )
+    code = {{(True, "terminal"): 10, (False, "terminal"): 11, (False, "timeout"): 12}}[got]
+except SystemExit as gone:
+    code = gone.code
+finally:
+    os._exit(code)
+"""
+    with Terminal(source) as terminal:
+        terminal.until("READY")
+        start = time.monotonic()
+        for at, data in typed:
+            time.sleep(max(0, start + at - time.monotonic()))
+            if isinstance(data, bytes):
+                terminal.type(data)
+            else:
+                terminal.process.send_signal(data)
+        return terminal.finish()
 
 
 APPROVED, DECLINED, NOBODY = 10, 11, 12

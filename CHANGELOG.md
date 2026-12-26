@@ -9,6 +9,9 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
+- The phone board's selection has a More menu: Have an agent do it and Done & close issues over the picks, each asked first with its count, and, with one task picked, that task's own actions (#373).
+- The phone board keeps the focus on the control that asked when a question or the filter sheet closes, in Safari too (#446).
 - `ol browser-ask` and `tools.browser_ask` — does a text (a reply, a comment, an issue, a page, a note) hand a person steps in a browser with no prompt to paste into a browsing agent? One detector for every surface; `ol task-lint` uses it too, as a warning. `ol browser-prompt` writes the prompt from the one template (ADR-029).
 - `openloops.published()` and `ol published` — recently published annals documents per session (#22). Read through one seam, `source=`; without annals on PATH the report says `listed=False` instead of listing nothing.
 - `openloops.owed()` and `ol owed` — the obligation reader. Lists the open
@@ -42,6 +45,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   did not write it puts it through `Sanitizer` first. No `_register`/`_rail` alias is
   kept: unlike `CSS` and `Sanitizer` they were never imported anywhere.
 
+### Fixed
+
+- On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
+
 ### Changed
 
 - The README no longer says the obligation half is withheld pending a measurement. That
@@ -51,6 +58,166 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.307] - 2026-12-26
+
+- Have an agent do it, and close issues, over the board's selection ([#373](https://github.com/addaix/openloops/issues/373)) ([#534](https://github.com/addaix/openloops/pull/534))
+
+## [0.1.306] - 2026-12-26
+
+- Stop what a command started on macOS too; a test's log keeps every call ([#532](https://github.com/addaix/openloops/issues/532), [#531](https://github.com/addaix/openloops/issues/531)) ([#533](https://github.com/addaix/openloops/pull/533))
+
+## [0.1.305] - 2026-12-26
+
+- The focus after a question or the filter sheet closes is never lost ([#446](https://github.com/addaix/openloops/issues/446)) ([#530](https://github.com/addaix/openloops/pull/530))
+
+## [0.1.304] - 2026-12-26
+
+- The board's sheets hold the page behind them still, and close on a swipe down ([#466](https://github.com/addaix/openloops/issues/466)) ([#529](https://github.com/addaix/openloops/pull/529))
+
+## [0.1.303] - 2026-12-26
+
+- Replies owed, asked for and awaited, in ol needs-me ([#447](https://github.com/addaix/openloops/issues/447)) ([#527](https://github.com/addaix/openloops/pull/527))
+
+## [0.1.302] - 2026-12-25
+
+- Read three rare shapes of fences and <details> as GitHub shows them ([#512](https://github.com/addaix/openloops/issues/512)) ([#524](https://github.com/addaix/openloops/pull/524))
+
+## [0.1.301] - 2026-12-25
+
+- Advice after a Verify command is not read as a second command ([#516](https://github.com/addaix/openloops/issues/516)) ([#523](https://github.com/addaix/openloops/pull/523))
+
+## [0.1.300] - 2026-12-25
+
+- A Verify check that reads comments never answers for the person ([#520](https://github.com/addaix/openloops/issues/520)) ([#521](https://github.com/addaix/openloops/pull/521))
+
+## [0.1.299] - 2026-12-25
+
+- A check of an issue that changed since the last one is posted the same day ([#519](https://github.com/addaix/openloops/issues/519)) ([#522](https://github.com/addaix/openloops/pull/522))
+
+## [0.1.298] - 2026-12-25
+
+- read_owner_checks says when each issue last changed ([#518](https://github.com/addaix/openloops/pull/518))
+
+## [0.1.297] - 2026-12-24
+
+- Unsent drafts that need you, in ol needs-me ([#447](https://github.com/addaix/openloops/issues/447), first source) ([#517](https://github.com/addaix/openloops/pull/517))
+
+## [0.1.296] - 2026-12-24
+
+- One damaged run plan, report or counter stops nothing else ([#508](https://github.com/addaix/openloops/issues/508)) ([#515](https://github.com/addaix/openloops/pull/515))
+
+## [0.1.295] - 2026-12-24
+
+- A Verify field with two commands is no check: neither is run ([#496](https://github.com/addaix/openloops/issues/496)) ([#513](https://github.com/addaix/openloops/pull/513))
+
+## [0.1.294] - 2026-12-24
+
+- What other people owe: loops from sources outside sessions and issues ([#344](https://github.com/addaix/openloops/issues/344)) ([#514](https://github.com/addaix/openloops/pull/514))
+
+## [0.1.293] - 2026-12-24
+
+- One reader of code fences: what GitHub shows as code is code for every reader ([#495](https://github.com/addaix/openloops/issues/495)) ([#511](https://github.com/addaix/openloops/pull/511))
+
+## [0.1.292] - 2026-12-24
+
+- A reminder comes back when its snooze is applied late or another's file is damaged ([#508](https://github.com/addaix/openloops/issues/508)) ([#510](https://github.com/addaix/openloops/pull/510))
+
+## [0.1.291] - 2026-12-24
+
+- Planning a task reads its scripts and asks only installed programs for their help ([#508](https://github.com/addaix/openloops/issues/508)) ([#509](https://github.com/addaix/openloops/pull/509))
+
+## [0.1.290] - 2026-12-24
+
+- Store and board server: the atomic write and the lock are dol's ([#507](https://github.com/addaix/openloops/pull/507))
+
+## [0.1.289] - 2026-12-24
+
+- Pile: misheard names are looked up with a command the user sets ([#490](https://github.com/addaix/openloops/issues/490)) ([#506](https://github.com/addaix/openloops/pull/506))
+
+## [0.1.288] - 2026-12-24
+
+- Owed rows carry the day a task is due, from its Due line ([#504](https://github.com/addaix/openloops/pull/504))
+
+## [0.1.287] - 2026-12-24
+
+- Board: a new capture reaches the pile within minutes, without a full refresh ([#461](https://github.com/addaix/openloops/issues/461)) ([#505](https://github.com/addaix/openloops/pull/505))
+
+## [0.1.286] - 2026-12-24
+
+- task-lint and placeholders: the edge cases left ([#364](https://github.com/addaix/openloops/issues/364)) ([#502](https://github.com/addaix/openloops/pull/502))
+
+## [0.1.285] - 2026-12-24
+
+- Board refresh: the page hash covers what the board is built from ([#445](https://github.com/addaix/openloops/issues/445)) ([#501](https://github.com/addaix/openloops/pull/501))
+
+## [0.1.284] - 2026-12-24
+
+- Held pull requests: a Waits-On line says who the hold waits on ([#454](https://github.com/addaix/openloops/issues/454)) ([#503](https://github.com/addaix/openloops/pull/503))
+
+## [0.1.283] - 2026-12-24
+
+- Egress: prefixed and backtick literals and subscripted names are withheld too ([#433](https://github.com/addaix/openloops/issues/433)) ([#499](https://github.com/addaix/openloops/pull/499))
+
+## [0.1.282] - 2026-12-24
+
+- Run plans: a secret asked at the terminal is a step for the owner's hands ([#443](https://github.com/addaix/openloops/issues/443)) ([#500](https://github.com/addaix/openloops/pull/500))
+
+## [0.1.281] - 2026-12-24
+
+- Board: a long issue's card shows what stands at the end of its body ([#498](https://github.com/addaix/openloops/pull/498))
+
+## [0.1.280] - 2026-12-24
+
+- Run plans: a plan and its halves are never both current ([#492](https://github.com/addaix/openloops/pull/492))
+
+## [0.1.279] - 2026-12-24
+
+- Terminal tests: a fresh process at its own terminal, and an end to every wait ([#497](https://github.com/addaix/openloops/pull/497))
+
+## [0.1.278] - 2026-12-24
+
+- runbook-run: a report GitHub did not take is made again by the next run ([#487](https://github.com/addaix/openloops/pull/487))
+
+## [0.1.277] - 2026-12-24
+
+- One JSON record per line of gh's output: only a newline ends it ([#493](https://github.com/addaix/openloops/pull/493))
+
+## [0.1.276] - 2026-12-24
+
+- task-lint --fix: indented fences close, CRLF bodies are repaired, do/run gives way to do/hands ([#481](https://github.com/addaix/openloops/pull/481))
+
+## [0.1.275] - 2026-12-24
+
+- A check that cannot fail: the shapes left over from its reviews ([#488](https://github.com/addaix/openloops/pull/488))
+
+## [0.1.274] - 2026-12-24
+
+- README: say which commands write to GitHub ([#489](https://github.com/addaix/openloops/pull/489))
+
+## [0.1.273] - 2026-12-24
+
+- Approval page: a refused request is read before the connection closes ([#491](https://github.com/addaix/openloops/pull/491))
+
+## [0.1.272] - 2026-12-24
+
+- A transcript line ends at a newline only ([#485](https://github.com/addaix/openloops/pull/485))
+
+## [0.1.271] - 2026-12-24
+
+- A snoozed task comes back to ol owed with its reminder, not weeks after it ([#483](https://github.com/addaix/openloops/pull/483))
+
+## [0.1.270] - 2026-12-24
+
+- A Verify check is judged on all it printed, and close-issue reads it as ol done does ([#479](https://github.com/addaix/openloops/pull/479))
+
+## [0.1.269] - 2026-12-24
+
+- A question at the end of a long issue reaches the board ([#480](https://github.com/addaix/openloops/pull/480))
+
+## [0.1.268] - 2026-12-24
+
+- install-skills: the installer's receipt in a copy is not a difference ([#484](https://github.com/addaix/openloops/pull/484))
 
 ## [0.1.267] - 2026-12-24
 

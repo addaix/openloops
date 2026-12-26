@@ -14,8 +14,9 @@ What is checked, by code:
 - ``vacuous-verify``: the Verify command cannot fail (:mod:`openloops.vacuous`): an
   error when it is certain (``df -h /tmp``, ``... | head``, ``... || true``, a grep over
   the issue's own text), a warning when it is likely (``grep -q allowed`` also matches
-  ``"allowed": false``; a device listing that shows simulators). ``ol done`` and ``ol
-  owed`` refuse to read such a check at either level (#400).
+  ``"allowed": false``; a device listing that shows simulators). Also a warning for a check
+  that reads comments, which cannot tell the person's answer from an agent's (ADR-015 §1).
+  ``ol done`` and ``ol owed`` refuse to read such a check at either level (#400).
 - ``run-line-missing``: a shell block, or a task done by hand with a Verify command
   (:func:`openloops.obligations.done_by_hand`), so ``ol runbook-issue`` should be the
   first line. A task with neither (a decision, a step nobody can check) gets no line:
@@ -42,8 +43,9 @@ What is checked, by code:
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older
   form), not alone in a ``text`` block the owner can copy in one tap.
 - ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
-  lacks: ``closer.repair_body`` adds it; a task label the body does not give is the
-  owner's to keep or remove).
+  lacks: ``closer.repair_body`` adds it, and takes ``do/run`` off when the body gives
+  ``do/hands``; any other task label the body does not give is the owner's to keep or
+  remove).
 
 Repairs are additive (every old line survives except a stale ``**Run it:**`` section:
 its field line, its ``text`` block holding only the runbook command, its fallback line)
@@ -68,7 +70,6 @@ from typing import Literal
 from openloops.browser_ask import browser_ask
 from openloops.browser_prompt import STOP_RULES, render_prompt
 from openloops.browser_text import (
-    BP_FIELD as _BP_FIELD,
     CODE_SPAN as _CODE_SPAN,
     CONSOLE_NAMES,
     DEVICE_WORDS,
@@ -77,11 +78,15 @@ from openloops.browser_text import (
     NEGATED as _NEGATED,
     SHELL as _SHELL,
     URL as _URL,
+    block_end as _block_end,
     fence_for as _fence_for,
+    fence_left_open as _fence_left_open,
+    fence_mask,
     has_stop_rule,
     is_console_url as _is_console_url,
     lf as _lf,
     prompt_field as _browser_prompt,
+    prompt_line as _prompt_line,
     prose_lines as _prose_lines,
 )
 
@@ -152,6 +157,14 @@ NOUN_MARKERS = (
     "every", "another", "other", "same", "dry", "test", "print", "ci", "full",
     "previous", "background", "nightly", "second",
 )  # fmt: skip
+#: ... but a place is no noun's marker where it opens the sentence or ends the clause before
+#: the ask, and the code follows the verb: "while we run `a` in the background run `b`"
+#: (not "in the background run of `make`", nor "we will in the background run `b`").
+_IN_BACKGROUND = re.compile(
+    r"(?:(?:^|[.!?;]\s)\W*|\b(?:if|when|while|once|after|before|until)\b[^,;.!?]*)"
+    r"\b(?P<place>in\s+the\s+background)\s+$",
+    re.IGNORECASE,
+)
 #: A word right before the verb that makes it a state, not an ask: "has run",
 #: "at run time", "was run". ``have`` after ``you`` is still the owner's ask ("once you
 #: have run `x`"; "you had run" tells the past), and ``not`` only after an auxiliary (#353):
@@ -233,6 +246,7 @@ _AGENT_RUNS = re.compile(
     # directly: "we then run `x`" (#353)
     r"|(?:\b(?i:we)|\bI)\s+then\s+$"
 )
+_AGENT_NAMED = re.compile(rf"\b(?:(?i:{'|'.join(map(re.escape, AGENT_NAMES))})|I)\b")
 #: A line that is an index entry: it opens with another issue (``owner/repo#N``, an
 #: issue URL, in a list item, a link or bold). A bare ``#2`` is a step number.
 _ISSUE_ENTRY = re.compile(
@@ -308,27 +322,6 @@ class Repair:
 # ------------------------------------------------------------------------- helpers
 
 
-def fence_mask(lines: list[str]) -> list[bool]:
-    """For each line, whether it is fenced code (a fence line or inside one).
-
-    >>> fence_mask(["a", "```", "b", "```", "c"])
-    [False, True, True, True, False]
-    """
-    out, fence = [], ""
-    for line in lines:
-        st = line.strip()
-        if fence:
-            out.append(True)
-            if st.startswith(fence) and st.strip(fence[0]) == "":
-                fence = ""
-        elif m := _FENCE_LINE.match(line):
-            fence = m.group("fence")
-            out.append(True)
-        else:
-            out.append(False)
-    return out
-
-
 def marker_lines(lines: list[str]) -> list[int]:
     """Indexes of the marker alone on its own line, outside fenced code."""
     mask = fence_mask(lines)
@@ -388,7 +381,7 @@ def browser_steps(body: str) -> tuple[BrowserStep, ...]:
 
 
 def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
-    from openloops.obligations import parse_verify
+    from openloops.obligations import TWO_COMMANDS, names_two_commands, parse_verify
     from openloops.predicate_safety import write_effect
     from openloops.vacuous import cannot_fail
 
@@ -396,6 +389,16 @@ def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
     if not text:
         return [Finding("verify-missing", "error", "no **Verify:** field", "author")]
     out = []
+    if names_two_commands(command, text):
+        out.append(
+            Finding(
+                "verify-two-commands",
+                "error",
+                f"{TWO_COMMANDS}: running one would answer for both, so none is run",
+                "author",
+                _ev(text),
+            )
+        )
     if command and (effect := write_effect(command)):
         out.append(
             Finding(
@@ -429,8 +432,8 @@ def _verify_findings(body: str, ref: str | None = None) -> list[Finding]:
             Finding(
                 "vacuous-verify",
                 vacuity.level,
-                "the Verify check cannot fail, so `ol done` would close the task undone: "
-                + vacuity.reason,
+                f"Verify: {vacuity.fault}, so a pass would not count and the task "
+                f"stays open: {vacuity.reason}",
                 "author",
                 _ev(text),
             )
@@ -539,9 +542,26 @@ def _current_lines(body: str) -> list[str]:
 _IN_WORD = r"[.!?](?=(?-i:[a-z0-9_]))"
 _NOT_END = rf"(?:[^.!?;]|{_IN_WORD})"
 _WORD_CHAR = rf"(?:[^.!?;,\s]|{_IN_WORD})"
+# The space between the first word and the object word is not optional: with nothing
+# between them, a long run without a space was split at each of its characters.
 _SAME_DOER = re.compile(
     rf"^(?:{_NOT_END}*(?:,|\band)\s+(?:then\s+)?"
-    rf"|{_WORD_CHAR}*\s*(?:{_WORD_CHAR}+\s+)?then\s+)$",
+    rf"|{_WORD_CHAR}*(?:\s+(?:{_WORD_CHAR}+\s+)?)?then\s+)$",
+    re.IGNORECASE,
+)
+#: The agent's command is said to fail: what follows is no longer the agent's ("we will
+#: run `a` and it will fail, then run `b`"). Any other remark on it changes nothing.
+_AGENT_FAILS = re.compile(
+    r"\b(?:and|but)\s+(?:it|this|that|they)"
+    r"(?:(?:\s+(?:will|may|might|could|can|should)|['\u2019]ll)?\s+(?:fail|break|stop|crash)"
+    r"|\s+(?:won['\u2019]t|will\s+not|may\s+not|might\s+not)\s+(?:pass|work|finish))"
+    r"(?:s|es|ed)?(?=\s*(?:,|$|then\b))",  # "will stop the old server" is no failure
+    re.IGNORECASE,
+)
+#: Right after the code: the command is the reader's, whoever acted before ("run `b`
+#: yourself", "run `b` on tw yourself"; not "run `b`, so you need not do it yourself").
+_YOURSELF = re.compile(
+    r"\s+(?:(?!(?:and|or|so|you|unless|to|not|than|of|without)\b)\w+\s+){0,2}yourself\b",
     re.IGNORECASE,
 )
 #: An open subordinate clause: the agent's verb in it does not make the main clause the
@@ -550,6 +570,20 @@ _SUBORDINATE = re.compile(
     r"\b(?:if|when|whenever|once|after|before|until|unless|while|as soon as)\b[^,;.!?]*$",
     re.IGNORECASE,
 )
+
+
+def _place_before_ask(before: str) -> bool:
+    """Whether *before*, the text up to a verb, ends in an "in the background" that says
+    where, with no agent for the verb's subject."""
+    place = _IN_BACKGROUND.search(before)
+    return bool(place) and not _AGENT_RUNS.search(before[: place.start("place")])
+
+
+def _agent_failed(gap: str) -> bool:
+    """Whether *gap*, the text after an agent's command, says that it fails and names no
+    agent again for what follows ("and it will fail, then we'll fix it and run `b`")."""
+    failed = _AGENT_FAILS.search(gap)
+    return bool(failed) and not _AGENT_NAMED.search(gap, failed.end())
 
 
 def _owner_runs(line: str) -> bool:
@@ -566,8 +600,11 @@ def _owner_runs(line: str) -> bool:
         before = masked[max(0, match.start("verb") - 200) : match.start("verb")]
         # a verb joined to an agent's ("we will run it and paste `x`") is the agent's too;
         # a new subject ("and you run `x`") or a new sentence ends that
-        if agent_end >= 0 and _SAME_DOER.search(
-            masked[agent_end : match.start("verb")]
+        gap = masked[agent_end : match.start("verb")] if agent_end >= 0 else ""
+        if (
+            _SAME_DOER.search(gap)
+            and not _agent_failed(gap)
+            and not _YOURSELF.match(masked, match.end())
         ):
             agent_end = match.end("verb")
             continue
@@ -581,7 +618,10 @@ def _owner_runs(line: str) -> bool:
         after = masked[match.end("verb") : match.end("verb") + 4].lower()
         stem = _NT_STEMS.get(prev, prev[:-3] if prev.endswith("n't") else "")
         if (
-            prev in NOUN_MARKERS
+            (
+                prev in NOUN_MARKERS
+                and not (after.startswith(" `") and _place_before_ask(before))
+            )
             or (prev in NOT_AN_ASK_BEFORE and not (prev == "have" and prev2 == "you"))
             or (prev == "not" and prev2 in NOT_AFTER)
             or stem in NOT_AFTER
@@ -654,13 +694,17 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
             )
     if steps and state in ("absent", "empty"):
         console = _has_console(steps)
-        auto = bool(ref) and console and bool(browser_prompt_draft(body))
+        left_open = _fence_left_open(_lf(body).split("\n"))
+        auto = (
+            bool(ref) and console and not left_open and bool(browser_prompt_draft(body))
+        )
         out.append(
             Finding(
                 "browser-prompt-missing",
                 "error" if console else "warning",
                 "browser steps but no **Browser prompt:** block for Claude in Chrome "
-                "(or `**Browser prompt:** none: <reason>`)",
+                "(or `**Browser prompt:** none: <reason>`)"
+                + ("; a code block above is never closed" if left_open else ""),
                 "auto" if auto else "author",
                 _ev(*(s.text for s in steps)),
             )
@@ -708,12 +752,14 @@ def _marker_findings(body: str) -> list[Finding]:
 
 
 def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
-    from openloops.task_body import LABELS, labels_of, parse_task_body
+    from openloops.task_body import GIVES_WAY_TO, LABELS, labels_of, parse_task_body
 
     expected = set(labels_of(parse_task_body(_lf(body))))
     actual = {lab for lab in (str(x).casefold() for x in labels) if lab in LABELS}
     if expected == actual:
         return []
+    held = {n for n, other in GIVES_WAY_TO.items() if other in actual - expected}
+    swap = any(n in actual and o in expected for n, o in GIVES_WAY_TO.items())
     return [
         Finding(
             "labels-differ",
@@ -721,10 +767,59 @@ def _label_findings(body: str, labels: Iterable[str]) -> list[Finding]:
             "labels the body gives that it lacks: "
             f"{', '.join(sorted(expected - actual)) or 'none'}; labels it has that the "
             f"body does not give: {', '.join(sorted(actual - expected)) or 'none'}",
-            # closer.repair_body adds the missing ones; an extra one may be the owner's
-            "auto" if expected - actual else "author",
+            # closer.repair_body adds the missing ones and takes do/run off for do/hands;
+            # any other extra one may be the owner's
+            "auto" if expected - actual - held or swap else "author",
         )
     ]
+
+
+#: A date as people write one: ``2027-01-15``, ``15/1``, ``15 January``, ``Jan 15th``.
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+_A_DATE = (
+    rf"(?<!\d)(?:\d{{4}}-\d\d?-\d\d?|\d\d?[/.]\d\d?(?:[/.]\d{{2,4}})?"
+    rf"|\d\d?(?:st|nd|rd|th)?[ ]{_MONTH}|{_MONTH}[ ]\d\d?(?:st|nd|rd|th)?)(?!\w)"
+)
+#: A deadline written another way than ``**Due:**`` at the start of its own line. One that
+#: says there is none ("Deadline: none; valid to 2027-03-18") is no deadline.
+_DUE_LIKE = re.compile(
+    r"^[ ]{0,3}(?:(?:[-*+>]|\d+[.)]|#{1,6}|\[[ xX]\])[ \t]+)*[*_]{0,3}"
+    r"(?:due(?: date| by)?|deadline)\b(?:[ ]?[*_]{0,3}:|(?=[*_ ]{1,5}\d{4}-))[*_]{0,3}"
+    rf"(?![ \t]*(?:none|no|n/a|not)\b)[^\n]*?{_A_DATE}[^\n]*$",
+    re.IGNORECASE | re.MULTILINE | re.ASCII,
+)
+_ISO_DATE = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])", re.ASCII)
+
+
+def _due_findings(body: str) -> list[Finding]:
+    """A deadline no reader can use, so nothing would rank by it, or more than one."""
+    from openloops.task_body import due_date, due_lines, shown_text
+
+    lines = due_lines(body)
+    if not lines:
+        if not _DUE_LIKE.search(body):
+            return []
+        if not (like := _DUE_LIKE.search(shown_text(body))):
+            return []
+        message = "a deadline is read only from its own line, **Due:** YYYY-MM-DD"
+        return [
+            Finding(
+                "due-unreadable",
+                "warning",
+                message,
+                "author",
+                _ev(body[like.start() : like.end()]),
+            )
+        ]
+    if not due_date(lines[0]):
+        message = "the **Due:** line does not open with a date written YYYY-MM-DD"
+        return [Finding("due-unreadable", "warning", message, "author", _ev(lines[0]))]
+    shown = [shown_text(line) for line in lines]  # a date in a comment is not shown
+    if len({d for line in shown for d in _ISO_DATE.findall(line)}) > 1:
+        message = "more than one date on **Due:**; the first is the one that is read"
+        found = _ev(" / ".join(lines))
+        return [Finding("due-ambiguous", "warning", message, "author", found)]
+    return []
 
 
 def check_task(
@@ -749,6 +844,7 @@ def check_task(
         *_runnable_findings(body),
         *_inline_findings(body),
         *_browser_findings(body, ref),
+        *_due_findings(body),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]
@@ -878,35 +974,20 @@ def _fill_empty_field(body: str, block: str, at: int) -> str:
 
 
 def _add_stop_rules(body: str) -> str:
+    """The stop rules as the last lines of the prompt's block, indented as the block is:
+    under a list item, a line further left would end the item and the block with it."""
     lines = _lf(body).split("\n")
-    fence, field_at = "", None
-    for i, line in enumerate(lines):
-        if fence:
-            if line.strip().startswith(fence) and line.strip(fence) == "":
-                fence = ""
-            continue
-        if m := _FENCE_LINE.match(line):
-            fence = m.group("fence")
-            continue
-        if _BP_FIELD.match(line):
-            field_at = i
-            break
+    field_at = _prompt_line(lines)
     if field_at is None:
         return body
     for j in range(field_at + 1, len(lines)):
         if m := _FENCE_LINE.match(lines[j]):
-            close = next(
-                (
-                    k
-                    for k in range(j + 1, len(lines))
-                    if lines[k].strip().startswith(m.group("fence"))
-                    and lines[k].strip(m.group("fence")[0]) == ""
-                ),
-                None,
-            )
+            close = _block_end(lines, j)
             if close is None:
                 return body
-            return "\n".join([*lines[:close], STOP_RULES, *lines[close:]])
+            indent = lines[j][: m.start("fence")]
+            rules = [indent + rule for rule in STOP_RULES.split("\n")]
+            return "\n".join([*lines[:close], *rules, *lines[close:]])
     return body
 
 
@@ -952,7 +1033,8 @@ def repair_task(
 
     if has("browser-prompt-unsafe"):
         done("browser-prompt-unsafe", _add_stop_rules(text))
-    if has("browser-prompt-missing"):
+    # With a block left open, a drafted prompt would land inside it: the author closes it.
+    if has("browser-prompt-missing") and not _fence_left_open(text.split("\n")):
         state, _, at = _browser_prompt(text)
         if state == "empty":
             if block := _draft_block(text, title=title):

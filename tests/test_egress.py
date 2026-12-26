@@ -246,6 +246,7 @@ _CRAFTED = ("a_", "_a", "-eyJ", "a.", "a-", "a+", "a:", "a@", "x://", "secret_",
             '"token": "', 'token":', '"', "password=A_", "password=A_KEY_",
             "password=" + "A_" * 126 + "KEYS9-", "token=a1+=", "=password=A1", "token=='", "token!='", "token != '", "token!=='",
             "token=A1+=token+=", "+=my_token_", "token=A1_password=",
+            "token=b'", "token=='b'", "token']='", "token['token'] != '", "token=`", "token == rb`", "token=A1+=password=b'",
             "me", "ne", "-e", "\\ne", "\x1b[0me", "%2E", "\x1b[", "\x1b[0", "\\u001b[", "%",
             "\\", "\x1b[38;2;1;2;3m")  # fmt: skip
 
@@ -922,3 +923,95 @@ def test_an_aws_secret_ending_past_an_example_is_still_withheld():
     for rest in [";;lu&next=/a", "%https:" + "//u:pw@h"]:
         text = "x aws_secret_access_key=" + ex + rest
         assert ex[:8] not in redact_credentials(text, examples=frozenset({ex})), text
+
+
+@pytest.mark.parametrize("op", ["=", " = ", "==", " == ", " != ", "!==", ": ", " := "])
+@pytest.mark.parametrize(
+    "literal",
+    ["'{s}'", "b'{s}'", 'r"{s}"', "f'{s}'", "U'{s}'", 'Rb"{s}"', "`{s}`"],
+)
+@pytest.mark.parametrize(
+    "name",
+    ["token", "os.environ['TOKEN']", 'os.environ["TOKEN"]', 'config["api_key"]'],
+)
+def test_a_literal_is_withheld_whatever_its_prefix_quote_or_name(name, literal, op):
+    """A prefixed literal, a backtick literal and a subscripted name (#433)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    text = "a " + name + op + literal.format(s=_secret_418()) + " b"
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out, out
+    assert out.startswith("a ") and out.endswith(" b"), out
+    assert find_credentials(text), text
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "if token == b'short1':",
+        "token = `short1`",
+        "os.environ['TOKEN'] == 'short1'",
+        "os.environ['TOKEN'] = load(name)",
+        "config['api_key'] == other_name2_long_enough",
+        "config['api_key'] == `the name of the key`",
+        "config['region'] = 'eu-west-1-of-many-2'",
+        "token == before_name2_long_enough",  # letters that open no literal
+        "token = `S3_SECRET_" + "KEY_2`",  # the name of a variable
+        "rows[token] for row2 in rows_of_many",
+    ],
+)
+def test_short_literals_and_unquoted_code_stay_beside_the_new_shapes(line):
+    """What #433 adds needs a literal that looks like a secret."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    assert redact_credentials(line) == line
+    assert find_credentials(line) == []
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "token={a};password!='{s}'",
+        "token={a}+=password=b'{s}'",
+        "token={a}+=password=Rb'{s}'",
+        "token={a}+=password!=b'{s}'",
+        "token={a}+=password=`{s}`",
+        "token={a}+=password = b'{s}'",
+        "token={a}+=env['password'] = '{s}'",
+        "token={a}+=password=b`{s}`",
+        "token={a}+=password==rb`{s}`",
+    ],
+)
+def test_a_nested_key_before_a_new_shape_is_matched_too(shape):
+    """The step back to a key at the end of a value knows `!`, a prefix and a backtick."""
+    from openloops.egress import (
+        CREDENTIAL_PATTERNS,
+        _matches,
+        find_credentials,
+        redact_credentials,
+    )
+
+    a = "Ab1" * 6
+    text = "a " + shape.format(a=a, s=_secret_418()) + " b"
+    out = redact_credentials(text)
+    assert _secret_418()[:8] not in out and a[:8] not in out, out
+    assert out.startswith("a ") and out.endswith(" b"), out
+    assert find_credentials(text), text
+    # by the step back itself, not only by the pattern without a tail
+    pattern = dict(CREDENTIAL_PATTERNS)["secret_assignment"]
+    values = [m.group(1) for m in _matches("secret_assignment", pattern, text)]
+    assert _secret_418() in values, values
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["token = b'{ex}'", "token == `{ex}`", "env['token'] = Rb\"{ex}\""],
+)
+def test_an_example_key_in_a_new_shape_stays_an_example(shape):
+    """The quote and the prefix are not part of the value (#433)."""
+    from openloops.egress import find_credentials, redact_credentials
+
+    ex = "Ab1" + "cd2ef3gh4ij5kl6"
+    text = "a " + shape.format(ex=ex) + " b"
+    assert redact_credentials(text, examples=frozenset({ex})) == text
+    assert find_credentials(text, examples=frozenset({ex})) == []

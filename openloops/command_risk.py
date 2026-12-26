@@ -278,6 +278,18 @@ HANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("reads from the terminal", _rx(r"\bread\s+-|</dev/tty")),
     (
+        # ``--source prompt`` waits for the value to be pasted, echo off (#443). The flag
+        # may be shortened, joined, grouped or quoted, and any space may be a continued
+        # line. The scan stops at the next ``priv secrets``, so a long run stays linear.
+        "credentials: waits for a pasted secret (priv secrets --source prompt)",
+        _rx(
+            r"\bpriv(?:\s|\\\n)+secrets(?:\s|\\\n)+(?:check|push)\b"
+            r"(?:\\\n|(?!\bpriv\s+secrets\b)[^\n|;&])*\s['\"]?"
+            r"(?:--s[a-z]*['\"]?(?:=|(?:\s|\\\n)+)|-[a-z]*s['\"]?(?:=|(?:\s|\\\n)*))"
+            r"\\?['\"]?prompt(?![\w-])"
+        ),
+    ),
+    (
         # sign-here writes ``ssh -t host '...'`` exactly when the step reads from the
         # terminal: the flag is the filer's own mark. Only ssh's flag letters may share
         # the word, so ``-oPort=22`` is not read as ``-t``.

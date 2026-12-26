@@ -22,7 +22,7 @@ What needs the owner was spread over several surfaces, each holding one slice: f
 
 - What leaves the machine (the board file, the weekly page, the kept packet) is scrubbed once (`needs_me.scrubbed`); for those, the pile is read only from the board's `pile.json`, so a pile kept off the board stays off (ADR-022). The weekly notice's title carries counts only; the page's link rides as the notice's url.
 - A source reports `missing` only through `SourceMissing`; any other error, or a partial read (unreadable reminder files, a cut-short task list), makes the list "not listed".
-- The desk and any chat surface import `tools.needs_me` rather than parse transcripts or the board again.
+- A desk or a chat surface should import `tools.needs_me` rather than parse transcripts or the board again. That is the plan, not yet the case: today a desk reads `openloops.obligations.owed` and ranks for itself.
 - The board's freshness for Needs me is the hourly write plus the next refresh's publish: up to two hours behind, which nothing here cares about.
 - Not built: a review receipt beyond the notice's own completion and the kept pages (`weekly_review.last_review` reads the newest page's date, shown on the board), and per-owner tuning of the tiers (the `tiers=` keyword is the seam).
 

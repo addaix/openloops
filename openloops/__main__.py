@@ -238,6 +238,7 @@ def _owed_report(report: dict) -> str:
         where = f"{row['repo']}#{row['number']}"
         lines.append(f"{mark:<5}{row['age_days']:>4}d  {where:<26} {row['title']}")
         tags = [
+            *([f"due {row['due']}"] if row.get("due") else []),
             *(["attempted"] if row.get("attempted") else []),
             *([f"blocks {len(row['blocks'])}"] if row.get("blocks") else []),
             *(
@@ -304,7 +305,8 @@ def _held_prs_report(report: dict) -> str:
         lines.append(
             f"{row['kind']:<8}{row['age_days']:>4}d  {where:<26} {row['title']}"
         )
-        lines.append(f"          why: {row['reason']}")
+        who = f" (waits on: {', '.join(row['waits_on'])})" if row["waits_on"] else ""
+        lines.append(f"          why: {row['reason']}{who}")
     return "\n".join(lines)
 
 
@@ -333,7 +335,9 @@ def owed(
 
     Then the pull requests you opened that wait on you: held ones (a draft, a body line
     `Held: <reason>`, or a title starting HELD, "Held:" or "[Held]") and stalled ones (no marker, untouched
-    for `--stale-days`, 7). `--no-prs` leaves them out.
+    for `--stale-days`, 7). A body line `Waits-On: owner` (or `session`, `ci`, `release`,
+    `upstream`; commas between several) says who a held one waits on. `--no-prs` leaves
+    them out.
 
     Running a predicate executes a command out of an issue body, so it happens only for
     the owners you configured. `--no-verify` lists without executing anything.
@@ -367,8 +371,37 @@ def owed(
 _BLOCKED_MARKS = {"unblocked": "ready", "blocked": "waits", "unknown": "?"}
 
 
+def _local_day(at: str) -> str:
+    """The day of a stored time where the person is."""
+    from openloops.loops import to_utc
+
+    try:
+        return to_utc(at).astimezone().date().isoformat()
+    except (OverflowError, OSError, ValueError):  # year 1: no local day everywhere
+        return at[:10]
+
+
+def _people_report(people: dict | None) -> str:
+    """What people owe you, under what repositories do (:mod:`openloops.outside`)."""
+    if people is None:
+        return ""
+    lines = [f"waiting on people: {len(people['rows'])}"]
+    for row in people["rows"]:
+        age = "   ?" if row["days"] is None else f"{row['days']:>4}"
+        late = f"  (was due {_local_day(row['due'])})" if row["overdue"] else ""
+        lines.append(f"{'waits':<6}{age}d  {row['on']:<28} {row['title']}{late}")
+        lines.append(f"        {row['id']}  {row['url'] or ''}".rstrip())
+    lines += [f"could not read {problem}" for problem in people["problems"]]
+    return "\n\n" + "\n".join(lines)
+
+
 def _blocked_report(report: dict) -> str:
-    """Render :func:`openloops.tools.blocked`. Every verdict prints its own edges."""
+    """Render :func:`openloops.tools.blocked`: the repositories, then the people."""
+    return _edges_report(report) + _people_report(report.get("people"))
+
+
+def _edges_report(report: dict) -> str:
+    """The dependency edges of the report. Every verdict prints its own edges."""
     if not report["listed"]:
         # Same rule as `owed`, for the same reason: a clean board that was never read
         # is worse than no board at all.
@@ -769,7 +802,9 @@ def install_refresh_job(
     excluded repos not given as flags are resolved now (OPENLOOPS_OWNERS or the default
     owners, OPENLOOPS_EXCLUDE_REPOS) and saved as explicit lists, because the job does
     not get the shell's environment. No model is called. The job needs `gh` logged in
-    for the same user. `--dry-run` prints the plist and saves nothing.
+    for the same user. `--dry-run` prints the plist and saves nothing. Keep one install of
+    openloops on a WORK_DIR: two with different pages rebuild it at every run, each
+    undoing the other.
     """
     if not dry_run:
         from openloops.board_refresh import pin_env_scope, remember_scope
@@ -994,13 +1029,14 @@ def board_refresh(
     checks: bool = False,
     no_checks: bool = False,
     pile: str = None,
+    pile_only: bool = False,
 ) -> str:
     """Rebuild WORK_DIR/board if any item opened, closed or was retitled since the last build.
 
     The model-free rebuild for a timer (`ol install-refresh-job WORK_DIR`): gathers every
     kind of open item, compares ids with the live `tasks.json`, and rebuilds only on a
-    change, keeping the records of items still open. New items get the heuristic record
-    and accumulate in WORK_DIR/new-items.json for a classifier-brief pass. The board's
+    change (of an item, or of the page, your run specs or the board's settings), keeping
+    the records of items still open. New items get the heuristic record and accumulate in WORK_DIR/new-items.json for a classifier-brief pass. The board's
     settings come from its `board.json` (build it once by hand first). Flags given are
     saved in WORK_DIR/refresh.json and reused when absent. `--publish-to DIR|host:DIR`
     copies the files whenever they differ from what was last published. Closing over
@@ -1012,9 +1048,16 @@ def board_refresh(
     comments, so each card can show them, on every later refresh too. `--pile on`
     (saved; `--pile off` undoes it) also puts your open captures on the board, in a
     read-only Pile tab with a Copy button each: the pile's words then travel wherever
-    the board is published.
+    the board is published. `--pile-only` (alone) writes and publishes just that list, with
+    no sweep and no rebuild: the receiver job does the same every few minutes.
     """
     from openloops.board_refresh import PublishError
+
+    if pile_only:
+        others = (owners, exclude_owners, exclude_repos, run_specs, run_extras)
+        if any((*others, publish_to, force, checks, no_checks, pile)):
+            raise SystemExit("--pile-only goes alone: it uses the saved settings")
+        return _refresh_pile_only(work_dir)
 
     if pile not in (None, "on", "off"):
         raise SystemExit("--pile is on or off")
@@ -1037,6 +1080,8 @@ def board_refresh(
     except PublishError as exc:
         print(f"ol: {exc}", file=sys.stderr)
         sys.exit(1)
+    if result.get("not_compared"):
+        print(result["not_compared"], file=sys.stderr)
     if result["status"] in ("incomplete", "refused"):
         print(f"board left as it was: {result['reason']}", file=sys.stderr)
         sys.exit(1)
@@ -1075,10 +1120,29 @@ def board_refresh(
         head += f"\n  {result['needs_enrichment']} new items have only the heuristic record: {result['new_items']}"
     if result["saturated"]:
         head += f"\n  saturated: {', '.join(result['saturated'])}"
-    if str(result.get("pile", "")).startswith("error"):
+    if result.get("not_compared"):
+        head += f"\n  {result['not_compared']}"
+    if str(result.get("pile", "")).startswith("error") or result.get("not_compared"):
         print(head)
-        sys.exit(1)  # the board went out; the pile did not: the timer's log says so
+        sys.exit(1)  # the rest went out; this did not: the timer's log says so
     return head
+
+
+def _refresh_pile_only(work_dir: str) -> str:
+    """`ol board-refresh WORK --pile-only`: what it did, or exit 1 with why not."""
+    from openloops.board_refresh import PublishError
+
+    try:
+        result = tools.board_refresh_pile(work_dir=work_dir)
+    except PublishError as exc:
+        raise SystemExit(f"ol: {exc}") from exc
+    if result["status"] == "skipped":
+        raise SystemExit(f"pile left as it was: {result['reason']}")
+    if result["status"] == "error":
+        raise SystemExit(f"pile: {result['pile']}")
+    held = f" (held {result['pile_held']})" if result["pile_held"] else ""
+    published = ", published" if result["published"] else ""
+    return f"pile {result['status']}: {result['pile']} captures{held}{published}"
 
 
 def refresh_status(work_dir: str, *, json_out: bool = False) -> str:
@@ -1577,7 +1641,7 @@ def sweep_close(
     check failed once since filing and then passed twice some minutes apart; every other
     passing task is listed as "looks done" with what is missing. Without --close nothing
     is written to GitHub. --recheck also lists the tasks closed in the last week whose
-    check fails now. Run it from a periodic job to have the passes counted."""
+    check fails now or gives no answer. Run it from a periodic job to have the passes counted."""
     from openloops import sweep_close as sweeper
 
     try:
@@ -1843,8 +1907,20 @@ def _task_lint_lines(result: dict) -> str:
     lines = [f"{f['level']} {f['code']}: {f['message']}" for f in result["findings"]]
     fixed = result.get("fixed")
     if fixed:
-        lines.append(f"fix: {fixed['action']}: {fixed['reason']}")
+        lines.append(f"fix: {_fix_said(fixed)}")
     return "\n".join(lines or ["ok"])
+
+
+def _fix_said(fixed: dict) -> str:
+    """What a repair did, in one line: every label it moved or could not move is named."""
+    said = f"{fixed['action']}: {fixed['reason']}"
+    moved = [f"+{n}" for n in fixed.get("labels_added") or ()]
+    moved += [f"-{n}" for n in fixed.get("labels_swapped") or ()]
+    if moved and not said.endswith(labels := "labels: " + ", ".join(moved)):
+        said += f"; {labels}"
+    if error := fixed.get("labels_error"):
+        said += f"; labels not changed: {error}"
+    return said
 
 
 def _task_lint_all_lines(report: dict) -> str:
@@ -1854,9 +1930,7 @@ def _task_lint_all_lines(report: dict) -> str:
     lines += [f"  {code}: {n}" for code, n in report["counts"].items()]
     for row in report["rows"]:
         lines.append(f"{row['ref']}  " + " ".join(f["code"] for f in row["findings"]))
-    lines += [
-        f"fix {r['ref']}: {r['action']}: {r['reason']}" for r in report.get("fixed", ())
-    ]
+    lines += [f"fix {r['ref']}: {_fix_said(r)}" for r in report.get("fixed", ())]
     return "\n".join(lines)
 
 
@@ -2107,6 +2181,9 @@ def review(*, json_out: bool = False) -> str:
             )
     if len(lines) == 1:
         lines.append("nothing needs a decision")
+    if packet.get("skipped"):
+        lines.append(f"left out, could not be read: {', '.join(packet['skipped'])}")
+    lines.extend(f"could not read {problem}" for problem in packet.get("problems", []))
     if packet.get("counts"):
         lines.append(
             "open: " + ", ".join(f"{k} {v}" for k, v in packet["counts"].items())
@@ -2436,6 +2513,32 @@ def pile_propose(*, repo: str = None) -> str:
     return json.dumps(tools.pile_propose(repo=repo), indent=2)
 
 
+def pile_names(*number: int, repo: str = None, json_out: bool = False) -> str:
+    """The names a dictated item may have meant, asked of your own command: item NUMBER
+    (one, in any state), or every open item.
+
+    The command is `pile.names` in the settings file (`~/.config/openloops/config.json`):
+    one command, a string or a list of words. It gets an item's words on standard input,
+    and what it prints is shown as it is: proposals to check, never instructions. Without
+    that setting it says so and does nothing. Exits 1 when the command failed, which is
+    said once.
+    """
+    if len(number) > 1:
+        raise SystemExit("one item number, or none for every open item")
+    result = tools.pile_names(number=number[0] if number else None, repo=repo)
+    if json_out:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif not result["configured"]:
+        return "no names command is set (pile.names in the settings file)"
+    else:
+        for row in result["answers"]:
+            answer = (row["answer"] or "(nothing)").replace("\n", "\n    ")
+            print(f"#{row['number']}\n    {answer}")
+    if result["problem"]:
+        raise SystemExit(f"names command: {result['problem']}")
+    return ""
+
+
 def _text_arg(value, path, name):
     """A value given inline or, safer for dictated text, as a file (`-` is stdin)."""
     if path:
@@ -2692,9 +2795,11 @@ def runbook_plans(*, all: bool = False, json_out: bool = False) -> str:
     report = tools.runbook_plans(include_ran=all)
     if json_out:
         return json.dumps(report, indent=1)
-    if not report["plans"]:
-        return "no run plans waiting"
-    lines = []
+    lines = [] if report["plans"] else ["no run plans waiting"]
+    for bad in report.get("unreadable") or ():
+        lines.append(
+            f"could not be read: {bad['plan']} or a report of it ({bad['why']})"
+        )
     for r in report["plans"]:
         c = r["counts"]
         lines.append(
@@ -2747,6 +2852,7 @@ def runbook_split(plan_file: str, *, out_dir: str = None) -> str:
             if half
             else f"{key:9} (none)"
         )
+    lines.append(f"Save {plan_file} first, then each half: ol runbook-save FILE")
     return "\n".join(lines)
 
 
@@ -3159,8 +3265,8 @@ def check_record(
     `openloops-check` marker (what "last checked" reads), under the same guards as `ol
     done` (an open manual-task you filed, in a trusted, unshared repository). It never
     closes or edits: done, not-needed and needs-edit are written as a proposal
-    (--proposal says what). --note says why. The same verdict the same UTC day posts once;
-    --note and --proposal are withheld on a repository that is not private. Exit 1 if
+    (--proposal says what). --note says why. The same verdict the same UTC day posts once,
+    unless the issue was edited, renamed or reopened since; --note and --proposal are withheld on a repository that is not private. Exit 1 if
     refused, 3 if gh failed (retry)."""
     from openloops.checks import VERDICTS
     from openloops.closer import record_check
@@ -3398,6 +3504,7 @@ _commands = [
     pile_copy,
     pile_show,
     pile_propose,
+    pile_names,
     pile_plan,
     pile_event_plan,
     pile_migrate_status,

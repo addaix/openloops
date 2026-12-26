@@ -133,3 +133,37 @@ def test_keys_are_posix_whatever_the_platform_separator_is(tmp_path, monkeypatch
     assert store["m/open/s1.md"] == "body"
     del store["m/open/s1.md"]
     assert inner == {}
+
+
+def test_a_text_file_is_on_the_disk_before_the_write_returns(tmp_path, monkeypatch):
+    import os
+
+    from openloops.store import AtomicTextFiles
+
+    store, synced, fsync = AtomicTextFiles(tmp_path), [], os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(fd) or fsync(fd))
+    store["a.json"] = "x"
+    assert synced
+
+
+def test_a_text_file_is_replaced_whole_private_and_leaves_nothing_behind(tmp_path):
+    import os
+
+    from openloops.store import AtomicTextFiles
+
+    store = AtomicTextFiles(tmp_path / "s")
+    store["outbox/e1.json"] = "café\nline"
+    path = tmp_path / "s" / "outbox" / "e1.json"
+    assert path.read_bytes() == "café\nline".encode()
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o644)  # a wider one does not outlive the next write
+        store["outbox/e1.json"] = "two"
+        assert path.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(UnicodeEncodeError):
+        store["outbox/e1.json"] = "\ud800"
+    (path.parent / "e2.json").mkdir()
+    with pytest.raises(OSError):  # the last step fails: the temporary file goes too
+        store["outbox/e2.json"] = "x"
+    assert sorted(os.listdir(path.parent)) == ["e1.json", "e2.json"]
+    assert list(store) == ["outbox/e1.json"]

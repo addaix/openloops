@@ -21,7 +21,8 @@ reading of an output never closes. With no check, nothing is closed: only the pe
 own tap does that. A run with no check is still reported in one comment. A check that cannot
 fail (``df -h /tmp``, ``... | head``, a grep over the issue's own text:
 :func:`openloops.vacuous.cannot_fail`, #400) counts as no check: it is not run, and the
-task is "left open: the check cannot fail".
+task is "left open: the check cannot fail". So does one that reads comments, which cannot
+tell the person's answer from an agent's (ADR-015 §1).
 
 Every comment ends with a hidden marker carrying the attempt id, so a retry never posts
 twice. Comments say what ran and what the check returned; they never carry command
@@ -66,10 +67,16 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from openloops.egress import CredentialFound, scrub
-from openloops.obligations import PredicateOutcome, default_run_check, parse_verify
+from openloops.obligations import (
+    TWO_COMMANDS,
+    PredicateOutcome,
+    default_run_check,
+    names_two_commands,
+    parse_verify,
+)
 from openloops.predicate_safety import write_effect
 from openloops.runbook import parse_ref
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_FAIL, cannot_fail
 from openloops.store import CONFIG_ENV, config_path  # noqa: F401  (re-exported)
 
 __all__ = [
@@ -510,9 +517,11 @@ def _comment(
     note: str = "",
     shown_note: bool = True,
     vacuous: str = "",
+    fault: str = CANNOT_FAIL,
+    two_commands: bool = False,
 ) -> str:
-    """The one comment. ``vacuous`` (a check that cannot fail, #400) says why the task
-    stays open instead of an exit status. ``code`` (the text is the real command, shown on a private
+    """The one comment. ``vacuous`` (a check whose pass says nothing, #400) says why the task
+    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown on a private
     repository) formats the command and the check as Markdown code. ``by`` names who
     reported; ``note`` is the reason a report-only outcome gives."""
     show = _code if code else (lambda text: text)
@@ -538,8 +547,13 @@ def _comment(
         )
     if vacuous:
         lines.append(
-            f"The check cannot fail{f' ({vacuous})' if code else ''}, "
+            f"{fault[:1].upper()}{fault[1:]}{f' ({vacuous})' if code else ''}, "
             "so it stays open until you close it."
+        )
+    elif two_commands:
+        lines.append(
+            "Its Verify field has more than one command, so none was run. "
+            "It stays open until you close it."
         )
     elif not check:
         lines.append("This task has no check, so it stays open until you close it.")
@@ -665,17 +679,19 @@ def report(
             result, issue, outcome, by=by, note=note, attempt=attempt,
             deliver=deliver, dry_run=dry_run,
         )  # fmt: skip
-    own_check, _ = parse_verify(issue.get("body") or "")
+    own_check, own_text = parse_verify(issue.get("body") or "")
     command = (check or own_check or "").strip()
     source = check_source if check else "the issue's Verify line"
     result["check"] = command or None
     status: int | None = None
-    vacuous = ""
+    vacuous, fault = "", CANNOT_FAIL
     if not command:
         result.update(
             action="no-check",
             reason="no check: only the person's own tap closes this task",
         )
+        if names_two_commands(own_check, own_text):
+            result.update(reason=f"left open: {TWO_COMMANDS}", two_commands=True)
         if not (ran and outcome in ("done", "failed")):
             return result
     else:
@@ -683,11 +699,11 @@ def report(
             result["reason"] = f"the check writes ({effect}); a check must only read"
             return result
         if vacuity := cannot_fail(command, ref=issue.get("ref") or ref):
-            vacuous = vacuity.reason
+            vacuous, fault = vacuity.reason, vacuity.fault
             result.update(
                 action="no-check",
-                reason=f"left open: the check cannot fail ({vacuity.reason})",
-                vacuous=vacuity.reason,
+                reason=f"left open: {fault} ({vacuous})",
+                vacuous=vacuous,
             )
             if not (ran and outcome in ("done", "failed")):
                 return result
@@ -728,6 +744,8 @@ def report(
         attempt=attempt,
         code=private,
         vacuous=vacuous,
+        fault=fault,
+        two_commands=bool(result.get("two_commands")),
     )
     if dry_run:
         result["comment"] = body
@@ -819,7 +837,8 @@ def task_done(
         shared_repos=shared_repos,
         dry_run=dry_run,
     )
-    if row["action"] == "no-check" and not row.get("vacuous"):
+    said = row.get("vacuous") or row.get("two_commands")
+    if row["action"] == "no-check" and not said:
         row["reason"] = (
             "no Verify check, so a report cannot close it: close it yourself if it is done"
         )
@@ -905,13 +924,22 @@ def record_check(
     is a short name (letters, digits, ``.@-``), shown only on a private repository.
     Posting again when the newest check already says the same verdict, the same note, the
     same UTC day, posts nothing (only the person's own comments are read, so nobody else
-    can silence or fake one); a different verdict or note in between is a new check.
+    can silence or fake one); a different verdict or note in between is a new check, and
+    so is one after the issue changed (edited, renamed or reopened): the last one is then
+    about an earlier state of it.
 
     Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is
     ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
     ``error`` (``gh`` failed: retry).
     """
-    from openloops.checks import PROPOSALS, VERDICTS, newest, note_digest, read_checks
+    from openloops.checks import (
+        PROPOSALS,
+        VERDICTS,
+        newest,
+        note_digest,
+        read_changed_at,
+        read_checks,
+    )
 
     if verdict not in VERDICTS:
         raise ValueError(f"verdict {verdict!r}: one of {', '.join(VERDICTS)}")
@@ -950,15 +978,17 @@ def record_check(
         return result
     try:
         last = newest(read_checks(issue["ref"], login=login, gh=gh))
-    except LookupError as exc:  # without the checks a retry could post twice
+        repeats = (
+            last
+            and last["verdict"] == verdict
+            and last["at"].date() == at.date()
+            and last["n"] == note_digest(verdict, note, proposal)
+        )
+        changed = read_changed_at(issue["ref"], gh=gh) if repeats else None
+    except LookupError as exc:  # without these reads a retry could post twice
         result.update(action="error", reason=str(exc))
         return result
-    if (
-        last
-        and last["verdict"] == verdict
-        and last["at"].date() == at.date()
-        and last["n"] == note_digest(verdict, note, proposal)
-    ):
+    if repeats and not (changed and changed >= last["at"]):
         result.update(
             action="already-recorded",
             reason=f"already checked {verdict} today, with this note; nothing new posted",
@@ -1257,18 +1287,22 @@ def repair_body(
     Then the task labels (:data:`openloops.task_body.LABELS`) the (repaired) body gives
     (:func:`openloops.task_body.labels_of`) and the issue lacks are added, a missing one
     made in the repository first, so GitHub, ``ge`` and a label search see the same kind
-    of task as the board. Add-only: a task label the body does not give is left and
+    of task as the board. Add-only, but for ``do/run``: it gives way to ``do/hands``
+    (:data:`openloops.task_body.GIVES_WAY_TO`), so it is removed, and named in
+    ``labels_swapped``, when the body gives ``do/hands``, and not added beside a
+    ``do/hands`` a person gave. Any other task label the body does not give is left and
     named in ``labels_extra``.
 
-    Returns ``{ref, action, reason, applied, left, labels_added, labels_extra}`` (and
-    ``labels_error`` when a label could not be added): ``action`` is ``repaired``,
-    ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
+    Returns ``{ref, action, reason, applied, left, labels_added, labels_swapped,
+    labels_extra}`` (and ``labels_error`` when a label could not be moved): ``action`` is
+    ``repaired``, ``would-repair`` (dry run), ``unchanged``, ``refused`` or ``error``.
     """
+    from openloops.browser_text import lf
     from openloops.task_lint import repair_task
 
     result: dict[str, Any] = {
         "ref": ref, "action": "refused", "reason": "", "applied": [], "left": [],
-        "labels_added": [], "labels_extra": [],
+        "labels_added": [], "labels_swapped": [], "labels_extra": [],
     }  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     if owners is None or login is None or shared_repos is None:
@@ -1325,7 +1359,9 @@ def repair_body(
         ["issue", "view", str(parse_ref(ref)[2]), "-R", "/".join(parse_ref(ref)[:2])]
         + ["--json", "body", "--jq", ".body"]
     )
-    if status != 0 or out.rstrip("\n") != old.rstrip("\n"):
+    # A body saved in the web editor has CRLF line ends. This read is text, where they
+    # become LF, and the first was JSON, where they stay: compare them made equal.
+    if status != 0 or lf(out).rstrip("\n") != lf(old).rstrip("\n"):
         result.update(
             action="error",
             reason="the body changed (or could not be read) meanwhile: nothing written",
@@ -1349,18 +1385,27 @@ def _sync_task_labels(
     """Add the task labels *body* gives that *issue* lacks; record them in *result*.
 
     Add-only (ADR-024 §2 as amended): a task label the body does not give stays, since
-    a person may have put it there on purpose; it is reported in ``labels_extra``. A
+    a person may have put it there on purpose; it is reported in ``labels_extra``. The
+    exception is ``do/run``, which gives way to ``do/hands``: it is removed when the body
+    gives ``do/hands``, after that one is on the issue, and reported in
+    ``labels_swapped``; beside a ``do/hands`` only a person gave, it is not added. A
     failure is ``labels_error``, never a change of ``action``: the body step's outcome
     stands.
     """
-    from openloops.task_body import LABEL_COLORS, LABEL_DESCRIPTIONS, LABELS, labels_of
-    from openloops.task_body import parse_task_body
+    from openloops.task_body import GIVES_WAY_TO, LABEL_COLORS, LABEL_DESCRIPTIONS
+    from openloops.task_body import LABELS, labels_of, parse_task_body
 
     want = set(labels_of(parse_task_body(body)))
     have = {n.casefold() for n in _label_names(issue)} & set(LABELS)
-    add = sorted(want - have)
-    result.update(labels_added=add, labels_extra=sorted(have - want))
-    if not add:
+    held = {n for n, other in GIVES_WAY_TO.items() if other in have - want}
+    add = sorted(want - have - held)
+    stale = {n: o for n, o in GIVES_WAY_TO.items() if n in have and o in want}
+    result.update(
+        labels_added=add,
+        labels_swapped=sorted(stale),
+        labels_extra=sorted(have - want - set(stale)),
+    )
+    if not (add or stale):
         return result
     if dry_run:
         if result["action"] == "unchanged":
@@ -1377,13 +1422,24 @@ def _sync_task_labels(
         if not ok:
             failed.append(f"+{name}: {detail}")
     if failed:
-        result["labels_error"] = "; ".join(failed)[:300]
         result["labels_added"] = [
             n for n in add if not any(f.startswith(f"+{n}:") for f in failed)
         ]
-    if result["labels_added"] and result["action"] == "unchanged":
-        result.update(action="repaired", reason="labels: " + ", ".join(
-            f"+{n}" for n in result["labels_added"]))  # fmt: skip
+    # The right one first: an issue is never left with neither.
+    result["labels_swapped"] = []
+    for name in sorted(n for n, right in stale.items()
+                       if right in have or right in result["labels_added"]):  # fmt: skip
+        ok, detail = deliver.label(issue["ref"], name, add=False)
+        if ok:
+            result["labels_swapped"].append(name)
+        else:
+            failed.append(f"-{name}: {detail}")
+    if failed:
+        result["labels_error"] = "; ".join(failed)[:300]
+    moved = [f"+{n}" for n in result["labels_added"]]
+    moved += [f"-{n}" for n in result["labels_swapped"]]
+    if moved and result["action"] == "unchanged":
+        result.update(action="repaired", reason="labels: " + ", ".join(moved))
     return result
 
 

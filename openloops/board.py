@@ -243,7 +243,8 @@ def join_created(
     """
     created = {c.get("url"): c.get("created") for c in candidates}
     return [
-        {**t, "created": t.get("created") or created.get(t.get("url"))} for t in tasks
+        {**t, "created": t.get("created") or created.get(t.get("url")) or None}
+        for t in tasks
     ]
 
 

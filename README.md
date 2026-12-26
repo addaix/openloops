@@ -6,9 +6,11 @@ scrolled away. An agent got blocked on you and filed an issue you never re-read.
 agent found the real fix belonged in another repository, filed it there, wrote a
 workaround here, and nobody ever told this repository the blocker was closed.
 
-`openloops` finds those and re-checks them. It answers three questions. It never writes
-to GitHub: it does not close, reopen, relabel or comment on anything, anywhere — the
-transcript, the label and the dependency edge *are* the records.
+`openloops` finds those and re-checks them. It answers three questions, and answering
+them only reads: `ol`, `ol owed` and `ol blocked` close, reopen, relabel and comment on
+nothing, because the transcript, the label and the dependency edge *are* the records.
+Closing, comments (verdicts, decisions), the icebox, and repairs of a body and its labels
+are separate commands, each with its own rule (such as [`ol done`](docs/adr/015-a-manual-task-can-close-itself.md)).
 
 The one loop it keeps itself is the one you ask for: `ol remind "Review the draft" --when 3h` makes a reminder that pushes to your phone at that time even if your laptop is asleep (see [`ol remind`](#ol-remind--a-reminder-that-fires-while-your-laptop-sleeps)).
 
@@ -162,12 +164,14 @@ decision that is yours, a recorded decision that now looks wrong — and files t
 as a labelled issue in the affected repository *before* writing the hand-back message
 you were never going to re-read.
 
-> **Did openloops file this issue?** No. **openloops never writes to GitHub.** The
-> `manual-task` issues it reads are filed by whatever you have told your coding agents to
+> **Did openloops file this issue?** No. **openloops never files a manual task.**
+> `ol owed` and `ol blocked` only read. Closing, comments (verdicts, decisions), the
+> icebox, and repairs of a body and its labels are separate commands, each with its own
+> rule. The `manual-task` issues it
+> reads are filed by whatever you have told your coding agents to
 > do when they get blocked on you, running under your own `gh` credentials; the capture
 > skill is one such thing and you can point yours at anything else. If an issue appeared
-> that you did not write, an agent wrote it, and that is the system working. openloops
-> only reads them back.
+> that you did not write, an agent wrote it, and that is the system working.
 
 The label is the whole storage design. It outlives the session, it is queryable from a
 terminal or a phone with every session stopped, and it needs no database to disagree
@@ -242,6 +246,20 @@ What makes a good one:
 One honest limit: predicates are POSIX shell. On a shell that cannot parse one, the
 command exits non-zero and the row reads `open`. That is the safe direction to be wrong
 in, and it is why the exit status is always on screen.
+
+## What people owe you
+
+`ol` can also list what you wait on other people for: a question, a data request, a check. It keeps none of it. If a tool of yours keeps such a list, name it in the settings file, as a command that prints JSON or as a JSON file:
+
+```json
+{"loops": {"sources": [{"name": "asks", "command": "my-asks --json"}, {"name": "form", "file": "~/answers.json"}]}}
+```
+
+Each row is `{"id", "title", "state": "open" or "answered", "waiting_on", "since", "due", "url"}`. `ol blocked` then lists them with the person and the days, `ol review` those to chase, and `ol needs-me` those that were answered or are past their date. They stay on this machine; `"publish": true` in a source puts it on the phone board and in the delivered weekly page too. Without this setting, nothing is read ([ADR-031](docs/adr/031-what-other-people-owe-comes-from-sources-outside.md)).
+
+Messages you still owe a send are listed too, when [correspond](https://github.com/addaix/correspond) keeps your drafts on this machine: `ol needs-me` shows an unsent draft only when its time to go out has passed or is within a day, when it went stale, when its send failed and may have gone out, or when it was made elsewhere and the rulebook would stop it. They are never put on the board, nor in the delivered weekly page.
+
+Replies are listed the same way, when [acquaint](https://github.com/addaix/acquaint) keeps your ledger of asks on this machine: what you owe an answer to (`owed`), what you asked with a date (`asked`), and what else you wait for (`awaited`). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person's own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too ([ADR-032](docs/adr/032-replies-come-from-the-asks-ledger-on-a-symptom.md)).
 
 ## `?` means nothing was checked — read this once
 
@@ -681,13 +699,16 @@ The GTD *In* list, kept as one GitHub issue per capture in a private repo of you
 ol pile                     # what is on it, oldest first (read-only)
 ol pile-show 12             # one item with its comments: who handled it and where it went
 ol pile-propose             # a free first guess per item: loop, idea, issue or ask
+ol pile-names               # misheard names, looked up with a command of yours (below)
 ol pile-plan 12 drop --reading-file r.md --reason "not a capture"  # the signed steps, as JSON
 ol pile-sign --text-file note.md --by my-session --to-repo o/r      # a signed progress note
 ol pile-nudge               # keep one reminder pending while items wait over 3 days
 ol install-pile-nudge-job   # macOS: run the nudge every six hours
 ```
 
-**openloops reads and plans; it never writes to GitHub** ([ADR-014](docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md)). `ol pile-plan` returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: `gh` in an agent session, the connector's own tools on a voice surface. Every comment in a plan is signed with the agent's name and, on a private repo of the pile's owner, its session link, so an item's development can be traced back to who did it. Anything else (a public, internal or someone else's repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.
+Dictation gets names wrong. If you keep a list of what was written and what was meant, set the command that searches it in the settings file: `{"pile": {"names": "my-names-command --json"}}`. `ol pile-names` gives it each item's words on standard input, never on a command line, and shows what it answers. Without that setting, nothing runs.
+
+**The pile commands read and plan; they never write to GitHub** ([ADR-014](docs/adr/014-the-pile-reads-and-plans-the-caller-writes.md)). `ol pile-plan` returns the steps that carry out one decision (make a loop, add an idea, open an issue, comment, change labels, close), and the caller runs them with its own tools: `gh` in an agent session, the connector's own tools on a voice surface. Every comment in a plan is signed with the agent's name and, on a private repo of the pile's owner, its session link, so an item's development can be traced back to who did it. Anything else (a public, internal or someone else's repo, or one whose visibility cannot be read) gets only the text the caller wrote for it. The pile itself must be private.
 
 Emptying the pile is on demand. Ask your agent "what's on my pile", "go through my pile" or "take care of pile item 12": the `openloops-pile` skill (installed by `ol install-skills`) proposes where each item belongs, acts after your one "yes", and closes each pile item with a signed comment linking where it went. A pile item is never edited and never closed without a comment.
 
@@ -711,9 +732,11 @@ pip uninstall openloops     # remove the package
 default, or wherever `OPENLOOPS_DATA_DIR` points — because deleting a record is not part
 of removing a tool. Delete that directory yourself if you want the data gone too.
 
-Nothing needs undoing on GitHub. openloops never wrote anything there: no issue was
-created, closed, relabelled or commented on, and the `**Verify:**` lines in your issue
-bodies were put there by whoever wrote them, not by this package.
+If you only used the commands that read (`ol`, `ol owed`, `ol blocked`...), nothing needs
+undoing on GitHub: nothing was created, closed, relabelled or commented on. What the
+commands that write did there (`ol done`, `ol icebox`, `ol task-lint --fix`...) stays:
+closed issues, comments, labels and repaired bodies are GitHub's now, and removing the
+package changes none of them.
 
 ## Which repositories all this is about
 

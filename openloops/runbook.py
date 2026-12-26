@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
@@ -113,7 +114,8 @@ class Plan:
     ``discuss`` holds what is not in ``steps`` because it needs the owner's word
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
     (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
-    it (a link). Only ``steps`` is hashed: the approval binds to what runs.
+    it (a link). ``split_from`` is, in a half :func:`split` made, the version of the plan
+    it was made from (:func:`version_of`). Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -124,6 +126,7 @@ class Plan:
     made_by: str = ""
     title: str = ""
     page: str = ""
+    split_from: str = ""
     schema: int = SCHEMA
 
     @classmethod
@@ -137,6 +140,8 @@ class Plan:
         known = {f.name for f in fields(cls)}
         values = {k: v for k, v in record.items() if k in known}
         values["steps"] = [Step.from_mapping(s) for s in values.get("steps") or ()]
+        if not isinstance(values.get("split_from", ""), str):
+            values["split_from"] = ""
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:
@@ -336,8 +341,63 @@ _ANGLED = re.compile(r"<[^<>\n]*>")
 _APOSTROPHE_KEPT = "\ue000"
 
 
-#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<"EOF"`` (not ``<<<``).
-_HEREDOC = re.compile(r"<<-?[ \t]*\\?(['\"]?)([\w.-]+)\1")
+#: A heredoc's marker: ``<<EOF``, ``<<-EOF``, ``<< 'EOF'``, ``<<E"OF"`` (not ``<<<``). Its
+#: word may be quoted, whole or in part.
+_HEREDOC = re.compile(r"<<-?[ \t]*(?P<word>(?:\\?[\w.-]|'[\w.-]*'|\"[\w.-]*\")+)")
+#: What :func:`_arithmetic` reads: a parenthesis, a heredoc's marker, a line's end, or a
+#: stretch where none of them counts (an escaped character, a closed quote, a comment).
+_PARENS = re.compile(
+    r"""\\.|"(?:[^"\\]|\\.)*"|'[^']*'|(?:(?<=[\s;&|(])|^)\#[^\n]*|<<<"""
+    rf"""|{_HEREDOC.pattern}|(?P<newline>\n)|(?P<paren>[()])""",
+    re.DOTALL,
+)
+
+
+def _heredoc_word(marker: re.Match) -> str:
+    """The delimiter line of a :data:`_HEREDOC` *marker*, its quotes taken off."""
+    return re.sub(r"[\\'\"]", "", marker.group("word"))
+
+
+def _arithmetic(text: str) -> dict[int, int]:
+    """Where each ``((`` of *text* that opens arithmetic stands, and where it ends. As
+    bash reads it: the inner parenthesis closes right before the outer one does;
+    otherwise the two are subshells, as in ``((cd a; ls); cat <<EOF)`` (#364). A heredoc's
+    body is stepped over; a ``<<`` whose word stands on no later line is a shift.
+
+    >>> _arithmetic("x=$((1<<2 +\\n 3)); ((cd a); ls)")
+    {3: 15}
+    """
+    opened: list[int] = []
+    closes: dict[int, int] = {}
+    line_ends: dict[str, list[int]] = {}  # each line's text, and where such lines end
+    at = 0
+    for line in text.split("\n"):
+        at += len(line)
+        line_ends.setdefault(line.strip(), []).append(at)
+        at += 1
+    pending: list[str] = []
+    doubled = 0  # open ``((``: a ``<<`` inside one is a shift
+    at = 0
+    while m := _PARENS.search(text, at):
+        at = m.end()
+        if m.group("word") and not doubled:
+            pending.append(_heredoc_word(m))
+        elif m.group("newline"):
+            for word in pending:
+                ends = line_ends.get(word, [])
+                if (k := bisect_left(ends, at)) < len(ends):
+                    at = ends[k]
+            pending = []
+        elif m.group("paren") == "(":
+            doubled += bool(opened) and opened[-1] == m.start() - 1
+            opened.append(m.start())
+        elif m.group("paren") and opened:
+            last = opened.pop()
+            doubled -= bool(opened) and opened[-1] == last - 1
+            closes[last] = m.start()
+    return {
+        at: end for at, end in sorted(closes.items()) if closes.get(at + 1) == end - 1
+    }
 
 
 def _outside_single_quotes(text: str) -> str:
@@ -348,12 +408,11 @@ def _outside_single_quotes(text: str) -> str:
     (``'Bearer <the token>'``) is kept: literal text is not shaped like that."""
     out: list[str] = []
     pending: list[str] = []  # heredoc delimiters whose bodies start at the next newline
-    arithmetic = 0  # open ``((`` on this line, outside quotes: there ``<<`` is a shift
+    arithmetic = _arithmetic(text) if "((" in text else {}
+    shift_until = 0  # inside ``((...))``, where ``<<`` is a shift
     i, n = 0, len(text)
     while i < n:
         c = text[i]
-        if c == "\n":
-            arithmetic = 0
         if c == "\n" and pending:
             out.append(c)
             i += 1
@@ -376,12 +435,12 @@ def _outside_single_quotes(text: str) -> str:
         elif text.startswith("<<<", i):  # a here-string: no body follows
             out.append("<<<")
             i += 3
-        elif text.startswith("((", i) or text.startswith("))", i):
-            arithmetic = max(0, arithmetic + (1 if c == "(" else -1))
-            out.append(text[i : i + 2])
+        elif i in arithmetic:
+            shift_until = max(shift_until, arithmetic[i])
+            out.append("((")
             i += 2
-        elif c == "<" and not arithmetic and (m := _HEREDOC.match(text, i)):
-            pending.append(m.group(2))
+        elif c == "<" and i >= shift_until and (m := _HEREDOC.match(text, i)):
+            pending.append(_heredoc_word(m))
             out.append(m.group(0))
             i = m.end()
         elif c == '"':
@@ -502,6 +561,20 @@ def steps_by_issue(steps: Sequence[Step]) -> dict[str, list[Step]]:
     return grouped
 
 
+#: What :func:`split` adds to the id of a plan to name its halves.
+HALF_SUFFIXES = ("auto", "terminal")
+
+
+def version_of(plan: Plan) -> str:
+    """Which version of its id *plan* is: ``<plan_hash>@<created>``. The hash alone does not
+    tell a plan made again with the same commands, nor the date one corrected the same day.
+
+    >>> version_of(Plan('p', '2026-12-03')).endswith('@2026-12-03')
+    True
+    """
+    return f"{plan_hash(plan)}@{plan.created}"
+
+
 def split(plan: Plan) -> tuple[Plan, Plan]:
     """The plan as two: what runs without the owner, then what needs him at the terminal.
 
@@ -510,7 +583,9 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
     The unattended plan runs first: a terminal step's ``after`` on an unattended step is
     satisfied by that order and is dropped from the terminal plan, and its ``note`` says
     so. ``discuss`` and ``skipped`` stay with the unattended plan. Ids are the plan's
-    with ``-auto`` and ``-terminal``; each half is hashed and approved on its own.
+    with ``-auto`` and ``-terminal`` (:data:`HALF_SUFFIXES`); each half is hashed and
+    approved on its own, and ``split_from`` keeps the version it was made from
+    (:func:`version_of`), whatever is changed in the half afterwards.
 
     >>> p = Plan('p', '2026-12-03', steps=[
     ...     Step('a', 'o/r#1', 'true'), Step('b', 'o/r#2', 'npm login', interactive=True),
@@ -555,6 +630,7 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
             title=f"{plan.title} ({'without you' if suffix == 'auto' else 'at your terminal'})"
             if plan.title
             else "",
+            split_from=version_of(plan),
             **extra,
         )
 

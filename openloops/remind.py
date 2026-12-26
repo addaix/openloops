@@ -565,13 +565,25 @@ def _as_time(value: str | datetime, *, now: datetime, zone) -> datetime:
     return value if value.tzinfo else attach(value, zone)
 
 
+def _load_saying(store: Mapping[str, Loop]) -> list[Loop]:
+    """Every loop that reads, for a list a person looks at: what is left out is said."""
+    loops, skipped = _load(store)
+    if skipped:
+        _warn(f"left out, could not be read: {', '.join(skipped)}")
+    return loops
+
+
+#: What reading one stored loop raises when it is gone, damaged or cannot be opened.
+UNREADABLE = (KeyError, ValueError, TypeError, OSError, RecursionError)
+
+
 def _load(store: Mapping[str, Loop]) -> tuple[list[Loop], list[str]]:
     """Every loop that reads; the keys of those that do not (one bad file must not stop the rest)."""
     loops, skipped = [], []
     for key in list(store):
         try:
             loop = store[key]
-        except (KeyError, ValueError, TypeError) as exc:
+        except UNREADABLE as exc:
             skipped.append(f"{key}: {type(exc).__name__}")
             continue
         if loop.id != key:
@@ -680,7 +692,11 @@ def find(
     if not ref:
         raise KeyError("name a loop: its id, a unique prefix, or its last part")
     if only_source is not None:
-        store = {k: v for k, v in store.items() if _source_ref(v) == only_source}
+        store = {
+            loop.id: loop
+            for loop in _load(store)[0]
+            if _source_ref(loop) == only_source
+        }
     if ref in store:
         return store[ref]
     matches = [
@@ -1078,7 +1094,8 @@ def _apply(
             )
             return _again(woke, now, settings)
         if kind == "woke":
-            woke = _loops.mark(loop, now, "woke", state="input-required")
+            held = {"pushed": loop.armed["at"]}  # not the time this tick noticed it
+            woke = _loops.mark(loop, now, "woke", state="input-required", detail=held)
             return _again(woke, now, settings)
         if kind == "disarm":
             deliver.cancel(loop)
@@ -1111,8 +1128,26 @@ def _failed(loop: Loop, now: datetime, note: str) -> Loop:
     return _loops.mark(loop, now, "delivery-failed", by="tick", note=note)
 
 
+def _aside_no_longer_than_its_reminder(loop: Loop) -> Loop:
+    """*loop*, its task set aside (``extra.snoozed_until``) at most until its next push.
+
+    A loop brought forward (a thaw, a shorter snooze) brings its task back to ``ol owed``
+    with it. Moved later, the snooze stays as it is: a push later than the task's own
+    return hides nothing.
+    """
+    until, at = loop.extra.get("snoozed_until"), loop.remind_at
+    try:
+        if not (until and at) or _loops.to_utc(until) <= _loops.to_utc(at):
+            return loop
+    except (TypeError, ValueError, AttributeError, OverflowError):
+        return loop  # a date nobody can read: nothing to compare
+    until = _loops.iso(_loops.to_utc(at))
+    return replace(loop, extra={**loop.extra, "snoozed_until": until})
+
+
 def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
     """Evaluate one loop now, apply what it needs, save it."""
+    loop = _aside_no_longer_than_its_reminder(loop)
     # One loop alone cannot see the morning's budget: only the tick, over every loop,
     # brings a fired loop back.
     for action in _loops.evaluate([loop], now, horizon=settings.horizon, rearm=None):
@@ -1124,6 +1159,12 @@ def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
 def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
     if not loop.remind_at:
         return "no time set: listed by `ol loops`, never pushed"
+    if loop.proposed_by and loop.open:
+        place = "next" if loop.list == "in" else loop.list
+        return (
+            f"never pushed while it is a proposal by {loop.proposed_by}: "
+            f"`ol organise {loop.id} {place} --accept` makes it yours"
+        )
     when = _loops.to_utc(loop.remind_at)
     shown = local(when, settings.zone)
     delta = when - now
@@ -1671,7 +1712,7 @@ def list_loops(
         raise ValueError(f"unknown sort {sort!r}; expected one of {SORTS}")
     store = loops_store() if store is None else store
     rows = []
-    for loop in _load(store)[0]:
+    for loop in _load_saying(store):
         if (
             state == "all"
             or (state == "open" and loop.open)
@@ -1773,8 +1814,9 @@ def follow_issue(
     """Move the open loops tied to ``issue`` (their ``done_when``) to ``until``, as the
     issue moves in or out of the icebox (ADR-027). ``move="later"`` moves only the loops
     due before ``until`` (iceboxing: none comes back before the issue does);
-    ``move="earlier"`` only those due after it (a thaw: none waits past the issue). A loop
-    that fails is reported and the rest still move.
+    ``move="earlier"`` only those due after it (a thaw: none waits past the issue), and a
+    task set aside by a snooze comes back to ``ol owed`` with its loop. A loop that fails is
+    reported and the rest still move.
 
     Returns ``{moved: [id], kept: [id], failed: {id: why}, warnings: [text]}``."""
     if move not in ("later", "earlier"):
@@ -1784,11 +1826,16 @@ def follow_issue(
     when = _loops.to_utc(_as_time(until, now=now, zone=settings.zone))
     out: dict[str, Any] = {"moved": [], "kept": [], "failed": {}, "warnings": []}
     for loop in _task_loops(store, issue):
-        at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
-        if at is not None and (at >= when if move == "later" else at <= when):
-            out["kept"].append(loop.id)
-            continue
         try:
+            at = _loops.to_utc(loop.remind_at) if loop.remind_at else None
+            if at is not None and (at >= when if move == "later" else at <= when):
+                with _lock(store):
+                    if (current := store.get(loop.id)) is not None and current.open:
+                        aside = _aside_no_longer_than_its_reminder(current)
+                        if aside != current:
+                            store[loop.id] = aside
+                out["kept"].append(loop.id)
+                continue
             row = snooze(loop.id, until=when, by="icebox", store=store, deliver=deliver,
                          settings=settings, now=now)  # fmt: skip
         except Exception as exc:  # one bad loop must not strand the others
@@ -1972,7 +2019,7 @@ def _close_finished(loops, *, store, deliver, settings, now, is_closed, counts, 
         with _lock(store):
             try:  # GitHub took a while: act on the loop as it is now
                 loop = store[loop.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if not loop.open or _issue_of(loop) != issue:
                 pass
@@ -2066,6 +2113,9 @@ def apply_replies(
                 loop = store[str(reply.get("loop"))]
             except (KeyError, ValueError, TypeError):
                 loop = None
+            except (OSError, RecursionError) as exc:  # not acknowledged: comes back
+                errors.append(f"{reply.get('loop')}: {type(exc).__name__}")
+                continue
             if loop is None or kind not in REPLY_TYPES:
                 outcome = "unknown"
             elif _replied(loop, key):
@@ -2139,7 +2189,7 @@ def tick(
         with _lock(store):
             try:
                 current = store[seen.id]
-            except (KeyError, ValueError, TypeError):
+            except UNREADABLE:
                 continue
             if current != seen:
                 # Changed since this tick read it (an `ol done` meanwhile): judge it afresh.
@@ -2151,7 +2201,11 @@ def tick(
                 action = redo[0]
             try:
                 loop = _apply(
-                    current, action, deliver=deliver, settings=settings, now=now
+                    _aside_no_longer_than_its_reminder(current),
+                    action,
+                    deliver=deliver,
+                    settings=settings,
+                    now=now,
                 )
             except Exception as exc:  # one loop's trouble never stops the others
                 loop = _failed(
@@ -2302,12 +2356,14 @@ def review(
     method: Any = None,
     store: Mapping[str, Loop] | None = None,
     now: datetime | None = None,
+    outside: Iterable[Loop] = (),
 ) -> dict[str, Any]:
-    """The method's review packet over every stored loop: the exceptions to decide on."""
+    """The method's review packet over every stored loop: the exceptions to decide on.
+    ``outside``: loops kept elsewhere, reviewed with them (:mod:`openloops.outside`)."""
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     loops, skipped = _load(store)
-    packet = _method(method).review(loops, now)
+    packet = _method(method).review([*loops, *outside], now)
     return {**packet, "skipped": skipped} if skipped else packet
 
 
@@ -2333,4 +2389,4 @@ def engage(
     store = loops_store() if store is None else store
     now = _loops.to_utc(now or datetime.now(timezone.utc))
     given = {k: v for k, v in criteria.items() if v is not None}
-    return method.engage(_load(store)[0], now, limit=limit, **given)
+    return method.engage(_load_saying(store), now, limit=limit, **given)

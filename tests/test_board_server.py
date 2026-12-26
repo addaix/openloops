@@ -203,6 +203,149 @@ def test_a_write_by_another_worker_invalidates_the_cached_listing(client, tmp_pa
     assert len(client.get("/board-store/outbox", headers=OWNER).json()["docs"]) == 2
 
 
+@pytest.mark.parametrize("writes", [1, 9])
+def test_a_listing_a_write_overtakes_is_read_again(client, monkeypatch, writes):
+    """Reading takes no lock: a listing read while documents land is never kept."""
+    from openloops import board_server
+
+    LIST, landed = board_server.list_docs, []
+
+    def put(n):
+        path = f"/board-store/outbox/e{n}"
+        assert client.put(path, json={"n": n}, headers=OWNER).status_code == 200
+
+    def overtaken(store, collection):
+        listing = LIST(store, collection)
+        if len(landed) < writes:
+            landed.append(put(len(landed) + 1))
+        return listing
+
+    def listed():
+        docs = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+        return [d["id"] for d in docs]
+
+    put(0)
+    monkeypatch.setattr(board_server, "list_docs", overtaken)
+    first = listed()
+    if writes == 1:
+        assert first == ["e0", "e1"]
+    else:  # a store that never rests is answered, a write behind
+        assert len(first) == len(landed) == board_server._LIST_TRIES
+    monkeypatch.setattr(board_server, "list_docs", LIST)
+    assert listed() == [f"e{n}" for n in range(len(landed) + 1)]
+
+
+WORKER = """
+import os, sys, time
+from fastapi.testclient import TestClient
+from openloops import store
+from openloops.board_server import mk_app
+
+app = mk_app(board_dir=sys.argv[1], store_root=sys.argv[2], role_of=lambda r: "viewer")
+put = TestClient(app).put
+assert put("/board-store/outbox/e1", json={"n": 1}).status_code == 200
+
+if os.fork() == 0:  # a helper that outlives the worker
+    time.sleep(60)
+    os._exit(0)
+
+def dies(self, key, value):
+    print("writing", flush=True)
+    time.sleep(60)
+
+store.AtomicTextFiles.__setitem__ = dies
+put("/board-store/outbox/e2", json={"n": 2})
+"""
+
+
+def test_a_helper_of_a_killed_worker_does_not_keep_the_lock(client, tmp_path):
+    pytest.importorskip("fcntl")
+    import os
+    import signal
+    import subprocess
+    import sys
+    import threading
+
+    argv = [sys.executable, "-c", WORKER, tmp_path / "board", tmp_path / "store"]
+    worker = subprocess.Popen(argv, stdout=subprocess.PIPE, start_new_session=True)
+    try:
+        assert worker.stdout.readline() == b"writing\n"
+        worker.kill()
+        worker.wait(10)
+        done = []
+        kwargs = dict(json={"n": 3}, headers=OWNER)
+        path = "/board-store/outbox/e3"
+        writer = threading.Thread(
+            target=lambda: done.append(client.put(path, **kwargs).status_code),
+            daemon=True,
+        )
+        writer.start()
+        writer.join(10)
+        assert done == [200]
+    finally:
+        os.killpg(worker.pid, signal.SIGKILL)
+        worker.stdout.close()
+
+
+def test_the_write_lock_is_the_one_the_version_before_took(client, tmp_path):
+    fcntl = pytest.importorskip("fcntl")
+    import threading
+
+    with open(tmp_path / "store" / ".lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        done = []
+        args = ("/board-store/outbox/e1",)
+        kwargs = dict(json={"n": 1}, headers=OWNER)
+        writer = threading.Thread(
+            target=lambda: done.append(client.put(*args, **kwargs).status_code)
+        )
+        writer.start()
+        writer.join(0.5)
+        assert not done
+    writer.join(10)
+    assert done == [200]
+
+
+def test_workers_that_create_one_event_at_once_create_it_once(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    (tmp_path / "board").mkdir()
+    apps = [
+        TestClient(
+            mk_app(
+                board_dir=tmp_path / "board",
+                store_root=tmp_path / "store",
+                role_of=lambda request: "viewer",
+            )
+        )
+        for _ in range(4)
+    ]
+
+    def put(n):
+        reply = apps[n % 4].put(
+            f"/board-store/outbox/e{n // 8}",
+            json={"n": n},
+            headers={"If-None-Match": "*"},
+        )
+        return n // 8, reply.status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        done = list(pool.map(put, range(80)))
+    assert sorted(e for e, status in done if status == 200) == list(range(10))
+    docs = [app.get("/board-store/outbox").json()["docs"] for app in apps]
+    assert all(len(d) == 10 for d in docs)
+    assert (tmp_path / "store" / ".gen-outbox").read_text() == "10"
+
+
+def test_a_store_that_cannot_be_locked_refuses_a_write(client, monkeypatch):
+    import dol.atomic
+
+    monkeypatch.setattr(dol.atomic.FileLock, "_try_lock", lambda self: False)
+    reply = client.put("/board-store/outbox/e1", json={"n": 1}, headers=OWNER)
+    assert reply.status_code == 503 and "locked" in reply.json()["error"]
+    assert client.get("/board-store/outbox", headers=OWNER).json()["docs"] == []
+
+
 def test_board_responses_refuse_framing_and_sniffing(client):
     for path in ("/board/", "/board/tasks.json", "/board-store/outbox"):
         headers = client.get(path, headers=OWNER).headers
@@ -249,3 +392,16 @@ def test_files_must_be_plain_names(tmp_path, files, error):
             role_of=lambda r: "viewer",
             files=files,
         )
+
+
+@pytest.mark.parametrize("damage", [b"", b"x", b"\xff\xfe", b"3 4", b"9" * 4300, b"9" * 5000])
+def test_a_damaged_counter_does_not_refuse_a_write(client, tmp_path, damage):
+    """The document is saved before the counter: a 500 would have the page send for ever."""
+    client.put("/board-store/outbox/e1", json={"a": 1}, headers=OWNER)
+    assert len(client.get("/board-store/outbox", headers=OWNER).json()["docs"]) == 1
+    (tmp_path / "store" / ".gen-outbox").write_bytes(damage)
+    for n, expected in ((2, 2), (3, 3)):
+        path = f"/board-store/outbox/e{n}"
+        assert client.put(path, json={"a": n}, headers=OWNER).status_code == 200
+        listed = client.get("/board-store/outbox", headers=OWNER).json()["docs"]
+        assert len(listed) == expected

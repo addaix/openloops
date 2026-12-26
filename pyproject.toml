@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openloops"
-version = "0.1.267"
+version = "0.1.307"
 description = "Track the open loops between you and your coding agents: what they left open, what they need from you, and what is no longer blocked"
 readme = "README.md"
 license = "Apache-2.0"
@@ -34,9 +34,10 @@ classifiers = [
 # one-argument swap -- a local directory today, a git-synced one or blob storage
 # later, all the same interface -- and `cw` builds the CLI from the same functions
 # the library exposes (MIT, and its own runtime dependency count is zero). Two of dol's file-store defaults are wrong for this use and are
-# configured away rather than inherited; see openloops/store.py. Nothing here reaches
+# configured away rather than inherited; see openloops/store.py. 0.3.118 has the atomic
+# write and the file lock this package uses. Nothing here reaches
 # the network, at import time or at run time.
-dependencies = ["dol", "cw>=0.1.1,<0.2", "skill>=0.1.33"]
+dependencies = ["dol>=0.3.118", "cw>=0.1.1,<0.2", "skill>=0.1.33"]
 
 [project.scripts]
 ol = "openloops.__main__:main"

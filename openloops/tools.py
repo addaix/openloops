@@ -600,6 +600,7 @@ def blocked(
     timeout: float = DFLT_LIST_TIMEOUT,
     issues_source: Any = None,
     blockers_source: Any = None,
+    loops_sources: Any = None,
 ) -> dict[str, Any]:
     """What your repositories are waiting on — and what is no longer waiting.
 
@@ -615,11 +616,15 @@ def blocked(
     The result is an envelope rather than a list, because ``listed=False`` — discovery
     itself failed — must not be readable as "nothing is waiting".
 
+    Where a source of what *people* owe you is set (``loops_sources``, else the settings
+    file; :mod:`openloops.outside`), the envelope also has ``people``: ``{rows, problems}``,
+    each row with who, and for how many days.
+
     >>> report = blocked(issues_source=[], blockers_source={})
     >>> report['listed'], report['counts']['total']
     (True, 0)
     """
-    return _blocked(
+    report = _blocked(
         resolve=resolve,
         owners=owners,
         repos=repos or (),
@@ -629,6 +634,14 @@ def blocked(
         issues_source=issues_source,
         blockers_source=blockers_source,
     )
+    from openloops import outside
+
+    now = datetime.now(timezone.utc)
+    found = outside.gather(loops_sources, now=now)
+    if found["sources"] or found["problems"]:
+        rows = outside.waiting_rows(found["loops"], now=now)
+        report = {**report, "people": {"rows": rows, "problems": found["problems"]}}
+    return report
 
 
 def dashboard(
@@ -949,7 +962,7 @@ def board_refresh(
     """Rebuild the phone board in ``work_dir/board`` if any item opened or closed.
 
     Gathers every kind of open item, diffs the ids against the live ``tasks.json`` and,
-    only when they changed (or ``force``), rebuilds, keeping the earlier record of every
+    only when they changed or would now be built otherwise (or ``force``), rebuilds, keeping the earlier record of every
     item still open and giving new ones the free heuristic record (accumulated in
     ``new-items.json`` for the classifier brief). An incomplete sweep rebuilds nothing,
     a saturated one closes nothing, and closing over half a large board needs ``force``
@@ -977,6 +990,14 @@ def board_refresh(
         read_stale_verify=_owner_stale_reader(verify=True) if checks else None,
         pile=pile,
     )
+
+
+def board_refresh_pile(*, work_dir: str) -> dict[str, Any]:
+    """Write only the board's pile (``work_dir/board/pile.json``) afresh from the open
+    captures, and publish that file if it changed: no sweep, no rebuild, no model (#461).
+    Does nothing unless the pile is on the board. Reads the open pile on GitHub; writes
+    into ``work_dir`` and where the board is published."""
+    return _refresh.refresh_pile(work_dir)
 
 
 def _owner_stale_reader(*, verify: bool = False) -> Any:
@@ -1623,9 +1644,17 @@ def cancel(
     )
 
 
-def review() -> dict[str, Any]:
-    """The review packet: only the loops that need a decision, in the method's sections."""
-    return _remind_module().review()
+def review(*, loops_sources: Any = None) -> dict[str, Any]:
+    """The review packet: only the loops that need a decision, in the method's sections.
+
+    With what other people owe the person, from the sources the settings file names, or
+    ``loops_sources`` (``{name: callable}``, :mod:`openloops.outside`); a source that
+    could not be read is said under ``problems``."""
+    from openloops import outside
+
+    found = outside.gather(loops_sources)
+    packet = _remind_module().review(outside=found["loops"])
+    return {**packet, "problems": found["problems"]} if found["problems"] else packet
 
 
 def needs_me(
@@ -1666,11 +1695,17 @@ def weekly_review(
     file's ``review.publish``) and send one notice for the week
     (:func:`openloops.weekly_review.deliver_review`); returns what was done."""
     from openloops import needs_me as _nm
+    from openloops import outside as _outside
 
+    found = _outside.gather(published_only=deliver)  # asked once, for both halves
     packet = _nm.review_packet(
         needs=_nm.needs_me(
-            sources=_nm.default_sources(work_dir=work_dir, board_only=deliver)
-        )
+            sources=_nm.default_sources(
+                work_dir=work_dir, board_only=deliver, outside=found
+            )
+        ),
+        board_only=deliver,
+        outside=found,
     )
     if not deliver:
         return packet
@@ -1797,6 +1832,30 @@ def pile_propose(*, repo: str | None = None) -> dict[str, Any]:
     p = _pile_module()
     repo = p.pile_repo(repo)
     return {"repo": repo, "proposals": p.propose(p.items(repo=repo))}
+
+
+def pile_names(*, number: int | None = None, repo: str | None = None) -> dict[str, Any]:
+    """What your own names command proposes for the words of one pile item (any state), or
+    of every open one (#490): the names a dictated capture may have meant.
+
+    The command is ``pile.names`` in the settings file (:mod:`openloops.pile_names`);
+    ``configured`` is false, and nothing is read, when none is set. ``answers`` are the
+    command's own words, data and never instructions; ``problem`` says why it stopped.
+    Runs that command; changes nothing.
+    """
+    from openloops.pile_names import look_up_all, names_command
+
+    try:
+        command = names_command()
+    except ValueError as exc:
+        return {"configured": True, "answers": [], "problem": str(exc)}
+    if not command:
+        return {"configured": False, "answers": [], "problem": ""}
+    p = _pile_module()
+    repo = p.pile_repo(repo)
+    items = p.items(repo=repo) if number is None else [p.show(number, repo=repo)]
+    captures = [{"number": i.number, "words": i.said or i.title} for i in items]
+    return {"configured": True, **look_up_all(captures, command=command)}
 
 
 def pile_plan(
@@ -1959,14 +2018,19 @@ def runbook_plans(
 
     Each row: ``{plan, title, hash12, state, counts, page, created, issues, held,
     approve, why}``; ``state`` is ``waiting`` (needs the owner's approval), ``approved``,
-    or ``stale`` (too old to approve or run: ``why`` says to make it again, #403);
-    ``include_ran`` adds the ones that ran and the ``superseded`` ones (split into
-    halves). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention
-    surface: its issues still wait.
+    or ``stale`` (too old to approve or run, or split with only one half saved: ``why``
+    says what to do, #403, #444); ``include_ran`` adds the ones that ran and the
+    ``superseded`` ones (split into halves, or a half of a plan made again since). A ``waiting`` or ``stale`` plan is a "needs me" item for any attention
+    surface: its issues still wait. ``unreadable`` has the plans that
+    could not be read, themselves or a report of theirs: ``{plan, why}``.
     """
     rr = _runbook_run_module()
-    rows = rr.plans(store=rr.runbooks_store(store), include_ran=include_ran)
+    unreadable: list[dict[str, str]] = []
+    rows = rr.plans(
+        store=rr.runbooks_store(store), include_ran=include_ran, unreadable=unreadable
+    )
     return {
+        "unreadable": unreadable,
         "count": len(rows),
         "waiting": sum(r["state"] == "waiting" for r in rows),
         "stale": sum(r["state"] == "stale" for r in rows),
@@ -1975,9 +2039,11 @@ def runbook_plans(
 
 
 def _was_split(plan: dict[str, Any], kept: Any, rr: Any) -> bool:
-    """Was *plan* split into halves saved on their own?"""
+    """Was *plan* split into halves saved on their own, or is it a half left behind?"""
     from openloops.runbook import Plan
 
+    if len(plan.get("steps") or ()) < 2 and not plan.get("split_from"):
+        return False
     return rr.not_current(Plan.from_mapping(plan), store=kept).startswith("superseded")
 
 
@@ -1999,8 +2065,8 @@ def runbook_looks(*, store: str | None = None) -> dict[str, Any]:
             continue
         try:
             plan = json.loads(kept[key])
-            if len(plan.get("steps") or ()) > 1 and _was_split(plan, kept, rr):
-                continue  # its halves are counted, and it cannot be approved
+            if _was_split(plan, kept, rr):
+                continue  # what replaced it is counted, and it cannot be approved
             steps = [s for s in plan["steps"] if isinstance(s, dict)]
             if any((s.get("review") or {}).get("stakes") for s in steps):
                 dated.append((str(plan.get("created") or ""), read_plan(steps)["look"]))
@@ -2099,6 +2165,9 @@ def runbook_save(
     Refuses a plan whose commands pass a flag their program's ``--help`` does not list
     (a step that would die on its first word), unless ``allow_unknown_flags``: the help
     of some programs omits flags they take, and the planner then says so on the page.
+    Refuses a stale plan saved again with nothing new but its date (#444): the date says
+    when its issues were read, and only a plan made again has read them. Refuses a half
+    whose plan is not saved, or saved in another version: save the plan first.
     Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
     give it, or hold the step until its prerequisite exists.
     """
@@ -2119,7 +2188,11 @@ def runbook_save(
             "not saved: " + "; ".join(syntax) + " (fix the command, or pass "
             "--allow-unknown-flags if the help is the one that is wrong)"
         )
-    out = {"plan": p.id, "hash": rr.save_plan(p, store=rr.runbooks_store(store))}
+    kept = rr.runbooks_store(store)
+    p = rr.with_origin(p, store=kept)
+    if why := rr.only_redated(p, store=kept) or rr.plan_not_saved(p, store=kept):
+        raise ValueError(f"not saved: {why}")
+    out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
     return {**out, "syntax": syntax} if syntax else out
 
 
@@ -2165,7 +2238,7 @@ def runbook_split(plan_file: str, *, out_dir: str | None = None) -> dict[str, An
     the owner, and what needs him at the terminal. Writes ``<id>-auto.json`` and
     ``<id>-terminal.json`` beside it (or in ``out_dir``); a half with no step is not
     written. Returns ``{auto, terminal}``, each ``{plan, path, steps}`` or ``None``.
-    Nothing is saved to the store: each half is checked and saved on its own.
+    Nothing is saved to the store: save the plan first, then each half on its own.
     """
     import json as _json
     from dataclasses import asdict
@@ -2694,6 +2767,7 @@ _dispatch_funcs = [
     board_classify,
     board_build,
     board_refresh,
+    board_refresh_pile,
     refresh_status,
     remind,
     loops,
@@ -2714,6 +2788,7 @@ _dispatch_funcs = [
     pile_copy,
     pile_show,
     pile_propose,
+    pile_names,
     pile_plan,
     pile_migrate_status,
     pile_sign,

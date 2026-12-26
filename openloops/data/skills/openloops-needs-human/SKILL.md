@@ -205,6 +205,7 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **A real deadline goes on its own line, `**Due:** 2027-01-15`**, under `**Ask:**`: a date written YYYY-MM-DD first, then the reason if you like. It reaches the `due` of the row in `ol owed`, so a list can rank by it. No deadline, no line: never invent one.
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
 ## The procedure
@@ -325,9 +326,11 @@ A predicate is good when:
 - **its exit status is the answer** — `0` means done, non-zero means not done;
 - **it checks the world, not the issue.** `gh issue view N --json state` is not a
   predicate: closing the issue is not doing the thing;
+- **it never reads comments.** Agents comment under the owner's login, so no login, association, word or count says that the owner answered, on this issue or on another. `ol task-lint` warns, and no reader takes such a check as done. Check what the answer changes (a file, a setting, a merged pull request); when it changes nothing you can see, write `none possible — a judgement call`;
 - **anyone can run it** with `gh` authenticated and nothing else. No local paths, no files
   on your machine, no state from this session;
-- **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring. A check that only shows something (`df -h /tmp`, `... | head`, `... | jq .x`, `... || true`) exits 0 whatever is true; `grep -q allowed` also matches `"allowed": false`; a device listing also shows simulators. `ol task-lint` reports these as `vacuous-verify`, and `ol done` and `ol owed` will not read them as done.
+- **it is one command.** Two conditions are joined in it (`test -f a && test -f b`): a field with two commands ("`A` prints 1, and `B` shows it") is not run at all, and `ol task-lint` reports `verify-two-commands`;
+- **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring. A check that only shows something (`df -h /tmp`, `gh pr view 7 --json state`, `... | head`, `... | jq .x`, `... || true`) exits 0 whatever is true; `grep -q allowed` also matches `"allowed": false`; a device listing also shows simulators. `ol task-lint` reports these as `vacuous-verify`, and `ol done` and `ol owed` will not read them as done.
 
 Worked examples, one per ask shape (a secret set, a pull request merged, a version published, a DNS record, an access grant, a judgement call with `none possible`) are in [references/verify-examples.md](references/verify-examples.md). Run your predicate before you write it down.
 

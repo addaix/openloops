@@ -51,7 +51,7 @@ import re
 import sys
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -547,6 +547,9 @@ DFLT_SEARCHES = {
 EXCLUDE_ENV_VAR = "OPENLOOPS_EXCLUDE_REPOS"
 #: How much of an item's body a candidate keeps: enough for the heuristic patterns.
 DFLT_BODY_CHARS = 4000
+#: How much shell text of one issue (its blocks and its Verify) is judged for a card. The
+#: checks take quadratic time on some texts, and anyone can file an issue in a public repo.
+MAX_JUDGED_CHARS = 4000
 
 _ISSUE_FIELDS = (
     "number",
@@ -763,15 +766,15 @@ def gather(
                 continue
             if candidate["kind"] == "issue" and is_iceboxed(row.get("labels") or ()):
                 continue  # put off on purpose (ADR-027); a PR is never iceboxed
-            if name == "needs-human-marker" and (
-                NEEDS_HUMAN_MARKER not in candidate["body"]
-            ):
+            if name == "needs-human-marker" and not candidate["needs_human_marker"]:
                 continue
             repo = candidate["repo"].lower()
             if repo.split("/")[0] in excluded or any(
                 fnmatch.fnmatchcase(repo, g) for g in globs
             ):
                 continue
+            if candidate["kind"] == "issue":  # only for what is kept: it takes time
+                candidate["facts"] = body_facts(row.get("body") or "", candidate["id"])
             seen[candidate["url"]] = candidate
     _tag_visibility(seen.values(), run, timeout=timeout)
     return _envelope(
@@ -856,20 +859,24 @@ def _candidate(row: Mapping[str, Any], *, src: str) -> dict[str, Any]:
         lab.get("name", "") if isinstance(lab, Mapping) else str(lab)
         for lab in row.get("labels") or []
     ]
-    return {
+    whole = row.get("body") or ""
+    found = {
         "id": _id_of(url),
         "url": url,
         "kind": "pr" if "/pull/" in url else "issue",
         "repo": repo,
         "number": row.get("number"),
         "title": row.get("title") or "",
-        "body": (row.get("body") or "")[:DFLT_BODY_CHARS],
+        "body": whole[:DFLT_BODY_CHARS],
+        # read from the whole body: it is the last line, which a long body loses
+        "needs_human_marker": NEEDS_HUMAN_MARKER in whole,
         "labels": labels,
         "src": src,
         "created": (row.get("createdAt") or "")[:10] or None,
         "updated": (row.get("updatedAt") or "")[:10] or None,
         "visibility": None,
     }
+    return found
 
 
 def _envelope(candidates, *, owners, errors, saturated, queries) -> dict[str, Any]:
@@ -1041,8 +1048,9 @@ _AGENT_DECIDED_REVERSE = re.compile(r"^\*\*Reverse:\*\*[ \t]*(\S.*)$", re.MULTIL
 _AGENT_DECIDED_VETO_BY = re.compile(r"^\*\*Veto by:\*\*[ \t]*([^.\n]+)", re.MULTILINE)
 
 
-def _agent_decided_note(body: str) -> str:
+def _agent_decided_note(body: str, *, whole: bool = False) -> str:
     """The card line that tells the owner what a Veto would undo, so they never veto blind.
+    ``whole``: *body* is all of it, whatever its length.
 
     >>> _agent_decided_note("**Reverse:** `git revert abc1234`\\n**Veto by:** 2026-11-08. To veto")
     'Reverse: `git revert abc1234` · Veto by: 2026-11-08'
@@ -1053,7 +1061,9 @@ def _agent_decided_note(body: str) -> str:
     veto_by = _AGENT_DECIDED_VETO_BY.search(body)
     if reverse:
         head = f"Reverse: {reverse[1].strip()}"
-    elif len(body) >= DFLT_BODY_CHARS:  # cut before the line: unknown, not absent
+    elif (
+        not whole and len(body) >= DFLT_BODY_CHARS
+    ):  # cut before the line: unknown, not absent
         head = "Reverse line not seen (long issue): open it before vetoing"
     else:
         head = "No Reverse line in the issue: a Veto reverts nothing"
@@ -1070,6 +1080,52 @@ def _first_command(body: str) -> str | None:
 
     blocks = command_blocks(body)
     return blocks[0] if blocks else None
+
+
+#: A run of backticks or tildes no fence needs: the readers of code spans are quadratic
+#: on it.
+_FENCE_RUN = re.compile(r"`{40,}|~{40,}")
+
+
+def body_facts(body: str, ref: str, *, whole: bool = True) -> dict[str, Any]:
+    """What a card shows that is read from an issue's body alone: its command, whether that
+    can run, the task's own fields and labels, the recommendation, an agent's Reverse line.
+
+    :func:`gather` reads them once, from the whole body, and carries them beside the part
+    it keeps (``DFLT_BODY_CHARS``): a manual task has its Verify and Run lines at its end.
+    ``whole``: *body* is not cut. Commands longer than :data:`MAX_JUDGED_CHARS` together
+    are not judged: the card says so, and offers no run line.
+
+    >>> text = "```bash\\nmake\\n```\\n**Verify:** `test -f x`\\n**Confidence:** high"
+    >>> facts = body_facts(text, "o/r#1")
+    >>> facts["command"], facts["confidence"], facts["run_line_missing"]
+    ('make', 'high', True)
+    """
+    from openloops.obligations import command_blocks, has_run_line, parse_verify
+
+    body = _FENCE_RUN.sub(lambda run: run[0][:40], body)
+    record = parse_task_body(body)
+    recommended = _RECOMMEND.search(body)
+    blocks = command_blocks(body)
+    judged = sum(map(len, blocks)) + len(parse_verify(body)[1] or "")
+    judged = max(judged, len(record.command or ""))
+    long = judged > MAX_JUDGED_CHARS
+    if long:
+        record = replace(record, command="")
+    too_long = f"its commands are too long to check here ({judged} characters)"
+    return {
+        "command": (_first_command(body) or "")[:MAX_COMMAND_CHARS] or None,
+        "confidence": record.confidence,
+        "impact": record.impact,
+        "task_labels": list(labels_of(record)),
+        "run_line_missing": not long and _run_line_missing(body, ref),
+        "not_runnable": (too_long if has_run_line(body) else "")
+        if long
+        else _not_runnable(body),
+        "run_refused": long or _run_refused(body),
+        "recommendation": recommended[1].strip() if recommended else None,
+        "decided_note": _agent_decided_note(body, whole=whole),
+    }
 
 
 def heuristic_classify(
@@ -1096,6 +1152,11 @@ def heuristic_classify(
     title = candidate.get("title") or ""
     body = candidate.get("body") or ""
     kind = "pr" if "/pull/" in url else "issue"
+    facts: Mapping[str, Any] = {}
+    if kind == "issue":
+        facts = candidate.get("facts") or body_facts(
+            body, candidate.get("id") or _id_of(url), whole=False
+        )
     text = f"{title}\n{body}"
 
     # By label, not by which query found it first: deduplication keeps the first query
@@ -1163,17 +1224,15 @@ def heuristic_classify(
             "recommendation": "Keep",
         }
         # What a Veto would undo, on the card itself: the owner never vetoes blind.
-        note = _agent_decided_note(body)
+        note = facts.get("decided_note") or _agent_decided_note(body)
     elif rule.pattern == "decision":
-        recommended = _RECOMMEND.search(body)
         decision = {
             "question": title,
             "options": [],
-            "recommendation": recommended[1].strip() if recommended else None,
+            "recommendation": facts.get("recommendation"),
         }
 
     session = rule.tier == "session"
-    record = parse_task_body(body) if kind == "issue" else None
     return Task.from_mapping(
         {
             "id": candidate.get("id") or _id_of(url),
@@ -1203,28 +1262,32 @@ def heuristic_classify(
             "status": "open",
             "source": candidate.get("src"),
             "created": candidate.get("created"),
-            "command": _first_command(body) if kind == "issue" else None,
+            "command": facts.get("command"),
             "manual_task": "manual-task"
             in (str(lab).lower() for lab in candidate.get("labels") or ()),
-            "confidence": record.confidence if record else "",
-            "impact": record.impact if record else "",
-            "task_labels": list(labels_of(record)) if record else [],
-            "run_line_missing": kind == "issue"
-            and _run_line_missing(body, candidate.get("id") or _id_of(url)),
-            "not_runnable": _not_runnable(body) if kind == "issue" else "",
-            "run_refused": kind == "issue" and _run_refused(body),
-            "need": _need_of(candidate.get("labels") or (), body)
+            "confidence": facts.get("confidence", ""),
+            "impact": facts.get("impact", ""),
+            "task_labels": list(facts.get("task_labels", ())),
+            "run_line_missing": facts.get("run_line_missing", False),
+            "not_runnable": facts.get("not_runnable", ""),
+            "run_refused": facts.get("run_refused", False),
+            "need": _need_of(
+                candidate.get("labels") or (),
+                body,
+                marked=bool(candidate.get("needs_human_marker")),
+            )
             if kind == "issue"
             else "",
         }
     ).as_dict()
 
 
-def _need_of(labels: Iterable[Any], body: str) -> str:
+def _need_of(labels: Iterable[Any], body: str, *, marked: bool = False) -> str:
     """``decision`` or ``question`` from the labels (decision wins) or the marker, else ``""``.
 
     The marker counts only on an issue without the ``manual-task`` label: on a manual task it
     marks the filing skill, not a question, and the task is already a manual task.
+    ``marked``: the whole body has it, though *body* may be cut before it.
 
     >>> _need_of(['Question'], ''), _need_of(['question', 'needs-decision'], '')
     ('question', 'decision')
@@ -1237,8 +1300,8 @@ def _need_of(labels: Iterable[Any], body: str) -> str:
     found = {ASK_LABELS_BY_NEED.get(name) for name in names}
     if "decision" in found:
         return "decision"
-    marker = NEEDS_HUMAN_MARKER in (body or "") and "manual-task" not in names
-    if "question" in found or marker:
+    marker = marked or NEEDS_HUMAN_MARKER in (body or "")
+    if "question" in found or (marker and "manual-task" not in names):
         return "question"
     return ""
 
@@ -1298,6 +1361,7 @@ _BODY_FIELDS = (
     "not_runnable",
     "run_refused",
     "manual_task",
+    "need",
     "confidence",
     "impact",
     "task_labels",
@@ -1311,6 +1375,7 @@ _BODY_DEFAULTS: dict[str, Any] = {
     "not_runnable": "",
     "run_refused": False,
     "manual_task": False,
+    "need": "",
     "confidence": "",
     "impact": "",
     "task_labels": [],
@@ -1335,8 +1400,8 @@ def merge_records(
     record with the key (even ``null``) replaces it, and a changed decision drops it.
 
     ``briefs`` are the positions (in ``sources``) of classifier-brief sources. What the
-    body says (``manual_task``, ``confidence``, ``impact``, ``task_labels``) is read only
-    by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
+    labels and body say (``manual_task``, ``need``, ``confidence``... :data:`_BODY_FIELDS`) is
+    read only by the gatherer, so a brief never sets it: the earlier reading stays (defaults when
     there is none), whereas any other source's newer reading wins, as for every field.
 
     >>> heuristic = [{'id': 'a/b#1', 'url': 'u1', 'tier': 'browser', 'created': '2026-01-02'}]

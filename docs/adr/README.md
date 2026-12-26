@@ -37,6 +37,8 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-028](028-a-reminder-carries-links-each-channel-its-share.md) | A reminder carries links, and each channel gets its share | accepted |
 | [ADR-029](029-steps-in-a-browser-come-with-a-prompt.md) | Steps in a browser come with a prompt, wherever they are written | accepted |
 | [ADR-030](030-what-is-at-stake-sets-the-look-of-an-approval.md) | What is at stake sets the look of an approval | accepted |
+| [ADR-031](031-what-other-people-owe-comes-from-sources-outside.md) | What other people owe comes from sources outside, read each time and stored nowhere | accepted |
+| [ADR-032](032-replies-come-from-the-asks-ledger-on-a-symptom.md) | Replies awaited, replies owed and questions asked come from the asks ledger, on a symptom only | accepted |
 
 ## Where these came from
 

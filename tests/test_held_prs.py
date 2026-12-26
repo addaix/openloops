@@ -1,9 +1,12 @@
 """Tests for :mod:`openloops.held_prs` and its rendering in ``ol owed``."""
 
+import time
 from datetime import datetime, timezone
 
+import pytest
+
 from openloops.__main__ import _held_prs_report
-from openloops.held_prs import held_prs, hold_reason
+from openloops.held_prs import held_prs, hold_reason, hold_waits_on
 from openloops.obligations import GhUnavailable
 
 NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
@@ -107,3 +110,82 @@ def test_owners_that_cannot_be_resolved_read_unknown(monkeypatch):
 
     monkeypatch.setattr(module, "configured_owners", unresolved)
     assert held_prs(prs_source=[], now=NOW)["listed"] is False
+
+
+@pytest.mark.parametrize(
+    "line, words",
+    [
+        ("Waits-On: owner", ["owner"]),
+        ("**Waits-On:** Owner.", ["owner"]),
+        ("- waits-on: the owner (a design call)", ["owner"]),
+        ("> Waits-On : ci, release", ["ci", "release"]),
+        ("Waits-On: `upstream`, upstream", ["upstream"]),
+        ("Waits-On: session (one, or two)\r", ["session"]),
+        ("Waits-On: owner \u2014 a design call, by ear", ["owner"]),
+        ("Waits-On: ci - the Windows job", ["ci"]),
+        ("Waits-On: someone\nWaits-On: ci", ["ci"]),
+        # unknown is said as unknown, never guessed from the wording
+        ("Waits-On: not the owner", []),
+        ("Waits-On: neither ci, owner, nor upstream", []),
+        ("Waits-On: anyone but the session, owner", []),
+        ("Waits-On: owner, Bob", []),
+        ("Waits-On: owner | session | ci | release | upstream", []),
+        ("Waits-On:", []),
+        ("Waits-On:\nowner", []),
+        ("It waits-on: owner", []),
+    ],
+)
+def test_the_line_that_says_who_a_hold_waits_on(line, words):
+    body = f"Adds x.\n\nHeld: a reason\n{line}\n"
+    assert hold_waits_on(_pr(1, body=body)) == words
+    assert hold_reason(_pr(1, body=body)) == "a reason"  # read as before
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "```\nHeld: why\nWaits-On: owner\n```",
+        "    Waits-On: owner",
+        "<!--\nWaits-On: owner\n-->",
+    ],
+)
+def test_a_quoted_example_names_nobody(example):
+    pr = _pr(1, body=f"Write:\n\n{example}\n\nHeld: red job\nWaits-On: ci\n")
+    assert hold_waits_on(pr) == ["ci"]
+    assert hold_waits_on(_pr(1, body=example)) == []
+
+
+def test_a_body_with_windows_line_ends_reads_the_same():
+    held = _pr(1, body="Held: a design call\r\nWaits-On: owner\r\n")
+    assert hold_reason(held) == "a design call"
+    text = _held_prs_report(held_prs(owners=["me"], prs_source=[held], now=NOW))
+    assert "why: a design call (waits on: owner)" in text and "\r" not in text
+    assert hold_reason(_pr(1, body="Held: none\r\n")) == ""
+
+
+def test_each_row_says_who_it_waits_on_and_the_report_shows_it():
+    rows = [
+        _pr(1, body="Held: a name\nWaits-On: owner"),
+        _pr(2, body="Held: waits on the owner"),
+        _pr(3, draft=True, body="Waits-On: ci"),
+        _pr(4, body="Waits-On: ci"),  # who, with no hold: only stalled
+    ]
+    report = held_prs(owners=["me"], prs_source=rows, now=NOW)
+    said = {r["number"]: (r["kind"], r["waits_on"]) for r in report["rows"]}
+    assert said == {
+        1: ("held", ["owner"]),
+        2: ("held", []),
+        3: ("held", ["ci"]),
+        4: ("stalled", []),
+    }
+    text = _held_prs_report(report)
+    assert "why: a name (waits on: owner)" in text
+    assert "why: waits on the owner\n" in text
+
+
+def test_a_long_run_of_line_starts_takes_linear_time():
+    for unit in ("> ", "- ", "*", "waits-on ", "waits-on: (", "<!--", "```\n", "~~~\n", "`", "~", "```a\n", "> ```\n"):
+        body = (unit * 65_000)[:65_000]
+        start = time.perf_counter()
+        hold_waits_on({"body": body})
+        assert time.perf_counter() - start < 2, unit

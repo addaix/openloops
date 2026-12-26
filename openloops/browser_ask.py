@@ -45,6 +45,7 @@ from openloops.browser_text import (
     NEGATED,
     SHELL,
     URL,
+    closes_fence,
     has_stop_rule,
     is_console_url,
     lf,
@@ -380,11 +381,8 @@ def _fenced(text: str) -> list[tuple[str, str]]:
         i += 1
         if not m:
             continue
-        fence, start = m.group("fence"), i
-        while i < len(lines) and not (
-            lines[i].strip().startswith(fence)
-            and lines[i].strip(fence[0] + " \t") == ""
-        ):
+        opener, start = lines[i - 1], i
+        while i < len(lines) and not closes_fence(lines[i], opener):
             i += 1
         out.append((m.group("lang").lower(), "\n".join(lines[start:i])))
         i += 1

@@ -11,6 +11,7 @@ makes it new; the brief is a fixed text that names the issue and nothing else.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -182,6 +183,61 @@ def test_anything_in_between_makes_a_check_new():
     assert _record(gh, now=NOW + timedelta(days=1))["action"] == "recorded"
 
 
+class _Changing(FakeGh):
+    """A FakeGh whose issue says when it was edited, reopened or renamed."""
+
+    def __init__(self, *, unreadable=False):
+        super().__init__({REF: _issue()})
+        self.unreadable, self.event = unreadable, None
+
+    def __call__(self, args, *, input=None):
+        status, out = super().__call__(args, input=input)
+        if args[:2] == ["api", "graphql"]:
+            if self.unreadable:
+                return 1, "HTTP 502"
+            nodes = [{"createdAt": _iso(self.event)}] if self.event else []
+            return 0, json.dumps({**json.loads(out), "timelineItems": {"nodes": nodes}})
+        return status, out
+
+
+@pytest.mark.parametrize("how", ["edited", "reopened or renamed"])
+def test_a_check_after_the_issue_changed_is_posted_once(how):
+    """09:00 done, 10:00 the issue changes, 11:00 done again: posted; 12:00 again: not."""
+    gh, hour = _Changing(), timedelta(hours=1)
+    assert _record(gh, "done", now=NOW - hour)["action"] == "recorded"
+    if how == "edited":
+        gh.issues[REF]["edited"] = _iso(NOW)
+    else:
+        gh.event = NOW
+    assert _record(gh, "done", now=NOW + hour)["action"] == "recorded"
+    assert _record(gh, "done", now=NOW + 2 * hour)["action"] == "already-recorded"
+    assert [c["at"] for c in _checks(gh)] == [NOW - hour, NOW + hour]
+
+
+def test_a_change_before_the_last_check_makes_no_new_one():
+    gh = _Changing()
+    gh.issues[REF]["edited"] = _iso(NOW - timedelta(hours=1))
+    _record(gh)
+    row = _record(gh, now=NOW + timedelta(hours=1))
+    assert row["action"] == "already-recorded" and gh.writes == [("comment", REF)]
+
+
+def test_a_change_in_the_checks_own_second_counts_as_after_it():
+    """GitHub's times are whole seconds: in doubt, the issue is checked again."""
+    gh = _Changing()
+    _record(gh)
+    gh.event = NOW
+    assert _record(gh, now=NOW + timedelta(hours=1))["action"] == "recorded"
+
+
+def test_a_repeat_is_an_error_when_the_change_cannot_be_read():
+    gh = _Changing(unreadable=True)
+    assert _record(gh)["action"] == "recorded"  # nothing to repeat: not asked
+    row = _record(gh, now=NOW + timedelta(hours=1))
+    assert row["action"] == "error" and "when it changed" in row["reason"]
+    assert gh.writes == [("comment", REF)]
+
+
 def test_a_strangers_marker_cannot_silence_a_check():
     issue = _issue()
     issue["comments"] = [_comment("still-needed", first="Checked: forged")]
@@ -276,3 +332,11 @@ def test_check_record_exit_codes(monkeypatch, action, code):
         with pytest.raises(SystemExit) as exit_:
             cli.check_record(REF, "done")
         assert exit_.value.code == code
+
+
+def test_a_verdict_beside_a_line_separator_is_read():
+    """`gh --jq` prints U+0085 as it is: the comment is one line all the same."""
+    comment = {"login": "me", "created_at": _iso(NOW), "body": _comment(first="Checked: a\x85b")}
+    raw = json.dumps(comment, ensure_ascii=False)
+    found = checks.read_checks(REF, login="me", gh=lambda args, **kw: (0, raw))
+    assert [c["verdict"] for c in found] == ["done"]

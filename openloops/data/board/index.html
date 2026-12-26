@@ -81,7 +81,7 @@ pre.prompt { margin: 0; padding: 10px; background: var(--bg); border: 1px solid 
 .sub { display: flex; flex-wrap: wrap; gap: 6px }
 .sub .btn { min-height: 40px; flex: 1; font-weight: 600; font-size: var(--fs-1) }
 textarea { width: 100%; min-height: 64px; font: 400 var(--fs-3) var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px }
-.toast { position: fixed; left: 50%; bottom: calc(16px + max(var(--undo-toast-dock, 0px), env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100vw - 32px) }
+.toast { position: fixed; left: 50%; bottom: calc(16px + max(var(--undo-toast-dock, 0px), env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 16px; font-weight: 600; z-index: 20; width: max-content; max-width: calc(100vw - 32px) }
 .empty { color: var(--muted); padding: 24px 4px; text-align: center }
 .banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: var(--fs-1); margin-top: 8px }
 .run h2 { margin-bottom: 2px }
@@ -160,6 +160,11 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .conn { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
 .sheetbody { background: var(--bg); width: min(640px, 100%); max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px }
+/* sheetgrab's grabber sits in the panel's own top padding: no row of its own */
+.sheetbody:focus { outline: none }
+.sheetbody, .moredlg { --sheetgrab-opacity: .55 }
+.sheetbody > [data-sheet-grabber] { top: -16px !important; margin: -16px 0 -10px !important }
+.moredlg > [data-sheet-grabber] { margin-bottom: -10px !important }
 .fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
 .fam legend { font: 700 var(--fs-2) var(--f-display); padding: 0 8px 0 0 }
 .pick.zero { color: var(--muted) }
@@ -168,7 +173,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
-.xbtn { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
+.xbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
 .selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
 .selbar .selcount { flex: 1; font: 600 var(--fs-2) var(--f-body) }
 .selbar .btn.primary { flex: none }
@@ -242,6 +247,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .mrow { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); text-align: left; text-decoration: none; cursor: pointer }
 .mrow:hover { background: var(--surface) }
 .mrow[disabled] { opacity: .45; cursor: not-allowed }
+.mrow[aria-disabled="true"] { opacity: .55 }
 .mrow.warn { color: var(--warn) }
 .moredlg hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100% }
 @media (min-width: 840px) { .moredlg { margin: auto; width: 520px; border-radius: 16px; max-height: 80vh } }
@@ -292,9 +298,11 @@ main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
 .selrow.picked { border-color: var(--accent); background: var(--accent-soft) }
 .selrow.picked .box { border-color: var(--accent); background: var(--accent); color: var(--accent-ink) }
 .selrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-#selask .askrow { justify-content: flex-end; padding: 8px 0 4px }
+#selask .askrow { justify-content: flex-end; gap: 12px; padding: 8px 0 4px }
 #selask .askrow .btn { min-height: 44px }
 #selask .morebody > p { margin: 0 0 8px }
+.asktyped { display: flex; align-items: center; gap: 10px; font-size: var(--fs-2) }
+.asktyped input { width: 5em; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: 400 var(--fs-3) var(--f-mono) }
 @media (min-width: 840px) { .ldetail .selpanel { position: static; padding: 10px }
   .ldetail .selacts { margin-top: 8px }
   .ldetail .selacts .btn { flex-direction: row; gap: 6px; font-size: var(--fs-2); min-height: 48px } }
@@ -535,6 +543,10 @@ SOFTWARE.
 */
 "use strict";var UndoToast=(()=>{var N=Object.defineProperty;var Y=Object.getOwnPropertyDescriptor;var ee=Object.getOwnPropertyNames;var te=Object.prototype.hasOwnProperty;var ne=(e,t)=>{for(var o in t)N(e,o,{get:t[o],enumerable:!0})},oe=(e,t,o,s)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ee(t))!te.call(e,i)&&i!==o&&N(e,i,{get:()=>t[i],enumerable:!(s=Y(t,i))||s.enumerable});return e};var se=e=>oe(N({},"__esModule",{value:!0}),e);var fe={};ne(fe,{CONTEXT_FIELDS:()=>T,PRESETS:()=>E,RULES:()=>K,TIMING:()=>V,advise:()=>y,bindPage:()=>P,confirmLabel:()=>H,contextJsonSchema:()=>W,createUndoOffers:()=>U,defaultIsFailure:()=>_,getUndoOffers:()=>R,isEditable:()=>q,matchesHotkey:()=>S,mountUndoToast:()=>Q,offerFromHistory:()=>X,offerFromMutationFeedback:()=>J,offerUndo:()=>de,presetContext:()=>C,resolveContext:()=>M});var T={reversal:{values:["deferred","compensating","manual","none"],default:"compensating",describe:"How the action can be taken back. 'deferred': nothing is committed until the undo window ends (Gmail's undo send, zodal's undoable mutation). 'compensating': it is already done, and one Undo applies the inverse of the whole operation, in place (re-insert, restore; for a bulk action, one undo step for the whole selection). 'manual': recoverable, but only by hand, item by item, somewhere else (finding 30 songs in a playlist to remove them, restoring 12 items one by one from a trash without a one-step restore); recoverable is not reversible. 'none': it cannot be taken back (a payment, an email already delivered, Delete permanently, Empty Trash)."},cost:{values:["low","high"],default:"low",describe:"What a mistake costs the user. 'high': their work is lost (a document, hours of edits), many items at once, or something hard to recreate (a key, a playlist they built). 'low': it is easy to redo by hand."},frequency:{values:["rare","occasional","frequent"],default:"occasional",describe:"How often the user does this. 'frequent' (toggle, check, reorder, many times a session) makes a toast noise."},resultStaysInView:{values:[!0,!1],default:!1,describe:"True when the changed thing stays on screen showing its new state (a checked box, a renamed title), so the change is its own feedback. False when the item leaves the view, moves away, or the action was done by a shortcut."},failsOften:{values:[!0,!1],default:!1,describe:"True when the action often fails or its result is computed by the server: show it pending, not done, and report failure with Retry."},count:{values:"number",default:1,describe:"How many items the action touched. Above 1 the message names the count and the cost leans high."},hasUndoStack:{values:[!0,!1],default:!1,describe:"True when the app keeps its own undo history (acture-undo, Ctrl/Cmd+Z). Then the toast is a shortcut, the app owns Ctrl/Cmd+Z, and the action stays undoable after the toast leaves."},takesAway:{values:[!0,!1],default:!0,describe:"True when the action takes something from the user (deletes, removes, overwrites): losing its undo toast can lose their work. False when it only adds (to a playlist, a tag): if the undo is lost, nothing is gone, so no trash or undo history is called for."},hasTrash:{values:[!0,!1],default:!1,describe:"True when deleted things go to a trash or 'recently removed' that outlives the toast."},keepNotices:{values:[!0,!1],default:!1,describe:"The user's own setting 'keep notices until I close them' (WCAG 2.2.1, Timing Adjustable). True makes a compensating toast stay until closed."},message:{values:"string",default:void 0,describe:"The toast text, if known: longer text stays longer (reading time)."},verb:{values:"string",default:void 0,describe:"The action's verb phrase, for the confirmation button when the advice is to confirm: 'Move {count} {item|items} to Trash', 'Add {count} {song|songs} to playlist'. `{count}` is the count and `{one|other}` picks the singular at 1; without `{count}`, a count above 1 is appended as ' (12)'."}},E={"remove-item":{describe:"Remove one item from a list or collection (a segment, a row, a card); undo puts it back.",context:{reversal:"compensating",cost:"low"}},"delete-work":{describe:"Delete something the user built (a document, a playlist, a project).",context:{reversal:"compensating",cost:"high"}},"bulk-delete":{describe:"Delete several items at once (pass count).",context:{reversal:"compensating",cost:"high",count:2}},"move-to-trash":{describe:"Move one item to the Trash (soft delete); undo restores it, and so does the Trash after the toast leaves.",context:{reversal:"compensating",cost:"low",hasTrash:!0,verb:"Move to Trash"}},"bulk-move-to-trash":{describe:"Move a selection to the Trash (pass count). A timed toast when one Undo restores the whole selection; pass reversal: 'manual' when the Trash can only restore item by item, and it asks first.",context:{reversal:"compensating",cost:"high",count:2,hasTrash:!0,verb:"Move {count} {item|items} to Trash"}},"add-to-collection":{describe:"Add items to a playlist, folder or collection that is not in view (pass count for a selection). One Undo takes the addition back; pass reversal: 'manual' when the only way back is editing the collection by hand, and a bulk add asks first.",context:{reversal:"compensating",cost:"low",takesAway:!1,verb:"Add to collection"}},"delete-permanently":{describe:"Delete from the Trash for good (pass count). Cannot be taken back: always confirms.",context:{reversal:"none",cost:"high",verb:"Delete {count} {item|items} permanently"}},"empty-trash":{describe:"Empty the Trash (pass count). Cannot be taken back: always confirms.",context:{reversal:"none",cost:"high",verb:"Empty Trash"}},archive:{describe:"Archive, hide, or move out of the current view.",context:{reversal:"compensating",cost:"low"}},"clear-history":{describe:"Clear a list of past entries (recent searches, input history).",context:{reversal:"compensating",cost:"low"}},"forget-secret":{describe:"Forget a stored key or credential; it is held, not erased, until the window ends.",context:{reversal:"deferred",cost:"high"}},send:{describe:"Send, publish or share; held back until the window ends (undo send).",context:{reversal:"deferred",cost:"high"}},toggle:{describe:"Toggle, check, star, reorder: frequent, cheap, and its result stays in view.",context:{reversal:"compensating",cost:"low",frequency:"frequent",resultStaysInView:!0}},pay:{describe:"Pay, or any action with an external effect that cannot be called back.",context:{reversal:"none",cost:"high"}}};function M(e={}){let t={};for(let o of Object.keys(e))if(!(o in T))throw new Error(`undo-toast: unknown context field "${o}"; the fields are ${Object.keys(T).join(", ")}.`);for(let[o,s]of Object.entries(T)){let i=e[o];if(i===void 0){s.default!==void 0&&(t[o]=s.default);continue}if(s.values==="number"){if(typeof i!="number"||!Number.isFinite(i)||i<0)throw new Error(`undo-toast: "${o}" must be a non-negative number, got ${String(i)}.`)}else if(s.values==="string"){if(typeof i!="string")throw new Error(`undo-toast: "${o}" must be a string, got ${typeof i}.`)}else if(!s.values.includes(i))throw new Error(`undo-toast: "${o}" must be one of ${s.values.map(f=>JSON.stringify(f)).join(", ")}, got ${JSON.stringify(i)}.`);t[o]=i}return t}function C(e,t={}){let o=E[e];if(!o)throw new Error(`undo-toast: unknown preset "${e}"; the presets are ${Object.keys(E).join(", ")}.`);return{...o.context,...t}}function W(){let e={};for(let[t,o]of Object.entries(T)){let s=o.values==="number"?{type:"number",minimum:0}:o.values==="string"?{type:"string"}:o.values.every(i=>typeof i=="boolean")?{type:"boolean"}:{type:"string",enum:[...o.values]};e[t]={...s,description:o.describe,...o.default===void 0?{}:{default:o.default}}}return{$schema:"https://json-schema.org/draft/2020-12/schema",title:"ActionContext",type:"object",properties:e,additionalProperties:!1}}var V={actionMs:1e4,deferredMs:1e4,highCostMs:15e3,baseWords:10,msPerExtraWord:250,maxMs:2e4,resumeMinMs:4e3,confirmTypeAbove:10},Z=e=>e?e.trim().split(/\s+/).filter(Boolean).length:0,F=e=>e.cost==="high"||e.count>1,O=e=>e.hasUndoStack||e.hasTrash,p="docs/research/undo-toast-standard.md",L="docs/research/bulk-confirm.md";function H(e){if(!e.verb)return null;let t=e.verb.replace(/\{([^{}|]*)\|([^{}|]*)\}/g,(o,s,i)=>e.count===1?s:i);return t.includes("{count}")?t.replaceAll("{count}",String(e.count)):e.count>1?`${t} (${e.count})`:t}var j=()=>({surface:"confirm",durationMs:null}),K=[{id:"irreversible",when:e=>e.reversal==="none",then:(e,t,o)=>({...j(),typeToConfirm:t.count>o.confirmTypeAbove}),why:'Nothing can take it back, so an Undo button would lie: ask first, on a button that names the verb and the count ("Pay \u20AC12", "Delete 37 tracks permanently", not "OK"), with type-to-confirm above `timing.confirmTypeAbove` items; then show it pending.',source:`${p} \xA76; ${L}`,final:!0},{id:"bulk-confirm",when:e=>e.reversal==="manual"&&e.count>1,then:()=>j(),why:`A bulk action that no single Undo takes back (recoverable only by hand, item by item: from the playlist, from a trash without a one-step restore) asks first, with the count in the verb ("Move 12 items to Trash"), then shows it pending. Recoverable is not reversible. A plain confirmation, not a typed one: the items can still be recovered. To earn an undo toast instead, run the whole selection as one undo step (one history entry, one restore) and say reversal: 'compensating'.`,source:L,final:!0},{id:"manual",when:e=>e.reversal==="manual",then:(e,t)=>t.cost==="low"&&t.resultStaysInView?{surface:"none",durationMs:null}:j(),why:"One item, recoverable only by hand: there is no Undo to offer, so a toast would have nothing to do. If the change stays in view, cheap, it is its own feedback; otherwise ask first, so the user knows what happened and where. Make it compensating (an undo that restores it) to get an undo toast instead.",source:L,final:!0},{id:"fails-often",when:e=>e.failsOften,then:()=>({surface:"pending",durationMs:null}),why:"An action that often fails, or whose result the server computes, must not look done: keep the control pending until it is, and report a failure with Retry in a notice that stays until closed.",source:`${p} \xA76`,final:!0},{id:"bulk-one-step-undo",when:e=>e.count>1&&(e.reversal==="compensating"||e.reversal==="deferred"),then:()=>({}),why:"A bulk action gets an undo toast, not a confirmation, because one Undo takes the whole operation back in place; a dialog would teach people to click through it. If taking it back meant finding the items one by one, it would be reversal: 'manual' and would ask first (the bulk-confirm rule).",source:`${L}; ${p} \xA76`},{id:"result-in-view",when:e=>e.resultStaysInView&&!F(e)&&e.reversal==="compensating",then:()=>({surface:"none",durationMs:null}),why:"The changed thing stays on screen in its new state, so it is its own feedback; a toast for a cheap, visible change is noise. Undo stays available through the app's undo history (Ctrl/Cmd+Z) if it has one.",source:`${p} \xA76`,final:!0},{id:"only-way-back-addition",when:e=>e.reversal==="compensating"&&!O(e)&&!e.takesAway,then:()=>({durationMs:null}),why:"The toast is the only quick way to take the addition back, so it stays until Undo, Close, Escape, or the next action replaces it (Material 3: a snackbar with an action should remain). Nothing is lost if it goes: no trash or undo history is called for.",source:`${p} \xA72`},{id:"only-way-back",when:e=>e.reversal==="compensating"&&!O(e)&&e.takesAway,then:()=>({durationMs:null}),why:"The toast is the only way to undo, so it stays until Undo, Close, Escape, or the next action replaces it (Material 3: a snackbar with an action should remain; WCAG 2.2.1: a time limit must be adjustable). Give the app an undo history or a trash to make it timed.",source:`${p} \xA72`},{id:"undo-elsewhere",when:e=>e.reversal==="compensating"&&O(e),then:(e,t,o)=>({durationMs:o.actionMs}),why:"Undo is also reachable elsewhere (Ctrl/Cmd+Z, history, trash), so the toast is a shortcut and may leave on its own: 10 s, paused while hovered, focused, touched or hidden.",source:`${p} \xA72`},{id:"deferred",when:e=>e.reversal==="deferred",then:(e,t,o)=>({durationMs:o.deferredMs,onExpire:"commit",onClose:"commit"}),why:"Nothing is sent until the window ends: expiry sends, closing sends at once, a replacing toast sends, and so does `pagehide`. The window is always finite (a held action is stale for other tabs and lost with the tab) and the user should be able to choose its length (`timing.deferredMs`), as Gmail offers 5-30 s.",source:`${p} \xA72`},{id:"reading-time",when:(e,t)=>Z(e.message)>t.baseWords,then:(e,t,o)=>e.durationMs===null?{}:{durationMs:Math.min(o.maxMs,Math.max(e.durationMs,e.durationMs+(Z(t.message)-o.baseWords)*o.msPerExtraWord))},why:"A long message gets reading time on top of a timed toast (an estimate, capped).",source:`${p} \xA72`},{id:"high-cost",when:F,then:(e,t,o)=>e.durationMs===null?{}:{durationMs:Math.max(e.durationMs,o.highCostMs)},why:"A costly mistake (lost work, several items) gets a longer window when the toast is timed.",source:`${p} \xA72`},{id:"no-trash",when:e=>F(e)&&e.takesAway&&e.reversal==="compensating"&&!O(e),then:e=>({warnings:[...e.warnings,'Costly and undoable only from the toast: add a trash or "recently removed" that outlives it, or an undo history, so a replaced or closed toast is not a lost item.']}),why:"The toast should be a shortcut, not the only way back; prefer a soft delete. Not for an action that only adds (takesAway: false): a lost toast loses nothing.",source:`${p} \xA72`},{id:"keep-notices",when:e=>e.keepNotices&&e.reversal==="compensating",then:()=>({durationMs:null}),why:"The user asked to keep notices until they close them (WCAG 2.2.1, Timing Adjustable).",source:`${p} \xA72`},{id:"frequent",when:e=>e.frequency==="frequent",then:()=>({coalesce:!0}),why:'A burst of the same action merges into one toast with a count ("3 items deleted. Undo"); one Undo takes back the whole burst.',source:`${p} \xA75`},{id:"undo-stack",when:e=>e.hasUndoStack,then:e=>({hotkeys:{...e.hotkeys,undo:null}}),why:"The app's own undo history owns Ctrl/Cmd+Z, and a replaced toast's action stays undoable there.",source:`${p} \xA74`}];function ie(e){return{surface:"toast",confirmLabel:null,typeToConfirm:!1,durationMs:e.actionMs,resumeMinMs:e.resumeMinMs,pauseOn:["hover","focus","touch","hidden"],onExpire:"forget",onClose:"forget",coalesce:!1,undoLabel:"Undo",closeLabel:"Close notification",failedText:"Could not undo.",retryLabel:"Try again",hotkeys:{focus:"F8",undo:"$mod+z"},reasons:[],warnings:[]}}function y(e={},t={},{rules:o=K,timing:s,overrides:i,label:f=H}={}){let l={...V,...s},c=M(typeof e=="string"?C(e,t):{...e,...t}),d=ie(l);for(let u of o)if(u.when(c,l)&&(d={...d,...u.then(d,c,l)},d.reasons=[...d.reasons,{rule:u.id,why:u.why,source:u.source}],u.final))break;return i&&Object.keys(i).length&&(d={...d,...i},d.reasons=[...d.reasons,{rule:"override",why:`Set by the host: ${Object.keys(i).join(", ")}.`,source:"caller"}]),d.surface==="confirm"&&d.confirmLabel===null&&(d.confirmLabel=f(c)),d}var re={setTimeout:(e,t)=>setTimeout(e,t),clearTimeout:e=>clearTimeout(e),now:()=>Date.now()},_=e=>e===!1||typeof e=="object"&&e!==null&&e.ok===!1;function U({timers:e=re,onError:t=(s,i)=>console.error(`undo-toast: ${i} failed`,s),isFailure:o=_}={}){let s=null,i=null,f=0,l=new Set,c=new Set,d=()=>c.forEach(n=>n()),u=(n,r)=>typeof n.message=="function"?n.message(r):r>1?`${n.message} (${r})`:n.message,m=n=>n.pauseOn.some(r=>l.has(r)),A=(n,r)=>{if(n.advice)return n.advice;let a=n.context??{};return r>1?y(a,{count:r}):y(a)};function k(n,r){n.view={...n.view,...r}}function b(n){n.running&&(e.clearTimeout(n.timer),n.running=!1,n.remaining!==null&&(n.remaining-=e.now()-n.startedAt))}function h(n){let r=n.remaining!==null&&n.view.status==="shown"&&!m(n.view.advice);if(r!==n.running){if(!r)return b(n);n.startedAt=e.now(),n.running=!0,n.timer=e.setTimeout(()=>{s===n&&$("expire")},Math.max(0,n.remaining??0))}}function x(n){for(let r of n)if(r.commit)try{Promise.resolve(r.commit()).catch(a=>t(a,"commit"))}catch(a){t(a,"commit")}}function G(n,r,a){let g={view:{id:a,message:u(n,1),count:1,advice:r,status:"shown",paused:m(r)},input:n,entries:[{undo:n.undo,commit:n.commit}],remaining:r.durationMs,startedAt:e.now(),running:!1,timer:void 0};s=g,h(g)}function $(n){let r=s;if(!r)return;b(r),s=null,(n==="close"?r.view.advice.onClose:r.view.advice.onExpire)==="commit"&&r.view.status==="shown"&&x(r.entries),B(),d()}function B(){if(s||!i)return;let n=i;i=null,G(n.input,n.advice,n.id)}return{offer(n){let r=A(n,1);if(r.surface==="none")return null;if(r.surface!=="toast"){let v=r.reasons.at(-1)?.why??"";throw new Error(`undo-toast: this action calls for '${r.surface}', not an undo toast. ${v}`)}let a=s;if(a&&a.view.status==="undoing")return i&&i.advice.onExpire==="commit"&&x([{undo:i.input.undo,commit:i.input.commit}]),i={input:n,advice:r,id:++f},i.id;if(a&&r.coalesce&&n.key!==void 0&&a.input.key===n.key&&a.view.status==="shown"){b(a);let v=a.view.count+1,I=A(n,v);return a.entries.push({undo:n.undo,commit:n.commit}),a.remaining=I.durationMs,a.input=n,k(a,{message:u(n,v),count:v,advice:I,paused:m(I)}),h(a),d(),a.view.id}a&&(b(a),s=null,a.view.advice.onExpire==="commit"&&a.view.status==="shown"&&x(a.entries));let g=++f;return G(n,r,g),d(),g},async undo(){let n=s;if(!n||n.view.status==="undoing")return!1;b(n),k(n,{status:"undoing",error:void 0}),d();let r;try{for(;n.entries.length;){let g=await n.entries[n.entries.length-1].undo();if(o(g))throw new Error("undo-toast: the undo reported failure");n.entries.pop()}}catch(a){r=a}return r!==void 0?(t(r,"undo"),s===n&&(n.remaining=null,k(n,{status:"failed",error:r}),d()),!1):(s===n&&(s=null),B(),d(),!0)},close(){$("close")},hold(n,r){if(r===l.has(n))return;r?l.add(n):l.delete(n);let a=s;if(!a)return;let g=a.view.paused,v=m(a.view.advice);g!==v&&(v?b(a):a.remaining!==null&&(a.remaining=Math.max(a.remaining,a.view.advice.resumeMinMs)),k(a,{paused:v}),h(a),d())},flush(){s&&s.view.advice.onExpire==="commit"&&$("expire"),i&&i.advice.onExpire==="commit"&&(x([{undo:i.input.undo,commit:i.input.commit}]),i=null)},current:()=>s?.view??null,subscribe(n){return c.add(n),()=>c.delete(n)}}}function S(e,t,o=D()){if(!t)return!1;let s=t.toLowerCase().split("+"),i=s.pop(),f=s.includes("$mod")||s.includes("mod"),l=s.includes("meta")||f&&o,c=s.includes("ctrl")||f&&!o;return e.key.toLowerCase()===i&&e.metaKey===l&&e.ctrlKey===c&&e.shiftKey===s.includes("shift")&&e.altKey===s.includes("alt")}function D(){return typeof navigator<"u"&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)}function q(e){let t=e;for(;t?.shadowRoot?.activeElement;)t=t.shadowRoot.activeElement;if(!t)return!1;let o=t.tagName;return o==="INPUT"||o==="TEXTAREA"||o==="SELECT"||t.isContentEditable===!0}function P(e,{doc:t=document,focus:o,contains:s}={}){let i=t.defaultView,f=()=>e.hold("hidden",t.visibilityState==="hidden"),l=()=>e.flush(),c=d=>{let u=e.current();if(!u||d.defaultPrevented||d.repeat)return;let{hotkeys:m}=u.advice;o&&S(d,m.focus)?(d.preventDefault(),o()):S(d,m.undo)&&!q(t.activeElement)?(d.preventDefault(),e.undo()):d.key==="Escape"&&s?.(t.activeElement)&&(d.preventDefault(),e.close())};return f(),t.addEventListener("visibilitychange",f),i?.addEventListener("pagehide",l),i?.addEventListener("keydown",c),()=>{t.removeEventListener("visibilitychange",f),i?.removeEventListener("pagehide",l),i?.removeEventListener("keydown",c),e.hold("hidden",!1)}}function J(e,{message:t,context:o={}}){if(e.kind!=="scheduled"||!e.undo||e.seconds===void 0)return null;let s=e.undo,i=y({...o,reversal:"deferred"},{},{overrides:{durationMs:e.seconds*1e3,pauseOn:[],onExpire:"forget",onClose:"forget"}});return{message:t,undo:()=>s(),advice:i}}function X(e,{message:t,context:o={},key:s}){let i=typeof o=="string"?y(o,{hasUndoStack:!0}):y({...o,hasUndoStack:!0});return{message:t,undo:()=>e.undo(),advice:i,...s===void 0?{}:{key:s}}}var ae;function R(){return ae??=U()}function de(e){return R().offer(e)}var z="http://www.w3.org/2000/svg",le=0;function Q({offers:e=R(),regionLabel:t="Notifications",container:o}={}){let s=w("section","undo-toast-region");s.setAttribute("aria-label",t);let i=w("div");i.setAttribute("role","status"),i.setAttribute("aria-live","polite"),i.setAttribute("aria-atomic","true"),s.append(i);let f=()=>(o??document.body).append(s);o||document.body?f():document.addEventListener("DOMContentLoaded",f,{once:!0});let l=null,c=null,d=null,u=null,m=()=>{if(l&&l.contains(document.activeElement)){let h=u;u=null,l.remove(),h?.isConnected&&h.focus()}else l?.remove();l=c=null,d=null},A=()=>{let h=e.current();if(!h)return m();h.id!==d&&(m(),{toast:l,undoButton:c}=ue(h,e,x=>u=x),d=h.id,i.append(l)),ce(l,c,h)},k=P(e,{focus:()=>{let h=document.activeElement;h instanceof HTMLElement&&!l?.contains(h)&&(u=h),c?.focus()},contains:h=>!!h&&!!l?.contains(h)}),b=e.subscribe(A);return A(),()=>{b(),k(),m(),s.remove()}}function w(e,t){let o=document.createElement(e);return t&&(o.className=t),o}function ue(e,t,o){let s=w("div","undo-toast"),i=w("span","undo-toast-message");i.id=`undo-toast-message-${++le}`;let f=w("button","undo-toast-undo");f.type="button",f.setAttribute("aria-describedby",i.id),f.addEventListener("click",()=>{t.undo()});let l=w("button","undo-toast-close");l.type="button",l.setAttribute("aria-label",e.advice.closeLabel),l.addEventListener("click",()=>t.close());let c=document.createElementNS(z,"svg");c.setAttribute("viewBox","0 0 16 16"),c.setAttribute("width","16"),c.setAttribute("height","16"),c.setAttribute("aria-hidden","true");let d=document.createElementNS(z,"path");return d.setAttribute("d","M4 4l8 8M12 4l-8 8"),d.setAttribute("stroke","currentColor"),d.setAttribute("stroke-width","1.75"),d.setAttribute("stroke-linecap","round"),c.append(d),l.append(c),s.append(i,f,l),s.addEventListener("pointerenter",u=>u.pointerType==="mouse"&&t.hold("hover",!0)),s.addEventListener("pointerleave",u=>u.pointerType==="mouse"&&t.hold("hover",!1)),s.addEventListener("pointerdown",u=>u.pointerType!=="mouse"&&t.hold("touch",!0)),s.addEventListener("pointerup",u=>u.pointerType!=="mouse"&&t.hold("touch",!1)),s.addEventListener("pointercancel",()=>t.hold("touch",!1)),s.addEventListener("focusin",u=>{let m=u.relatedTarget;m instanceof HTMLElement&&!s.contains(m)&&o(m),t.hold("focus",!0)}),s.addEventListener("focusout",u=>{s.contains(u.relatedTarget)||t.hold("focus",!1)}),{toast:s,undoButton:f}}function ce(e,t,o){let{advice:s,status:i}=o,f=i==="failed",l=i==="undoing";if(e.dataset.status=i,e.querySelector(".undo-toast-message").textContent=f?`${s.failedText} ${o.message}`:o.message,t.textContent=f?s.retryLabel:s.undoLabel,l?(t.setAttribute("aria-disabled","true"),t.setAttribute("aria-busy","true"),t.dataset.pending="true"):(t.removeAttribute("aria-disabled"),t.removeAttribute("aria-busy"),delete t.dataset.pending),s.hotkeys.undo&&!f){let c=w("kbd","undo-toast-hint");c.setAttribute("aria-hidden","true"),c.textContent=D()?"\u2318Z":"Ctrl+Z",t.append(c)}}return se(fe);})();
 
+/* sheetgrab 0.1.0 (its repository at f195eb4), `attachSheet` and `isBottomSheet`, vendored so the page stays one file (#466):
+   echo "export { attachSheet, isBottomSheet } from './src/index.ts'" | esbuild --bundle --minify-whitespace --minify-syntax --format=iife --global-name=SheetGrab --target=es2020
+   The licence and copyright line above are its own too, word for word. */
+var SheetGrab=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:!0})},__copyProps=(to,from2,except,desc)=>{if(from2&&typeof from2=="object"||typeof from2=="function")for(let key of __getOwnPropNames(from2))!__hasOwnProp.call(to,key)&&key!==except&&__defProp(to,key,{get:()=>from2[key],enumerable:!(desc=__getOwnPropDesc(from2,key))||desc.enumerable});return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:!0}),mod);var entry_exports={};__export(entry_exports,{attachSheet:()=>attachSheet,isBottomSheet:()=>isBottomSheet});var STEP_KEY="sheetgrabStep",BASE_KEY="sheetgrabBase",UNDER_KEY="sheetgrabUnder";var MARKERS=[STEP_KEY,BASE_KEY,UNDER_KEY],read=(state,key)=>typeof state=="object"&&state!==null?state[key]:void 0,depthOf=state=>Number(read(state,STEP_KEY)??0),baseOf=state=>read(state,BASE_KEY),newId=()=>Math.random().toString(36).slice(2),marked=(state,on)=>{if(state!=null&&typeof state!="object")return state;let kept=MARKERS.filter(k=>read(on,k)!==void 0).map(k=>[k,read(on,k)]);return kept.length===0&&!MARKERS.some(k=>read(state,k)!==void 0)?state:{...Object.fromEntries(Object.entries(state??{}).filter(([k])=>!MARKERS.includes(k))),...Object.fromEntries(kept)}};function createSteps(win){let stack=[],{history:history2,location}=win,push=history2.pushState.bind(history2),replace=history2.replaceState.bind(history2),flushing=!1,ownPops=0,turnedBack=!1,giveUp,scrolled={x:0,y:0},leaving=!1,here={state:null,href:""},look=()=>{here={state:history2.state,href:location.href}};look();let live=state=>Math.max(0,...stack.filter(s=>s.base===baseOf(state)).map(s=>s.depth)),go=(n,sure=!0)=>{ownPops+=1,scrolled={x:win.scrollX,y:win.scrollY},clearTimeout(giveUp),sure||(giveUp=setTimeout(()=>ownPops=0,400)),history2.go(n)},flush=()=>{flushing=!1;let dead=depthOf(history2.state)-live(history2.state);dead>0&&!leaving&&go(-dead)},keepScroll=({x,y})=>{let put=()=>{(win.scrollX!==x||win.scrollY!==y)&&win.scrollTo({left:x,top:y,behavior:"instant"})};put(),globalThis.requestAnimationFrame?.(put)},crossed=null,onHash=e=>{crossed&&e.oldURL===crossed.from&&e.newURL===crossed.to&&e.stopImmediatePropagation(),crossed=null},onPop=e=>{let left=here;look(),crossed=null;let own=ownPops>0;own&&(ownPops-=1);let[from2,to]=[depthOf(left.state),depthOf(here.state)];if(baseOf(here.state)!==void 0&&baseOf(here.state)===baseOf(left.state)){e.stopImmediatePropagation(),crossed={from:left.href,to:here.href};let old=own&&turnedBack;turnedBack=!1,from2>to&&left.href!==here.href&&!old&&(replace(here.state,"",left.href),look()),own&&keepScroll(scrolled);let dead=to-live(here.state);if(to<from2&&!own){let closing=stack.filter(s=>s.base===baseOf(here.state)&&s.depth>to);if(closing.length===0)return dead>0?go(-dead):go(-1,!1);for(let s of closing)stack.splice(stack.indexOf(s),1);for(let s of closing.reverse())s.close()}else if(dead>0){let on=!own&&!!read(here.state,UNDER_KEY);turnedBack=!own&&!on,go(on?1:-dead)}return}if(to===0)for(let s of stack.splice(0).reverse())s.close();else live(here.state)<to&&(replace({...here.state,[UNDER_KEY]:!0},""),look(),go(live(here.state)-to))};win.addEventListener("popstate",onPop,{capture:!0}),win.addEventListener("hashchange",onHash,{capture:!0}),history2.pushState=(state,unused,url)=>{push(marked(state,null),unused,url),look()},history2.replaceState=(state,unused,url)=>{replace(marked(state,history2.state),unused,url),look()};let leave=()=>{leaving=!0,setTimeout(()=>leaving=!1,400)};return win.addEventListener("beforeunload",leave),win.addEventListener("pageshow",()=>leaving=!1),win.navigation?.addEventListener("navigate",e=>{e.destination?.sameDocument===!1&&leave()}),flush(),{open(close){baseOf(history2.state)===void 0&&replace({...history2.state,[BASE_KEY]:newId()},"");let state=history2.state,step={close,base:baseOf(state),depth:depthOf(state)+1};return stack.push(step),push({...state,[STEP_KEY]:step.depth,[UNDER_KEY]:void 0},""),look(),()=>{let i=stack.indexOf(step);i<0||(stack.splice(i,1),flushing||setTimeout(flush,20),flushing=!0)}}}}function standOnKeyboard(panel,enabled,down=()=>{}){let view=globalThis.visualViewport;if(!view)return{up:()=>!1,release:()=>{}};let{marginBottom,maxHeight}=panel.style,up=null,putBack=()=>{up=null,panel.style.marginBottom=marginBottom,panel.style.maxHeight=maxHeight},fit=()=>{if(!(enabled()&&Math.abs(view.scale-1)<.01&&document.documentElement.clientHeight-view.height>=100))return up?(putBack(),down()):void 0;if(panel.style.transform.startsWith("translateY"))return;let base=up?.base??(parseFloat(getComputedStyle(panel).marginBottom)||0),rests=panel.getBoundingClientRect().bottom+(up?up.margin-base:0);up={base,margin:base+Math.max(0,Math.round(rests-view.offsetTop-view.height))},panel.style.marginBottom=`${up.margin}px`,panel.style.maxHeight=`${Math.round(view.height)}px`};return view.addEventListener("resize",fit),view.addEventListener("scroll",fit),fit(),{up:()=>up!==null,release(){view.removeEventListener("resize",fit),view.removeEventListener("scroll",fit),up&&putBack()}}}var SWIPE_DEFAULTS={closePx:120,closeShare:.25,closeMinPx:56,flickSpeed:.5,flickMinPx:24,flickWindowMs:100,slopPx:6,steepness:1.5,slideMs:180},HIDE_MS=100,OWN_DRAG='input[type="range"], [role="slider"], textarea, [data-own-drag]',TEXT_FIELD='input, textarea, [contenteditable]:not([contenteditable="false"])';function swipeCloses({dy,speed,height},tuning={}){let t={...SWIPE_DEFAULTS,...tuning};return dy>=t.flickMinPx&&speed>=t.flickSpeed?!0:dy>=Math.min(t.closePx,Math.max(t.closeMinPx,height*t.closeShare))}var pinchZoomed=()=>(globalThis.visualViewport?.scale??1)>1.01,prefersLessMotion=()=>typeof matchMedia=="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;function ownsDrag(from2){if(from2?.closest?.(OWN_DRAG))return!0;let field=from2?.closest?.(TEXT_FIELD);return!!field&&field===from2.ownerDocument.activeElement}function dragTaken(from2,sheet){if(ownsDrag(from2))return!0;for(let el=from2;el;el=el.parentElement){if(el.scrollTop>0||getComputedStyle(el).touchAction==="none")return!0;if(el===sheet)return!1}return!1}function attachSwipe(sheet,{onClose,enabled=()=>!0,reducedMotion=prefersLessMotion,grabber=null,tuning}){let T={...SWIPE_DEFAULTS,...tuning},start=null,dragging=!1,recent=[],held2=null,sliding,tidying,was=null,place=(dy,ms=0)=>{if(clearTimeout(tidying),!was){let{transform}=getComputedStyle(sheet);was={transform:sheet.style.transform,transition:sheet.style.transition,drawn:transform&&transform!=="none"?` ${transform}`:""}}sheet.style.transition=ms>0?`transform ${ms}ms ease-out`:"none",sheet.style.transform=`translateY(${dy}px)${was.drawn}`},restore=(ms=0)=>{if(clearTimeout(tidying),!was)return;let{transform,transition}=was;sheet.style.transform=transform,ms>0&&(sheet.style.transition=`transform ${ms}ms ease-out`);let done=()=>{sheet.style.transition=transition,was=null};ms>0?tidying=setTimeout(done,ms):done()},forget=()=>{letGo(),start=null,dragging=!1,recent=[]},springBack=()=>{dragging&&restore(reducedMotion()?0:T.slideMs)},begin=(x,y,t)=>{start={x,y},recent=[{t,y}]},move=(x,y,t,free)=>{if(!start)return!1;let dy=y-start.y;if(!dragging){let dx=Math.abs(x-start.x);if(Math.max(dx,Math.abs(dy))<T.slopPx)return!1;if(dy<dx*T.steepness||dy<0||!free)return forget(),!1;dragging=!0}return recent=[...recent.filter(p=>t-p.t<=T.flickWindowMs),{t,y}],place(Math.max(0,dy)),!0},end=t=>{if(!dragging||!start)return forget();let last=recent[recent.length-1],moving=recent.filter(p=>t-p.t<=T.flickWindowMs),span=moving.length>1?last.t-moving[0].t:0,speed=span>0?(last.y-moving[0].y)/span:0,height=sheet.offsetHeight;if(!swipeCloses({dy:last.y-start.y,speed,height},T))return springBack(),forget();if(forget(),reducedMotion())return onClose(),restore();place(height,T.slideMs),sliding=setTimeout(()=>{sliding=void 0,onClose(),was&&(tidying=setTimeout(restore,HIDE_MS))},T.slideMs)},cancel=()=>{springBack(),forget()},onGrabber=target=>!!grabber&&!!target&&grabber.contains(target),onStart=e=>{if(cancel(),sliding!==void 0||e.touches.length!==1||!enabled()||pinchZoomed()||!onGrabber(e.target)&&dragTaken(e.target,sheet))return;let{clientX,clientY}=e.touches[0];e.target===sheet&&outside(sheet,clientX,clientY)||(begin(clientX,clientY,e.timeStamp),hold(e.target))},onMove=e=>{let p=e.touches[0],free=e.cancelable||getComputedStyle(sheet).overscrollBehaviorY==="none";p&&move(p.clientX,p.clientY,e.timeStamp,free)&&e.cancelable&&e.preventDefault()},onEnd=e=>end(e.timeStamp),gone=e=>{sheet.contains(e.target)||(e.type==="touchmove"?onMove(e):e.type==="touchend"?onEnd(e):cancel())};function hold(target){held2=target,held2?.addEventListener("touchmove",gone,{passive:!1}),held2?.addEventListener("touchend",gone),held2?.addEventListener("touchcancel",gone)}function letGo(){held2?.removeEventListener("touchmove",gone),held2?.removeEventListener("touchend",gone),held2?.removeEventListener("touchcancel",gone),held2=null}let dragged=!1,onDown=e=>{dragged=!1,!(e.pointerType==="touch"||e.button!==0||sliding!==void 0||!enabled())&&(grabber?.setPointerCapture?.(e.pointerId),begin(e.clientX,e.clientY,e.timeStamp))},onPointerMove=e=>{e.pointerType!=="touch"&&move(e.clientX,e.clientY,e.timeStamp,!0)&&(dragged=!0)},onUp=e=>{e.pointerType!=="touch"&&end(e.timeStamp)},onLost=e=>{e.pointerType!=="touch"&&cancel()},onClick=e=>{dragged&&(dragged=!1,e.preventDefault(),e.stopImmediatePropagation())};return sheet.addEventListener("touchstart",onStart,{passive:!0}),sheet.addEventListener("touchmove",onMove,{passive:!1}),sheet.addEventListener("touchend",onEnd),sheet.addEventListener("touchcancel",cancel),grabber?.addEventListener("pointerdown",onDown),grabber?.addEventListener("pointermove",onPointerMove),grabber?.addEventListener("pointerup",onUp),grabber?.addEventListener("pointercancel",onLost),grabber?.addEventListener("click",onClick,{capture:!0}),()=>{letGo(),clearTimeout(sliding),restore(),sheet.removeEventListener("touchstart",onStart),sheet.removeEventListener("touchmove",onMove),sheet.removeEventListener("touchend",onEnd),sheet.removeEventListener("touchcancel",cancel),grabber?.removeEventListener("pointerdown",onDown),grabber?.removeEventListener("pointermove",onPointerMove),grabber?.removeEventListener("pointerup",onUp),grabber?.removeEventListener("pointercancel",onLost),grabber?.removeEventListener("click",onClick,{capture:!0})}}function outside(el,x,y){let r=el.getBoundingClientRect();return r.width===0&&r.height===0?!1:x<r.left||x>r.right||y<r.top||y>r.bottom}var panels=[],held=null,from=null,TOUCHES=["touchstart","touchend","touchcancel"],SCROLLS=/auto|scroll|overlay/;function canTake(target,dx,dy,panel){let upright=Math.abs(dy)>=Math.abs(dx);for(let el=target;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){if(el!==panel&&el.contains(panel))return!1;let css=getComputedStyle(el);if(upright?SCROLLS.test(css.overflowY)&&(dy>0?el.scrollTop>0:Math.ceil(el.scrollTop+el.clientHeight)<el.scrollHeight):SCROLLS.test(css.overflowX)&&el.scrollWidth>el.clientWidth)return!0}return!1}var onTouches=e=>{let p=e.touches[0];from=p&&e.touches.length===1?{x:p.clientX,y:p.clientY}:null},onTouchMove=e=>{let p=e.touches[0],panel=panels[panels.length-1];if(!(!panel||!p||e.touches.length!==1||pinchZoomed())){if(from??(from={x:p.clientX,y:p.clientY}),from.refuse===void 0){let[dx,dy]=[p.clientX-from.x,p.clientY-from.y];if(Math.max(Math.abs(dx),Math.abs(dy))<SWIPE_DEFAULTS.slopPx)return;let target=e.target;from.refuse=!ownsDrag(target)&&!canTake(target,dx,dy,panel)}from.refuse&&e.cancelable&&e.preventDefault()}};function holdShortPanel(panel){if(typeof ResizeObserver!="function"||panel.style.touchAction)return()=>{};let fit=()=>{let short=panel.scrollHeight<=panel.clientHeight&&panel.scrollWidth<=panel.clientWidth;panel.style.touchAction=short?"pinch-zoom":""},sizes=new ResizeObserver(fit),watch=()=>[panel,...panel.children].forEach(el=>sizes.observe(el)),children=new MutationObserver(()=>(watch(),fit()));return watch(),children.observe(panel,{childList:!0}),fit(),()=>{sizes.disconnect(),children.disconnect(),panel.style.touchAction=""}}function lockPage(panel){if(panels.push(panel),!held){let root=document.documentElement,el=(getComputedStyle(root).overflowY||"visible")==="visible"?document.body:root;held={el,overflow:el.style.overflow,paddingRight:el.style.paddingRight,touchAction:root.style.touchAction,x:window.scrollX,y:window.scrollY};let width=root.clientWidth;el.style.overflow="hidden",root.style.touchAction="pinch-zoom";let gained=root.clientWidth-width;gained>0&&(el.style.paddingRight=`${parseFloat(getComputedStyle(el).paddingRight||"0")+gained}px`);for(let type of TOUCHES)document.addEventListener(type,onTouches,{passive:!0,capture:!0});document.addEventListener("touchmove",onTouchMove,{passive:!1})}let free=holdShortPanel(panel),released=!1;return()=>{if(released||(released=!0,free(),panels.splice(panels.lastIndexOf(panel),1),panels.length>0||!held))return;let{el,overflow,paddingRight,touchAction,x,y}=held;held=null,from=null,el.style.overflow=overflow,el.style.paddingRight=paddingRight,document.documentElement.style.touchAction=touchAction;for(let type of TOUCHES)document.removeEventListener(type,onTouches,{capture:!0});document.removeEventListener("touchmove",onTouchMove),(window.scrollX!==x||window.scrollY!==y)&&window.scrollTo({left:x,top:y,behavior:"instant"})}}var SHEET_ATTR="data-sheet",GRABBER_ATTR="data-sheet-grabber";function isBottomSheet(panel){let r=panel.getBoundingClientRect(),{clientWidth,clientHeight}=document.documentElement;return r.width>=clientWidth*.9&&r.bottom>=clientHeight-1}function drawGrabber(panel,label){let place=panel.querySelector(`[${GRABBER_ATTR}]`),el=document.createElement(label?"button":"div");el.setAttribute(GRABBER_ATTR,""),el instanceof HTMLButtonElement?(el.type="button",el.setAttribute("aria-label",label)):el.setAttribute("aria-hidden","true");let padded=parseFloat(getComputedStyle(panel).paddingLeft)>0;Object.assign(el.style,{display:"flex",alignItems:"center",justifyContent:"center",flex:"none",position:"sticky",top:"0",zIndex:"1",boxSizing:"border-box",width:"100%",height:"var(--sheetgrab-height, 24px)",minHeight:"0",margin:"0",padding:"0",border:"0",borderRadius:padded?"0":"inherit",background:"inherit",color:"inherit",boxShadow:"none",cursor:"grab",touchAction:"none",userSelect:"none",webkitUserSelect:"none",webkitTapHighlightColor:"transparent"});let bar=document.createElement("span");if(Object.assign(bar.style,{display:"block",width:"36px",height:"4px",borderRadius:"2px",background:"var(--sheetgrab-color, currentColor)",opacity:"var(--sheetgrab-opacity, 0.45)",pointerEvents:"none"}),el.append(bar),!place)return panel.prepend(el),{el,undo:()=>el.remove()};let{display}=place.style;return place.style.display="contents",place.append(el),{el,undo(){el.remove(),place.style.display=display}}}var open=[],quieted=[];function quiet(){for(let el of quieted.splice(0))el.removeAttribute("inert");let first=open.map(o=>o.inert).lastIndexOf(!0);if(first<0)return;let live=open.slice(first).flatMap(o=>o.backdrop?[o.panel,o.backdrop]:[o.panel]),walk=parent=>{for(let el of parent.children)live.includes(el)||el.hasAttribute("inert")||/^(SCRIPT|STYLE|LINK)$/.test(el.tagName)||(live.some(l=>el.contains(l))?walk(el):(el.setAttribute("inert",""),quieted.push(el)))};walk(document.body)}var steps=null,watcherClass=()=>globalThis.CloseWatcher,chromium=()=>/Chrom(e|ium)\//.test(navigator.userAgent),coarse=()=>typeof matchMedia=="function"&&matchMedia("(pointer: coarse)").matches,history=()=>steps??(steps=createSteps(window));typeof window<"u"&&!chromium()&&STEP_KEY in Object(window.history.state)&&history();var escaped=-1/0,ESCAPE_MS=100,requested=e=>e.timeStamp-escaped<ESCAPE_MS?"escape":"back";function attachSheet(panel,options){let{onClose,enabled=()=>isBottomSheet(panel),backdrop=null,grabberLabel="Close",lock=!0,escape=!0,back=!0,reducedMotion,tuning}=options,modal=panel instanceof HTMLDialogElement&&panel.open,undo=[],on=(target,type,fn,opts)=>{target.addEventListener(type,fn,opts),undo.push(()=>target.removeEventListener(type,fn,opts))},top=()=>open[open.length-1]?.panel===panel,attached=!0,close=reason=>{attached&&onClose(reason)},entry={panel,backdrop,inert:options.inert??!modal};open.push(entry),panel.setAttribute(SHEET_ATTR,"");let overscroll=panel.style.overscrollBehavior;panel.style.overscrollBehavior="none",undo.push(()=>{open.splice(open.indexOf(entry),1),quiet(),panel.removeAttribute(SHEET_ATTR),panel.style.overscrollBehavior=overscroll});let grabber=drawGrabber(panel,grabberLabel);undo.push(grabber.undo);let sheet=enabled(),keyboard=null,letPageGo=null;undo.push(()=>letPageGo?.());let measure=()=>{keyboard?.up()||(sheet=enabled(),grabber.el.style.display=sheet?"flex":"none",(typeof lock=="function"?lock():lock)?letPageGo??(letPageGo=lockPage(panel)):(letPageGo?.(),letPageGo=null))};if(measure(),on(window,"resize",measure),undo.push(attachSwipe(panel,{onClose:()=>close("swipe"),enabled:()=>sheet,grabber:grabber.el,...reducedMotion&&{reducedMotion},...tuning&&{tuning}})),grabber.el instanceof HTMLButtonElement&&on(grabber.el,"click",()=>close("grabber")),quiet(),keyboard=standOnKeyboard(panel,()=>sheet,measure),undo.push(keyboard.release),backdrop)on(backdrop,"click",e=>{panel.contains(e.target)||close("backdrop")});else if(panel instanceof HTMLDialogElement){let began=!0;on(panel,"pointerdown",e=>{began=e.target===panel&&outside(panel,e.clientX,e.clientY)}),on(panel,"click",e=>{began&&e.target===panel&&outside(panel,e.clientX,e.clientY)&&close("backdrop")})}if(on(window,"keydown",e=>{e.key==="Escape"&&(escaped=e.timeStamp)},{capture:!0}),panel instanceof HTMLDialogElement&&(on(panel,"cancel",e=>{e.target===panel&&(e.preventDefault(),close(requested(e)))}),on(panel,"close",e=>{e.target===panel&&!panel.open&&detach()})),escape&&!modal&&on(document,"keydown",e=>{e.key!=="Escape"||e.defaultPrevented||!top()||(e.preventDefault(),close("escape"))}),back){let Watcher=watcherClass();if(!chromium())coarse()&&undo.push(history().open(()=>close("back")));else if(Watcher&&!modal){let watcher=new Watcher;watcher.onclose=e=>close(requested(e)),undo.push(()=>{watcher.onclose=null,watcher.destroy()})}}function detach(){if(attached){attached=!1;for(let f of undo.splice(0).reverse())f()}}return{grabber:grabber.el,detach}}return __toCommonJS(entry_exports);})();
 /* SPDX-SnippetEnd */
 </script>
 <script>
@@ -570,7 +582,7 @@ const ACCEPT = "Accept the recommendation";
 const SNOOZE_LIMIT = 3;                      // after this many snoozes the next Snooze tap offers do, drop or decide
 const NEVER_BULK = ["irreversible", "needs/money"];   // task labels that keep a card out of "accept several at once", whatever its words say
 const DO_CHIPS = { "do/decide": ["decide", "tap"], "do/run": ["runs", "session"], "do/hands": ["your hands", "mac-only"], "do/browse": ["browser", "browser"] };
-const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check, so only you can close it", refused: "Not done", failed: "Failed" };
+const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check that can be run, so only you can close it", refused: "Not done", failed: "Failed" };
 const undoneIds = evs => new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
 const snoozeCount = evs => { const u = undoneIds(evs); return evs.filter(e => e.action === "snooze" && !u.has(e.id)).length };
 /* What the receiver said the check decided for the newest live Done: {task, reason}, or null (no Done, or no receipt yet). */
@@ -588,8 +600,8 @@ const leftOpen = v => !!v && v.task !== "closed";   // any verdict but closed ke
 const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t.impact === "reversible" && ["high", "moderate"].includes(t.confidence) && !(t.task_labels || []).some(l => NEVER_BULK.includes(l));
 const snoozeOpen = new Set();
 const RETRY_MS = 15000, DRAFT_MS = 1000, MAX_INFLIGHT = 4, TAP_GUARD_MS = 400;
-const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran" };
-const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran"]);
+const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran", stale: "Plan out of date" };
+const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran", "stale"]);
 /* A run-plan request older than this with no plan yet is called out: the planner may have stopped. */
 const PLANNING_SLOW_H = 3;
 /* The receiver writes meta/receiver {at} on every check (every 5 min, ADR-011). Older than this, nobody is picking taps up. */
@@ -1151,17 +1163,22 @@ $("#q").addEventListener("keydown", e => {
 });
 $("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || (!location.hash && defaultView() === "tasks")) viewToUrl(tasksToHash(TV), true) });
 function openTasksSheet() {
-  tq.sheet = true; tq.sheetFrom = tasksToHash(TV);
+  tq.sheet = true; tq.sheetClosing = false; tq.sheetFrom = tasksToHash(TV);
   history.pushState(null, "", location.hash || tq.sheetFrom); committedUrl = location.hash;
   render();
 }
+const BACK_MS = 600;  // how long a step back may take to be heard
 function closeTasksSheet() {
   if (!tq.sheet) return;
   tq.sheet = false;
   const url = tasksToHash(TV);
-  if (url === tq.sheetFrom) { tq.sheetClosing = true; history.back(); return }      // popstate renders, then refocuses
+  if (url === tq.sheetFrom) {  // popstate renders, then refocuses; if none comes (a page this one is embedded in took the step back), do it here
+    tq.sheetClosing = true; history.back();
+    setTimeout(() => { if (!tq.sheetClosing) return; tq.sheetClosing = false; render(); sheetFocusBack(true) }, BACK_MS);
+    return;
+  }
   if (location.hash !== url) history.replaceState(null, "", url);
-  committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true);
+  committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true); scrollTo(0, 0);  // another list: from its top
 }
 $("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
@@ -1197,7 +1214,7 @@ function tasksSummary(view) {
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
   // the selection mode's entry (#355): beside the count, outside its live region
-  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", "data-selfocus": "select", title: "Pick several tasks to mark done, skip, snooze or check at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; tsel.focus = "allnone"; render() } }, "Select") : null;
+  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", "data-selfocus": "select", title: "Pick several tasks to act on at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; tsel.focus = "allnone"; render() } }, "Select") : null;
   return el("div", { class: "summary" },
     el("div", { class: "countrow" }, el("p", { class: "count", role: "status", "aria-live": "polite" }, said,
       LEFT_OUT ? el("a", { class: "linkbtn", href: "#boardtotal", onclick: e => { e.preventDefault(); document.getElementById("boardtotal")?.scrollIntoView({ behavior: "smooth" }) } }, `· ${LEFT_OUT} not for you`) : null,
@@ -1240,6 +1257,8 @@ function tierChips(t) {
    press that never ends (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
 let pointerDown = false, renderOnUp = false;
 addEventListener("mousedown", () => { pointerDown = true }, true);
+// a context menu ends the press even with the left button down: the menu may swallow that button's release, and a page
+// that no longer redraws is worse than one lost click
 const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which a mouse sends in this same task
@@ -1340,23 +1359,72 @@ function cardDetails(t, d, readOnlyOrg) {
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
       ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l))) : null,
     t.links?.length > 1 ? el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))) : null,
-    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done may still comment on the issue, and close it if it is a manual task. Reload the page.") : null);
+    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done, or a note, may still comment on the issue; Done may also close it if it is a manual task. Reload the page.") : null);
+}
+
+/* --- what lies over the page (#466): sheetgrab gives a panel its grabber and the swipe down that closes it, and holds the
+   page behind it still. Back and Escape stay the board's own: it knows which history entries a sheet made. --- */
+const panelHolds = new Map();   // panel -> what sheetgrab attached; one at a time, also for a dialog asked again before its close event
+function holdPanel(panel, close) {
+  letPanelGo(panel);
+  panelHolds.set(panel, SheetGrab.attachSheet(panel, { onClose: close, enabled: () => underFinger(panel), grabberLabel: "", escape: false, back: false, inert: false }));
+}
+/* A panel at the bottom edge, as wide as the window or on a touch screen: a tablet's sheet is narrower than its window. */
+const COARSE = matchMedia("(pointer: coarse)");
+const underFinger = panel => SheetGrab.isBottomSheet(panel) || COARSE.matches && panel.getBoundingClientRect().bottom >= document.documentElement.clientHeight - 1;
+function letPanelGo(panel) { panelHolds.get(panel)?.detach(); panelHolds.delete(panel) }
+/* The page is let go before the dialog closes, not at its close event a moment later: by then a step back or a note has put the page elsewhere. */
+function shutDialog(dl) { if (!dl.open) return; letPanelGo(dl); dl.close() }
+/* New content for a panel. Its grabber is never taken out: a finger may be on it. */
+function fillPanel(panel, ...kids) {
+  for (const n of [...panel.childNodes]) if (!n.dataset || !("sheetGrabber" in n.dataset)) n.remove();
+  panel.append(...kids);
+}
+/* A sheet of the Tasks and Run views: made anew at each redraw, like the view. `close` reads the page's state, never the
+   redraw it was made in: the first one serves the sheet for as long as it is open. */
+function sheetOf(label, title, close, ...kids) {
+  const sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": label, onclick: e => { if (e.target === e.currentTarget) close() } },
+    el("div", { class: "sheetbody" },
+      el("div", { class: "sheethead" }, el("h2", {}, title), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, ico("x"))),
+      ...kids));
+  sheet.shut = close;
+  return sheet;
+}
+/* The one open sheet stands beside the view, not in it: a redraw gives it new content, and keeps the panel under the
+   finger and its scroll. The page behind takes no key while it is open; the toasts above it stay in use. `next` is null
+   when none is open. */
+let sheetUp = null;
+function drawSheet(next) {
+  const label = next?.getAttribute("aria-label");
+  if (sheetUp && sheetUp.getAttribute("aria-label") !== label) { letPanelGo(sheetUp.firstElementChild); sheetUp.remove(); sheetUp = null }
+  document.querySelector(".wrap").inert = !!next;
+  if (!next) return;
+  const panel = next.firstElementChild;
+  if (sheetUp) {
+    const up = sheetUp.firstElementChild, top = up.scrollTop;
+    fillPanel(up, ...panel.childNodes);
+    up.scrollTop = top;  // Chromium scrolls away when the ticked box, which had the focus, is replaced
+    return;
+  }
+  sheetUp = next; $("#toast").before(next); holdPanel(panel, next.shut);
+  panel.tabIndex = -1; panel.focus({ preventScroll: true });
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
+let moreSel = false;   // More is open on the selection, not on one card
 let moreTask = null, moreStep = "menu", moreOpener = null, moreRefocus = null;
-function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) dl.showModal() }
-function closeMore() { const dl = $("#more"); if (dl.open) dl.close() }
+function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); showMore() }
+function showMore() { const dl = $("#more"); if (!dl.open) { dl.showModal(); holdPanel(dl, closeMore) } }
+function closeMore() { shutDialog($("#more")) }
 $("#more").addEventListener("close", () => {
-  const key = moreTask && docId(moreTask.id); moreTask = null;
-  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.();
+  const key = moreTask && docId(moreTask.id), sel = moreSel; moreTask = null; moreSel = false;
+  (moreOpener?.isConnected ? moreOpener : sel ? document.querySelector('[data-selfocus="more"]') : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.({ preventScroll: true });
 });
-$("#more").addEventListener("click", e => { if (e.target === e.currentTarget) closeMore() });
 function drawMore() {
   const t = moreTask; if (!t) return;
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
-  const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
-  const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+  const isOn = st === "done" || st === "skipped" || st === "snoozed", kind = primaryAction(t);
+  const row = moreRow;
   const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; moreRefocus = "Snooze…"; drawMore() } }, ico("chevron-left"), "Back");
   let rows;
   if (moreStep === "snooze") {
@@ -1371,28 +1439,46 @@ function drawMore() {
     row("ban", st === "skipped" ? "Unskip" : "Skip", () => st === "skipped" ? undo(t) : act(t, "skip"), { write: true }),
     st === "snoozed" ? row("alarm-clock", "Unsnooze", () => undo(t), { write: true })
       : !isOn ? el("button", { class: "mrow", disabled: !w ? true : null, onclick: () => { moreStep = "snooze"; drawMore() } }, ico("alarm-clock"), "Snooze…") : null,
-    row("message-square-plus", "Add note", () => { noteOpen.add(key); render(); setTimeout(() => document.getElementById("note-" + key)?.focus(), 0) }),
-    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }), { write: true, disabled: d.ran }) : null,
-    t.prompt && kind !== "prompt" ? row("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
-    t.run && kind !== "run" ? row("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null,
-    open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
-    row("message-circle-question", "Ask the session about it", () => copy(askLine(t), "Question copied: paste it into the session")),
+    noteRow(t),
+    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", agentArgs(t)), { write: true, disabled: !canAskAgent(t, st, d) }) : null,
+    ...copyRows(t, kind),
+    ...openRows(t, kind),
     t.manual_task && !isOn ? row("search-check", d.checkAsked ? "Check asked" : "Check it", () => act(t, "check"), { write: true }) : null,
     row("link", "Copy reference", () => copy(refText(t), "Reference copied: paste it into a session")),
-    t.kind === "issue" && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn)
-      ? [el("hr"), row("circle-x", t.manual_task ? "Close anyway" : "Done & close issue", () => act(t, "done_close"), { write: true, warn: true })] : null];
+    canClose(t, st, d)
+      ? [el("hr"), row("circle-x", closeLabel(t), () => act(t, "done_close"), { write: true, warn: true })] : null];
+  fillMore(shortRef(t.id), t.title || t.ask, rows);
+}
+function fillMore(title, what, rows) {
   // a redraw (a render while it is open) replaces the focused row: focus goes back to the row with the same
   // words, else to the dialog's first control, never to the page's body (#359)
   const dl = $("#more"), had = moreRefocus ?? (dl.contains(document.activeElement) ? document.activeElement.textContent : null);
+  const row = dl.contains(document.activeElement) ? document.activeElement.dataset.row : null;  // its words may count again
   moreRefocus = null;
-  dl.replaceChildren(el("div", { class: "morebody" },
-    el("div", { class: "sheethead" }, el("h2", {}, shortRef(t.id)), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
-    el("p", { class: "small morewhat" }, t.title || t.ask),
+  fillPanel(dl, el("div", { class: "morebody" },
+    el("div", { class: "sheethead" }, el("h2", {}, title), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
+    what ? el("p", { class: "small morewhat" }, what) : null,
     ...rows.flat()));
   if (had !== null && dl.open) {
     const controls = [...dl.querySelectorAll("button:not([disabled]), a[href]")];
-    (controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
+    (row && controls.find(c => c.dataset.row === row) || controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
   }
+}
+
+function moreRow(icon, label, fn, opts = {}) {
+  return el("button", { class: "mrow" + (opts.warn ? " warn" : ""), "data-row": opts.key, disabled: opts.write && !canWrite() || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+}
+/* What means something for one task only (scope `one`): on its card's More, and on the selection's when one task is
+   picked. `kind` is the card's main button, which a row does not repeat. */
+function noteRow(t, ready = () => true) { return moreRow("message-square-plus", "Add note", () => { if (!ready()) return; noteOpen.add(docId(t.id)); render(); setTimeout(() => document.getElementById("note-" + docId(t.id))?.focus(), 0) }) }
+function copyRows(t, kind) {
+  return [t.prompt && kind !== "prompt" ? moreRow("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
+    t.run && kind !== "run" ? moreRow("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null];
+}
+function openRows(t, kind) {
+  const open = t.links?.[0]?.url || t.url;
+  return [open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
+    moreRow("message-circle-question", "Ask the session about it", () => copy(askLine(t), "Question copied: paste it into the session"))];
 }
 
 /* --- Filter and sort: a sheet with the order, then one section per family, with conjunctive counts --- */
@@ -1420,12 +1506,9 @@ function tasksSheet({ panel = false } = {}) {
   const reset = el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
   // From 1200 px the same controls are a panel that stays open beside the list (#339): no sheet, no Show button.
   if (panel) return el("aside", { class: "fpanel", "aria-label": "Filter and sort" }, el("h2", {}, "Filter and sort"), ...body, el("div", { class: "sub" }, reset));
-  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filter and sort", onclick: e => { if (e.target === e.currentTarget) close() } },
-    el("div", { class: "sheetbody" },
-      el("div", { class: "sheethead" }, el("h2", {}, "Filter and sort"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, ico("x"))),
-      ...body,
-      el("div", { class: "sub sheetfoot" }, reset,
-        el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`))));
+  return sheetOf("Filter and sort", "Filter and sort", close, ...body,
+    el("div", { class: "sub sheetfoot" }, reset,
+      el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`)));
 }
 
 /* The window's width decides the Tasks layout (#339): a phone gets cards; from 840 px a list of rows beside the selected
@@ -1466,11 +1549,11 @@ function viewTasks(m) {
     document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
     m.replaceChildren(...[...head,
       ...(WIDE.matches ? [el("div", { class: "ld" }, WIDEST.matches ? tasksSheet({ panel: true }) : null, picks, el("div", { class: "ldetail" }, ...selPanel(list)))] : selPanel(list)),
-      WIDE.matches ? null : picks, boardFooter(), tq.sheet && !(WIDE.matches && WIDEST.matches) ? tasksSheet() : null].filter(Boolean));
+      WIDE.matches ? null : picks, boardFooter()].filter(Boolean));
     m.classList.toggle("selmode", !WIDE.matches);
     if (focused) m.querySelector(`.selrow[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     selRefocus(m);
-    if (moreTask) drawMore();
+    if (moreSel) drawSelMore();
     return;
   }
   const cards = [];
@@ -1480,7 +1563,7 @@ function viewTasks(m) {
     if (t === view.pinned && (stOf(t) !== TV.st || !taskPasses(t, TV.f))) cards.push(el("p", { class: "small found" }, `Found by its ref: it is in ${SHOW_SHORT[stOf(t)] || stOf(t)}${stOf(t) === TV.st ? ", outside your filters" : ""}.`));
     cards.push(card(t));
   }
-  const rest = view.shown.length - list.length, sheetTop = m.querySelector(".sheetbody")?.scrollTop || 0;
+  const rest = view.shown.length - list.length;
   m.classList.toggle("tasks", true);
   m.classList.remove("selmode");
   const more = rest > 0 ? el("button", { class: "btn showmore", onclick: () => { tq.limit = limit + PAGE; render() } }, `Show ${Math.min(PAGE, rest)} more (${rest} not shown yet)`) : null;
@@ -1505,37 +1588,48 @@ function viewTasks(m) {
         WIDEST.matches ? tasksSheet({ panel: true }) : null,
         el("nav", { class: "llist", "aria-label": `${list.length} tasks` }, ...rows, more),
         el("div", { class: "ldetail", tabindex: "-1", role: "region", "aria-label": "Selected task" }, found, card(sel))),
-      boardFooter(), tq.sheet && !WIDEST.matches ? tasksSheet() : null].filter(Boolean));
-    if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+      boardFooter()].filter(Boolean));
     if (focusedRow) (m.querySelector(`.lrow[data-id="${CSS.escape(focusedRow)}"]`) || m.querySelector(`.lrow[data-id="${CSS.escape(sel.id)}"]`))?.focus({ preventScroll: true });
     selRefocus(m);
     if (moreTask) drawMore();
     return;
   }
   m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
-    boardFooter(), tq.sheet ? tasksSheet() : null].filter(Boolean));  // a null child would print "null"
-  if (tq.sheet && sheetTop) m.querySelector(".sheetbody").scrollTop = sheetTop;
+    boardFooter()].filter(Boolean));  // a null child would print "null"
   selRefocus(m);
   if (moreTask) drawMore();
 }
 
-/* ---------- the Tasks selection mode (#355): pick tasks, then Done, Skip, Snooze, Copy or Check it once over all of them ---------- */
+/* ---------- the Tasks selection mode (#355): pick tasks, then one action over all of them ---------- */
 /* Each batch action is the card's own action over the picks it applies to (the gate is the card's: More shows Snooze
    only for a task not done, skipped or snoozed, and not past its snooze limit; Check it only on a manual task), declared
    once here with its scope (tw-frontend-ux, selection and bulk actions § 2). Copy reference is `set`: one text of every
    pick's reference, written nowhere. The card's other actions are `one`, each about one task: Add note, Open on GitHub,
-   Ask the session, Copy prompt or run line, a decision's answer. Have an agent do it and Close anyway are batch actions
-   left for later, both costly: #373. */
+   Ask the session, Copy prompt or run line (in the selection's More when one task is picked), a decision's answer (on
+   the card only). `more`: the action sits in More, not in the row; `asks`: it asks first, always. */
 const SEL_OFF = ["done", "skipped", "snoozed"];
 const SEL_ACTIONS = [
   { k: "done", label: "Done", past: "Marked done", gate: (t, st) => st !== "done", why: "already done" },
   { k: "skip", label: "Skip", past: "Skipped", gate: (t, st) => st !== "skipped", why: "already skipped" },
   { k: "snooze", label: "Snooze…", past: "Snoozed", why: `done, skipped or snoozed already, or snoozed ${SNOOZE_LIMIT} times (do it, drop it or decide it)`,
     gate: (t, st) => !SEL_OFF.includes(st) && snoozeCount(eventsByTask()[t.id] || []) < SNOOZE_LIMIT },
-  { k: "check", label: "Check it", past: "Asked to check", gate: (t, st, d) => !!t.manual_task && !SEL_OFF.includes(st) && !d.checkAsked, why: "not a manual task to do, or a check already asked" },
+  { k: "check", label: "Check it", past: "Asked to check", gate: (t, st, d) => !!t.manual_task && !SEL_OFF.includes(st) && !d.checkAsked, why: "not a manual task to do, or a check already asked", more: true, asks: true },
+  { k: "run", label: "Have an agent do it", past: "Asked agents to do", args: agentArgs,
+    // in a read-only organisation the receiver only notes it: no agent would start
+    gate: (t, st, d) => canAskAgent(t, st, d) && !(CONFIG_OK && readOnly(t.org)), why: "no prompt, an agent already asked, or in an organisation where Claude only reads", more: true, asks: true },
+  { k: "done_close", label: "Done & close issues", past: "Closing", nouns: ["issue", "issues"], gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
 ];
-const SEL_SHORT = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check" };
-const SEL_ICON = { done: "circle-check", skip: "ban", snooze: "alarm-clock", check: "search-check" };
+const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
+function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
+function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
+/* A manual task closes through Done and its check; without the check only once Done was tried and left it open. */
+function canClose(t, st, d) {
+  const isOn = SEL_OFF.includes(st);
+  return t.kind === "issue" && !readOnly(t.org) && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn);
+}
+function closeLabel(t) { return t.manual_task ? "Close anyway" : "Done & close issue" }
+const SEL_SHORT = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check", run: "Have an agent do", done_close: "Done & close" };
+const SEL_ICON = { done: "circle-check", skip: "ban", snooze: "alarm-clock", check: "search-check", run: "bot", done_close: "circle-x" };
 const tsel = { on: false, ids: new Set(), step: null, focus: null, flipRender: -1 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function selEnd() { tsel.on = false; tsel.ids.clear(); tsel.step = null }
@@ -1546,8 +1640,9 @@ function selPrune() { const on = new Set(TASKS.map(t => t.id)); for (const id of
    The tier (selection and bulk actions § 3): act, then one Undo, when one Undo takes all of it back and every target is
    shown; ask first, with the count on the button, when a target is hidden by the search, filters or status, when Done
    would speak on GitHub (the receiver comments "Done by the owner." on each issue outside the read-only orgs, and the
-   Mac's `ol done` closes a manual task's issue: a message sent, which Undo retracts but cannot unsend), and for Check it
-   (each one starts an agent, a cost Undo cannot refund). undo-toast's advise does not take hidden targets or costs yet
+   Mac's `ol done` closes a manual task's issue: a message sent, which Undo retracts but cannot unsend), and always for
+   Check it and Have an agent do it (each one starts an agent, a cost Undo cannot refund) and for closing issues, which
+   from SEL_TYPE_FROM up asks for the count typed. undo-toast's advise does not take hidden targets or costs yet
    (undo-toast#13): promoted here. */
 function selPlan(k, picked, shownIds) {
   const a = SEL_ACTIONS.find(x => x.k === k), targets = [], left = [];
@@ -1555,41 +1650,64 @@ function selPlan(k, picked, shownIds) {
   const hidden = targets.filter(t => !shownIds.has(t.id)).length;
   // the receiver writes nothing in a read-only org; with no settings loaded the page cannot tell which those are (it
   // reads every org as read-only), while the receiver reads its own, so every Done is taken to speak and asks
-  const speaks = k === "done" ? targets.filter(t => !CONFIG_OK || !readOnly(t.org)) : [];
+  const speaks = ["done", "run", "done_close"].includes(k) ? targets.filter(t => !CONFIG_OK || !readOnly(t.org)) : [];
   const manual = speaks.filter(t => t.manual_task).length, posts = speaks.length;
-  return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
+  return { k, a, targets, left, hidden, manual, posts, ask: !!a.asks || posts > 0 || hidden > 0, typed: k === "done_close" && targets.length >= SEL_TYPE_FROM, key: targets.map(t => t.id).sort().join(" ") };
 }
 function selAskText(plan, extra) {
   const n = plan.targets.length, what = plural(n, "task", "tasks");
   const verb = { done: "Mark", skip: "Skip", snooze: "Snooze", check: "Ask for a check of" }[plan.k];
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
-  if (plan.posts) {
+  const undo = `To take ${n === 1 ? "it" : "one"} back, tap Undo under Done, on its card or in its More`;
+  const unsure = "Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.";
+  if (plan.k === "run") {
+    if (!CONFIG_OK) lines.push(unsure);
+    lines.push(n === 1 ? "It goes to an agent on the Mac with its own prompt, and moves to Done now, before the work is finished."
+      : "Each task goes to an agent on the Mac with its own prompt; tasks of one repository share an agent. They move to Done now, before the work is finished.");
+    if (plan.posts) lines.push(`${plan.posts} ${CONFIG_OK ? (plan.posts === 1 ? "gets" : "get") : "may get"} a comment on GitHub that an agent was asked.`);
+    lines.push(`${undo}. A working agent hears of it only when it is free, and may have finished by then.`);
+  } else if (plan.k === "done_close") {
+    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task: it closes", "are manual tasks: they close")} without a check that passed.`);
+    lines.push(`${plural(n, "issue gets", "issues get")} a comment on GitHub, "Done by the owner.", and ${n === 1 ? "is" : "are"} closed.`);
+    lines.push(`${undo}: ${n === 1 ? "the" : "its"} issue is reopened, with a second comment.`);
+  } else if (plan.posts) {
     // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
     const comments = plan.posts - plan.manual, may = !CONFIG_OK;
-    if (may) lines.push("Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.");
+    if (may) lines.push(unsure);
     if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
     if (comments > 0) lines.push(`${plural(comments, may ? "may get" : "gets", may ? "may get" : "get")} a comment on GitHub: "Done by the owner."`);
     lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
   }
   if (plan.k === "check") lines.push(`Each check starts an agent on the Mac: ${plural(n, "agent", "agents")}.`);
   if (plan.left.length) lines.push(`${plural(plan.left.length, "pick is", "picks are")} left as ${plan.left.length === 1 ? "it is" : "they are"}: ${plan.a.why}.`);
+  if (plan.k === "run") return { title: n === 1 ? "Have an agent do 1 task?" : `Have agents do ${what}?`, lines, button: `Start ${what}` };
+  if (plan.k === "done_close") return { title: `Close ${plural(n, "issue", "issues")} on GitHub?`, lines, button: `Close ${plural(n, "issue", "issues")}` };
   const button = `${SEL_SHORT[plan.k]} ${n}`;
   return { title: `${verb} ${what}${plan.k === "done" ? " done" : ""}${plan.k === "snooze" && extra.label ? " until " + extra.label.toLowerCase() : ""}?`, lines, button };
 }
 /* The confirmation answers its own plan: what runs at the yes is what was counted when asked; picks that changed since
-   ask again. Cancel takes the focus, so a held Enter never confirms. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
+   ask again. Cancel takes the focus, so a held Enter never confirms. The yes opens under the finger that tapped More's last
+   row, so it hears nothing until the question has been up for ASK_READ_MS: a double tap never answers it, asked again or not. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
+const ASK_READ_MS = 700;
+let askedAt = 0;
 function selAsk(plan, extra) {
   const dl = $("#selask"), said = selAskText(plan, extra);
-  if (!dl.open) selAskFrom = selHeld();
-  const cancel = el("button", { class: "btn", onclick: () => dl.close() }, "Cancel");
-  dl.replaceChildren(el("div", { class: "morebody" },
+  // the control that asks, from the action itself: Safari gives a clicked button no focus, and a poll may have replaced it
+  selAskFrom = plan.a.more ? "more" : plan.k === "snooze" ? "snooze-first" : plan.k;
+  const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel"), n = plan.targets.length;
+  const yes = el("button", { class: "btn yes " + (["check", "run"].includes(plan.k) ? "primary" : "warn"), disabled: plan.typed ? true : null,
+    onclick: () => { if (!dl.open || performance.now() - askedAt < ASK_READ_MS) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button);
+  // the count is what one is most likely wrong about, so typing it makes one read it
+  const typed = plan.typed ? el("label", { class: "asktyped" }, `Type ${n} to close them`,
+    el("input", { type: "text", inputmode: "numeric", autocomplete: "off", oninput: e => { yes.disabled = e.target.value.trim() !== String(n) } })) : null;
+  fillPanel(dl, el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
     ...said.lines.map(l => el("p", { class: "small" }, l)),
-    el("div", { class: "sub askrow" }, cancel,
-      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { if (!dl.open) return; dl.close(); selRun(plan.k, extra, plan.key) } }, said.button))));
-  dl.setAttribute("aria-labelledby", "selask-title");
-  if (!dl.open) dl.showModal();
+    typed, el("div", { class: "sub askrow" }, cancel, yes)));
+  dl.setAttribute("aria-labelledby", "selask-title"); askedAt = performance.now();
+  if (!plan.typed) yes.animate?.({ opacity: [.45, .45] }, ASK_READ_MS);  // dim while it hears nothing
+  if (!dl.open) { dl.showModal(); holdPanel(dl, () => shutDialog(dl)) }
   cancel.focus();
 }
 /* One event per task in one tap, under one tap guard, each carrying the batch's id; one toast; one Undo for the batch.
@@ -1602,10 +1720,10 @@ function selRun(k, extra = {}, confirmed = null) {
   if (plan.ask && confirmed !== plan.key) { if (confirmed !== null) toast("Your picks changed: check the count again"); selAsk(plan, extra); return }
   document.activeElement?.blur?.();
   const batch = "b" + Date.now().toString(36) + rid().slice(0, 4), { label, ...args } = extra;
-  const evs = plan.targets.map(t => newEvent(t, k, { ...args, batch }));
+  const evs = plan.targets.map(t => newEvent(t, k, { ...plan.a.args?.(t), ...args, batch }));
   for (const t of plan.targets) acted.add(t.id);
   evCache = null; selEnd(); tsel.focus = "select";
-  const msg = `${plan.a.past} ${plural(evs.length, "task", "tasks")}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"} (${plan.a.why})` : "");
+  const msg = `${plan.a.past} ${plural(evs.length, ...(plan.a.nouns || ["task", "tasks"]))}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"}` + (plan.ask ? "" : ` (${plan.a.why})`) : "");  // a question has said why
   // never both a confirmation and an undo toast for one action: an asked one is acknowledged with a plain toast
   if (plan.ask || typeof UndoToast === "undefined") toast(msg + ". Claude acts on it within a few minutes.");
   // the Done, Skipped and Snoozed views keep every one of them with its own Undo, so the toast is a shortcut (hasTrash)
@@ -1644,7 +1762,7 @@ function selRow(t) {
     el("span", { class: "lt" }, t.title || t.ask),
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
-/* The control that opened the question, as its key: a redraw under the open dialog may have replaced it. */
+/* The control that opened the question, as its key; null when no question is open. */
 let selAskFrom = null;
 /* After a redraw, the focus goes back to the control that was used (or to what replaced it). */
 function selRefocus(m) {
@@ -1652,12 +1770,14 @@ function selRefocus(m) {
   // the docked actions lift the undo toast (and the page's toast) above them, so neither covers a button
   dock ? root.setProperty("--undo-toast-dock", dock.offsetHeight + "px") : root.removeProperty("--undo-toast-dock");
   if (!k) return;
-  const to = m.querySelector(`[data-selfocus="${k}"]`);
+  // a control that is off (its picks left the board) takes no focus: All or None, which the mode always has, stands in
+  const to = [k, "allnone"].map(x => m.querySelector(`[data-selfocus="${x}"]`)).find(n => n && !n.disabled);
   if (to) to.focus({ preventScroll: true });
   else {  // Select is gone (one task left or none): the count line, which says what is left; never the page body
     const c = m.querySelector(".summary .count");
-    // its tabindex goes on a real focus move only: leaving the app blurs it too, and the focus must find it on return
-    const drop = () => { if (document.hasFocus()) { c.removeAttribute("tabindex"); c.removeEventListener("focusout", drop) } };
+    // its tabindex goes on a real focus move only: leaving the app blurs it too, and the focus must find it on return.
+    // Asked once the event is over: in every browser the count is then still the active element if only the app was left
+    const drop = () => setTimeout(() => { if (document.activeElement !== c) { c.removeAttribute("tabindex"); c.removeEventListener("focusout", drop) } }, 0);
     if (c) { c.tabIndex = -1; c.addEventListener("focusout", drop); c.focus({ preventScroll: true }) }
   }
 }
@@ -1667,6 +1787,37 @@ function selHeld() {
   const a = document.activeElement;
   if (!a || !$("#main").contains(a)) return null;
   return a.dataset?.selfocus || (a.matches?.(".summary .count") ? "count" : null);
+}
+/* An action over the picks: what its control says, and whether none of them can take it.
+   Applies to K of N: it says so ("Check 3 of 5"), runs on those, and the toast names the rest. One that none can take
+   stays in place, aria-disabled, and a tap says why. */
+function selLabel(a, picked, shown) {
+  const k = picked.length, n = selPlan(a.k, picked, shown).targets.length;
+  return { none: k > 0 && n === 0, label: k > 1 && n < k ? `${SEL_SHORT[a.k]} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.k === "done_close" && k === 1 ? closeLabel(picked[0]) : a.label };
+}
+/* The selection's More: the batch actions the row has no place for, and, with one task picked, what means something for one task only. */
+function openSelMore(opener) { moreSel = true; moreOpener = opener; drawSelMore(); showMore() }
+function drawSelMore() {
+  const picked = selPicked(), shown = selShown(), one = picked.length === 1 ? picked[0] : null;
+  const batch = a => {
+    const { label, none } = selLabel(a, picked, shown);
+    const row = moreRow(SEL_ICON[a.k], label, () => none ? toast(`${one ? "This task cannot" : "None of them can"} take it: ${a.why}.`) : selRun(a.k), { key: a.k, write: true, disabled: !picked.length, warn: a.k === "done_close" });
+    if (none) row.setAttribute("aria-disabled", "true");
+    return row;
+  };
+  const [check, agent, close] = SEL_ACTIONS.filter(a => a.more).map(batch);
+  fillMore(`${picked.length} selected`, one ? shortRef(one.id) + ": " + (one.title || one.ask) : null,
+    [agent, ...(one ? [selNoteRow(one), ...copyRows(one), ...openRows(one)] : []), check, el("hr"), close].filter(Boolean));
+}
+/* A note is written on the card, so the mode ends there; a pick the view hides has no card to write on. */
+function selNoteRow(t) {
+  const at = [...selShown()].indexOf(t.id), row = noteRow(t, () => {
+    if (at < 0) { toast("It is hidden by your search, filters or status: show it first"); return false }
+    selEnd(); tq.sel = t.id; tq.pinQ = TV.q;  // this one, not a task the search names by its ref
+    tq.limit = Math.max(tq.limit || PAGE, at + 1); return true;
+  });
+  if (at < 0) row.setAttribute("aria-disabled", "true");
+  return row;
 }
 /* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked
    at the bottom; on a wide window both sit in the detail pane. */
@@ -1684,19 +1835,15 @@ function selPanel(list) {
       ...SNOOZES.map(([label, until], i) => el("button", { class: "btn", "data-selfocus": i ? null : "snooze-first", disabled: !w || !k, onclick: () => selRun("snooze", { until: until().toISOString(), label }) }, label)));
   } else {
     const button = a => {
-      const plan = selPlan(a.k, picked, shown), n = plan.targets.length;
-      // applies to K of N: the button says so ("Check 3 of 5"), runs on those, and the toast names the rest
-      const label = k && n < k ? `${SEL_SHORT[a.k]} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.label;
-      // an action none of the picks can take stays in place, aria-disabled, and a tap says why
-      const none = k > 0 && n === 0;
+      const { label, none } = selLabel(a, picked, shown);
       return el("button", { class: "btn" + (a.k === "done" ? " good" : ""), "data-selfocus": a.k, disabled: !w || !k, "aria-disabled": none ? "true" : null,
         onclick: () => none ? toast(`None of them can take it: ${a.why}.`) : a.k === "snooze" ? selGo("snooze-first", () => { tsel.step = "snooze" })() : selRun(a.k) },
         ico(SEL_ICON[a.k]), label);
     };
     const copyRefs = el("button", { class: "btn", "data-selfocus": "copy", disabled: !k, onclick: () => copy(picked.map(refText).join("\n\n"), `${plural(k, "reference", "references")} copied: paste them into a session`) },
       ico("copy"), "Copy");
-    const [done, skip, snooze, check] = SEL_ACTIONS.map(button);
-    actions = el("div", { class: "selacts", role: "group", "aria-label": "Act on the picks" }, done, skip, snooze, copyRefs, check);
+    const more = el("button", { class: "btn", "data-selfocus": "more", "aria-haspopup": "dialog", disabled: !k, onclick: e => openSelMore(e.currentTarget) }, ico("ellipsis"), "More");
+    actions = el("div", { class: "selacts", role: "group", "aria-label": "Act on the picks" }, ...SEL_ACTIONS.filter(a => !a.more).map(button), copyRefs, more);
   }
   const card = el("section", { class: "card selpanel", role: "group", "aria-label": "Selected tasks" }, head);
   if (WIDE.matches) { card.append(actions); return [card] }
@@ -1719,7 +1866,7 @@ function bulkBar(list) {
 
 /* ---------- run-plan requests: their status, per request and per task (ADR-018) ----------
    A request is a `runbook` event; its receipt moves requested → planning (dispatched) → ready (a plan waits for your
-   approval) → approved → ran, or failed. The board receiver's tick on the Mac writes ready/approved/ran from the plans it
+   approval) → approved → ran, or failed, or stale (its plans are too old to approve: ask again). The board receiver's tick on the Mac writes ready/approved/ran/stale from the plans it
    finds there (receiver_tick.plan_receipts), with each plan's page and the one command that approves and runs it. */
 let reqCache = { by: null, list: [], ofTask: new Map() };
 function planRequests() {
@@ -1745,12 +1892,13 @@ function requestState(e) {
     processing: "Claude is reading it", queued: "Queued: no planner free yet",
     dispatched: hours > PLANNING_SLOW_H ? `No plan after ${Math.round(hours)} h: ask ${SESSION}` : `Planning · ${span(Math.max(1, Math.round((Date.now() - new Date(r?.at || e.createdAt)) / 60000)))}`,
     ready: "Plan ready: approve it", approved: "Approved: run it at your terminal", ran: "Ran", cancelled: "Cancelled",
+    stale: "Out of date: ask for it again",
     failed: "Failed" + (r?.result?.error ? ": " + r.result.error : ""),
   }[st] || st;
   const bad = st === "stuck" || st === "failed" || (st === "requested" && rs.down) || (st === "dispatched" && hours > PLANNING_SLOW_H);
-  const needsYou = bad || st === "ready" || st === "approved";
-  const cls = "receipt" + (bad ? " failed" : st === "ready" || st === "approved" ? " ready" : st === "ran" ? "" : " busy");
-  return { st, say, bad, cls, needsYou, worker: r?.result?.worker, plans: r?.result?.plans || [], live: !["failed", "cancelled", "ran", "stuck"].includes(st) };
+  const needsYou = bad || st === "ready" || st === "approved" || st === "stale";
+  const cls = "receipt" + (bad ? " failed" : st === "ready" || st === "approved" || st === "stale" ? " ready" : st === "ran" ? "" : " busy");
+  return { st, say, bad, cls, needsYou, worker: r?.result?.worker, plans: r?.result?.plans || [], live: !["failed", "cancelled", "ran", "stuck", "stale"].includes(st) };
 }
 /* The newest request that includes task `id`, with its state; null when none. */
 function requestOf(id) {
@@ -1789,7 +1937,7 @@ function skippedNote(ids) {
 }
 /* The place where requests and their results live: the top of the Run view (and of "Runnable by command"). */
 function planRequestsCard() {
-  const RANK = { ready: 0, approved: 1, failed: 2, stuck: 2, dispatched: 3, processing: 3, queued: 3, requested: 4, local: 4, ran: 5, cancelled: 6 };
+  const RANK = { ready: 0, approved: 1, failed: 2, stuck: 2, stale: 2, dispatched: 3, processing: 3, queued: 3, requested: 4, local: 4, ran: 5, cancelled: 6 };
   const reqs = planRequests().filter(e => (Date.now() - new Date(e.createdAt)) / 864e5 < 14)
     .sort((a, b) => (RANK[requestState(a).st] ?? 4) - (RANK[requestState(b).st] ?? 4) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -1799,7 +1947,7 @@ function planRequestsCard() {
     const names = (e.task_ids || []).map(id => byId[id]?.ask || byId[id]?.title || id);
     return el("li", { class: "req" },
       el("div", { class: "meta" }, el("span", { class: q.cls, title: q.worker || "" }, q.say),
-        q.plans.length ? el("span", { class: "plantitle" }, q.plans.map(pl => pl.title || pl.plan).join(" · ")) : null),
+        q.plans.length ? el("span", { class: "plantitle" }, q.plans.filter(pl => pl.state !== "superseded").map(pl => pl.title || pl.plan).join(" · ")) : null),
       el("p", { class: "small" }, `asked ${ago(e.createdAt)} · ${n} task${n === 1 ? "" : "s"}`),
       ...q.plans.filter(pl => pl.state !== "ran" && pl.state !== "superseded").map(pl => el("div", { class: "runline" },
         q.plans.length > 1 ? el("p", { class: "small" }, (pl.title || pl.plan) + (pl.state === "approved" ? " · approved, not run yet" : "")) : null,
@@ -1929,7 +2077,7 @@ function summaryLine() {
   const active = Object.values(runFilters()).filter(v => v.length).length;
   const list = runList();
   return el("div", { class: "sumline" },
-    el("button", { class: "btn", "aria-expanded": String(run.sheet), onclick: () => { run.sheet = true; render() } }, `Filters ▾${active ? ` (${active})` : ""}`),
+    el("button", { class: "btn", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
     sortSelect(),
     list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null,
@@ -1957,16 +2105,14 @@ function filterSheet() {
       }));
   };
   const result = runList().length;
-  const close = () => { run.sheet = false; runToUrl(true); render() };
-  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Filters", onclick: e => { if (e.target === e.currentTarget) close() } },
-    el("div", { class: "sheetbody" },
-      el("div", { class: "sheethead" }, el("h2", {}, "Filters"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, "✕")),
+  const close = closeRunSheet;
+  return sheetOf("Filters", "Filters", close,
       el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
       ...shown.map(section),
       el("button", { class: "btn", onclick: () => { run.more = !run.more; render() } }, run.more ? "Fewer groups" : "More groups (changes, org, time)"),
       el("div", { class: "sub sheetfoot" },
         el("button", { class: "btn", onclick: () => { run.f = runDefaults(); runToUrl(false); render() } }, "Reset"),
-        el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`))));
+        el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`)));
 }
 
 /* --- a compact card for the Run view --- */
@@ -2025,19 +2171,25 @@ function planLabel(pl) {
   return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
 }
 function reviewRunPlan() { run.review = true; render() }
+function closeRunReview() { run.review = false; render(); if (focusLost()) document.getElementById("run-send")?.focus({ preventScroll: true }) }
+function openRunSheet() { run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); render() }
+function closeRunSheet() {
+  const changed = run.sheetFrom !== JSON.stringify(runFilters());
+  run.sheet = false; runToUrl(true); render();
+  if (focusLost()) document.getElementById("run-filters")?.focus({ preventScroll: true });
+  if (changed) scrollTo(0, 0);  // another list: from its top
+}
 function reviewSheet() {
   const pl = planOf([...picked]);
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
   const line = id => el("li", {}, el("span", { class: "small" }, id), el("div", {}, byId[id]?.ask || byId[id]?.title || ""));
-  const close = () => { run.review = false; render() };
+  const close = closeRunReview;
   const send = () => {
     if (guard()) return;
     const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
     if (ev) { run.review = false; run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render() }
   };
-  return el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Review the plan", onclick: e => { if (e.target === e.currentTarget) close() } },
-    el("div", { class: "sheetbody" },
-      el("div", { class: "sheethead" }, el("h2", {}, pl.terminal.length && pl.auto.length ? "Send 2 plans" : "Send the plan"), el("button", { class: "xbtn", "aria-label": "Close", onclick: close }, "✕")),
+  return sheetOf("Review the plan", pl.terminal.length && pl.auto.length ? "Send 2 plans" : "Send the plan", close,
       pl.auto.length ? el("section", {}, el("p", { class: "small" }, "Runs without you: approve it when it arrives"), el("ul", {}, pl.auto.map(line))) : null,
       pl.terminal.length ? el("section", {}, el("p", { class: "small" }, "With you at the terminal: later"), el("ul", {}, pl.terminal.map(line))) : null,
       ...pl.added.map(a => el("p", { class: "small" }, `Added ${a.id}, because ${a.for} waits on it. `,
@@ -2049,7 +2201,7 @@ function reviewSheet() {
       el("p", { class: "small" }, "Nothing runs from here: an agent re-checks each issue, has the commands reviewed and made safer, and you approve each plan once."),
       el("div", { class: "sub sheetfoot" },
         el("button", { class: "btn", onclick: close }, "Back"),
-        el("button", { class: "btn primary", disabled: !canWrite() || !pl.ids.length, onclick: send }, pl.terminal.length && pl.auto.length ? `Send 2 plans (${pl.ids.length})` : `Send the plan (${pl.ids.length})`))));
+        el("button", { class: "btn primary", disabled: !canWrite() || !pl.ids.length, onclick: send }, pl.terminal.length && pl.auto.length ? `Send 2 plans (${pl.ids.length})` : `Send the plan (${pl.ids.length})`)));
 }
 
 function viewRun(m) {
@@ -2062,11 +2214,11 @@ function viewRun(m) {
   const bar = sel.length ? [el("div", { class: "selbar", role: "region", "aria-label": "Selection" },
     el("button", { class: "xbtn", "aria-label": "Clear the selection", onclick: () => unselectTasks(sel) }, "✕"),
     el("span", { class: "selcount" }, `${sel.length} selected`, hidden ? el("span", { class: "small" }, ` · ${hidden} hidden by filters`) : null),
-    el("button", { class: "btn primary", disabled: !canWrite(), onclick: reviewRunPlan }, planLabel(planOf(sel))))] : [];
+    el("button", { class: "btn primary", id: "run-send", disabled: !canWrite(), onclick: reviewRunPlan }, planLabel(planOf(sel))))] : [];
   const body = list.length ? list.map(runCard) : [emptyRun()];
   const foot = refused ? [el("p", { class: "small" }, `${refused} won't run from a plan (the floor refuses them).`)] : [];
   m.classList.toggle("has-selbar", !!sel.length);
-  m.replaceChildren(...head, ...body, ...foot, ...bar, ...(run.sheet ? [filterSheet()] : []), ...(run.review ? [reviewSheet()] : []));
+  m.replaceChildren(...head, ...body, ...foot, ...bar);
 }
 /* The empty state names what to relax, with what each would give. */
 function emptyRun() {
@@ -2424,13 +2576,17 @@ function render() {
   document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
   if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else if (v === "needs") viewNeeds(m); else viewTasks(m);
+  drawSheet(v === "tasks" ? tq.sheet && !WIDEST.matches ? tasksSheet() : null
+    : v === "run" && run.review ? reviewSheet() : v === "run" && run.sheet ? filterSheet() : null);
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
 /* Closing the question or the filter sheet never leaves the focus on the page body: a redraw under it may have
    replaced the control that opened it, so the focus goes to what replaced it. */
-const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+const focusLost = () => { const a = document.activeElement;
+  // a row of the More that asked is still connected, in a dialog that is closed: nothing of it is drawn
+  return !a || a === document.body || !a.isConnected || a.getClientRects?.().length === 0 };
 $("#selask").addEventListener("close", () => {
   if ($("#selask").open) return; // asked again at once: this close belongs to the first question
   const k = selAskFrom; selAskFrom = null;
@@ -2438,8 +2594,8 @@ $("#selask").addEventListener("close", () => {
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
-addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); if ($("#selask").open) $("#selask").close(); render(); sheetFocusBack(had) });
-addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had) });
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { run.sheet ? closeRunSheet() : closeRunReview() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 

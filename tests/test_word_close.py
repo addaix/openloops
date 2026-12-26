@@ -7,6 +7,8 @@ import pytest
 
 from openloops.closer import CloseSettings
 from openloops.obligations import PredicateOutcome
+from openloops.obligations import verify_like_lines
+from openloops.word_close import _says_no_check
 from openloops.word_close import WORD_LABEL, close_on_word, word_closes
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
@@ -245,3 +247,171 @@ def test_the_cli_takes_one_ref_and_refuses_a_url(capsys):
         )
     assert exc.value.code == 2
     assert "not OWNER/REPO#NUMBER" in capsys.readouterr().err
+
+
+BROKEN_SPAN = "**Verify:** `test -f /srv/done &&\n  test -f /srv/sent`\n"
+
+
+@pytest.mark.parametrize(
+    "verify, why",
+    [
+        (BROKEN_SPAN, "no command can be read"),
+        ("**Verify:**\n\n```bash\ntest -f /srv/done\n```\n", "no command can be read"),
+        ("**Verify:** ask Ana whether it arrived\n", "no command can be read"),
+        ("**Verify:** none of `ls /srv/old` is left\n", "no command can be read"),
+        ("**Verify:** none of the old files is left\n", "no command can be read"),
+        ("**Verify:** none, but `test -f /srv/done` later\n", "no command can be read"),
+        ("**Verify:** none possible\n\n**Verify:** `ls /x`\n", "no command can be read"),
+        ("- **Verify:** `test -f /srv/done`\n", "no command can be read"),
+        ("3. [ ] __Verify:__ `test -f /srv/done`\n", "no command can be read"),
+        ("### Verify\n\n`test -f /srv/done`\n", "no command can be read"),
+        ("1. a step\n\n    **Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("**Verify (read only):** `test -f /srv/x`\n", "no command can be read"),
+        ('**Verify:** none possible from GitHub: on the Mac, `python -m yb whoami` must print a name\n', 'no command can be read'),
+        ('**Verify:** none possible from this machine; on the server run `systemctl is-active foo`\n', 'no command can be read'),
+        ('**Verify:** none possible yet\n', 'no command can be read'),
+        ('**Verify:** none, but check that the page loads before closing\n', 'no command can be read'),
+        ('**Verify:** n/a, wait until Ana confirms\n', 'no command can be read'),
+        ('**Verify:** none (yet)\n', 'no command can be read'),
+        ('**Verify:** none possible, but look at the page first\n', 'no command can be read'),
+        ('**Verify.** `test -f /srv/x`\n', 'no command can be read'),
+        ('How to verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('To verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify with: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify by running: `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify command: `test -f /srv/x`\n', 'no command can be read'),
+        ("Run `npm publish`. Verify: `npm view x version`\n", "no command can be read"),
+        (
+            "**Ask:** run `npm publish`. **Verify:** `npm view x version`\n",
+            "no command can be read",
+        ),
+        ("**Verify:** none; then run `check.sh`\n", "no command can be read"),
+        ("**Verify:** none possible from here: run `./x.sh`\n", "no command can be read"),
+        ("3. Verify live:\n\n```bash\ncurl -f x\n```\n", "no command can be read"),
+        ('Verification command: `test -f /srv/x`\n', 'no command can be read'),
+        ('*How to verify:* `test -f /srv/x`\n', 'no command can be read'),
+        ('**How to verify** `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify - `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify with `test -f /srv/x`\n', 'no command can be read'),
+        ('| Verify | `test -f /srv/x`\n', 'no command can be read'),
+        ('<summary>How to verify</summary> `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify** (once you reply "done"): `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify:** `ls /a`\n\n**Verify** (an agent runs this): `ls /b`\n', 'more than one Verify field'),
+        ('**Verify:** `ls /a`\n\nVerify (Mac): `ls /b`\n', 'more than one Verify field'),
+        ('**Verify:** `ls /a`\n\n- **Verify:** `ls /b`\n', 'more than one Verify field'),
+        ('**Verify:** none left in the inbox\n', 'no command can be read'),
+        ('**Verify:** n/a until 2.0 ships, then the changelog lists it\n', 'no command can be read'),
+        ('**Verify:** not possible to log in with the old password\n', 'no command can be read'),
+        ('**Verify:** none possible until Ana replies, then `test -f /srv/done`\n', 'no command can be read'),
+        ('**Verify:** not possible before the deploy; after it `curl -fsS https://x.org/ok`\n', 'no command can be read'),
+        ('**Verify:** none: `test -f /srv/done`\n', 'no command can be read'),
+        ('**Verify:** none, or `ls`\n', 'no command can be read'),
+        ('**Verify with:** `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify by running:** `test -f /srv/x`\n', 'no command can be read'),
+        ('**To verify:** `test -f /srv/x`\n', 'no command can be read'),
+        ('**How to verify:** `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verified by:** `test -f /srv/x`\n', 'no command can be read'),
+        ('**Step 2 - Verify:** `test -f /srv/x`\n', 'no command can be read'),
+        ('<b>Verify:</b> `test -f /srv/x`\n', 'no command can be read'),
+        ('a) Verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('Do it. Verify: `test -f /srv/x`\n', 'no command can be read'),
+        ('## How to verify\n\n `test -f /srv/x`\n', 'no command can be read'),
+        ('## Verification steps\n\n `test -f /srv/x`\n', 'no command can be read'),
+        ('## Verify it worked\n\n `test -f /srv/x`\n', 'no command can be read'),
+        ('Verify \u2014 `test -f /srv/x`\n', 'no command can be read'),
+        ('**Verify:** `ls /a`\n\n**Verify:** `ls /b`\n', 'more than one Verify field'),
+        ("**Verification:** `test -f /srv/x`\n", "no command can be read"),
+        ("**Verify** `test -f /srv/x`\n", "no command can be read"),
+        ("Done? **Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("\u00a0**Verify:** `test -f /srv/x`\n", "no command can be read"),
+        ("```\nan open fence\n\n    **Verify:** `ls /x`\n", "no command can be read"),
+        ("**Verify:** `df -h /srv`\n", "cannot fail"),
+        ("**Verify:** `gh issue view 207 -R me/_private | grep -q sent`\n", "cannot fail"),
+        ("**Verify:** `touch /srv/done`\n", "not known to only read"),
+    ],
+)  # fmt: skip
+def test_a_check_that_tells_nothing_does_not_close_a_task_as_completed(
+    tmp_path, verify, why
+):
+    ran = []
+
+    def passing(command):
+        ran.append(command)
+        return PredicateOutcome(0)
+
+    kw = dict(labels=("manual-task",), body=f"**Ask:** do it\n\n{verify}")
+    gh = fake_gh(**kw)
+    row = close(gh, tmp_path, reason="completed", run_check=passing)
+    assert row["action"] == "refused" and why in row["reason"], row
+    assert "not planned" in row["reason"]  # what the owner can still say
+    assert ran == [] and _writes(gh) == []
+    assert close(fake_gh(**kw), tmp_path, run_check=passing)["action"] == "closed"
+
+
+def test_a_check_after_a_block_that_a_longer_fence_closes_is_read_and_run(tmp_path):
+    """The line is there for a reader on GitHub: it used to be taken for quoted code."""
+    ran = []
+
+    def passing(command):
+        ran.append(command)
+        return PredicateOutcome(0)
+
+    body = "**Ask:** do it\n\n```bash\nls\n````\n**Verify:** `ls /x`\n```\nls\n```\n"
+    gh = fake_gh(labels=("manual-task",), body=body)
+    row = close(gh, tmp_path, reason="completed", run_check=passing)
+    assert row["action"] == "closed" and ran == ["ls /x"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Ask:** do it\n",
+        "**Ask:** do it\n\n**Verify:** none possible - no `gh` query sees a decision.\n",
+        "**Ask:** do it\n\n```\n**Verify:** `quoted`\n```\n",
+        "**Ask:** do it\n\n**Verify:** none possible by command: a decision\n",
+        "**Ask:** do it\n\n**Verify:** n/a\n",
+        "**Verify:** none possible by command; close by hand once sent, or when she says so\n",
+        "**Verify:** none possible from an agent; close by hand once checked.\n",
+        "**Ask:** Verify the domain at https://x.org and say so\n",
+        "**Ask:** open the verification page: it is in the mail\n",
+        "**Evidence:** the verification mail was sent at 10:42\n\n**Verify:** none possible - a judgement call\n",
+        "The host is verify.example.com\n",
+        "**Verify:** none: a decision. Answer here or by voice.\n",
+        "**Verify:** none possible by command (there is no page to check). Ask her.\n",
+        "It runs an issue's `**Verify:**` line.\n\n**Verify:** none possible\n",
+        "**Verify:** none - no `gh` query observes a decision\n",
+        "**Verify:** n/a: `gh` cannot see this\n",
+        "**Verify:** _none possible_\n",
+        "**Verify:** none possible\n\n2. Verify `https://x.org` loads\n3. Verify (in the dashboard) that it is on\n",
+        "**Verify:** none possible\n\nYou must *verify* the domain with google_verification=abc in a\nverify-email job.\n",
+        "- `verify` job is red, see `ol_verify`\n",
+        "**Ask:** Verify the domain and tell me.\nVerify that it loads.\n",
+    ],
+)
+def test_with_no_check_to_run_the_owners_word_still_closes_a_task(tmp_path, body):
+    gh = fake_gh(labels=("manual-task",), body=body)
+    row = close(
+        gh,
+        tmp_path,
+        reason="completed",
+        run_check=lambda c: pytest.fail(f"ran {c!r}"),
+    )
+    assert row["action"] == "closed", row
+
+
+@pytest.mark.parametrize(
+    "outcome", [PredicateOutcome(None), PredicateOutcome(1, "", "it could not sign in")]
+)
+def test_a_check_that_could_not_run_is_not_called_not_done(tmp_path, outcome):
+    gh = fake_gh(labels=("manual-task",), body="**Verify:** `test -f /srv/done`\n")
+    row = close(gh, tmp_path, reason="completed", run_check=lambda command: outcome)
+    assert row["action"] == "refused" and "could not be run" in row["reason"], row
+
+
+def test_a_long_line_is_judged_quickly():
+    import time
+
+    start = time.monotonic()
+    _says_no_check("none: `" + "a " * 60_000)
+    verify_like_lines("Verify" + " " * 60_000 + "x")
+    assert time.monotonic() - start < 2

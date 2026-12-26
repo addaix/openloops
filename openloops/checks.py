@@ -36,6 +36,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from openloops.base import record_lines
 from openloops.runbook import parse_ref
 
 __all__ = [
@@ -45,6 +46,7 @@ __all__ = [
     "marker",
     "parse_marker",
     "newest",
+    "read_changed_at",
     "read_checks",
     "read_owner_checks",
     "note_digest",
@@ -136,19 +138,32 @@ def _gh_read(args: Sequence[str]) -> tuple[int, str]:
         return 1, str(error)
 
 
+def _time(value: Any) -> datetime | None:
+    """A GitHub time as an aware UTC one; ``None`` for anything else."""
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(
+            timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def _changed_at(node: Mapping[str, Any]) -> datetime | None:
+    """When the issue's body was last edited, or the issue last renamed or reopened,
+    whichever is latest; ``None`` when none happened or the reply does not say."""
+    events = (node.get("timelineItems") or {}).get("nodes") or ()
+    stamps = [node.get("lastEditedAt"), *((e or {}).get("createdAt") for e in events)]
+    return max(filter(None, map(_time, stamps)), default=None)
+
+
 def _check_of(comment: Mapping[str, Any]) -> dict[str, Any] | None:
     body = str(comment.get("body") or "").replace("\r\n", "\n").rstrip("\n")
     lines = body.split("\n")
     if not lines or not lines[0].startswith(FIRST_WORD):
         return None
     found = parse_marker(lines[-1])
-    try:
-        created = datetime.fromisoformat(
-            str(comment.get("created_at", "")).replace("Z", "+00:00")
-        ).astimezone(timezone.utc)
-    except ValueError:
-        return None
-    if not found or found["at"] > created + CLOCK_SKEW:
+    created = _time(comment.get("created_at"))
+    if not created or not found or found["at"] > created + CLOCK_SKEW:
         return None
     return {**found, "marked_at": found["at"], "at": created}
 
@@ -176,7 +191,7 @@ def read_checks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str,
     if status != 0:
         raise LookupError(f"{ref}: could not read its comments ({out.strip()[:120]})")
     found = []
-    for line in out.splitlines():
+    for line in record_lines(out):
         try:
             comment = json.loads(line)
         except ValueError:
@@ -187,22 +202,52 @@ def read_checks(ref: str, *, login: str, gh: Gh | None = None) -> list[dict[str,
     return found
 
 
+#: What :func:`_changed_at` reads of an issue, in GraphQL.
+_CHANGES = """lastEditedAt
+      timelineItems(last: 1, itemTypes: [REOPENED_EVENT, RENAMED_TITLE_EVENT]) {
+        nodes {
+          ... on ReopenedEvent { createdAt }
+          ... on RenamedTitleEvent { createdAt }
+        }
+      }"""
+_CHANGED_QUERY = (
+    "query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) {"
+    " issue(number: $n) { %s } } }" % _CHANGES
+)
+
+
+def read_changed_at(ref: str, *, gh: Gh | None = None) -> datetime | None:
+    """When issue *ref* was last edited (its body or its title) or reopened, or ``None``
+    when it never was. Raises ``LookupError`` when ``gh`` cannot read it."""
+    owner, repo, number = parse_ref(ref)
+    status, out = (gh or _gh_read)(
+        ["api", "graphql", "-f", f"query={_CHANGED_QUERY}", "-f", f"o={owner}",
+         "-f", f"r={repo}", "-F", f"n={number}", "--jq", ".data.repository.issue"]
+    )  # fmt: skip
+    try:
+        node = json.loads(out) if status == 0 else None
+    except ValueError:
+        node = None
+    if not isinstance(node, dict):
+        raise LookupError(
+            f"{ref}: could not read when it changed ({out.strip()[:120]})"
+        )
+    return _changed_at(node)
+
+
 #: How many of an issue's newest comments the bulk read looks at for a marker.
 DFLT_BULK_COMMENTS = 30
-_BULK_QUERY = (
-    """
+_BULK_QUERY = """
 query($q: String!, $endCursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
     nodes { ... on Issue {
-      number repository { nameWithOwner }
+      number repository { nameWithOwner } %s
       comments(last: %d) { nodes { createdAt body author { login } } }
     } }
     pageInfo { hasNextPage endCursor }
   }
 }
-"""
-    % DFLT_BULK_COMMENTS
-)
+""" % (_CHANGES, DFLT_BULK_COMMENTS)
 
 
 def read_owner_checks(
@@ -213,8 +258,10 @@ def read_owner_checks(
     run_gh: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """The newest check of every open *label* issue of *owners*, ``{"owner/repo#N" (lower
-    case): {verdict, at, marked_at, n}}``, read in bulk (one GraphQL search with comments
-    per owner), from *login*'s own comments only, as :func:`read_checks` reads one issue.
+    case): {verdict, at, marked_at, n, changed_at}}``, read in bulk (one GraphQL search with
+    comments per owner), from *login*'s own comments only, as :func:`read_checks` reads one
+    issue. ``changed_at``: when the issue was last edited (its body or its title) or reopened,
+    or ``None``; a check older than that is about an earlier state of the issue.
 
     An issue with no check is absent. Raises ``LookupError`` when *login* is empty or no
     owner could be read at all (a partial read is returned: an owner that failed adds
@@ -241,7 +288,7 @@ def read_owner_checks(
             errors.append(f"{owner}: {error}")
             continue
         read_any = True
-        for line in (out or "").splitlines():
+        for line in record_lines(out):
             try:
                 node = json.loads(line)
                 ref = f"{node['repository']['nameWithOwner']}#{node['number']}".lower()
@@ -263,7 +310,7 @@ def read_owner_checks(
                 )
             ]
             if latest := newest(checks):
-                found[ref] = dict(latest)
+                found[ref] = {**latest, "changed_at": _changed_at(node)}
     if not read_any and errors:
         raise LookupError("; ".join(errors))
     return found

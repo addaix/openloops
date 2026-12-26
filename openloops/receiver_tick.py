@@ -24,6 +24,11 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 (:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**The pile** (:func:`openloops.board_refresh.refresh_pile`) is written and published afresh
+on a tick that starts no session, when the board shows it, so a capture is there within
+minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
+failure is one line in the log until it changes.
+
 This is the one module that talks to the network, to the owner's own board store (the
 HTTP API of ADR-009). Nothing imports it; ``import openloops`` never loads it.
 
@@ -82,6 +87,8 @@ DFLT_BOARD_JSON = Path("board") / "board.json"
 FAIL_OPEN_BACKOFF = timedelta(hours=1)
 FAIL_OPEN_CAP = timedelta(hours=6)
 _TIMEOUT = 20
+#: Seconds for each call that sends the pile: a host that hangs must not eat the tick.
+PILE_TIMEOUT = 20
 #: Seconds to wait before retrying a 502/503/504: a platform deploy restarts the store for ~15 s.
 RESTART_WAITS = (5, 10, 15)
 _REQUIRED = ("BOARD_ORIGIN", "BOARD_API", "BOARD_EMAIL", "BOARD_PASSWORD")
@@ -210,9 +217,29 @@ def pending_work(
 
 
 #: A run-plan request's receipt, by the state of the plans made for it (runbook_run.plans).
-PLAN_STATUS = {"waiting": "ready", "approved": "approved", "ran": "ran"}
+PLAN_STATUS = {
+    "waiting": "ready",
+    "approved": "approved",
+    "stale": "stale",
+    "ran": "ran",
+}
+
+
+def _done_since(plan: Mapping[str, Any], others: Sequence[Mapping[str, Any]]) -> bool:
+    """Is *plan* a stale one whose every issue is in a plan made later that ran?"""
+    return plan.get("state") == "stale" and any(
+        p.get("state") == "ran"
+        and str(p.get("created") or "") > str(plan.get("created") or "")
+        and set(plan.get("issues") or ()) <= set(p.get("issues") or ())
+        for p in others
+    )
+
+
+#: The state of a plan whose file, or a report of whose runs, is damaged.
+_UNREADABLE = "unreadable"
+
 #: Receipt statuses a planner's plan may move on (never a failed or cancelled one).
-_PLANNABLE = {"dispatched", "ready", "approved", "ran"}
+_PLANNABLE = {"dispatched", "ready", "approved", "ran", "stale"}
 
 
 def plan_receipts(
@@ -224,9 +251,12 @@ def plan_receipts(
 
     A plan answers the board's ``runbook`` event it shares an issue with and was made
     after, the latest such event (the receiver dispatched a planner for it). The receipt
-    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved and
-    ``ran`` once run, and carries each plan's id, page, state and approve line in
-    ``result.plans``. Only receipts already ``dispatched`` (or later) move; an unchanged
+    becomes ``ready`` while a plan waits for the owner, ``approved`` once approved,
+    ``stale`` when what is left of its work must be planned again (a stale plan beside one
+    that ran too, unless that one was made later for the same issues) and ``ran`` once all
+    of it ran, and carries each plan's id, page, state and approve line in
+    ``result.plans``. While a plan is ``unreadable``, nobody knows which request it answers:
+    a receipt then becomes ``ready`` only, never ``ran``. Only receipts already ``dispatched`` (or later) move; an unchanged
     one is left out. Pure: the caller reads and writes the store.
 
     >>> ev = {"e1": {"action": "runbook", "task_ids": ["o/r#1", "o/r#2"], "createdAt": "2026-12-05T16:00:00Z"}}
@@ -247,6 +277,7 @@ def plan_receipts(
         ),
         reverse=True,
     )
+    damaged = any(p.get("state") == _UNREADABLE for p in plans)
     answered: dict[str, list[Mapping[str, Any]]] = {}
     for plan in plans:
         made, issues = str(plan.get("created") or ""), set(plan.get("issues") or ())
@@ -259,12 +290,14 @@ def plan_receipts(
         old = receipts.get(eid) or {}
         if old.get("status") not in _PLANNABLE:
             continue
-        states = {p.get("state") for p in found}
-        # only stale or superseded plans (#403): the status stays, the rows say why
+        states = {p.get("state") for p in found if not _done_since(p, found)}
+        # with only stale plans the request is out of date (#444); with only superseded
+        # ones (#403) the status stays. The rows say why.
         status = next(
-            (PLAN_STATUS[s] for s in ("waiting", "approved", "ran") if s in states),
-            old.get("status"),
+            (PLAN_STATUS[s] for s in PLAN_STATUS if s in states), old.get("status")
         )
+        if damaged and status != PLAN_STATUS["waiting"]:
+            continue
         rows = [
             {
                 k: p.get(k)
@@ -291,10 +324,13 @@ def plan_receipts(
 
 
 def _local_plans() -> Sequence[Mapping[str, Any]]:
-    """This machine's run plans, ran ones included (runbook_run.plans)."""
+    """This machine's run plans, ran ones included (runbook_run.plans), and a row in state
+    ``unreadable`` for each that could not be read."""
     from openloops import runbook_run as rr
 
-    return rr.plans(store=rr.runbooks_store(), include_ran=True)
+    unreadable: list[dict[str, str]] = []
+    rows = rr.plans(store=rr.runbooks_store(), include_ran=True, unreadable=unreadable)
+    return [*rows, *({**bad, "state": _UNREADABLE} for bad in unreadable)]
 
 
 def _sync_plans(
@@ -317,7 +353,9 @@ def _sync_plans(
             "receipts", eid, {**data, "at": now.isoformat()}, version=doc.get("version")
         ):
             wrote += 1
-    return f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
+    said = f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
+    bad = [str(p.get("plan")) for p in rows if p.get("state") == _UNREADABLE]
+    return said + (f"; could not be read: {', '.join(bad)}" if bad else "")
 
 
 def _sync_loops(
@@ -589,6 +627,40 @@ def check(
     return reasons
 
 
+def _refresh_pile(
+    board_json: Path,
+    said: Path,
+    *,
+    refresh: Callable[..., Mapping[str, Any]] | None = None,
+) -> str:
+    """Bring the board's pile up to date (#461). Returns a failure to log, once: *said*
+    keeps the last one, so a host that stays down is one line and not one per tick. Never
+    raises, and says nothing of a success: the log's date is "last work"."""
+    try:
+        if refresh is None:
+            from openloops.board_refresh import refresh_pile as refresh
+        folder = board_json.expanduser().resolve().parent
+        if folder.name != "board":
+            problem = "the board's settings file is not in a folder named board"
+        else:
+            done = refresh(folder.parent, wait=False, timeout=PILE_TIMEOUT)
+            problem = str(done["pile"]) if done["status"] == "error" else ""
+    except Exception as exc:  # the next tick tries again
+        problem = f"{type(exc).__name__}: {exc}"
+    problem = " ".join(problem.split())  # one line, and the same when it is read back
+    try:
+        before = said.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        before = ""
+    if problem == before:
+        return ""
+    try:
+        said.write_text(problem, encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+    return f"pile: {problem}" if problem else ""
+
+
 def _backoff_wait(failures: int) -> timedelta:
     """How long after the last fail-open start the next one may come.
 
@@ -722,6 +794,13 @@ def main(argv: list[str] | None = None) -> int:
     same_work = here.with_name("board-receiver.lastwork")
     last_check = here.with_name("board-receiver.lastcheck")
 
+    def refresh_pile(reasons: Pending) -> None:
+        """Only on a tick that starts no session: a slow host must not hold one back."""
+        if not reasons.other_live and (
+            line := _refresh_pile(board_json, here.with_name("board-receiver.pile"))
+        ):
+            print(line, file=sys.stderr)
+
     failure = None
     try:
         reasons = check(env_file, heartbeat_by=_session_name(board_json))
@@ -782,6 +861,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
         if not reasons:
+            refresh_pile(reasons)
             return 0  # idle: say nothing, so the log is touched only by ticks with work
         if reasons.other_live:
             print(
@@ -790,6 +870,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if _same_work_too_soon(same_work, reasons.keys):
+            refresh_pile(reasons)
             return 0
         print("pending: " + "; ".join(reasons), file=sys.stderr)
     try:

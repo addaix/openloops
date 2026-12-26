@@ -135,13 +135,14 @@ import signal
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any
 
+from openloops.browser_text import Fence, fence_mask, fenced_blocks, folded_mask
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
-from openloops.vacuous import cannot_fail
+from openloops.vacuous import CANNOT_FAIL, cannot_fail
 
 __all__ = [
     "set_aside_snoozed",
@@ -224,7 +225,9 @@ class PredicateOutcome:
     """What evaluating one predicate produced.
 
     ``status`` is the shell exit status, or ``None`` for "could not be run" — the
-    difference between an answer and the absence of one.
+    difference between an answer and the absence of one. ``output`` is one short line to
+    show. ``unusable`` is what :func:`not_an_answer` said of the output before it was cut
+    to that line (``""``: it answered); ``None`` when the evaluator did not judge it.
 
     >>> PredicateOutcome(0).status, PredicateOutcome(None, 'timed out').output
     (0, 'timed out')
@@ -232,6 +235,7 @@ class PredicateOutcome:
 
     status: int | None
     output: str = ""
+    unusable: str | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -283,6 +287,9 @@ class Obligation:
     default: str = ""
     task_labels: tuple[str, ...] = ()
     by_ear: bool = False
+    #: The day it must be done by, from the body's ``**Due:**`` line, as ``YYYY-MM-DD``;
+    #: ``""`` when the body states none (or none that can be read: ``ol task-lint`` says so).
+    due: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -322,6 +329,7 @@ def voice_fields(
     watch...), so "yes" or "no" by voice settles it. Each text field is its spoken part only
     (:func:`_spoken`): the detail folded below it and bold marks are left out. With no
     ``**Ask:**`` line, ``title`` stands for the ask in these checks (it is what a reader shows).
+    ``due`` is the ``**Due:**`` date (:func:`openloops.task_body.due_date`).
 
     >>> v = voice_fields("**Ask:** Pick a name.\\n**Recommendation:** `quill`\\n**Default if no answer:** quill")
     >>> v["ask"], v["recommendation"], v["default"], v["task_labels"], v["by_ear"]
@@ -347,6 +355,7 @@ def voice_fields(
         and not found & NOT_BY_EAR
         and not _LINK.search(f"{ask or title}\n{recommendation}")
         and not _LOOK_FIRST.match(ask or title),
+        "due": record.due,
     }
 
 
@@ -654,11 +663,6 @@ _SESSION_FIELD = re.compile(
 #: A markdown code span, with however many backticks it opened with.
 _CODE_SPAN = re.compile(r"(?P<ticks>`+)(?P<code>.+?)(?P=ticks)", re.DOTALL)
 
-#: A fenced block, ``` or ~~~, however many fence characters it opened with.
-_FENCED_BLOCK = re.compile(
-    r"^[ \t]*(?P<fence>```+|~~~+).*?^[ \t]*(?P=fence)[ \t]*$", re.DOTALL | re.MULTILINE
-)
-
 
 #: Text the capture skill's own documentation of the field is quoted in. An agent that
 #: pastes the spec into its `<details>What I found</details>` must not have the spec's
@@ -673,16 +677,12 @@ def _without_quoted_code(body: str) -> str:
     >>> _without_quoted_code(body).splitlines()
     ['', '', '', '**Verify:** `real`']
     """
-
-    def blank(match: re.Match) -> str:
-        return "\n" * match.group(0).count("\n")
-
-    body = _FENCED_BLOCK.sub(blank, _lf(body))
+    lines = _lf(body).split("\n")
     # An indented code block is four spaces or a tab at the start of a line. The field
     # itself is never indented that far in the documented format.
     return "\n".join(
-        "" if (line.startswith("    ") or line.startswith("\t")) else line
-        for line in body.split("\n")
+        "" if fenced or line.startswith(("    ", "\t")) else line
+        for line, fenced in zip(lines, fence_mask(lines))
     )
 
 
@@ -722,7 +722,7 @@ def _refuses_execution(verify_text: str) -> bool:
     Deliberately broad: a bare prefix test with no word boundary. Its only job is to
     prevent the phantom discharge, and over-matching here costs a ``?``, never a false
     ``done``. Whether the field is the *documented* answer is a separate, stricter
-    question -- :func:`_is_no_predicate`.
+    question -- :func:`says_no_check`.
 
     >>> _refuses_execution('none needed, `true` would pass')
     True
@@ -734,7 +734,7 @@ def _refuses_execution(verify_text: str) -> bool:
     return _field_start(verify_text).startswith(_NO_PREDICATE_PREFIXES)
 
 
-def _is_no_predicate(verify_text: str) -> bool:
+def says_no_check(verify_text: str) -> bool:
     """Whether a verify field is the documented "no predicate is possible" answer.
 
     Such a field was read and understood, so it reads ``open`` with its prose as the
@@ -742,15 +742,15 @@ def _is_no_predicate(verify_text: str) -> bool:
     merely *starts like* one (``nonexistent: `test ! -e x```) is not: nothing in it is
     run (:func:`_refuses_execution`), and it reads ``?`` rather than a quiet ``open``.
 
-    >>> _is_no_predicate('none possible - no `gh` query observes a decision.')
+    >>> says_no_check('none possible - no `gh` query observes a decision.')
     True
-    >>> _is_no_predicate('**N/A**')
+    >>> says_no_check('**N/A**')
     True
-    >>> _is_no_predicate('nonexistent: `test ! -e legacy.py`')
+    >>> says_no_check('nonexistent: `test ! -e legacy.py`')
     False
-    >>> _is_no_predicate('none of the old files remain: `! ls old/*.py`')
+    >>> says_no_check('none of the old files remain: `! ls old/*.py`')
     False
-    >>> _is_no_predicate('')
+    >>> says_no_check('')
     False
     """
     return bool(_DOCUMENTED_NO_PREDICATE.match(_field_start(verify_text)))
@@ -794,6 +794,134 @@ def parse_session(body: str) -> str:
     return match.group("text").strip("` ") if match else ""
 
 
+#: Why a field that names two commands is no check (:func:`second_command`).
+TWO_COMMANDS = "the Verify field has more than one command (join them with `&&` in one)"
+
+#: What joins a second command to a field: "`a` and `b`", "`a` prints 3, then run `b`".
+_JOINS = re.compile(
+    r"(?:\b(?:and|then|also|or|plus|but|next|afterwards|followed by|as well as)\b"
+    r"|[,;.&+/|]|<br\s*/?>)"
+    r"(?:\s+(?:and|then|also|else|that|run|with|by|if|when|so|does|the|next|check))*"
+    r"(?:\s+on\s+(?:the\s+)?\w+)?"
+    r"[\s:,*_]*$",
+    re.IGNORECASE,
+)
+#: As far back from a span as its joining words are looked for: the time stays linear.
+_JOIN_REACH = 80
+#: An aside in brackets, unless it goes on with the check: "(and `b`)".
+_ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
+#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
+_ADVICE = re.compile(
+    r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
+    r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
+    r"to (?:fix|see why|undo))\b[^.;\n]*$"
+    # "`a`. When it is red, `b`": said this short only, in a sentence of its own, since
+    # "when it is done" and "prints `1` when it is red, and `b`" go on with the check
+    r"|(?P<short>[.;\n])[\s*_]*(?:(?:if|when) (?:it|that|this) "
+    r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
+    re.IGNORECASE,
+)
+#: ... unless the short one goes on: "When it fails, `b` must list it".
+_MUST = re.compile(r"\s*(?:must|should|has to|needs to)\b", re.IGNORECASE)
+#: Backticks in a row, no code span of a check: reading many of them would be slow.
+_LONG_RUN = re.compile(r"`{9,}")
+
+
+def _is_a_command(code: str, first: str) -> bool:
+    """Whether *code* reads as a command, not as a value, a state or a name: a program
+    known here, the one of the check itself (*first*) or a script by its path, with an
+    argument. Variables set before it are not read."""
+    from openloops.read_allowlist import READ_FORMS, READ_PROGRAMS, SYSTEM_READS
+
+    words = code.split()
+    while words and re.match(r"[A-Za-z_]\w*=", words[0]):
+        words = words[1:]
+    if not words:
+        return False
+    known = READ_PROGRAMS | SYSTEM_READS | SHELL_FIRST_WORDS | set(READ_FORMS)
+    a_script = words[0].startswith(("./", "../", "~/", "/"))
+    return len(words) > 1 and (
+        a_script or words[0] in known or words[0] == first.split()[0]
+    )
+
+
+def second_command(verify_text: str) -> str:
+    """The second command a Verify field asks for (``''``: it has one at most): a code span
+    after a joining word that reads as a command, or that has arguments and is joined to
+    the first one directly. What the first one prints, an aside in brackets, a file's name
+    and what to do when the check fails are none.
+
+    >>> second_command("`npm view x version` prints `1.0`, and `gh repo view o/x` shows it")
+    'gh repo view o/x'
+    >>> second_command("`test -f a`, `test -f b`"), second_command("`a x` or `b y`")
+    ('test -f b', 'b y')
+    >>> second_command("`echo 3` prints `3`"), second_command("`a x` (an agent runs `ls b`)")
+    ('', '')
+    >>> second_command("`gh x y`; `MERGED` means done. If not, run `gh run view 3`")
+    ''
+    """
+    said = _LONG_RUN.sub("", verify_text or "")
+    spans = list(_CODE_SPAN.finditer(said))
+    # an aside is blanked, unless it is inside a span: a command may hold brackets
+    text = list(said)
+    for span in spans:
+        text[span.start() : span.end()] = "x" * (span.end() - span.start())
+    shown = _ASIDE.sub(lambda m: "\0" * len(m[0]), "".join(text))
+    asked = [s for s in spans if shown[s.start()] != "\0"]
+    for n, span in enumerate(asked[1:], 1):
+        before = shown[asked[n - 1].end() : span.start()].replace("\0", "")
+        near = before[-_JOIN_REACH:].rstrip("( ")
+        code, first = span.group("code").strip(), asked[0].group("code").strip()
+        if not (code and first):
+            continue
+        advice = _ADVICE.search(near)
+        if advice and not (advice["short"] and _MUST.match(shown, span.end())):
+            continue
+        if near.strip() and not _JOINS.search(near):
+            continue
+        joined = near.strip(" \t\n*_")
+        direct = n == 1 and joined != "." and (not joined or _JOINS.match(joined))
+        if _is_a_command(code, first) or (direct and len(code.split()) > 1):
+            return code
+    return ""
+
+
+def names_two_commands(command: str, verify_text: str) -> bool:
+    """Whether what :func:`parse_verify` returned says that its field has two commands: a
+    whole one is there, and none was given.
+
+    >>> names_two_commands(*parse_verify("**Verify:** `ls a` and `ls b`"))
+    True
+    >>> any(names_two_commands(*parse_verify(f"**Verify:** {t}")) for t in ("`a`", "`a", "none"))
+    False
+    """
+    if command or _refuses_execution(verify_text):
+        return False
+    span = _CODE_SPAN.search(verify_text or "")
+    return bool(span and span.group("code").strip())
+
+
+def _rest_of_paragraph(body: str, end: int) -> str:
+    """The lines right under a field that GitHub shows as part of it: up to an empty line,
+    another field, a list item, a heading, a quote, a table, a tag or a fence."""
+    rest = []
+    for line in body[end:].split("\n")[1:]:
+        if not line.strip() or _NEW_BLOCK.match(line):
+            break
+        rest.append(line)
+    return "".join("\n" + line for line in rest)
+
+
+#: A line that opens something of its own: a field ("Default:", "**Blocks #12:**"; not
+#: "Then:" or "**and**"), a list item (a numbered one only at 1, as in Markdown), a
+#: heading, a quote, a table, a tag, a fence.
+_NEW_BLOCK = re.compile(
+    r"[ \t]*(?:(?![*_]{0,2}(?i:and|then|also|next|plus|or)\b)"
+    r"(?:[*_]{1,2}[^\s*_`]|[A-Z][^`:\n]{0,60}:)"
+    r"|[-*+][ \t]|1[.)][ \t]|#{1,6}[ \t]|[>|<]|```|~~~)"
+)
+
+
 def parse_verify(body: str) -> tuple[str, str]:
     """``(predicate, verify_text)`` for an issue body. Both are ``''`` when absent.
 
@@ -819,21 +947,93 @@ def parse_verify(body: str) -> tuple[str, str]:
     >>> parse_verify(body)[0]
     'real'
 
+    Nor is a field with two commands: running the first alone would answer for both
+    (:func:`second_command`, #496).
+
+    >>> parse_verify('**Verify:** `test -f x` and `test -f y`')[0]
+    ''
+
     An unterminated code span is not a command -- it is a malformed field, and saying so
     is the difference between a row that reads ``?`` and one that silently reads open:
 
     >>> parse_verify('**Verify:** `echo one &&' + chr(10) + 'echo two`')
     ('', '`echo one &&')
     """
-    match = _VERIFY_FIELD.search(_without_quoted_code(body or ""))
+    shown = _without_quoted_code(body or "")
+    match = _VERIFY_FIELD.search(shown)
     if match is None:
         return "", ""
     text = match.group("text").strip()
     if _refuses_execution(text):
         return "", text
+    if second_command(text + _rest_of_paragraph(shown, match.end())):
+        return "", text
     span = _CODE_SPAN.search(text)
     command = span.group("code").strip() if span else ""
     return command, text
+
+
+#: What makes a line look like a Verify field to a person, whatever :func:`parse_verify`
+#: can read: "Verify the domain" and a name such as ``verify-email`` do not.
+_VERIFY = r"(?<![`\w])verif(?:y|ication)\b"
+_VERIFY_LIKE = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        # the word at the start of a line (after a bullet, a number, a checkbox, a quote, a
+        # tag, a table's bar), then its colon, a stop, a dash, or nothing more
+        rf"^(?:[^\w`]|_|\d+[.)]|[a-z][.)]|\[x\]|</?\w+[ ]?/?>)*verif(?:y|ication)\b"
+        rf"(?:[ \t]*\([^)\n]*\))?"
+        rf"(?:[*_]{{0,3}}(?:</\w+>)?[ \t]*(?:[:|\u2013\u2014]|\.(?![\w])|-\s|$)|[*_]{{2}}|</)",
+        # "How to verify:", "Verify by running:", "Verify command (Mac):"
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}"
+        rf"(?:[ ]+(?:with|by|running|using|via|commands?|checks?|steps?|live|again|this|it|on|in))"
+        rf"{{0,3}}[*_ ]*(?:\([^)\n]{{0,80}}\)[*_ ]*)?:(?!//)",
+        # "Verify with `test -f x`": the word, then a command with its arguments
+        rf"^\W*(?:\w+\W+){{0,2}}{_VERIFY}[^`\n]{{0,60}}`[^`\s]+\s[^`\n]*`",
+        # a "Verify:" that opens a later sentence
+        r"[.;!?)]\s+[*_]*verif(?:y|ication)[*_]*\s*:",
+        # a heading, a bold label, a tag's label with the word in it
+        r"^[\s>]*#{1,6}\s.*\bverif(?:y|ied|ication)\b",
+        r"(?:\*\*|__)(?=\S)[^*\n]{0,60}\bverif(?:y|ied|ication)\b[^*\n:]{0,60}"
+        r"(?::\s*(?:\*\*|__)|(?:\*\*|__)\s*(?::|`|$))",
+        r"<(?:b|strong|summary)>[^<\n]{0,60}\bverif(?:y|ied|ication)\b[^<\n]{0,60}</",
+    )
+)
+
+
+def _without_mentions(line: str) -> str:
+    """*line* with each code span that names the field (``the `**Verify:**` line``) made a
+    plain one: a mention, not a field. Spans are paired from the left, so the text between
+    two of them stays."""
+    return re.sub(
+        r"`[^`\n]*`",
+        lambda span: "`a b`" if "verif" in span[0].lower() else span[0],
+        line,
+    )
+
+
+def verify_like_lines(body: str) -> list[str]:
+    """The lines of *body* that look like a Verify field, read more loosely than
+    :func:`parse_verify` does: for a caller that must not take "no command could be read" for "no check was
+    asked for". A line quoted in a fenced block does not count, unless a fence is left
+    open and nothing says what is quoted.
+
+    >>> verify_like_lines('- [ ] **Verify:** `test -f x`')
+    ['- [ ] **Verify:** `test -f x`']
+    >>> verify_like_lines('### Verify')
+    ['### Verify']
+    >>> verify_like_lines('Verify the domain, then tell me')
+    []
+    """
+    lines = _lf(body).split("\n")
+    mask = fence_mask([*lines, ""])
+    left_open = mask[-1]
+    return [
+        ln
+        for ln, fenced in zip(lines, mask)
+        if (left_open or not fenced)
+        and any(p.search(_without_mentions(ln)) for p in _VERIFY_LIKE)
+    ]
 
 
 # --------------------------------------------------------------------------------
@@ -915,7 +1115,10 @@ def shell_predicate(
             return PredicateOutcome(None, f"the predicate timed out after {timeout:g}s")
         out = _read_text(out_path)
         err = _read_text(err_path)
-    return PredicateOutcome(status, _evidence(out, err))
+    unusable = not_an_answer(status, f"{out}\n{err}", stderr=err)
+    # The line that says why it could not answer comes first, or the cut would hide it.
+    first = _says_the_check_failed if unusable else None
+    return PredicateOutcome(status, _evidence(out, err, first=first), unusable)
 
 
 def default_run_check(command: str) -> PredicateOutcome:
@@ -937,7 +1140,9 @@ def _kill_group(process: subprocess.Popen) -> None:
     """Kill the predicate and everything it started, then reap it."""
     try:
         if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+            # it leads its own session, so its id is the group's: macOS does not say the
+            # group of a process that ended and was not waited for
+            os.killpg(process.pid, signal.SIGKILL)
         else:  # pragma: no cover - Windows
             process.kill()
     except (ProcessLookupError, PermissionError, OSError):  # pragma: no cover
@@ -948,10 +1153,12 @@ def _kill_group(process: subprocess.Popen) -> None:
         pass
 
 
-def _evidence(*chunks: str) -> str:
+def _evidence(*chunks: str, first: Callable[[str], bool] | None = None) -> str:
     """What a predicate printed, flattened to one bounded line-ish blob, with anything
     shaped like a credential withheld: no list of the commands that print one can be
-    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357).
+    complete (``printenv``, ``op read``...), so the output itself is scrubbed (#357),
+    whole: a key cut into lines is no longer recognised. ``first`` then picks the line to
+    put in front.
 
     >>> _evidence("GITHUB_TOKEN=ghp_" + "a" * 36, "done")
     'GITHUB_TOKEN=[withheld: github_token] done'
@@ -959,7 +1166,12 @@ def _evidence(*chunks: str) -> str:
     from openloops.egress import redact_credentials
 
     text = "\n".join(chunk.strip() for chunk in chunks if (chunk or "").strip())
-    text = " ".join(redact_credentials(text).split())
+    text = redact_credentials(text)
+    if first is not None:
+        # from the end: the error is among the last lines, and stderr comes last
+        lines = reversed(text.splitlines())
+        text = "\n".join([next(filter(first, lines), ""), text])
+    text = " ".join(text.split())
     if len(text) > DFLT_EVIDENCE_CHARS:
         text = text[: DFLT_EVIDENCE_CHARS - 3] + "..."
     return text
@@ -1032,16 +1244,39 @@ NOT_AN_ANSWER_STDERR = (
 #: The last line of a python run isolated (-I, #320) that could not import a module the
 #: folder or the user site provided: nothing was observed. Only as the last line, so a
 #: check script or a test run that reports a missing module still answers.
-NOT_AN_ANSWER_LAST_LINE = ("modulenotfounderror: no module named",)
+NOT_AN_ANSWER_LAST_LINE = re.compile(
+    r"modulenotfounderror: no module named|\S{0,200}python[\w.]{0,20}: no module named",
+    re.IGNORECASE,
+)
 
 
-def not_an_answer(status: int, output: str) -> str:
+#: How many of the last lines on stderr may say that the check itself failed.
+_ERROR_LINES = 3
+
+
+def _last_lines(text: str, n: int) -> list[str]:
+    return [ln.strip() for ln in (text or "").splitlines() if ln.strip()][-n:]
+
+
+def _says_the_check_failed(line: str) -> bool:
+    """Whether *line* of a check's output says that the check itself failed."""
+    said = line.strip().lower()
+    return any(shape in said for shape in NOT_AN_ANSWER_STDERR) or bool(
+        NOT_AN_ANSWER_LAST_LINE.match(said)
+    )
+
+
+def not_an_answer(status: int, output: str, *, stderr: str | None = None) -> str:
     """Why ``status`` is not an answer about the world, or ``''`` when it is one.
 
     A predicate exits non-zero for two very different reasons: the ask is not done, or
     the check could not run. Only the first is information. Collapsing them means that
     on a machine with no ``gh``, or with an expired token, every row reads *open* and
     the tool prints a confident count it did not earn.
+
+    ``output`` is what was printed, with its line ends. Given ``stderr`` too, a long
+    output is judged where an error is: at its start and on the last lines of stderr. A
+    log or a listing that mentions "not found" on its way still answers.
 
     >>> not_an_answer(127, '/bin/sh: nope: command not found')
     'exit 127: the predicate could not be run'
@@ -1056,11 +1291,15 @@ def not_an_answer(status: int, output: str) -> str:
         return ""
     if status in NOT_AN_ANSWER_STATUSES or status > 128:
         return f"exit {status}: the predicate could not be run"
-    lowered = (output or "").lower()
-    last = next((ln.strip() for ln in reversed(lowered.splitlines()) if ln.strip()), "")
-    if any(shape in lowered for shape in NOT_AN_ANSWER_STDERR) or last.startswith(
-        NOT_AN_ANSWER_LAST_LINE
-    ):
+    said = output or ""
+    last = "".join(_last_lines(said, 1))
+    if stderr is not None:
+        said = " ".join(said.split())[:DFLT_EVIDENCE_CHARS]
+        said = "\n".join([said, *_last_lines(stderr, _ERROR_LINES)])
+    said = said.lower()
+    if any(
+        shape in said for shape in NOT_AN_ANSWER_STDERR
+    ) or NOT_AN_ANSWER_LAST_LINE.match(last):
         return f"exit {status}: the check itself failed, so nothing was observed"
     return ""
 
@@ -1084,7 +1323,7 @@ def _verdict(
     guessing; only an exit status decides between ``open`` and ``discharged``.
     """
     if not command:
-        if _is_no_predicate(verify_text):
+        if says_no_check(verify_text):
             # The documented "none possible" answer: the field was read and understood
             # to have no predicate, so the issue stands as filed. Its prose may name
             # `gh` or a path -- that is explanation, not a malformed command
@@ -1101,6 +1340,10 @@ def _verdict(
                 "code span; not run",
                 verify_text,
             )
+        if names_two_commands(command, verify_text):
+            return UNKNOWN, _evidence(
+                f"unverified: {TWO_COMMANDS}; not run", verify_text
+            )
         # A field with a backtick but no complete code span is a malformed predicate.
         # Saying so is the difference between a `?` and a row that reads open for a
         # typo.
@@ -1113,7 +1356,8 @@ def _verdict(
         return UNKNOWN, f"unverified: predicate not read-only ({effect}); not run"
     if found := vacuity(command, ref=ref or None):
         # Its exit 0 would say nothing (#400): `?`, never `discharged`.
-        return UNKNOWN, f"unverified: the check cannot fail ({found.reason}); not run"
+        fault = getattr(found, "fault", CANNOT_FAIL)
+        return UNKNOWN, f"unverified: {fault} ({found.reason}); not run"
     try:
         outcome = _as_outcome(run_predicate(command))
     except Exception as exc:  # noqa: BLE001 - an evaluator that blew up is not an answer
@@ -1122,7 +1366,9 @@ def _verdict(
         return UNKNOWN, _evidence(outcome.output) or "the predicate could not be run"
     if outcome.status == 0:
         return DISCHARGED, _evidence("exit 0", outcome.output)
-    unusable = not_an_answer(outcome.status, outcome.output)
+    unusable = outcome.unusable
+    if unusable is None:
+        unusable = not_an_answer(outcome.status, outcome.output)
     if unusable:
         return UNKNOWN, _evidence(unusable, outcome.output)
     return OPEN, _evidence(f"exit {outcome.status}", outcome.output)
@@ -1294,8 +1540,9 @@ def owed(
     A predicate that *cannot fail* (``df -h /tmp``, ``... | head``, ``... || true``, a
     grep over the issue's own text: :mod:`openloops.vacuous`) is not run either: its exit
     0 would say nothing, so the row reads ``unknown`` with ``unverified: the check cannot
-    fail`` (openloops#400). ``vacuity=`` is that seam: a callable from command (and
-    ``ref=``) to ``None`` or a finding with a ``reason``.
+    fail`` (openloops#400). So is one that reads comments (``the check cannot tell who
+    answered``, ADR-015 §1). ``vacuity=`` is that seam: a callable from command (and
+    ``ref=``) to ``None`` or a finding with a ``reason`` (and a ``fault``, what is wrong).
 
     Two seams, each one keyword argument, each defaulting to a real implementation:
     ``issues_source=`` (defaults to :func:`gh_issues`; a list of dicts substitutes) and
@@ -1453,12 +1700,7 @@ def owed(
 # --------------------------------------------------------------------------------
 # The command an issue asks for (ADR-018).
 
-_FENCE = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[^\n]*\n(?P<code>.*?)^(?P=indent)(?P=fence)[ \t]*$",
-    re.MULTILINE | re.DOTALL,
-)
 _SHELL_LANGS = frozenset({"bash", "sh", "shell", "zsh", "console", "shell-session"})
-_DETAILS = re.compile(r"<details>.*?</details>", re.DOTALL | re.IGNORECASE)
 
 
 def _lf(text: str | None) -> str:
@@ -1470,18 +1712,29 @@ def _lf(text: str | None) -> str:
 def command_blocks(body: str) -> list[str]:
     """The shell code blocks of an issue body, outside any ``<details>`` section.
 
-    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...). What is
-    folded under "What I found" is evidence, not the ask.
+    A block counts when its fence names a shell (``bash``, ``sh``, ``zsh``, ...) and a
+    fence closes it. What is folded under "What I found" is evidence, not the ask, and so is
+    what is quoted (``>``). A block on the line of a list marker (``- ```bash``) is not read.
 
     >>> body = "**Ask:** run it\\n\\n```bash\\necho hi\\n```\\n<details>\\n```bash\\nrm x\\n```\\n</details>"
     >>> command_blocks(body)
     ['echo hi']
     """
-    visible = _DETAILS.sub("", _lf(body))
+    lines = _lf(body).split("\n")
     return [
-        m.group("code").strip()
-        for m in _FENCE.finditer(visible)
-        if m.group("lang").lower() in _SHELL_LANGS and m.group("code").strip()
+        code
+        for block in _asked_blocks(lines)
+        if block.lang.lower() in _SHELL_LANGS and (code := block.code(lines).strip())
+    ]
+
+
+def _asked_blocks(lines: list[str]) -> list[Fence]:
+    """The code blocks that can hold what a body asks for: closed, in the open."""
+    folded = folded_mask(lines, open_folds=True)
+    return [
+        block
+        for block in fenced_blocks(lines)
+        if block.plain and block.end is not None and not folded[block.start]
     ]
 
 
@@ -1511,32 +1764,17 @@ def untagged_command_fences(body: str) -> list[int]:
     >>> untagged_command_fences("```bash\\nls\\n```\\n```\\nKEY=\\n```")
     []
     """
-    from openloops.task_lint import fence_mask
-
     lines = _lf(body).split("\n")
-    folded = _details_mask(lines, fence_mask(lines))
-    out, i = [], 0
-    while i < len(lines):
-        m = _FENCE_OPEN.match(lines[i])
-        if not m:
-            i += 1
+    out = []
+    for block in _asked_blocks(lines):
+        if block.lang or not block.bare:  # a language, a title or attributes
             continue
-        fence = m.group("fence")
-        close = next(
-            (k for k in range(i + 1, len(lines)) if lines[k].strip() == fence), None
+        first = next(
+            (x.strip() for x in block.code(lines).split("\n") if x.strip()), ""
         )
-        if close is None:
-            break
-        first = next((x.strip() for x in lines[i + 1 : close] if x.strip()), "")
         word = _FIRST_WORD.match(first)
-        if (
-            not m.group("lang")
-            and not folded[i]
-            and word
-            and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first))
-        ):
-            out.append(i)
-        i = close + 1
+        if word and (word.group() in SHELL_FIRST_WORDS or _SHELL_SIGN.search(first)):
+            out.append(block.start)
     return out
 
 
@@ -1566,7 +1804,8 @@ def done_by_hand(body: str) -> bool:
     """Whether *body* is a task with no shell block whose **Verify:** names a command:
     ``ol runbook-issue`` plans it as one :data:`HAND_STEP`, then checks and closes.
 
-    Not when the Verify is no check (it writes, or it cannot fail: :mod:`openloops.vacuous`),
+    Not when the Verify is no check (it writes, it cannot fail or it reads comments:
+    :mod:`openloops.vacuous`),
     and not when the body asks to run inline code (``command-inline``: that command
     belongs in a ``bash`` block, and the task is then a command task).
 
@@ -1577,21 +1816,27 @@ def done_by_hand(body: str) -> bool:
     >>> done_by_hand("Click Save.\\n**Verify:** `echo 3` prints `3`")
     False
     """
-    from openloops.task_lint import asks_inline_command
-    from openloops.vacuous import cannot_fail
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     check = parse_verify(body or "")[0]
     if command_blocks(body) or not check or write_effect(check):
         return False
     vacuous = cannot_fail(check)
-    if vacuous and vacuous.level == "error":
-        return False
+    if vacuous and (vacuous.level == "error" or vacuous.fault == CANNOT_TELL):
+        return False  # it would never close the task
+    return not _asks_inline_code(body)
+
+
+def _asks_inline_code(body: str) -> bool:
+    """Whether *body* asks to run inline code, its Run it line's own command aside."""
+    from openloops.task_lint import asks_inline_command
+
     lines = _lf(body).split("\n")
     own = {
         i for s in run_sections(body) if s["refs"] for i in range(s["start"], s["end"])
     }
     # the Run it line's own inline command (the older form) is not the owner's to run
-    return not asks_inline_command(
+    return asks_inline_command(
         "\n".join(x for i, x in enumerate(lines) if i not in own)
     )
 
@@ -1628,7 +1873,6 @@ RUN_FENCE_LANG = "text"
 _RUN_LINE = re.compile(r"ol\s+runbook-issue\s+([\w.-]+/[\w.-]+)#(\d+)", re.IGNORECASE)
 #: A ``**Run it:**`` field: a line that opens with it.
 _RUN_FIELD_LINE = re.compile(r"^[ \t]*\*\*Run it:\*\*", re.IGNORECASE)
-_FENCE_OPEN = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})[ \t]*(?P<lang>[\w+-]*)[ \t]*$")
 #: The one line a Run it block may hold: the runbook command, with its flags.
 _RUN_BLOCK_LINE = re.compile(
     r"^[ \t]*(?:cd ~ && )?ol\s+runbook-issue\s+[\w.-]+/[\w.-]+#\d+(?:\s+--?[\w-]+)*[ \t]*$",
@@ -1660,25 +1904,6 @@ def run_line_text(ref: str, *, by_hand: bool = False) -> str:
     return f"{lead}\n\n```{RUN_FENCE_LANG}\n{runbook_line(ref)} --page\n```{tail}"
 
 
-def _details_mask(lines: list[str], fenced: list[bool]) -> list[bool]:
-    """For each line, whether it is inside a closed ``<details>...</details>`` section
-    (tags outside fenced code; an unclosed or quoted tag hides nothing)."""
-    out = [False] * len(lines)
-    tag = re.compile(r"<(/?)details\b[^>]*>", re.IGNORECASE)
-    stack: list[int] = []
-    for i, line in enumerate(lines):
-        if fenced[i]:
-            continue
-        for m in tag.finditer(re.sub(r"`[^`\n]*`", "", line)):
-            if not m.group(1):
-                stack.append(i)
-            elif stack:
-                start = stack.pop()
-                if not stack:
-                    out[start : i + 1] = [True] * (i + 1 - start)
-    return out
-
-
 def run_sections(body: str) -> list[dict[str, Any]]:
     """The ``**Run it:**`` sections of *body*, outside fenced code and ``<details>``: each
     ``{start, end, refs}`` (line indexes, end exclusive; the issues its runbook command
@@ -1692,11 +1917,10 @@ def run_sections(body: str) -> list[dict[str, Any]]:
     >>> run_sections("**Run it:** `cd ~ && ol runbook-issue a/b#3` (...)")[0]["refs"]
     {'a/b#3'}
     """
-    from openloops.task_lint import fence_mask
-
     lines = _lf(body).split("\n")
     fenced = fence_mask(lines)
-    folded = _details_mask(lines, fenced)
+    folded = folded_mask(lines)
+    blocks = {block.start: block for block in fenced_blocks(lines)}
     out, i = [], 0
 
     def skip_blank(k: int) -> int:
@@ -1710,15 +1934,13 @@ def run_sections(body: str) -> list[dict[str, Any]]:
             continue
         start, texts, end = i, [lines[i]], i + 1
         k = skip_blank(end)
-        m = _FENCE_OPEN.match(lines[k]) if k < len(lines) else None
+        block = blocks.get(k)
         # only a text (or unlabelled) block holding the runbook command alone is the
         # section's: any other block after the field is the owner's, and stays theirs
-        if m and m.group("lang").lower() in ("", RUN_FENCE_LANG):
-            fence, e = m.group("fence"), k + 2
-            closes = e < len(lines) and lines[e].strip() == fence
-            if closes and _RUN_BLOCK_LINE.match(lines[k + 1]):
+        if block and block.bare and block.lang.lower() in ("", RUN_FENCE_LANG):
+            if block.end == k + 2 and _RUN_BLOCK_LINE.match(lines[k + 1]):
                 texts.append(lines[k + 1])
-                end = e + 1
+                end = block.stop
                 k = skip_blank(end)
                 if k < len(lines) and lines[k].strip() == RUN_LINE_TAIL:
                     end = k + 1
@@ -1800,7 +2022,7 @@ def not_runnable(body: str) -> list[str]:
     The reasons are the ones the run plan gives, so whoever hands the task out fixes
     the issue first, not the owner after typing the line: no fenced shell block (inline
     code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-    that writes (it is every step's check). What
+    that writes (it is every step's check) or has two commands. What
     needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
     to find.
 
@@ -1815,18 +2037,25 @@ def not_runnable(body: str) -> list[str]:
     """
     from openloops.command_risk import risk_floor
     from openloops.runbook import placeholder_hits
+    from openloops.vacuous import CANNOT_TELL, cannot_fail
 
     blocks = command_blocks(body)
+    # none of them is run, so a run could not tell a task that is done already
+    unchecked = [TWO_COMMANDS] if names_two_commands(*parse_verify(body)) else []
     if not blocks:
-        return (
-            [
-                "no fenced shell block (```bash): ol runbook-issue runs only a block, "
-                "never inline code"
+        if not has_run_line(body) or done_by_hand(body):
+            return []
+        vacuous = cannot_fail(parse_verify(body)[0])
+        if vacuous and vacuous.fault == CANNOT_TELL and not _asks_inline_code(body):
+            return [
+                "nothing to run, and its Verify could not close it: name a check of what "
+                "the answer changed, or drop the Run it line"
             ]
-            if has_run_line(body) and not done_by_hand(body)
-            else []
-        )
-    problems = []
+        return unchecked or [
+            "no fenced shell block (```bash): ol runbook-issue runs only a block, "
+            "never inline code"
+        ]
+    problems = unchecked
     check = parse_verify(body)[0]
     if check and (effect := write_effect(check)):
         # every step's check is the Verify line, and a plan refuses a check that writes

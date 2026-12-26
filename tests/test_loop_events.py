@@ -129,7 +129,7 @@ def test_an_undo_in_time_takes_the_tap_back_and_a_late_one_says_so():
 def test_a_failure_is_tried_again(monkeypatch):
     kit = _kit()
     monkeypatch.setattr(
-        R, "done", lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
+        R, "_settle", lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
     )
     events = {"e1": _event("loop_done")}
     out = E.apply(events, {}, now=NOW, **kit)
@@ -153,6 +153,302 @@ def test_one_bad_document_does_not_hold_up_the_others():
     )
     out = E.apply(events, {}, now=NOW, **kit)
     assert out["e2"]["status"] == "recorded"
+
+
+def test_an_undo_waits_with_the_tap_it_takes_back(monkeypatch):
+    kit = _kit()
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("undo", undoes="e1"),
+    }
+    find = R.find
+    monkeypatch.setattr(R, "find", lambda *a, **k: (_ for _ in ()).throw(OSError("io")))
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    monkeypatch.setattr(R, "find", find)
+    out = E.apply(events, out, now=NOW, **kit)
+    assert {r["status"] for r in out.values()} == {"cancelled"}
+    assert all(loop.open for loop in kit["store"].values())
+
+
+def test_an_undo_of_a_tap_that_ran_is_too_late_even_while_the_channel_is_away(
+    monkeypatch,
+):
+    kit = _kit()
+    until = L.iso(NOW + timedelta(days=1))
+    events = {"e1": _event("loop_snooze", until=until)}
+    monkeypatch.setattr(
+        R, "_settle", lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+    )
+    out = E.apply(events, {}, now=NOW, **kit)
+    assert out["e1"]["result"]["transient"]
+    events["e2"] = _event("undo", undoes="e1")
+    out = E.apply(events, out, now=NOW, **kit)
+    assert "too late" in out["e2"]["result"]["error"]
+    assert out["e2"]["result"]["transient"] is False
+
+
+def test_a_newer_tap_that_could_not_be_written_is_not_overtaken():
+    """The older Done would close the reminder, and the newer Snooze then find it closed."""
+
+    class Full(dict):
+        full = True
+
+        def __setitem__(self, key, loop):
+            if self.full:
+                Full.full = False
+                raise OSError("no space left")
+            super().__setitem__(key, loop)
+
+    kit = _kit()
+    kit["store"] = Full(kit["store"])
+    later = NOW + timedelta(minutes=5)
+    until = L.iso(NOW + timedelta(days=1))
+    events = {
+        "e1": _event("loop_done"),
+        "e2": _event("loop_snooze", at=later, until=until),
+    }
+    out = E.apply(events, {}, now=later, **kit)
+    assert all(r["result"]["transient"] for r in out.values()) and len(out) == 2
+    out = E.apply(events, out, now=later, **kit)
+    assert (out["e2"]["status"], out["e1"]["status"]) == ("recorded", "failed")
+    [loop] = kit["store"].values()
+    assert loop.open and loop.remind_at == until
+
+
+HOUR = timedelta(hours=1)
+
+
+@pytest.mark.parametrize("armed", [False, True])
+def test_a_snooze_applied_after_its_time_brings_the_reminder_back_now(armed):
+    """ "3 hours" tapped, and the machine asleep for five."""
+    kit = _kit(ab12cd={"remind_at": NOW + HOUR} if armed else {})
+    if armed:
+        R.tick(now=NOW - HOUR, **kit)
+        assert [c[0] for c in kit["deliver"].calls] == ["schedule"]
+    events = {"e1": _event("loop_snooze", until=L.iso(NOW + 3 * HOUR))}
+    late = NOW + 5 * HOUR
+    out = E.apply(events, {}, now=late, **kit)
+    [loop] = kit["store"].values()
+    assert (
+        out["e1"]["status"] == "recorded"
+        and "back now" in out["e1"]["result"]["reason"]
+    )
+    assert [c[0] for c in kit["deliver"].calls][armed:] == ["now"]
+    assert loop.state == "input-required" and loop.armed is None and loop.snoozes == 1
+    E.apply(events, {}, now=late, **kit)  # the receipt was lost: not pushed twice
+    assert R.tick(now=late + HOUR, **kit)["actions"].get("deliver") is None
+    assert [c[0] for c in kit["deliver"].calls].count("now") == 1
+
+
+def test_a_late_snooze_whose_push_fails_is_pushed_by_the_next_tick():
+    kit = _kit()
+    good, kit["deliver"] = kit["deliver"], Broken()
+    events = {"e1": _event("loop_snooze", until=L.iso(NOW + HOUR))}
+    out = E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e1"]
+    assert (
+        out["status"] == "recorded" and "next reminder run" in out["result"]["reason"]
+    )
+    kit["deliver"] = good
+    assert R.tick(now=NOW + 3 * HOUR, **kit)["actions"] == {"deliver": 1}
+
+
+class Broken(Fake):
+    def now(self, loop, *, title, text):
+        raise R.DeliveryError("offline")
+
+
+@pytest.mark.parametrize("action", ["loop_snooze", "loop_done"])
+def test_a_newer_change_is_not_overridden_by_an_older_tap(action):
+    kit = _kit()
+    lid = next(iter(kit["store"]))
+    R.snooze(lid, until=NOW + timedelta(days=6), now=NOW + HOUR, **kit)
+    before, calls = kit["store"][lid], list(kit["deliver"].calls)
+    events = {"e1": _event(action, until="2026-12-24T08:00:00.000Z")}
+    out = E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e1"]
+    assert out["status"] == "failed" and "changed after" in out["result"]["error"]
+    assert out["result"]["transient"] is False
+    assert kit["store"][lid] == before and kit["deliver"].calls == calls
+    # a tap made after that change counts
+    events = {
+        "e2": _event(action, at=NOW + HOUR * 1.5, until="2026-12-24T08:00:00.000Z")
+    }
+    assert E.apply(events, {}, now=NOW + 2 * HOUR, **kit)["e2"]["status"] == "recorded"
+
+
+def test_taps_are_ordered_by_when_they_were_made_not_applied():
+    kit = _kit()
+    one = {"e1": _event("loop_snooze", until="2026-12-24T08:00:00.000Z")}
+    E.apply(one, {}, now=NOW + 3 * HOUR, **kit)
+    two = {"e2": _event("loop_snooze", at=NOW + HOUR, until="2026-12-26T08:00:00.000Z")}
+    assert E.apply(two, {}, now=NOW + 4 * HOUR, **kit)["e2"]["status"] == "recorded"
+    [loop] = kit["store"].values()
+    assert loop.remind_at == "2026-12-26T08:00:00Z"
+    slow = {"e0": _event("loop_done", at=NOW - HOUR)}
+    assert E.apply(slow, {}, now=NOW + 5 * HOUR, **kit)["e0"]["status"] == "failed"
+
+
+def _pushes(kit):
+    return [c[0] for c in kit["deliver"].calls]
+
+
+@pytest.mark.parametrize("noticed", [False, True])
+def test_a_late_snooze_does_not_ring_again_when_the_reminder_came_since(noticed):
+    """ "Tomorrow at 8" tapped at night on a reminder the channel holds for 9: at 9:32 it
+    has come, whether or not a tick has seen it yet."""
+    kit = _kit(ab12cd={"remind_at": NOW + 21 * HOUR})
+    R.tick(now=NOW, **kit)
+    morning = NOW + 21.5 * HOUR
+    if noticed:
+        R.tick(now=morning, **kit)
+    tap = _event("loop_snooze", at=NOW + 11 * HOUR, until=L.iso(NOW + 20 * HOUR))
+    out = E.apply({"e1": tap}, {}, now=morning, **kit)["e1"]
+    assert "already came back" in out["result"]["reason"]
+    assert _pushes(kit) == ["schedule"]
+    [loop] = kit["store"].values()
+    assert loop.state == "input-required"
+    E.apply({"e1": tap}, {}, now=morning + HOUR, **kit)  # its receipt was lost
+    assert _pushes(kit) == ["schedule"]
+
+
+@pytest.mark.parametrize("armed_again", [False, True])
+def test_a_push_noticed_late_does_not_swallow_a_later_snooze(armed_again):
+    kit = _kit(ab12cd={"remind_at": NOW + HOUR})
+    R.tick(now=NOW, **kit)
+    R.tick(now=NOW + 6 * HOUR, **kit)  # came at 13:00, noticed at 18:00
+    if (
+        armed_again
+    ):  # the channel's copy is gone from the loop: its log still says 13:00
+        [loop] = kit["store"].values()
+        kit["store"][loop.id] = L.mark(loop, NOW + 6 * HOUR, "note", armed=None)
+    kit["deliver"].calls.clear()
+    tap = _event("loop_snooze", at=NOW + 1.5 * HOUR, until=L.iso(NOW + 3 * HOUR))
+    out = E.apply({"e1": tap}, {}, now=NOW + 6.5 * HOUR, **kit)
+    assert _pushes(kit) == ["now"]
+    assert "it is back now" in out["e1"]["result"]["reason"]
+
+
+def test_a_newer_tap_wins_over_an_older_one_even_when_its_time_has_passed():
+    kit = _kit(ab12cd={"remind_at": NOW + 21 * HOUR})
+    R.tick(now=NOW, **kit)
+    events = {
+        "e1": _event(
+            "loop_snooze", at=NOW + 11 * HOUR, until=L.iso(NOW + 29 * 24 * HOUR)
+        ),
+        "e2": _event(
+            "loop_snooze",
+            "loop-20261214-ab12cd",
+            at=NOW + 11.1 * HOUR,
+            until=L.iso(NOW + 20 * HOUR),
+        ),
+    }
+    out = E.apply(events, {}, now=NOW + 21.5 * HOUR, **kit)
+    assert "already came back" in out["e2"]["result"]["reason"]
+    assert "changed after" in out["e1"]["result"]["error"]
+    [loop] = kit["store"].values()
+    assert loop.remind_at == L.iso(NOW + 21 * HOUR) and loop.open
+    # both from a phone a day ahead: the newer one still wins
+    kit = _kit()
+    events = {
+        key: _event(
+            "loop_snooze", at=NOW + hours * HOUR, until=L.iso(NOW + 2 * hours * HOUR)
+        )
+        for key, hours in (("e1", 24), ("e2", 25))
+    }
+    E.apply(events, {}, now=NOW, **kit)
+    [loop] = kit["store"].values()
+    assert loop.remind_at == L.iso(NOW + 50 * HOUR)
+
+
+def test_a_tap_applied_before_does_not_shut_out_a_newer_one():
+    """A phone ten minutes ahead snoozed it, and the receipt was lost; then Done, here."""
+    kit = _kit()
+    ahead = timedelta(minutes=10)
+    events = {"e1": _event("loop_snooze", at=NOW + ahead, until=L.iso(NOW + 9 * HOUR))}
+    E.apply(events, {}, now=NOW, **kit)
+    events["e2"] = _event("loop_done", at=NOW + ahead / 2)
+    out = E.apply(events, {}, now=NOW + ahead, **kit)
+    assert [r["status"] for r in out.values()] == ["recorded", "recorded"]
+    assert next(iter(kit["store"].values())).state == "completed"
+
+
+def test_a_repeating_reminder_snoozed_late_is_said_to_be_back():
+    kit = _kit(ab12cd={"remind_at": NOW - HOUR, "repeat": {"every": "1d"}})
+    tap = _event("loop_snooze", until=L.iso(NOW + HOUR))
+    out = E.apply({"e1": tap}, {}, now=NOW + 3 * HOUR, **kit)
+    assert _pushes(kit)[0] == "now"
+    assert "it is back now" in out["e1"]["result"]["reason"]
+
+
+@pytest.mark.parametrize(
+    "second, pushes, state",
+    [
+        (_event("loop_done", at=NOW + HOUR), [], "completed"),
+        (
+            _event("loop_snooze", at=NOW + HOUR, until=L.iso(NOW + 5 * HOUR)),
+            ["now"],
+            "input-required",
+        ),
+        (
+            _event("loop_snooze", at=NOW + HOUR, until=L.iso(NOW + 60 * HOUR)),
+            ["schedule"],
+            "submitted",
+        ),
+    ],
+)
+def test_of_two_taps_that_waited_only_the_last_one_rings(second, pushes, state):
+    first = _event("loop_snooze", until=L.iso(NOW + 3 * HOUR))
+    second = {**second, "task_id": "loop:loop-20261214-ab12cd"}  # the same loop
+    kit = _kit()
+    out = E.apply({"e1": first, "e2": second}, {}, now=NOW + 7 * HOUR, **kit)
+    assert out["e2"]["status"] == "recorded" and out["e1"]["status"] == "failed"
+    assert _pushes(kit) == pushes
+    assert next(iter(kit["store"].values())).state == state
+
+
+def test_a_change_that_gives_no_other_time_does_not_refuse_an_older_tap():
+    kit = _kit()
+    lid = next(iter(kit["store"]))
+    R.organise(lid, "next", by="agent", contexts=["@phone"], now=NOW + HOUR, **kit)
+    out = E.apply({"e1": _event("loop_done")}, {}, now=NOW + 2 * HOUR, **kit)
+    assert out["e1"]["status"] == "recorded"
+    # a phone a little slow: the reminder looks younger than the tap
+    kit = _kit()
+    early = _event("loop_done", at=NOW - timedelta(minutes=3))
+    assert E.apply({"e1": early}, {}, now=NOW, **kit)["e1"]["status"] == "recorded"
+    # one a day fast does not shut out the next tap
+    kit = _kit()
+    fast = _event("loop_snooze", at=NOW + 24 * HOUR, until=L.iso(NOW + 30 * HOUR))
+    E.apply({"e1": fast}, {}, now=NOW, **kit)
+    then = {"e2": _event("loop_done", at=NOW + HOUR)}
+    assert E.apply(then, {}, now=NOW + HOUR, **kit)["e2"]["status"] == "recorded"
+
+
+def test_a_time_given_since_wins_over_an_older_tap():
+    kit = _kit()
+    lid = next(iter(kit["store"]))
+    R.organise(
+        lid, "next", by="agent", remind_at="2026-12-29T09:00:00Z", now=NOW + HOUR, **kit
+    )
+    out = E.apply({"e1": _event("loop_done")}, {}, now=NOW + 2 * HOUR, **kit)
+    assert "changed after" in out["e1"]["result"]["error"]
+
+
+def test_a_proposal_is_not_said_to_be_snoozed():
+    kit = _kit(ab12cd={"proposed_by": "agent"})
+    tap = _event("loop_snooze", until=L.iso(NOW + HOUR))
+    out = E.apply({"e1": tap}, {}, now=NOW, **kit)
+    assert "proposal" in out["e1"]["result"]["error"] and _pushes(kit) == []
+
+
+def test_a_snooze_of_a_reminder_already_done_says_so():
+    kit = _kit()
+    R.done(next(iter(kit["store"])), now=NOW, **kit)
+    out = E.apply(
+        {"e1": _event("loop_snooze", until=L.iso(NOW + HOUR))}, {}, now=NOW, **kit
+    )
+    assert out["e1"]["status"] == "failed"
+    assert "already completed" in out["e1"]["result"]["error"]
 
 
 def test_an_undo_does_not_claim_a_tap_that_ran_when_its_receipt_was_lost():
