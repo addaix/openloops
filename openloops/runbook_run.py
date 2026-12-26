@@ -42,7 +42,7 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -61,13 +61,9 @@ from openloops.obligations import (
     shell_predicate,
 )
 from openloops.runbook import (
-    BATCH,
     HALF_SUFFIXES,
     Plan,
     Step,
-    has_batch_ids,
-    made_as_batch,
-    normal_ref,
     plan_hash,
     split,
     steps_by_issue,
@@ -90,9 +86,6 @@ __all__ = [
     "run_plan",
     "goes_on",
     "no_way_back",
-    "problems_of",
-    "hold_in_batches",
-    "ran_in_batches",
     "flush_stdin",
     "shell_runner",
     "approve_line",
@@ -366,92 +359,6 @@ def load_plan(ref: str, *, store: MutableMapping[str, str]) -> Plan:
         ) from None
 
 
-def problems_of(plan: Plan, *, discussed: Iterable[str] = ()) -> list[str]:
-    """What stops *plan* from being approved or run: what :func:`validate` says, and, in a
-    batch, each step with :func:`no_way_back` that the yes does not name."""
-    named = set(discussed)
-    problems = validate(plan, discussed=named)
-    told = {p.split(":", 1)[0] for p in problems}
-    if made_as_batch(plan):
-        problems += [
-            f"{s.id}: cannot be undone, and the yes to a batch does not name it: plan "
-            "the batch again"
-            for s in plan.steps
-            if s.id not in named | told and no_way_back(s)
-        ]
-    return problems
-
-
-def _same_task(task: str) -> str:
-    """*task* (an issue, or a command with none) in the one spelling to compare it by."""
-    try:
-        return normal_ref(task).lower()
-    except ValueError:
-        return task.strip()
-
-
-def _task_of(step: Step) -> str:
-    """What *step* belongs to: its issue, or its own command when it has none."""
-    return _same_task(step.issue or step.command)
-
-
-def _saved_batches(store: Mapping[str, str]) -> list[Plan]:
-    """The batches the planner saved in *store*, their halves too (:func:`made_as_batch`);
-    one that cannot be read cannot run."""
-    names = sorted(k for k in store if re.fullmatch(rf"plans/{BATCH}[\w.-]+\.json", k))
-    ids = (k[len("plans/") : -len(".json")] for k in names)
-    saved = ((name, _saved(name, store)) for name in ids)
-    # a file that holds another plan's id is not that plan's
-    return [p for name, p in saved if p and p.id == name and made_as_batch(p)]
-
-
-def hold_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) -> None:
-    """Mark every step of *tasks* (issues, or commands with none) ``discuss`` in each batch
-    saved before, so that an approval which does not name them runs that batch no more."""
-    held = {_same_task(t) for t in tasks}
-    for plan in _saved_batches(store):
-        steps = [
-            replace(s, level="discuss")
-            if s.level != "refuse" and _task_of(s) in held
-            else s
-            for s in plan.steps
-        ]
-        if steps != plan.steps:
-            save_plan(replace(plan, steps=steps), store=store)
-
-
-def ran_in_batches(plan: Plan, *, store: MutableMapping[str, str]) -> dict[str, str]:
-    """``{step id: day}`` for the steps of the batch *plan* that succeeded in any batch: the
-    same command at the same place in the same issue, whatever else that batch held. A
-    command with no issue counts when the two batches share one. ``{}`` for a plan that
-    the batch planner did not make, and what ran in such a plan is not counted."""
-
-    def key(step_id: str, issue: str, command: str) -> tuple[str, str, str]:
-        # the batch numbers its tasks (``i2.s3``); one task may hold a command twice
-        place = step_id.rpartition(".")[2] if issue else ""
-        return _same_task(issue or command), place, command.strip()
-
-    if not made_as_batch(plan):
-        return {}
-    batches = {p.id for p in _saved_batches(store)} | {plan.id}
-    issues = {_task_of(s) for s in plan.steps if s.issue}
-    ran: dict[tuple[str, str, str], str] = {}
-    for report in _read_reports(store, re.compile(rf"^reports/{BATCH}")):
-        rows = [r for r in report["steps"] if isinstance(r.get("command"), str)]
-        named = (
-            (r.get("step") or "", r.get("issue") or "", r["command"]) for r in rows
-        )
-        if report.get("plan") not in batches or not has_batch_ids(named):
-            continue
-        shared = issues & {_same_task(r["issue"]) for r in rows if r.get("issue")}
-        for row in rows:
-            if row.get("result") == "ok" and (row.get("issue") or shared):
-                done = key(str(row.get("step")), row.get("issue") or "", row["command"])
-                ran[done] = str(report.get("started") or "")[:10]
-    keys = {s.id: key(s.id, s.issue, s.command) for s in plan.steps}
-    return {step: ran[k] for step, k in keys.items() if k in ran}
-
-
 def approve(
     plan: Plan,
     *,
@@ -467,7 +374,7 @@ def approve(
     the owner said yes to by name. A plan that does not validate is not approvable.
     """
     discussed = sorted(set(discussed))
-    if problems := problems_of(plan, discussed=discussed):
+    if problems := validate(plan, discussed=discussed):
         raise ValueError("this plan cannot be approved:\n  " + "\n  ".join(problems))
     if why := not_current(plan, store=store, now=now):
         raise ValueError(f"this plan cannot be approved: {why}")
@@ -535,12 +442,13 @@ def _is_a_report(row: Any) -> bool:
     )
 
 
-def _read_reports(
-    store: MutableMapping[str, str], key: re.Pattern[str]
-) -> Iterator[dict[str, Any]]:
-    """The stored run reports whose name matches *key*, oldest first
-    per plan. ``ValueError`` for one that cannot be read: it may say what already ran, and
-    no step runs twice."""
+def _reports(
+    store: MutableMapping[str, str], plan: Plan, *, digest: str
+) -> list[dict[str, Any]]:
+    """This plan's stored run reports at hash *digest*, oldest first. ``ValueError`` for
+    one that cannot be read: it may say what already ran, and no step runs twice."""
+    key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
+    rows = []
     for name in sorted(k for k in store if key.match(k)):
         try:
             row = json.loads(store[name])
@@ -553,15 +461,9 @@ def _read_reports(
                 f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
                 "what already ran: look at it, then move it away"
             ) from exc
-        yield row
-
-
-def _reports(
-    store: MutableMapping[str, str], plan: Plan, *, digest: str
-) -> list[dict[str, Any]]:
-    """This plan's stored run reports at hash *digest*, oldest first."""
-    key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
-    return [row for row in _read_reports(store, key) if row["hash"] == digest]
+        if row["hash"] == digest:
+            rows.append(row)
+    return rows
 
 
 #: What a report ends as when GitHub did not take it, or not all of it (the comment can be
@@ -1172,7 +1074,7 @@ def run_plan(
                 f"approve it first (`ol runbook-approve {plan.id}`)"
             )
             return report
-        if problems := problems_of(plan, discussed=approval.get("discussed", ())):
+        if problems := validate(plan, discussed=approval.get("discussed", ())):
             report["refused"] = "the plan no longer validates: " + "; ".join(problems)
             return report
         report["approval"] = approval
@@ -1195,10 +1097,6 @@ def run_plan(
                 for r in old.get("steps", ())
                 if r.get("result") in ("ok", "done-earlier")
             }
-    # Nor does one that succeeded in another batch: a smaller or a larger batch is a new
-    # plan, and what is run is still the same command for the same task.
-    elsewhere = ran_in_batches(plan, store=store) if not only_checks else {}
-    earlier |= elsewhere.keys()
     outcome: dict[str, str] = {}
     stopped_at = ""
     total = len(plan.steps)
@@ -1216,10 +1114,7 @@ def run_plan(
         if stopped_at:
             row.update(result="held", why=f"you stopped the run at {stopped_at}")
         elif step.id in earlier:
-            why = "succeeded in an earlier run"
-            if day := elsewhere.get(step.id):
-                why += f" of a batch, on {day}"
-            row.update(result="done-earlier", why=why)
+            row.update(result="done-earlier", why="succeeded in an earlier run")
         elif selected is not None and step.id not in selected:
             row.update(result="held")
         # Order guards commands; a check-only pass runs none, so a step whose work is

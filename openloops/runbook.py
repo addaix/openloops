@@ -211,47 +211,6 @@ def normal_ref(ref: str) -> str:
 _STEP_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}")
 
 
-#: How the id of a batch starts: one plan of several tasks, on one yes.
-BATCH = "batch-"
-
-#: What the batch planner writes in ``made_by`` of the plans it makes.
-BATCH_MADE_BY = "ol runbook-issue (batch)"
-
-
-def has_batch_ids(steps: Iterable[tuple[str, str, str]]) -> bool:
-    """Whether *steps*, ``(id, issue, command)`` each, are numbered as the batch planner does
-    it: ``i2.s1``, a number for each issue, and ``u1`` for a command with no issue, each
-    command once. Then a step's place in its task tells it from any other.
-
-    >>> has_batch_ids([("i1.s1", "o/r#1", "a"), ("i1.s2", "o/r#1", "a"), ("u1", "", "b")])
-    True
-    >>> has_batch_ids([("i1.s1", "o/r#1", "a"), ("i2.s1", "O/R#1", "a")])
-    False
-    """
-    pairs: set[tuple[str, str]] = set()
-    loose: list[str] = []
-    for step_id, issue, command in steps:
-        shape = r"(i\d+)\.s\d+" if issue else r"(u)\d+"
-        if not (match := re.fullmatch(shape, step_id)):
-            return False
-        if issue:
-            pairs.add((match[1], normal_ref(issue).lower()))
-        else:
-            loose.append(command.strip())
-    numbers, issues = {n for n, _ in pairs}, {i for _, i in pairs}
-    return len(pairs) == len(numbers) == len(issues) and len(loose) == len(set(loose))
-
-
-def made_as_batch(plan: Plan) -> bool:
-    """Whether the batch planner made *plan* (or the batch it is a half of): its mark, its id
-    and its numbering. An agent may name its own plan ``batch-...``: that is no batch."""
-    return (
-        plan.id.startswith(BATCH)
-        and plan.made_by == BATCH_MADE_BY
-        and has_batch_ids((s.id, s.issue, s.command) for s in plan.steps)
-    )
-
-
 def held_steps(
     plan: Plan, *, check: Callable[[str], tuple[str, list[str]]] = risk_floor
 ) -> list[dict[str, str]]:

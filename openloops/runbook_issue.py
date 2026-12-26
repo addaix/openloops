@@ -49,14 +49,7 @@ from openloops.obligations import (
     names_two_commands,
     parse_verify,
 )
-from openloops.runbook import (
-    BATCH,
-    BATCH_MADE_BY,
-    Plan,
-    Step,
-    normal_ref,
-    parse_ref,
-)
+from openloops.runbook import Plan, Step, normal_ref, parse_ref
 from openloops.stakes import no_undo
 
 __all__ = [
@@ -117,7 +110,7 @@ def batch_id(refs: Sequence[str], also: Sequence[str] = ()) -> str:
     True
     """
     key = "\n".join(sorted(normal_ref(r) for r in refs) + ["", *sorted(also)])
-    return BATCH + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
+    return "batch-" + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
 
 
 def untracked_step(step_id: str, command: str) -> Step:
@@ -144,7 +137,7 @@ def merge_plans(
     *,
     also: Sequence[str] = (),
     plan_id_: str | None = None,
-    made_by: str = BATCH_MADE_BY,
+    made_by: str = "ol runbook-issue (batch)",
     now: datetime | None = None,
 ) -> Plan:
     """One plan from several one-issue plans, run one after another. Pure.
