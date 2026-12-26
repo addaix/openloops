@@ -421,4 +421,39 @@ def test_a_tick_in_the_filter_panel_keeps_its_place_and_the_focus(phone, query):
     page.locator(".fpanel .btn", has_text="More groups").focus()
     page.keyboard.press("Enter")
     page.wait_for_timeout(100)
-    assert page.evaluate("document.activeElement.textContent") == "Fewer groups"
+    # the first of the groups it added, in sight
+    assert page.evaluate(
+        """() => { const a = document.activeElement, r = a.getBoundingClientRect(), p = a.closest('.fpanel').getBoundingClientRect();
+        return a.type === 'checkbox' && r.top >= p.top && r.bottom <= p.bottom }"""
+    )
+    assert page.evaluate(
+        "document.activeElement.closest('fieldset').querySelector('legend').textContent"
+    ) not in page.evaluate(
+        "(() => { tq.more = false; render(); return [...document.querySelectorAll('.fpanel legend')].map(l => l.textContent) })()"
+    )
+
+
+@pytest.mark.parametrize("key", ["/", "ControlOrMeta+k"])
+def test_the_search_key_still_works_after_a_tick_in_the_filter_panel(phone, key):
+    page = phone(size={"width": 1280, "height": 800}, touch=False)
+    page.locator(".fpanel .pick input").first.click()
+    page.wait_for_timeout(100)
+    page.keyboard.press(key)
+    assert page.evaluate("document.activeElement.id") == "q"
+
+
+def test_the_search_key_after_a_choice_in_the_panels_order_menu(phone):
+    page = phone(size={"width": 1280, "height": 800}, touch=False)
+    page.locator(".fpanel select").focus()
+    page.locator(".fpanel select").select_option(index=1)
+    page.wait_for_timeout(100)
+    page.keyboard.press("ControlOrMeta+k")
+    assert page.evaluate("document.activeElement.id") == "q"
+
+
+def test_one_draw_is_enough_for_the_search_fields_words(phone):
+    page = phone(size={"width": 352, "height": 640})
+    page.evaluate("location.hash = '#run'")
+    page.wait_for_function("document.getElementById('navlabel').textContent === 'Run'")
+    page.evaluate("history.replaceState(null, '', '#tasks'); render()")
+    assert page.evaluate(ROOM) >= 0 and _hint(page).startswith("Search")

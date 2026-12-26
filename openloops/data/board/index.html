@@ -1212,7 +1212,9 @@ function closeTasksSheet() {
 }
 $("#fbtn").addEventListener("click", openTasksSheet);
 addEventListener("keydown", e => {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
+  // the filter panel keeps the focus after a tick or a choice: nothing is typed there, but "/" may pick in its menu
+  const held = document.activeElement, picked = held?.closest?.(".fpanel") && (held.type === "checkbox" || e.key !== "/");
+  const typing = !picked && (/^(INPUT|TEXTAREA|SELECT)$/.test(held?.tagName || "") || held?.isContentEditable);
   if (typing || !(e.key === "/" || (e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey))) return;
   e.preventDefault();
   const focus = () => { $("#q").focus(); $("#q").select() };
@@ -1522,18 +1524,18 @@ function tasksSheet({ panel = false } = {}) {
       el("legend", {}, fam.label, el("span", { class: "small" }, " · any of these")),
       fam.help ? el("p", { class: "small" }, fam.help) : null,
       ...vals.map(x => el("label", { class: "pick" + (n[x] || sel.includes(x) ? "" : " zero") },
-        el("input", { type: "checkbox", checked: sel.includes(x) ? "" : null, onchange: e => setTasksFilter(fam.key, e.target.checked ? [...sel, x] : sel.filter(y => y !== x), false) }),
+        el("input", { type: "checkbox", "data-k": `${fam.key}:${x}`, checked: sel.includes(x) ? "" : null, onchange: e => setTasksFilter(fam.key, e.target.checked ? [...sel, x] : sel.filter(y => y !== x), false) }),
         famLabel(fam.key, x), el("span", { class: "n" }, n[x] || 0))));
   };
   const result = tasksView(TASKS, TV, acted).shown.length;
   const close = closeTasksSheet;
   const body = [
-    el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
+    el("label", { class: "sortby" }, "Order ", el("select", { "data-k": "order", onchange: e => { TV = { ...TV, s: e.target.value }; tasksGo(TV, false) } },
       TASK_SORTS.map(x => el("option", { value: x.k, selected: TV.s === x.k ? "" : null }, x.label)))),
     el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
     ...fams.map(section),
-    el("button", { class: "btn", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)")];
-  const reset = el("button", { class: "btn", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
+    el("button", { class: "btn", "data-k": "more", onclick: () => { tq.more = !tq.more; render() } }, tq.more ? "Fewer groups" : "More groups (runs on, ready, risk, changes…)")];
+  const reset = el("button", { class: "btn", "data-k": "reset", onclick: () => { TV = { ...TV, f: {}, s: "suggested" }; tasksGo(TV, false) } }, "Reset");
   // From 1200 px the same controls are a panel that stays open beside the list (#339): no sheet, no Show button.
   if (panel) return el("aside", { class: "fpanel", "aria-label": "Filter and sort" }, el("h2", {}, "Filter and sort"), ...body, el("div", { class: "sub" }, reset));
   return sheetOf("Filter and sort", "Filter and sort", close, ...body,
@@ -1561,16 +1563,18 @@ function listRow(t, on) {
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
-/* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used. */
+/* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used,
+   or goes to the first of the groups that "More groups" added. */
 function keepPanel(draw) {
-  const controls = p => [...p.querySelectorAll("input, select, button")];
-  const was = document.querySelector(".fpanel"), top = was?.scrollTop, before = was ? controls(was) : [], at = before.indexOf(document.activeElement);
+  const was = document.querySelector(".fpanel"), top = was?.scrollTop, held = document.activeElement;
+  const k = was?.contains(held) ? held.dataset.k : null, before = new Set([...was?.querySelectorAll("[data-k]") || []].map(c => c.dataset.k));
   draw();
   const now = document.querySelector(".fpanel");
   if (!was || !now) return;
   now.scrollTop = top;
-  // the two buttons that close the panel stay last when it shows more groups
-  if (at >= 0 && focusLost()) controls(now).at(at >= before.length - 2 ? at - before.length : at)?.focus({ preventScroll: true });
+  if (!k || !focusLost()) return;
+  const controls = [...now.querySelectorAll("[data-k]")], added = k === "more" && controls.find(c => !before.has(c.dataset.k));
+  (added || controls.find(c => c.dataset.k === k))?.focus({ preventScroll: k !== "more" });
 }
 function viewTasks(m) {
   // a redraw (the store's next snapshot) keeps the focus on the selection's control, or the count line, that held it
