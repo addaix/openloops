@@ -1160,15 +1160,20 @@ $("#q").addEventListener("keydown", e => {
 });
 $("#q").addEventListener("change", () => { if (location.hash.startsWith("#tasks") || (!location.hash && defaultView() === "tasks")) viewToUrl(tasksToHash(TV), true) });
 function openTasksSheet() {
-  tq.sheet = true; tq.sheetFrom = tasksToHash(TV);
+  tq.sheet = true; tq.sheetClosing = false; tq.sheetFrom = tasksToHash(TV);
   history.pushState(null, "", location.hash || tq.sheetFrom); committedUrl = location.hash;
   render();
 }
+const BACK_MS = 600;  // how long a step back may take to be heard
 function closeTasksSheet() {
   if (!tq.sheet) return;
   tq.sheet = false;
   const url = tasksToHash(TV);
-  if (url === tq.sheetFrom) { tq.sheetClosing = true; history.back(); return }      // popstate renders, then refocuses
+  if (url === tq.sheetFrom) {  // popstate renders, then refocuses; if none comes (a page this one is embedded in took the step back), do it here
+    tq.sheetClosing = true; history.back();
+    setTimeout(() => { if (!tq.sheetClosing) return; tq.sheetClosing = false; render(); sheetFocusBack(true) }, BACK_MS);
+    return;
+  }
   if (location.hash !== url) history.replaceState(null, "", url);
   committedUrl = url; acted.clear(); tq.limit = 0; render(); sheetFocusBack(true); scrollTo(0, 0);  // another list: from its top
 }
@@ -1249,6 +1254,8 @@ function tierChips(t) {
    press that never ends (the window lost focus, a context menu opened) is let go of, so nothing waits for it. */
 let pointerDown = false, renderOnUp = false;
 addEventListener("mousedown", () => { pointerDown = true }, true);
+// a context menu ends the press even with the left button down: the menu may swallow that button's release, and a page
+// that no longer redraws is worse than one lost click
 const pressEnded = () => {
   pointerDown = false;
   if (renderOnUp) { renderOnUp = false; setTimeout(render, 0) }  // after the click, which a mouse sends in this same task
@@ -1349,7 +1356,7 @@ function cardDetails(t, d, readOnlyOrg) {
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
       ...(t.task_labels || []).filter(l => !l.startsWith("do/")).map(l => el("span", { class: "flag" }, l))) : null,
     t.links?.length > 1 ? el("div", { class: "links" }, t.links.slice(1).map(l => el("a", { href: l.url, target: "_blank", rel: "noopener" }, l.label))) : null,
-    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done may still comment on the issue, and close it if it is a manual task. Reload the page.") : null);
+    readOnlyOrg ? el("p", { class: "small" }, CONFIG_OK ? t.org + ": Claude never comments there. Your choices are recorded on the board only." : "Board settings did not load, so this page cannot tell whether Claude acts here: Done, or a note, may still comment on the issue; Done may also close it if it is a manual task. Reload the page.") : null);
 }
 
 /* --- what lies over the page (#466): sheetgrab gives a panel its grabber and the swipe down that closes it, and holds the
@@ -1632,7 +1639,8 @@ function selAskText(plan, extra) {
    ask again. Cancel takes the focus, so a held Enter never confirms. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
 function selAsk(plan, extra) {
   const dl = $("#selask"), said = selAskText(plan, extra);
-  if (!dl.open) selAskFrom = selHeld();
+  // the control that asks, from the action itself: Safari gives a clicked button no focus, and a poll may have replaced it
+  selAskFrom = plan.k === "snooze" ? "snooze-first" : plan.k;
   const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel");
   fillPanel(dl, el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
@@ -1695,7 +1703,7 @@ function selRow(t) {
     el("span", { class: "lt" }, t.title || t.ask),
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
-/* The control that opened the question, as its key: a redraw under the open dialog may have replaced it. */
+/* The control that opened the question, as its key; null when no question is open. */
 let selAskFrom = null;
 /* After a redraw, the focus goes back to the control that was used (or to what replaced it). */
 function selRefocus(m) {
@@ -1703,12 +1711,14 @@ function selRefocus(m) {
   // the docked actions lift the undo toast (and the page's toast) above them, so neither covers a button
   dock ? root.setProperty("--undo-toast-dock", dock.offsetHeight + "px") : root.removeProperty("--undo-toast-dock");
   if (!k) return;
-  const to = m.querySelector(`[data-selfocus="${k}"]`);
+  // a control that is off (its picks left the board) takes no focus: All or None, which the mode always has, stands in
+  const to = [k, "allnone"].map(x => m.querySelector(`[data-selfocus="${x}"]`)).find(n => n && !n.disabled);
   if (to) to.focus({ preventScroll: true });
   else {  // Select is gone (one task left or none): the count line, which says what is left; never the page body
     const c = m.querySelector(".summary .count");
-    // its tabindex goes on a real focus move only: leaving the app blurs it too, and the focus must find it on return
-    const drop = () => { if (document.hasFocus()) { c.removeAttribute("tabindex"); c.removeEventListener("focusout", drop) } };
+    // its tabindex goes on a real focus move only: leaving the app blurs it too, and the focus must find it on return.
+    // Asked once the event is over: in every browser the count is then still the active element if only the app was left
+    const drop = () => setTimeout(() => { if (document.activeElement !== c) { c.removeAttribute("tabindex"); c.removeEventListener("focusout", drop) } }, 0);
     if (c) { c.tabIndex = -1; c.addEventListener("focusout", drop); c.focus({ preventScroll: true }) }
   }
 }

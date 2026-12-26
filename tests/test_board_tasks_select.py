@@ -387,7 +387,7 @@ def test_the_count_line_keeps_its_tabindex_when_the_app_is_left():
     """#377: leaving the app blurs the count line; its tabindex goes on a real focus move only."""
     assert 'c.addEventListener("blur", () => c.removeAttribute("tabindex")' not in PAGE
     assert re.search(r'addEventListener\("focusout", drop\)', PAGE)
-    assert re.search(r"const drop = \(\) => \{ if \(document\.hasFocus\(\)\)", PAGE)
+    assert "const drop = () => setTimeout(() => { if (document.activeElement !== c)" in PAGE
 
 
 def test_a_card_without_settings_says_done_may_still_close():
@@ -399,9 +399,107 @@ def test_a_card_without_settings_says_done_may_still_close():
 
 def test_closing_the_question_or_the_sheet_never_leaves_the_focus_on_the_body():
     """#377: a redraw under the open question or sheet replaces its opener; closing refocuses."""
-    assert "if (!dl.open) selAskFrom = selHeld();" in PAGE
+    ask = PAGE[PAGE.index("function selAsk(") : PAGE.index("function selRun(")]
+    assert "selAskFrom = plan." in ask and "selHeld()" not in ask
     close = PAGE[PAGE.index('$("#selask").addEventListener("close"') :]
     close = close[: close.index("});")]
     assert "focusLost()" in close and 'selRefocus($("#main"))' in close
     assert "sheetFocusBack(had)" in PAGE and "render(); sheetFocusBack(true);" in PAGE
     assert "tq.sheetClosing = true; history.back()" in PAGE
+
+
+FOCUS = """
+// the page's focus, as a browser keeps it: a control taken out of the page loses it to the body
+const body = { isConnected: true }, dockStyle = { setProperty() {}, removeProperty() {} };
+let dock = {}, closed = 0;
+Object.assign(document, { body, activeElement: body, documentElement: { style: dockStyle } });
+const redraw = (off = []) => {
+  if (Object.values(dock).includes(document.activeElement)) document.activeElement = body;
+  const keys = tsel.on ? ["allnone", "done", "skip", "snooze", "check", "snooze-first"] : ["select"];
+  Object.values(dock).forEach(n => { n.isConnected = false });
+  dock = Object.fromEntries(keys.map(k => [k, { isConnected: true, disabled: off.includes(k), dataset: { selfocus: k },
+    focus() { if (!this.disabled) document.activeElement = this } }]));
+};
+onRender = () => { redraw(); selRefocus(main) };
+const main = { contains: n => Object.values(dock).includes(n), querySelector: q => dock[/data-selfocus="(.+)"/.exec(q)?.[1]] || null };
+const dialog = { open: false, showModal() { this.open = true }, setAttribute() {}, addEventListener: (_, fn) => { onClose = fn },
+  close() { if (this.open) { this.open = false; document.activeElement = body; closed++ } } };
+let onClose;
+const $ = q => q === "#main" ? main : dialog, fillPanel = (_, ...kids) => { said = kids }, holdPanel = () => {}, shutDialog = dl => dl.close();
+let said;
+const press = word => { const walk = n => n?.tag === "button" && String(n.kids[0]).startsWith(word) ? n : (n?.kids || n || []).map?.(walk).find(Boolean);
+  walk(said).attrs.onclick() };
+const heard = () => { while (closed) { closed--; onClose() } };  // a dialog's close event comes a task later
+const holder = () => document.activeElement.dataset?.selfocus || "nothing";
+const pick = (...ids) => { tsel.on = true; tsel.ids = new Set(ids); selShownIds = new Set(TASKS.map(t => t.id)); redraw() };
+"""
+
+
+def _run_focus(body: str):
+    """The question with its real dialog code, over a stand-in for the page's focus."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    stubs = STUBS.replace(
+        "({ tag, attrs:",
+        "({ isConnected: true, focus() { document.activeElement = this }, tag, attrs:",
+    ).replace("lastRender = renders }", "lastRender = renders; onRender() }")
+    assert stubs.count("onRender()") == 1 and "focus() {" in stubs
+    close = PAGE[PAGE.index("const focusLost = ") : PAGE.index("const sheetFocusBack")]
+    block = PAGE[PAGE.index(START) : PAGE.index(END)]
+    script = "\n".join(
+        ["let onRender = () => {};", stubs, block, FOCUS, close, TASKS]
+        + ["const out = {};", body, "console.log(JSON.stringify(out));"]
+    )
+    done = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, check=True
+    )
+    return json.loads(done.stdout)
+
+
+def test_the_focus_after_the_question_is_on_its_opener_or_what_replaced_it():
+    """#446: also where a click gives a button no focus (Safari), after a poll's redraw,
+    for a question asked again at the Yes, and when the opener can take no focus."""
+    out = _run_focus("""
+    pick("o/r#1", "o/r#2"); selRun("done"); out.asked = dialog.open;     // no focus() before it: as in Safari
+    press("Cancel"); heard(); out.cancel = holder();
+    selShownIds = new Set(); selRun("skip"); redraw(); press("Cancel"); heard(); out.redrawn = holder();
+    tsel.step = "snooze"; selRun("snooze", { until: "x", label: "Tomorrow" });
+    press("Cancel"); heard(); out.snooze = holder(); selShownIds = new Set(TASKS.map(t => t.id)); tsel.step = null;
+
+    selRun("done"); tsel.ids.add("o/r#3"); redraw(); press("Done");      // a pick more since: the Yes asks again
+    out.again = [dialog.open, events.length]; heard(); out.stillAsking = dialog.open;
+    press("Cancel"); heard(); out.afterAgain = holder();
+
+    selRun("done"); TASKS = []; redraw(["done"]); press("Cancel"); heard(); out.off = holder();
+    """)
+    assert out == {
+        "asked": True,
+        "cancel": "done",
+        "redrawn": "skip",
+        "snooze": "snooze-first",
+        "again": [True, 0],
+        "stillAsking": True,
+        "afterAgain": "done",
+        "off": "allnone",
+    }
+
+
+def test_the_focus_after_a_yes_is_on_select():
+    out = _run_focus("""
+    pick("o/r#1"); selRun("done"); press("Done"); heard(); out.end = [events.length, dialog.open, holder()];
+    """)
+    assert out == {"end": [1, False, "select"]}
+
+
+def test_a_step_back_nobody_hears_does_not_hold_the_filter_sheet():
+    """#446: with no popstate, the closing is finished here, and no later one moves the focus."""
+    opened = PAGE[PAGE.index("function openTasksSheet() {") :]
+    assert "tq.sheetClosing = false" in opened[: opened.index("\n}")]
+    close = PAGE[PAGE.index("function closeTasksSheet() {") :]
+    close = close[: close.index("\n}")]
+    assert "if (!tq.sheetClosing) return; tq.sheetClosing = false; render()" in close
+
+
+def test_the_card_without_settings_names_a_note_as_well_as_done():
+    assert "Done, or a note, may still comment on the issue" in PAGE
