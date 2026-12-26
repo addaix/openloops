@@ -140,10 +140,13 @@ def _phase(row: Mapping[str, Any]) -> str:
 
 
 def _opening(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """The entry the ask was noted with: the first, when it is of the ask's own time. A row
-    written by hand may have none, and its first entry is then a later one."""
+    """The entry the ask was noted with: the first, unless it is of a later time than the
+    ask. A row written by hand may have no opening, and its first entry is then a move."""
     first = next(iter(row.get("history") or []), None)
-    return first if first and first.get("anchor") == row["at"] else None
+    if not first:
+        return None
+    noted, asked = _time(first.get("anchor")), _time(row["at"])
+    return None if noted and asked and noted > asked else first
 
 
 def _moves(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -359,7 +362,7 @@ def _found(
             )
         elif handed:  # when, the ledger does not say
             waited = _for((now - _since(row, handed=False)).days)
-            why = f"the move is {'yours' if mine else holder}, given by hand, and the ask has waited {waited}"
+            why = f"the move is {'yours' if mine else f'with {holder}'}, given by hand, and the ask has waited {waited}"
         else:
             why = _waited(phase, days, mine, holder, other)
     if proposed:

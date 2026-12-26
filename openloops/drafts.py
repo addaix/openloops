@@ -189,7 +189,9 @@ def drafts_source(now: datetime) -> dict[str, Any]:
         raise ValueError("correspond gave no list of drafts")
     found = drafts_report(said["drafts"], now)
     if damaged := said.get("unreadable"):  # an older correspond does not say
-        names = visible(_nm._clip(", ".join(map(str, damaged)), 200))
-        what = f"{_unread(len(damaged))} by correspond: {names}"
+        what = "some records could not be read by correspond"
+        if isinstance(damaged, list):
+            names = visible(", ".join(str(name)[:80] for name in damaged[:20]))
+            what = f"{_unread(len(damaged))} by correspond: {_nm._clip(names, 200)}"
         found["partial"] = "; ".join(filter(None, (found["partial"], what)))
     return found

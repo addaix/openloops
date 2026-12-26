@@ -624,7 +624,7 @@ def test_what_was_delivered_and_sent_back_waits_with_no_date():
     ],
 )
 def test_a_move_given_by_hand_puts_no_words_in_a_mouth(row, to):
-    whose = "yours" if to == "you" else to
+    whose = "yours" if to == "you" else f"with {to}"
     said = f"the move is {whose}, given by hand, and the ask has waited for 29 days"
     assert _one(row)[1]["why"] == said
 
@@ -645,6 +645,16 @@ def test_what_is_to_be_delivered_names_the_one_it_is_for():
     assert _one(row)[1]["why"] == "you were to deliver it to ada 3 days ago"
 
 
+@pytest.mark.parametrize(
+    "anchor",
+    ["https://example.org/m/1", _at(days=-31), OLD["at"].replace("+00:00", "Z")],
+)
+def test_an_opening_is_known_however_its_time_is_written(anchor):
+    first = _moved("promised", {}, recorded="2026-12-16") | {"anchor": anchor}
+    row = _ask(**OLD, phase="promised", history=[first])
+    assert _one(row)[1]["why"].endswith("nothing was said for 30 days: follow up")
+
+
 def test_a_history_that_begins_later_has_no_opening():
     """A row written by hand, with no history, then promised yesterday."""
     promised = [_moved("promised", {"days": -1})]
@@ -654,6 +664,10 @@ def test_a_history_that_begins_later_has_no_opening():
     row = _ask(**OLD, phase="promised", history=old)
     said = "ada promised it, and nothing was said for 10 days: follow up"
     assert _one(row)[1]["why"] == said
+    # looked at again after a move by hand: the wait is counted from the first of the two
+    checks = [{"state": "open", "anchor": _at(days=-n)} for n in (20, 1)]
+    row = _handed("me")
+    assert _one({**row, "history": checks})[1]["at"] < _at(days=-14)
     # one that was a promise from the start has its opening at the time it was made
     row = _ask(
         **OLD,

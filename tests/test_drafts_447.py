@@ -173,6 +173,15 @@ def test_nothing_unreadable_is_the_whole_answer(correspond, unreadable):
     assert D.drafts_source(NOW)["partial"] is None
 
 
+@pytest.mark.parametrize("odd", [5, True, "d2.json", {"d2": 1}, ["\x1b" * 500] * 90])
+def test_an_odd_list_of_the_unreadable_hides_no_draft(correspond, odd):
+    records = [_draft(send_by=_at(days=-3))]
+    correspond(json.dumps({"ok": True, "drafts": records, "unreadable": odd}))
+    found = D.drafts_source(NOW)
+    assert len(found["rows"]) == 1 and "\x1b" not in found["partial"]
+    assert "by correspond" in found["partial"] and len(found["partial"]) < 300
+
+
 def test_what_neither_could_read_is_said_together(correspond):
     correspond(json.dumps({"ok": True, "drafts": [5], "unreadable": ["d2"]}))
     assert D.drafts_source(NOW)["partial"] == (
