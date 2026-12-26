@@ -272,10 +272,12 @@ def test_an_odd_row_hides_no_other_and_its_words_are_data():
 # -- reading the ledger ---------------------------------------------------------------
 
 STAND_IN = """
-import json, os, sys
+import json, os, sys, time
 root, log = {root!r}, {log!r}
 words = sys.argv[1:]
-open(log, "a").write(" ".join(words) + "\\n")
+# a file per call: several are asked at once, and two appends to one file can lose a line
+with open(os.path.join(log, f"{{time.time_ns():020}}-{{os.getpid()}}"), "x") as f:
+    f.write(" ".join(words))
 if words[0] == "sync":
     print(json.dumps({{"ok": False, "root": root}}))
     sys.exit(1)  # its folder is not guarded: no matter here
@@ -293,6 +295,7 @@ def ledger(tmp_path, monkeypatch):
     """Stand in for the command: ``ledger(record, text)`` writes that record's ledger."""
     root, script = tmp_path / "records", tmp_path / "acquaint.py"
     log = tmp_path / "log"
+    log.mkdir()
     script.write_text(STAND_IN.format(root=str(root), log=str(log)))
     monkeypatch.setattr(R, "COMMAND", (sys.executable, str(script)))
 
@@ -302,6 +305,7 @@ def ledger(tmp_path, monkeypatch):
         path.write_text(text)
 
     write.root, write.log = root, log
+    write.calls = lambda: [p.read_text() for p in sorted(log.iterdir())]
     return write
 
 
@@ -323,7 +327,7 @@ def test_the_three_sources_come_from_one_reading(ledger):
         "owed:projects/engine/a1",
         f"awaited:{ADA}/a1",
     ]
-    asked = ledger.log.read_text().splitlines()
+    asked = ledger.calls()
     assert len(asked) == 3 and "--check-visibility" in asked[0]
 
 
@@ -353,11 +357,11 @@ def test_out_of_time_is_said(ledger, monkeypatch):
 def test_a_command_that_fails_is_said_and_asked_once(ledger):
     script = ledger.root.parent / "acquaint.py"
     script.write_text(
-        f"open({str(ledger.log)!r}, 'a').write('x\\n'); raise SystemExit(2)"
+        f"open({str(ledger.log / 'once')!r}, 'a').write('x\\n'); raise SystemExit(2)"
     )
     data = _asked()
     assert not data["listed"] and all(s["error"] for s in data["sources"].values())
-    assert ledger.log.read_text() == "x\n"
+    assert ledger.calls() == ["x\n"]
 
 
 @pytest.mark.parametrize("installed", [True, False])
@@ -561,7 +565,7 @@ def test_each_thing_unread_is_said(ledger, monkeypatch, what):
 def test_the_command_is_told_when_it_is(ledger):
     ledger(ADA, json.dumps([_ask()]))
     _asked()
-    said = ledger.log.read_text().splitlines()[1].split()
+    said = ledger.calls()[1].split()
     assert datetime.fromisoformat(said[said.index("--now") + 1]) == NOW
 
 

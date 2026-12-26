@@ -1140,7 +1140,9 @@ def _kill_group(process: subprocess.Popen) -> None:
     """Kill the predicate and everything it started, then reap it."""
     try:
         if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+            # it leads its own session, so its id is the group's: macOS does not say the
+            # group of a process that ended and was not waited for
+            os.killpg(process.pid, signal.SIGKILL)
         else:  # pragma: no cover - Windows
             process.kill()
     except (ProcessLookupError, PermissionError, OSError):  # pragma: no cover
