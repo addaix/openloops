@@ -501,6 +501,12 @@ def test_for_the_board_the_pile_is_read_only_from_pile_json(tmp_path, monkeypatc
     src = N.default_sources(work_dir=tmp_path, board_only=True)["pile"]
     out = N.needs_me(sources={"pile": src}, now=NOW)
     assert out["sources"]["pile"]["missing"] is True and out["listed"] is True
+    # turned off, the file stays with nothing in it: still not on the board, not empty (#536)
+    (tmp_path / "board").mkdir()
+    off = {"items": [], "held": 0, "repo": None}
+    (tmp_path / "board" / "pile.json").write_text(json.dumps(off), encoding="utf-8")
+    out = N.needs_me(sources={"pile": src}, now=NOW)
+    assert out["sources"]["pile"]["missing"] is True
 
 
 def test_the_published_page_kept_packet_and_board_are_scrubbed(tmp_path):

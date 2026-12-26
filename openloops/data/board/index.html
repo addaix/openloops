@@ -2587,6 +2587,14 @@ function pileFirst() {
   history.replaceState(null, "", location.pathname + location.search);
   if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
 }
+/* The count follows pile.json, which is written apart from the board (#536): read again when the page is shown again. */
+async function pileAgain() {
+  if (!PILE_PAGE || document.hidden) return;
+  const p = await fetch("pile.json", { cache: "no-store" }).then(x => x.ok ? x.json() : null).catch(() => null);
+  if (p) { ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p)); pileLink() }
+}
+document.addEventListener("visibilitychange", pileAgain);
+addEventListener("pageshow", e => { if (e.persisted) pileAgain() });
 /* The items still on the pile, as the Pile page counts them: one dropped there a moment ago is not. */
 function pileCount() { return pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts).length }
 function pileLink() {
@@ -2818,7 +2826,7 @@ async function boot() {
     if (c && /^https:\/\//.test(c.moved_to || "")) MOVED_TO = c.moved_to;
     if (c && Array.isArray(c.facets)) FAMILIES = c.facets;
     ({ items: PILE, held: PILE_HELD, on: PILE_ON } = pileData(p));
-    if (c?.store?.kind === "http") PILE_PAGE = "../pile/";
+    if (c?.store?.kind === "http" && c.pile_page !== false) PILE_PAGE = "../pile/";   // the server says when it has no such page
     NEEDS = needsData(nm); $("#v-needs").hidden = !NEEDS;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }

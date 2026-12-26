@@ -1369,6 +1369,11 @@ def refresh_board(
             outcome["needs_republish"] = (
                 True  # an Artifact board gets pile.json only so
             )
+            if scope["pile"]:
+                outcome["pile_note"] = (
+                    "the pile is on, and an Artifact board has no Pile page to show it: "
+                    "`ol board-refresh WORK --pile off` ends these republishes"
+                )
     outcome["published"] = False
     digest = _board_digest(board_dir)
     state = {
