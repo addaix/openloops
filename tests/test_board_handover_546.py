@@ -92,3 +92,42 @@ def test_a_run_that_came_back_can_be_given_to_a_new_agent(phone):  # noqa: F811
     page.wait_for_timeout(500)
     assert fake.events[-1]["of"] == E1 and fake.events[-1]["task_id"] == "run:k"
     assert page.locator(".back").count() == 0
+
+
+def test_the_card_follows_the_work_after_a_new_agent_was_asked(phone):  # noqa: F811
+    fake = _handed("accepted")
+    e2 = "20261226091000000-d-b"
+    fake.docs["outbox"][e2] = {**TAP, "id": e2, "action": "again", "of": E1}
+    fake.docs["receipts"][e2] = {"status": "recorded", "at": "2026-12-26T09:11:00Z"}
+    page = phone("#tasks", board=fake)
+    assert "Taken by desk-r" in page.evaluate("receipt('o/r#1').textContent")
+
+
+def test_accepting_every_recommendation_leaves_the_persons_own_answer(phone):  # noqa: F811
+    fake = _handed("declined", why="no", tap={"answer": "Leave it"})
+    page = phone("#tasks", board=fake)
+    offered = """() => { const t = TASKS[0];
+      Object.assign(t, {manual_task: true, impact: "reversible", confidence: "high"});
+      return [bulkAcceptable(t), stOf(t), bulkBar([t]).textContent]; }"""
+    assert page.evaluate(offered) == [True, "todo", "Nothing to accept"]
+
+
+def test_a_later_done_ends_the_question(phone):  # noqa: F811
+    fake = _handed("declined", why="no")
+    e2 = "20261226091000000-d-b"
+    fake.docs["outbox"][e2] = {**TAP, "id": e2, "action": "done"}
+    page = phone("#tasks", board=fake)
+    assert page.evaluate("stOf(TASKS[0])") == "done"
+    assert page.evaluate("backBox(TASKS[0])") is None
+
+
+def test_work_that_came_back_comes_first_and_its_row_says_so(phone):  # noqa: F811
+    fake = _handed("declined", why="no")
+    fake.files["tasks.json"].reverse()
+    size = {"width": 1100, "height": 700}
+    page = phone("#tasks", board=fake, size=size)
+    row = page.locator(".lrow").first
+    assert "Task 1" in row.inner_text() and "Not done" in row.inner_text()
+    row.click()
+    filled = page.locator("article.card .btn.primary")
+    assert filled.all_inner_texts() == ["Give it to a new agent"]

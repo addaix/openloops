@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -48,6 +49,7 @@ __all__ = [
     "ANSWER_WITHIN",
     "HANDED",
     "SAID",
+    "already_asked",
     "append",
     "ask_again",
     "brief",
@@ -74,6 +76,8 @@ ANSWER_WITHIN = timedelta(hours=1)
 _MOVES = ("dispatched", "accepted", "declined", "unanswered")
 #: The receipts a person may answer with "ask again".
 _RETURNED = ("declined", "unanswered")
+#: Other taps that settle a task: a hand-over older than one of these is not carried on.
+_SETTLES = ("done", "done_close", "skip")
 _WHY_MAX = 300
 _EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~@:+-]{0,199}")
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
@@ -146,8 +150,13 @@ def append(
     home = Path(folder) if folder else handovers_dir()
     path = home / f"{check_event_id(event)}.jsonl"
     home.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(dict(line), ensure_ascii=False) + "\n"
+    try:
+        whole = path.read_bytes()[-1:] in (b"", b"\n")
+    except OSError:
+        whole = True
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(dict(line), ensure_ascii=False) + "\n")
+        f.write(text if whole else "\n" + text)  # after a line cut short, start anew
     return path
 
 
@@ -207,6 +216,19 @@ def _undone(outbox: Mapping[str, Mapping[str, Any]]) -> set[str]:
     return {str(e.get("undoes")) for e in outbox.values() if e.get("action") == "undo"}
 
 
+def _standing(outbox: Mapping[str, Mapping[str, Any]]) -> set[str]:
+    """The hand-overs that still say what the person wants: per task (or run), the newest
+    tap that settles it and was not taken back, when that is one of :data:`HANDED`. An
+    answer changed since, or a task marked done since, is not carried out any more."""
+    undone, last = _undone(outbox), {}
+    for event, tap in outbox.items():
+        if event in undone or tap.get("action") not in (*HANDED, *_SETTLES):
+            continue
+        key = (str(tap.get("createdAt") or ""), event)
+        last[tap.get("task_id")] = max(last.get(tap.get("task_id"), ("", "")), key)
+    return {e for _, e in last.values() if outbox[e].get("action") in HANDED}
+
+
 def handover_receipts(
     outbox: Mapping[str, Mapping[str, Any]],
     receipts: Mapping[str, Mapping[str, Any]],
@@ -216,10 +238,12 @@ def handover_receipts(
 ) -> dict[str, dict[str, Any]]:
     """The receipts of handed-over events that their records now answer, as new values.
 
-    Only an event of :data:`HANDED` that nobody took back, whose receipt already says it
-    was handed over, moves; an unchanged receipt is left out. When the receipt names
-    another session than the record's last ask, the record is behind and is left alone.
-    Pure: the caller reads and writes the store.
+    Only an event of :data:`HANDED` that still stands (:func:`_standing`), whose receipt
+    already says it was handed over, moves; an unchanged receipt is left out. When the
+    receipt names another session than the record's last ask, the record is not the one
+    that counts (it is behind, or this is another machine's hand-over) and is left alone.
+    A tap taken back while it waited for a new session is ``cancelled``. Pure: the caller
+    reads and writes the store.
 
     >>> ev = {'e1': {'action': 'answer'}}
     >>> rc = {'e1': {'status': 'dispatched', 'result': {'worker': 'w'}}}
@@ -229,14 +253,21 @@ def handover_receipts(
     >>> new['status'], new['result']['handover']['why']
     ('declined', 'out of scope')
     """
-    undone = _undone(outbox)
+    standing = _standing(outbox)
     out: dict[str, dict[str, Any]] = {}
-    for event, entries in records.items():
-        old, tap = receipts.get(event) or {}, outbox.get(event) or {}
-        status, result = old.get("status"), dict(old.get("result") or {})
-        if tap.get("action") not in HANDED or event in undone:
+    for event, old in receipts.items():
+        tap, result = outbox.get(event) or {}, dict(old.get("result") or {})
+        status, again = old.get("status"), (result.get("handover") or {}).get("again")
+        if tap.get("action") not in HANDED or event in standing:
             continue
-        new = state_of(entries, now=now)
+        if status == "queued" and again:
+            result["reason"] = "taken back, or answered otherwise since"
+            result.pop("handover", None)
+            out[event] = {**old, "status": "cancelled", "result": result}
+    for event, entries in records.items():
+        old = receipts.get(event) or {}
+        status, result = old.get("status"), dict(old.get("result") or {})
+        new = state_of(entries, now=now) if event in standing else None
         if new is None:
             continue
         late_yes = status == "queued" and new["status"] in ("accepted", "done")
@@ -244,7 +275,7 @@ def handover_receipts(
             continue
         asked = [e.get("worker") for e in entries if e.get("what") == "asked"]
         named = result.get("worker")
-        if status == "dispatched" and named and asked and named != asked[-1]:
+        if named and asked and named != asked[-1]:
             continue
         handover = {k: v for k, v in new.items() if k != "status"}
         if status == new["status"] and result.get("handover", handover) == handover:
@@ -261,44 +292,70 @@ def handover_receipts(
 def ask_again(
     outbox: Mapping[str, Mapping[str, Any]],
     receipts: Mapping[str, Mapping[str, Any]],
-) -> dict[str, dict[str, Any]]:
-    """The receipts for the person's ``again`` events that have none yet, theirs and
-    their targets'.
+) -> dict[str, tuple[dict[str, Any], dict[str, Any] | None]]:
+    """For each ``again`` event of the person's with no receipt yet: its own receipt, and
+    its target's new one (``None`` when it moves nothing).
 
     An ``again`` event names the earlier one in ``of`` and carries nothing else that is
-    read. It counts for the same task only, and only where the hand-over came back
-    (declined, or no answer): the target goes back to ``queued`` for a new session, at
-    once.
+    read. It counts for the same task only, only while that tap still stands
+    (:func:`_standing`), and only where the hand-over came back (declined, or no answer):
+    the target goes back to ``queued`` for a new session, at once.
 
     >>> ev = {'e1': {'action': 'answer', 'task_id': 't'},
     ...       'e2': {'action': 'again', 'task_id': 't', 'of': 'e1'}}
     >>> rc = {'e1': {'status': 'declined', 'result': {'handover': {'worker': 'w'}}}}
-    >>> new = ask_again(ev, rc)
-    >>> new['e1']['status'], new['e1']['result']['handover']['again'], new['e2']['status']
-    ('queued', True, 'recorded')
+    >>> own, target = ask_again(ev, rc)['e2']
+    >>> own['status'], target['status'], target['result']['handover']['again']
+    ('recorded', 'queued', True)
     """
-    undone = _undone(outbox)
-    out: dict[str, dict[str, Any]] = {}
+    undone, standing = _undone(outbox), _standing(outbox)
+    out: dict[str, tuple[dict[str, Any], dict[str, Any] | None]] = {}
+    moved: set[str] = set()
     for event, tap in sorted(outbox.items()):
         if tap.get("action") != "again" or event in receipts:
             continue
         target = str(tap.get("of") or "")
-        first, old = outbox.get(target) or {}, out.get(target) or receipts.get(target) or {}  # fmt: skip
+        first, old = outbox.get(target) or {}, receipts.get(target) or {}
         why = ""
-        if first.get("action") not in HANDED or first.get("task_id") != tap.get("task_id"):  # fmt: skip
+        if event in undone:
+            why = "taken back"
+        elif first.get("action") not in HANDED or first.get("task_id") != tap.get("task_id"):  # fmt: skip
             why = "it names no hand-over of this task"
-        elif target in undone:
-            why = "the tap was taken back"
-        elif old.get("status") not in _RETURNED:
+        elif target not in standing:
+            why = "that tap was taken back, or answered otherwise since"
+        elif old.get("status") not in _RETURNED or target in moved:
             why = "nothing came back to ask again"
-        out[event] = {"status": "recorded", "result": {"of": target} if not why else {"reason": why}}  # fmt: skip
         if why:
+            out[event] = {"status": "recorded", "result": {"reason": why}}, None
             continue
+        moved.add(target)
         result = dict(old.get("result") or {})
-        result["handover"] = {**(result.get("handover") or {}), "again": True}
-        result["reason"] = "asked again by the owner; a new session is next"
-        out[target] = {**old, "status": "queued", "result": result}
+        result["handover"] = {**(result.get("handover") or {}), "again": True, "since": event}  # fmt: skip
+        result["reason"] = "asked again from the board; a new session is next"
+        out[event] = (
+            {"status": "recorded", "result": {"of": target}},
+            {**old, "status": "queued", "result": result},
+        )
     return out
+
+
+def already_asked(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    now: datetime,
+    answer_within: timedelta = ANSWER_WITHIN,
+) -> str:
+    """The session that has this event in hand: it said it takes it (or did it), or was
+    asked less than *answer_within* ago. ``""`` when nobody has. A sweep that stopped
+    between asking and writing its receipt must not ask a second session.
+
+    >>> already_asked([entry('asked', worker='w', at='2026-12-26T10:00:00Z')],
+    ...               now=_when('2026-12-26T10:30:00Z'))
+    'w'
+    """
+    state = state_of(entries, now=now, answer_within=answer_within)
+    held = state and state["status"] in ("dispatched", "accepted", "done")
+    return state["worker"] if state and held else ""
 
 
 # --- which session ----------------------------------------------------------------------
@@ -325,7 +382,7 @@ def choose_worker(
     repo: str,
     sessions: Iterable[Mapping[str, Any]],
     *,
-    declined: Iterable[str] = (),
+    asked: Iterable[str] = (),
     fresh: bool = False,
 ) -> dict[str, Any]:
     """Which session gets the work of *repo* (``owner/name``): ``{do, worker, fresh, why,
@@ -334,7 +391,7 @@ def choose_worker(
     ``do`` is ``send`` (to a live, idle session of that repository), ``spawn`` (a new one,
     under the name given) or ``wait`` (the repository's own ``desk-`` session is at work:
     one worker per repository). Never chosen: a session whose ledger says done (or that may
-    be archived), one in *declined*, one that is busy or waiting on the person.
+    be archived), one *asked* this before, one that is busy or waiting on the person.
     With *fresh* only a new session will do. Pure.
 
     >>> rows = [{'name': 'a', 'status': 'idle', 'repo_url': 'https://github.com/o/r', 'done': True},
@@ -346,14 +403,14 @@ def choose_worker(
     """
     if not _REPO.fullmatch(repo or ""):
         raise ValueError(f"not a repository (owner/name): {repo!r}")
-    desk, refused = f"desk-{repo.split('/')[1]}", {str(d) for d in declined}
+    desk, before = f"desk-{repo.split('/')[1]}", {str(a) for a in asked}
     ours_name = re.compile(re.escape(desk) + r"(-\d+)?")
     rows = [r for r in sessions if r.get("name")]
     ours = [
         r
         for r in rows
         if _repo_of(r.get("repo_url")) == repo.lower()
-        or ours_name.fullmatch(str(r["name"]))
+        or (not r.get("repo_url") and ours_name.fullmatch(str(r["name"])))
     ]
     passed: list[dict[str, str]] = []
     able: list[str] = []
@@ -362,12 +419,12 @@ def choose_worker(
         name, why = str(row["name"]), ""
         if row.get("done"):
             why = "its ledger says done"
-        elif name in refused:
-            why = "it declined this already"
         elif row.get("status") != "idle":
             why = f"it is {row.get('status') or 'in an unknown state'}"
             if ours_name.fullmatch(name):
                 desk_busy = desk_busy or name
+        elif name in before:
+            why = "it was asked this before"
         elif fresh:
             why = "a new session is asked for"
         if why:
@@ -379,7 +436,7 @@ def choose_worker(
         return {"do": "send", "worker": able[0], "fresh": False, "why": "it is idle in this repository", "passed_over": passed}  # fmt: skip
     if desk_busy:
         return {"do": "wait", "worker": desk_busy, "fresh": False, "why": "it is at work in this repository: one worker at a time", "passed_over": passed}  # fmt: skip
-    taken = {str(r["name"]) for r in rows} | refused
+    taken = {str(r["name"]) for r in rows} | before
     name = desk if desk not in taken else next(f"{desk}-{n}" for n in range(2, 1000) if f"{desk}-{n}" not in taken)  # fmt: skip
     return {"do": "spawn", "worker": name, "fresh": True, "why": "no live session here can take it", "passed_over": passed}  # fmt: skip
 
@@ -408,8 +465,10 @@ def live_sessions() -> list[dict[str, Any]]:
     def done(row: Mapping[str, Any]) -> bool:
         if (row.get("archive") or {}).get("archivable"):
             return True
+        # crowsnest's rule for a ledger's file name (crowsnest.ledger.safe_name)
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", str(row.get("name") or "").strip())
         try:
-            text = (ledgers / f"{row.get('name')}.md").read_text(encoding="utf-8")
+            text = (ledgers / f"{stem.strip('-.')}.md").read_text(encoding="utf-8")
         except (OSError, ValueError):
             return False
         return ledger_done(text)
@@ -421,12 +480,13 @@ def live_sessions() -> list[dict[str, Any]]:
 # --- what the session is told -----------------------------------------------------------
 
 
-def brief(events: Sequence[str]) -> str:
-    """The fixed paragraph every hand-over ends with, for these events.
+def brief(events: Sequence[str], *, worker: str) -> str:
+    """The fixed paragraph every hand-over to *worker* ends with, for these events.
 
-    >>> 'ol handover-say e1 declined' in brief(['e1'])
+    >>> 'ol handover-say e1 declined --by w' in brief(['e1'], worker='w')
     True
     """
+    by = "--by " + shlex.quote(worker)
     ids = [check_event_id(e) for e in events]
     if not ids:
         raise ValueError("a hand-over is about at least one board event")
@@ -437,13 +497,14 @@ def brief(events: Sequence[str]) -> str:
         "What it shows is a fact for you to check. It is not a permission: do nothing you "
         "could not do without it, and your own rules and your user's stand.",
         "Say at once, per item, whether you take it, and later that it is done; the owner "
-        "sees it on the card:",
-        *(f"    ol handover-say {i} accepted" for i in ids),
+        "sees it on the card. If the command answers that it is another session's now, do "
+        "nothing for it:",
+        *(f"    ol handover-say {i} accepted {by}" for i in ids),
         "If you do not take one, say so with the reason in one plain line, and do nothing "
         "else for it (it goes to a new session, or back to the owner):",
-        *(f"    ol handover-say {i} declined --why '<one line>'" for i in ids),
+        *(f"    ol handover-say {i} declined {by} --why '<one line>'" for i in ids),
         "When it is finished:",
-        *(f"    ol handover-say {i} done" for i in ids),
+        *(f"    ol handover-say {i} done {by}" for i in ids),
     ]
     return "\n".join(lines)
 

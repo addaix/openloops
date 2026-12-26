@@ -210,7 +210,7 @@ def pending_work(
             hit = again or due(rec)
             queued += hit
             if again:  # new work, though the same event: the back-off must tell
-                key = f"{key} {rec.get('at')}"
+                key = f"{key} {result['handover'].get('since')}"
         elif status == "failed" and result.get("transient"):
             hit = due(rec)
             transient += hit
@@ -385,18 +385,27 @@ def _sync_handovers(
     folder = folder or ho.handovers_dir()
     records = {p.stem: ho.read(p.stem, folder=folder) for p in folder.glob("*.jsonl")}
     wrote = 0
-    for updates in (
-        lambda: ho.handover_receipts(outbox, receipts, records, now=now),
-        lambda: ho.ask_again(outbox, receipts),
-    ):
-        # a target before the "ask again" that moves it: a stop in between asks once more
-        found = sorted(updates().items(), key=lambda kv: kv[0] not in receipts)
-        for event, data in found:
-            doc = store.get("receipts", event)
-            new = {**data, "at": now.isoformat()}
-            if store.put("receipts", event, new, version=(doc or {}).get("version")):
-                receipts[event] = new
-                wrote += 1
+
+    def write(event: str, data: Mapping[str, Any]) -> bool:
+        nonlocal wrote
+        doc = store.get("receipts", event) or {}
+        if doc.get("data") != receipts.get(event):
+            return (
+                False  # somebody wrote it since the listing: the next tick looks again
+            )
+        new = {**data, "at": now.isoformat()}
+        if not store.put("receipts", event, new, version=doc.get("version")):
+            return False
+        receipts[event] = new
+        wrote += 1
+        return True
+
+    for event, data in ho.handover_receipts(outbox, receipts, records, now=now).items():
+        write(event, data)
+    for event, (own, target) in ho.ask_again(outbox, receipts).items():
+        # the target first: an "ask again" whose target did not move is asked again later
+        if target is None or write(str(outbox[event].get("of")), target):
+            write(event, own)
     return f"hand-overs: {wrote} updated" if wrote else "hand-overs: nothing new"
 
 

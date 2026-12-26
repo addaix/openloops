@@ -3450,29 +3450,43 @@ def board_event(
 
 def handover_worker(repo: str, *events: str, fresh: bool = False) -> str:
     """Which session on this machine should get the board EVENTS of REPO (owner/name), as
-    JSON: `do` (send to a live idle session, spawn a new one, or wait), `worker`, the
-    sessions passed over and why, the `brief` to end the message with, and the `first`
-    command to run before asking. Never a session whose ledger says done, nor one that was
-    asked before. --fresh: only a new session (a veto). It only reads."""
+    JSON: `do` (send to a live idle session, spawn a new one, wait, or none), `worker`, the
+    `events` it is for, the sessions passed over and why, the `brief` to end the message
+    with, and the `first` command to run before asking. `already` names the session that
+    has an event in hand. Never a session whose ledger says done, nor one that was asked
+    before. --fresh: only a new session (a veto). It only reads."""
     import shlex
+    from datetime import datetime, timezone
 
     from openloops import handover as ho
 
+    now = datetime.now(timezone.utc)
     try:
-        told = ho.brief(events)
-        asked = [e for event in events for e in ho.read(event)]
-        choice = ho.choose_worker(
-            repo,
-            ho.live_sessions(),
-            declined=[str(e.get("worker") or e.get("by") or "") for e in asked],
-            fresh=fresh or bool(asked),
+        if not events:
+            raise ValueError("name at least one board event")
+        records = {ho.check_event_id(e): ho.read(e) for e in events}
+        already = {e: w for e, r in records.items() if (w := ho.already_asked(r, now=now))}  # fmt: skip
+        todo = [e for e in records if e not in already]
+        asked = [e for event in todo for e in records[event]]
+        choice = (
+            ho.choose_worker(
+                repo,
+                ho.live_sessions(),
+                asked=[str(e.get("worker") or e.get("by") or "") for e in asked],
+                fresh=fresh or bool(asked),
+            )
+            if todo
+            else {"do": "none", "why": "each of these is in hand already"}
         )
+        if choice["do"] in ("send", "spawn"):
+            words = ["ol", "handover-asked", choice["worker"], *todo]
+            choice["first"] = shlex.join(words + ["--fresh"] * choice["fresh"])
+            choice["brief"] = ho.brief(todo, worker=choice["worker"])
     except (ValueError, RuntimeError) as error:
         raise SystemExit(f"ol handover-worker: {error}") from None
-    if choice["do"] != "wait":
-        words = ["ol", "handover-asked", choice["worker"], *events]
-        choice["first"] = shlex.join(words + ["--fresh"] * choice["fresh"])
-        choice["brief"] = told
+    choice["events"] = todo
+    if already:
+        choice["already"] = already
     return json.dumps(choice, indent=1, ensure_ascii=False)
 
 
@@ -3497,8 +3511,9 @@ def handover_asked(worker: str, *events: str, fresh: bool = False) -> str:
 def handover_say(event: str, said: str, *, why: str = "", by: str = "") -> str:
     """Say what becomes of board EVENT that you were handed: SAID is accepted, declined or
     done. A decline needs --why, one plain line the owner reads on the card. It writes one
-    line on this machine; the board shows it within minutes. --by names you (default: the
-    session that was asked last)."""
+    line on this machine; the board shows it within minutes. --by names you, as the
+    message you got does; when another session was asked since, nothing is written and
+    this says so (exit 1). Without --by you are the session that was asked last."""
     from openloops import handover as ho
 
     try:
@@ -3506,6 +3521,10 @@ def handover_say(event: str, said: str, *, why: str = "", by: str = "") -> str:
         asked = [e["worker"] for e in ho.read(event) if e.get("worker")]
         if not asked and not by:
             raise ValueError(f"nobody was asked to do {event} on this machine")
+        if asked and by and by != asked[-1]:
+            raise ValueError(
+                f"{event} is with {asked[-1]} now, not with {by}: do nothing for it"
+            )
         ho.append(event, ho.entry(said, by=by or asked[-1], why=why))
     except (ValueError, OSError) as error:
         raise SystemExit(f"ol handover-say: {error}") from None

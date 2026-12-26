@@ -106,7 +106,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sync .ok { color: var(--done) } .sync .bad { color: var(--warn) } .sync .err { color: #c0362c }
 .sync button { font: 600 var(--fs-1) var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
 .receipt { font: 600 var(--fs-1) var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); text-decoration: none }
-.receipt.failed { background: var(--warn-soft); color: #c0362c }
+.receipt.failed { background: var(--warn-soft); color: var(--warn-ink) }
 .reqs h2 { margin: 0 0 8px }
 .reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
@@ -236,7 +236,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .back { display: grid; gap: 6px; border-left: 3px solid var(--warn); padding: 2px 0 2px 10px }
 .back p { margin: 0; font-size: var(--fs-2); overflow-wrap: anywhere }
 .back .actions { display: flex; flex-wrap: wrap }
-.back .btn { min-height: 44px }
+.back .btn { min-height: 44px; padding: 0 12px; flex: 1 1 auto }
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
 .details .orig { color: var(--fg); font-size: var(--fs-2) }
 /* More: a dialog, a bottom sheet on a phone */
@@ -607,12 +607,16 @@ const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t
 const HANDED = ["dispatched", "accepted", "declined", "unanswered", "done"];
 function handed(evs, receipts) {
   const u = undoneIds(evs); let ev = null;
-  for (const e of evs) if ((e.action === "answer" || e.action === "run") && !u.has(e.id)) ev = e;
+  for (const e of evs) {   // only the newest tap that settles the task counts, as in openloops.handover
+    if (u.has(e.id)) continue;
+    if (e.action === "answer" || e.action === "run") ev = e;
+    else if (["done", "done_close", "skip"].includes(e.action)) ev = null;
+  }
   const r = ev && receipts[ev.id], h = r?.result?.handover;
   if (!r || !(HANDED.includes(r.status) || (r.status === "queued" && h?.again))) return null;
   // "Give it to a new agent", tapped and not seen by the receiver yet
   const again = evs.some(e => e.action === "again" && e.of === ev.id && !e._stuck && !receipts[e.id]);
-  return { ev, status: again ? "queued" : r.status, worker: h?.worker || r.result?.worker || "the agent", why: h?.why || "" };
+  return { ev, status: again ? "queued" : r.status, worker: h?.worker || r.result?.worker || "the agent", why: h?.why || "", at: r.at };
 }
 /* Nobody is doing it: it is the person's again. */
 const cameBack = h => !!h && (h.status === "declined" || h.status === "unanswered");
@@ -912,7 +916,8 @@ function syncLine() {
 }
 
 function receipt(taskId) {
-  const evs = (eventsByTask()[taskId] || []);
+  // an "again" already applied is left out: the first tap's receipt says what became of the work
+  const evs = (eventsByTask()[taskId] || []).filter(e => !(e.action === "again" && server.receipts[e.id]));
   if (!evs.length) return null;
   // Show the worst unfinished event; if all are finished, the newest one.
   let show = null;
@@ -946,7 +951,8 @@ function backBox(t) {
       el("button", { class: "btn primary", disabled: !w, onclick: tell("again", { of: h.ev.id }, "Saved. A new agent is asked within a few minutes.") }, "Give it to a new agent"),
       el("button", { class: "btn", disabled: !w, onclick: tell("undo", { undoes: h.ev.id, undoes_action: h.ev.action }, "Taken back.") }, h.ev.action === "answer" ? "Take my answer back" : "Leave it")));
 }
-function score(t) { return TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
+/* Work that came back comes first: somebody said no, or nobody answered. */
+function score(t) { return (derived(t.id).back ? -1e6 : 0) + TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
 
 /* ---------- views ---------- */
 /* ---------- the Tasks view: find, narrow, order (#336). Pure: TASKS and stOf in, lists out; the page and its tests share it ----------
@@ -1357,12 +1363,13 @@ function card(t) {
     kids.push(el("div", { class: "composer" }, ta, status, el("div", { class: "sub" },
       el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"), clear)));
   }
+  const fill = d.back ? "btn" : "btn primary";   // one filled button a card: the one that gives the work to a new agent
   const primary = {
     answer: null,
     accept: !isOn && !d.back ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
-    run: el("button", { class: "btn primary", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
-    prompt: el("button", { class: "btn primary", onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
-    open: open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
+    run: el("button", { class: fill, onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
+    prompt: el("button", { class: fill, onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
+    open: open ? el("a", { class: fill, href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
   const doneBtn = kind === "answer" ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, ico("circle-check"), st === "done" ? "Undo" : "Done");
   if (!answering) kids.push(el("div", { class: "foot" }, primary, doneBtn, moreBtn));
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
@@ -1558,7 +1565,7 @@ function listRow(t, on) {
   return el("button", { class: "lrow" + (on ? " on" : ""), "aria-current": on ? "true" : null, "data-id": t.id,
       onclick: () => { tq.sel = t.id; render(); document.querySelector(`.lrow[data-id="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true }) } },
     el("span", { class: "lt" }, t.title || t.ask),
-    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
+    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""), derived(t.id).back ? el("span", { class: "flag" }, "Not done") : null);
 }
 
 /* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used,
@@ -1898,7 +1905,7 @@ function selPanel(list) {
 
 /* Accept the recommendation of every card in view, in one tap that has to be repeated (the clean-up run's guard). Only the set bulkAcceptable allows is ever offered. */
 function bulkBar(list) {
-  const targets = list.filter(t => bulkAcceptable(t) && stOf(t) === "todo" && !readOnly(t.org));
+  const targets = list.filter(t => bulkAcceptable(t) && stOf(t) === "todo" && !derived(t.id).back && !readOnly(t.org));   // one that came back has the person's own answer
   const isArmed = armed.bulk && Date.now() - armed.bulk < 6000, w = canWrite();
   return el("div", { class: "sub" }, el("button", { class: "btn warn", disabled: !w || !targets.length,
     onclick: () => {
@@ -2300,15 +2307,15 @@ function viewDesk(m) {
     el("p", { class: "small" }, `Tap an answer. It is saved at once (see the line under the title), then Claude posts it on the issue and hands the follow-up to a worker. ${qs.filter(q => !q.answer).length} waiting, ${qs.filter(q => q.answer).length} answered.`));
   const qcard = q => {
     const t = TASKS.find(x => x.id === q.task_id) || { id: q.task_id, url: q.url, kind: "issue", org: q.org };
-    const key = "q-" + q._id;
+    const key = "q-" + q._id, back = backBox(t);
     const pick = o => { if (o === q.answer) return; act(t, "answer", { answer: o, question: q.question, recommendation: q.context || null }, key) };
     return el("article", { class: "card" + (acted.has(q.task_id) ? " acted" : "") },
-      el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, receipt(q.task_id)),
+      el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, back ? null : receipt(q.task_id)),
       el("p", { class: "ask" }, q.question), q.context ? el("p", { class: "note-src" }, q.context) : null,
-      backBox(t), reviewLines(t.review),
+      back, reviewLines(t.review),
       q.url ? el("div", { class: "links" }, el("a", { href: q.url, target: "_blank", rel: "noopener" }, "Read the issue")) : null,
-      ...noteBox(key, q.task_id, "Note with your answer"),
-      el("div", { style: "display:grid;gap:6px" }, [...(q.options || []), "You decide"].map(o =>
+      ...(back ? [] : noteBox(key, q.task_id, "Note with your answer")),
+      back ? null : el("div", { style: "display:grid;gap:6px" }, [...(q.options || []), "You decide"].map(o =>
         el("button", { class: "btn" + (q.answer === o ? " primary" : o === q.recommended ? " good" : ""), disabled: !w, onclick: () => pick(o) }, (o === q.recommended ? "★ " : "") + o))),
       q.answer ? el("p", { class: "small" }, "Your answer: " + q.answer + ". Tap another to change it.") : null);
   };
@@ -2321,6 +2328,7 @@ function viewRuns(m) {
     const items = r.ids.map(id => TASKS.find(t => t.id === id)).filter(Boolean);
     const left = items.filter(t => !["done", "skipped"].includes(stOf(t))).length;
     const asked = eventsByTask()["run:" + r.key] || [], takenBack = undoneIds(asked);
+    const back = backBox({ id: "run:" + r.key, kind: "run", org: null });
     const started = Object.values(allEvents()).some(e => e.action === "run" && e.run === r.key && !takenBack.has(e.id));
     let bulk = null;
     if (r.key === "cleanup") {
@@ -2339,9 +2347,9 @@ function viewRuns(m) {
       el("h2", {}, r.title), r.why ? el("p", { class: "small" }, r.why) : null,
       r.steps?.length ? el("ol", {}, r.steps.map(s => el("li", {}, s))) : null,
       r.prompt ? el("pre", { class: "prompt" }, r.prompt) : null,
-      backBox({ id: "run:" + r.key, kind: "run", org: null }),
+      back,
       r.prompt ? el("div", { class: "sub" },
-        el("button", { class: "btn primary", disabled: !w || started, onclick: () => { if (guard() || started) return; newEvent({ id: "run:" + r.key, kind: "run", org: null }, "run", { prompt: r.prompt, machine: r.machine || RUN_MACHINE, run: r.key, task_ids: r.ids }); evCache = null; toast("Saved. Claude starts this run within a few minutes."); render() } }, started ? "Run requested" : "Have an agent start this run"),
+        back ? null : el("button", { class: "btn primary", disabled: !w || started, onclick: () => { if (guard() || started) return; newEvent({ id: "run:" + r.key, kind: "run", org: null }, "run", { prompt: r.prompt, machine: r.machine || RUN_MACHINE, run: r.key, task_ids: r.ids }); evCache = null; toast("Saved. Claude starts this run within a few minutes."); render() } }, started ? "Run requested" : "Have an agent start this run"),
         el("button", { class: "btn", onclick: () => copy(r.prompt, "Prompt copied") }, "Copy prompt")) : null,
       bulk,
       el("div", { class: "items" }, items.map(t => {
