@@ -1390,7 +1390,12 @@ function drawSheet(next) {
   document.querySelector(".wrap").inert = !!next;
   if (!next) return;
   const panel = next.firstElementChild;
-  if (sheetUp) { fillPanel(sheetUp.firstElementChild, ...panel.childNodes); return }
+  if (sheetUp) {
+    const up = sheetUp.firstElementChild, top = up.scrollTop;
+    fillPanel(up, ...panel.childNodes);
+    up.scrollTop = top;  // Chromium scrolls away when the ticked box, which had the focus, is replaced
+    return;
+  }
   sheetUp = next; $("#toast").before(next); holdPanel(panel, next.shut);
   panel.tabIndex = -1; panel.focus({ preventScroll: true });
 }
@@ -1401,7 +1406,7 @@ function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = ope
 function closeMore() { shutDialog($("#more")) }
 $("#more").addEventListener("close", () => {
   const key = moreTask && docId(moreTask.id); moreTask = null;
-  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.();
+  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.({ preventScroll: true });
 });
 function drawMore() {
   const t = moreTask; if (!t) return;
@@ -1976,7 +1981,7 @@ function summaryLine() {
   const active = Object.values(runFilters()).filter(v => v.length).length;
   const list = runList();
   return el("div", { class: "sumline" },
-    el("button", { class: "btn", "aria-expanded": String(run.sheet), onclick: () => { run.sheet = true; render() } }, `Filters ▾${active ? ` (${active})` : ""}`),
+    el("button", { class: "btn", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
     sortSelect(),
     list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null,
@@ -2004,7 +2009,7 @@ function filterSheet() {
       }));
   };
   const result = runList().length;
-  const close = () => { run.sheet = false; runToUrl(true); render() };
+  const close = closeRunSheet;
   return sheetOf("Filters", "Filters", close,
       el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
       ...shown.map(section),
@@ -2070,11 +2075,19 @@ function planLabel(pl) {
   return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
 }
 function reviewRunPlan() { run.review = true; render() }
+function closeRunReview() { run.review = false; render(); if (focusLost()) document.getElementById("run-send")?.focus({ preventScroll: true }) }
+function openRunSheet() { run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); render() }
+function closeRunSheet() {
+  const changed = run.sheetFrom !== JSON.stringify(runFilters());
+  run.sheet = false; runToUrl(true); render();
+  if (focusLost()) document.getElementById("run-filters")?.focus({ preventScroll: true });
+  if (changed) scrollTo(0, 0);  // another list: from its top
+}
 function reviewSheet() {
   const pl = planOf([...picked]);
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
   const line = id => el("li", {}, el("span", { class: "small" }, id), el("div", {}, byId[id]?.ask || byId[id]?.title || ""));
-  const close = () => { run.review = false; render() };
+  const close = closeRunReview;
   const send = () => {
     if (guard()) return;
     const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
@@ -2105,7 +2118,7 @@ function viewRun(m) {
   const bar = sel.length ? [el("div", { class: "selbar", role: "region", "aria-label": "Selection" },
     el("button", { class: "xbtn", "aria-label": "Clear the selection", onclick: () => unselectTasks(sel) }, "✕"),
     el("span", { class: "selcount" }, `${sel.length} selected`, hidden ? el("span", { class: "small" }, ` · ${hidden} hidden by filters`) : null),
-    el("button", { class: "btn primary", disabled: !canWrite(), onclick: reviewRunPlan }, planLabel(planOf(sel))))] : [];
+    el("button", { class: "btn primary", id: "run-send", disabled: !canWrite(), onclick: reviewRunPlan }, planLabel(planOf(sel))))] : [];
   const body = list.length ? list.map(runCard) : [emptyRun()];
   const foot = refused ? [el("p", { class: "small" }, `${refused} won't run from a plan (the floor refuses them).`)] : [];
   m.classList.toggle("has-selbar", !!sel.length);
@@ -2484,7 +2497,7 @@ $("#selask").addEventListener("close", () => {
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
 addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had) });
-addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { if (run.sheet) runToUrl(true); run.sheet = false; run.review = false; render() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
+addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { run.sheet ? closeRunSheet() : closeRunReview() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
 

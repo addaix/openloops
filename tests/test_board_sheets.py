@@ -64,7 +64,7 @@ def _tasks_filter(page):
 
 
 def _run_filter(page):
-    page.evaluate("run.sheet = true; render()")
+    page.evaluate("openRunSheet()")
 
 
 def _run_plan(page):
@@ -205,6 +205,8 @@ def test_the_page_behind_a_sheet_takes_no_key_and_another_list_starts_at_its_top
     page = phone("#tasks")
     _tasks_filter(page)
     page.wait_for_timeout(SETTLE_MS)
+    assert page.evaluate("document.activeElement.className") == "sheetbody"
+    page.locator(".sheetfoot .btn.primary").focus()  # the sheet's last control
     for _ in range(12):
         page.keyboard.press("Tab")
         assert page.evaluate(
@@ -228,7 +230,13 @@ def test_a_long_sheet_scrolls_and_keeps_its_place_when_a_box_is_ticked(phone):
         page.wait_for_timeout(SETTLE_MS)
         down = panel.evaluate("e => Math.round(e.scrollTop)")
         assert down > 100
-        page.evaluate("render()")
+        # the box in view, with the focus on it, as a finger or a key leaves it
+        page.evaluate(
+            """() => { const p = document.querySelector('.sheetbody'), foot = p.querySelector('.sheetfoot').getBoundingClientRect().top;
+            const box = [...p.querySelectorAll('input[type=checkbox]')].filter(b => b.getBoundingClientRect().bottom < foot).pop();
+            box.focus({ preventScroll: true }); box.click() }"""
+        )
+        page.wait_for_timeout(100)
         assert panel.evaluate("e => Math.round(e.scrollTop)") == down
         assert panel.locator("[data-sheet-grabber]").count() == 1  # a redraw keeps it
         # and from there a drag down scrolls it back, it does not close it
@@ -307,3 +315,19 @@ def test_a_grabber_is_drawn_only_by_the_code_that_answers_it():
     # vendored inside the page's MIT snippet, whose licence and copyright line are its own
     mit = page[page.index("<script>") : page.index("/* SPDX-SnippetEnd */\n</script>")]
     assert "sheetgrab 0.1.0" in mit and "var SheetGrab=" in mit and "MIT License" in mit
+
+
+def test_the_run_filters_give_the_focus_back_and_another_list_starts_at_its_top(phone):
+    page = phone("#run")
+    _run_filter(page)
+    page.wait_for_timeout(SETTLE_MS)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(SETTLE_MS)
+    assert page.evaluate("document.activeElement.id") == "run-filters"
+    assert _scroll_y(page) == SCROLLED  # the same list: the same place
+    _run_filter(page)
+    page.wait_for_timeout(SETTLE_MS)
+    page.evaluate("setRunFilter('ready', ['ready'], false)")
+    page.locator(".sheetfoot .btn.primary").tap()
+    page.wait_for_timeout(SETTLE_MS)
+    assert _scroll_y(page) == 0
