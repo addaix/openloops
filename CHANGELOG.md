@@ -47,6 +47,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
+- The phone board: the Run view's order menu fits a phone, the filter panel of a wide window stays when nothing matches, and the search field's words are never cut (#541).
 - A Verify field whose second command follows an "if it fails" in mid-sentence, or that must hold after one, is read as two commands, so a task no longer closes on half of its check (#525, #539).
 - The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).
 - `ol needs-me` names the draft records correspond could not read (#526), and says no more than the ledger knows about whose move an ask is, whom the work is for and how long it has waited (#528).

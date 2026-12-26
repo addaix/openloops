@@ -106,7 +106,7 @@ Unchanged from the board's existing identity: Atkinson Hyperlegible Next for tex
 
 ## B3. Layout (Tasks view)
 
-- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; on the Pile tab "Search N in the pile", #339; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel). `/` or Cmd/Ctrl-K focuses the search.
+- **The bar (sticky):** the view switcher, the search field ("Search N tasks"; on the Pile tab "Search N in the pile", #339; where that does not fit, the same without its count, or "Search", #541; 17 px so iOS does not zoom), the Filter-and-sort button with a count badge (hidden from 1200 px, where the filters are a panel that keeps its scroll and the focus after a tick, #541). `/` or Cmd/Ctrl-K focuses the search.
 - **Above the list (scrolls away):** the status segment (To do, Maybe, Snoozed, Done, Skipped, each with its count under the current search and filters); then "N of M to do", the applied filters as removable pills joined by "and", and Clear all.
 - **The list:** 60 cards, then "Show 60 more (k not shown yet)"; the board total line closes the list.
 - **From 840 px (#339):** list and detail. On the left, one row per task (its title on two lines at most, then its tier chip, the ref and minutes in mono); on the right, the selected task's card in full, its title at the largest size, sticky as the list scrolls. The first task is selected until another is picked; up and down arrows move along the rows.
