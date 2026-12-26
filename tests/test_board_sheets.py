@@ -192,6 +192,26 @@ def test_a_redraw_under_the_finger_does_not_lose_the_swipe(phone):
     assert not panel.is_visible()
 
 
+@pytest.mark.parametrize("view", [(744, 1133), (844, 390)], ids=["tablet", "sideways"])
+def test_a_sheet_narrower_than_a_touch_screen_closes_on_a_swipe_too(browser, view):
+    context = browser.new_context(
+        viewport=dict(zip(("width", "height"), view)), is_mobile=True, has_touch=True
+    )
+    page = open_board(context, FakeBoard(_tasks()))
+    page.wait_for_selector("main .card")
+    page.evaluate("openTasksSheet()")
+    panel = page.locator(".sheetbody")
+    panel.wait_for()
+    page.wait_for_timeout(SETTLE_MS)
+    assert panel.locator("[data-sheet-grabber]").is_visible()
+    x, y = view[0] / 2, panel.bounding_box()["y"]
+    drag(page, (x, y + 12), (x, y + 300))
+    page.wait_for_timeout(SETTLE_MS)
+    assert not panel.is_visible()
+    assert page.errors == []
+    context.close()
+
+
 def test_on_a_wide_window_a_dialog_is_no_sheet_and_the_page_still_holds(browser):
     context = browser.new_context(viewport={"width": 1000, "height": 700})
     page = open_board(context, FakeBoard(_tasks()))
