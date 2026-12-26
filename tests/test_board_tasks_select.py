@@ -427,7 +427,9 @@ const dialog = { open: false, showModal() { this.open = true }, setAttribute() {
 let onClose;
 const $ = q => q === "#main" ? main : dialog, fillPanel = (_, ...kids) => { said = kids }, holdPanel = () => {}, shutDialog = dl => dl.close();
 let said;
-const press = word => { const walk = n => n?.tag === "button" && String(n.kids[0]).startsWith(word) ? n : (n?.kids || n || []).map?.(walk).find(Boolean);
+let later = 0; const clock = Date.now; Date.now = () => clock() + later;
+// a press comes once the question was read
+const press = word => { later += 1000; const walk = n => n?.tag === "button" && String(n.kids[0]).startsWith(word) ? n : (n?.kids || n || []).map?.(walk).find(Boolean);
   walk(said).attrs.onclick() };
 const heard = () => { while (closed) { closed--; onClose() } };  // a dialog's close event comes a task later
 const holder = () => document.activeElement.dataset?.selfocus || "nothing";
@@ -503,3 +505,78 @@ def test_a_step_back_nobody_hears_does_not_hold_the_filter_sheet():
 
 def test_the_card_without_settings_names_a_note_as_well_as_done():
     assert "Done, or a note, may still comment on the issue" in PAGE
+
+
+def test_agents_and_closing_apply_to_what_the_card_offers_them_for():
+    """#373: the same gates as the card's own rows, and both always ask."""
+    out = _run("""
+    TASKS = [
+      { id: "o/r#1", kind: "issue", prompt: "p1", machine: "tw" },
+      { id: "o/r#2", kind: "issue", prompt: "p2" },
+      { id: "o/r#3", kind: "issue", manual_task: true },
+      { id: "o/r#4", kind: "issue", manual_task: true },
+      { id: "o/r#5", kind: "pr" },
+      { id: "ro/r#6", kind: "issue", org: "ro", prompt: "p6" },
+    ];
+    ST = { "o/r#2": "done" }; D = { "o/r#2": { ran: true }, "o/r#4": { verdict: { task: "attempted" } } };
+    const all = new Set(TASKS.map(t => t.id));
+    for (const k of ["run", "done_close"]) { const p = selPlan(k, TASKS, all); out[k] = [p.targets.map(t => t.id), p.ask, p.posts, p.typed] }
+    out.said = ["run", "done_close"].map(k => selAskText(selPlan(k, TASKS, all), {}));
+    tsel.on = true; selShownIds = all; tsel.ids = new Set(["o/r#1"]); selRun("run"); out.first = events.length;
+    selRun("run", {}, asked[0].plan.key); const { prompt, machine } = events[0]; out.wrote = { prompt, machine };
+    """)
+    # closing #1 (open), #4 (its check was tried); not #2 (done), #3 (its check was not), a PR, a read-only org
+    # nor an agent for a task of a read-only org, where the receiver starts none
+    assert out["run"] == [["o/r#1"], True, 1, False]
+    assert out["done_close"] == [["o/r#1", "o/r#4"], True, 2, False]
+    run, close = out["said"]
+    assert (run["title"], run["button"]) == ("Have agents do 1 task?", "Start 1 task")
+    assert "tasks of one repository share an agent" in run["lines"][0]
+    assert run["lines"][1] == "1 gets a comment on GitHub that says so."
+    assert run["lines"][-1].startswith("5 picks are left as they are: no prompt")
+    assert close["title"] == "Close 2 issues on GitHub?"
+    assert close["button"] == "Close 2 issues"
+    assert close["lines"][:2] == [
+        "1 is a manual task: it closes without a check that passed.",
+        '2 issues get a comment on GitHub, "Done by the owner.", and are closed.',
+    ]
+    assert out["first"] == 0 and out["wrote"] == {"prompt": "p1", "machine": "tw"}
+
+
+def test_the_agents_question_says_may_with_no_settings_loaded():
+    out = _run("""
+    TASKS = [{ id: "o/r#1", prompt: "p" }]; CONFIG_OK = false;
+    out.lines = selAskText(selPlan("run", TASKS, new Set(["o/r#1"])), {}).lines;
+    """)
+    assert out["lines"][0].startswith("Board settings did not load")
+    assert "1 may get a comment on GitHub that says so." in out["lines"]
+
+
+def test_a_double_tap_never_answers_the_question():
+    """The yes opens where the finger just tapped: it is deaf until the question was up a while."""
+    out = _run_focus("""
+    TASKS.forEach(t => { t.kind = "issue"; t.manual_task = false }); ST = {};
+    pick("o/r#1", "o/r#3"); selRun("done_close"); later -= 1000; press("Close 2"); out.double = [events.length, dialog.open];
+    press("Close 2"); out.read = [events.length, dialog.open];
+
+    events.length = 0; pick("o/r#1", "o/r#3"); selRun("done_close"); tsel.ids.add("o/r#2"); press("Close 2");  // asked again: 3 now
+    later -= 1000; press("Close 3"); out.again = [events.length, dialog.open];
+    """)
+    assert out == {"double": [0, True], "read": [2, False], "again": [0, True]}
+
+
+def test_closing_ten_issues_or_more_asks_for_the_count_typed():
+    out = _run("""
+    TASKS = Array.from({ length: 10 }, (_, i) => ({ id: "o/r#" + i, kind: "issue", prompt: "p" }));
+    const all = new Set(TASKS.map(t => t.id)), typed = (k, n) => selPlan(k, TASKS.slice(0, n), all).typed;
+    Object.assign(out, { nine: typed("done_close", 9), ten: typed("done_close", 10), agents: typed("run", 10), done: typed("done", 10) });
+    """)
+    assert out == {"nine": False, "ten": True, "agents": False, "done": False}
+
+
+def test_the_row_keeps_four_actions_and_the_card_shares_its_gates():
+    out = _run("out.row = SEL_ACTIONS.filter(a => !a.more).map(a => a.k);")
+    assert out["row"] == ["done", "skip", "snooze"]  # and Copy, then More
+    draw = PAGE[PAGE.index("function drawMore() {") : PAGE.index("function fillMore(")]
+    assert "canAskAgent(t, st, d)" in draw and "canClose(t, st, d)" in draw
+

@@ -10,6 +10,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Added
 
 - The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
+- The phone board's selection has a More menu: Have an agent do it and Done & close issues over the picks, each asked first with its count, and, with one task picked, that task's own actions (#373).
 - The phone board keeps the focus on the control that asked when a question or the filter sheet closes, in Safari too (#446).
 - `ol browser-ask` and `tools.browser_ask` — does a text (a reply, a comment, an issue, a page, a note) hand a person steps in a browser with no prompt to paste into a browsing agent? One detector for every surface; `ol task-lint` uses it too, as a warning. `ol browser-prompt` writes the prompt from the one template (ADR-029).
 - `openloops.published()` and `ol published` — recently published annals documents per session (#22). Read through one seam, `source=`; without annals on PATH the report says `listed=False` instead of listing nothing.

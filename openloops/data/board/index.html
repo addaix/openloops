@@ -81,7 +81,7 @@ pre.prompt { margin: 0; padding: 10px; background: var(--bg); border: 1px solid 
 .sub { display: flex; flex-wrap: wrap; gap: 6px }
 .sub .btn { min-height: 40px; flex: 1; font-weight: 600; font-size: var(--fs-1) }
 textarea { width: 100%; min-height: 64px; font: 400 var(--fs-3) var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px }
-.toast { position: fixed; left: 50%; bottom: calc(16px + max(var(--undo-toast-dock, 0px), env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 20; max-width: calc(100vw - 32px) }
+.toast { position: fixed; left: 50%; bottom: calc(16px + max(var(--undo-toast-dock, 0px), env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 16px; font-weight: 600; z-index: 20; width: max-content; max-width: calc(100vw - 32px) }
 .empty { color: var(--muted); padding: 24px 4px; text-align: center }
 .banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: var(--fs-1); margin-top: 8px }
 .run h2 { margin-bottom: 2px }
@@ -247,6 +247,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .mrow { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); text-align: left; text-decoration: none; cursor: pointer }
 .mrow:hover { background: var(--surface) }
 .mrow[disabled] { opacity: .45; cursor: not-allowed }
+.mrow[aria-disabled="true"] { opacity: .55 }
 .mrow.warn { color: var(--warn) }
 .moredlg hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100% }
 @media (min-width: 840px) { .moredlg { margin: auto; width: 520px; border-radius: 16px; max-height: 80vh } }
@@ -297,9 +298,11 @@ main.selmode { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
 .selrow.picked { border-color: var(--accent); background: var(--accent-soft) }
 .selrow.picked .box { border-color: var(--accent); background: var(--accent); color: var(--accent-ink) }
 .selrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-#selask .askrow { justify-content: flex-end; padding: 8px 0 4px }
+#selask .askrow { justify-content: flex-end; gap: 12px; padding: 8px 0 4px }
 #selask .askrow .btn { min-height: 44px }
 #selask .morebody > p { margin: 0 0 8px }
+.asktyped { display: flex; align-items: center; gap: 10px; font-size: var(--fs-2) }
+.asktyped input { width: 5em; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: 400 var(--fs-3) var(--f-mono) }
 @media (min-width: 840px) { .ldetail .selpanel { position: static; padding: 10px }
   .ldetail .selacts { margin-top: 8px }
   .ldetail .selacts .btn { flex-direction: row; gap: 6px; font-size: var(--fs-2); min-height: 48px } }
@@ -1211,7 +1214,7 @@ function tasksSummary(view) {
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
   // the selection mode's entry (#355): beside the count, outside its live region
-  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", "data-selfocus": "select", title: "Pick several tasks to mark done, skip, snooze or check at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; tsel.focus = "allnone"; render() } }, "Select") : null;
+  const select = !tsel.on && view.shown.length > 1 ? el("button", { class: "btn selbtn", "data-selfocus": "select", title: "Pick several tasks to act on at once", onclick: () => { if (guard()) return; tsel.on = true; tsel.step = null; tsel.focus = "allnone"; render() } }, "Select") : null;
   return el("div", { class: "summary" },
     el("div", { class: "countrow" }, el("p", { class: "count", role: "status", "aria-live": "polite" }, said,
       LEFT_OUT ? el("a", { class: "linkbtn", href: "#boardtotal", onclick: e => { e.preventDefault(); document.getElementById("boardtotal")?.scrollIntoView({ behavior: "smooth" }) } }, `· ${LEFT_OUT} not for you`) : null,
@@ -1408,18 +1411,20 @@ function drawSheet(next) {
 }
 
 /* --- More: every other action of one card, in a dialog (a bottom sheet on a phone). Snooze replaces its content with the times. --- */
+let moreSel = false;   // More is open on the selection, not on one card
 let moreTask = null, moreStep = "menu", moreOpener = null, moreRefocus = null;
-function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); const dl = $("#more"); if (!dl.open) { dl.showModal(); holdPanel(dl, closeMore) } }
+function openMore(t, opener) { moreTask = t; moreStep = "menu"; moreOpener = opener; drawMore(); showMore() }
+function showMore() { const dl = $("#more"); if (!dl.open) { dl.showModal(); holdPanel(dl, closeMore) } }
 function closeMore() { shutDialog($("#more")) }
 $("#more").addEventListener("close", () => {
-  const key = moreTask && docId(moreTask.id); moreTask = null;
-  (moreOpener?.isConnected ? moreOpener : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.({ preventScroll: true });
+  const key = moreTask && docId(moreTask.id), sel = moreSel; moreTask = null; moreSel = false;
+  (moreOpener?.isConnected ? moreOpener : sel ? document.querySelector('[data-selfocus="more"]') : key && document.querySelector(`#c-${CSS.escape(key)} .btn.more`))?.focus?.({ preventScroll: true });
 });
 function drawMore() {
   const t = moreTask; if (!t) return;
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
-  const isOn = st === "done" || st === "skipped" || st === "snoozed", readOnlyOrg = readOnly(t.org), kind = primaryAction(t);
-  const row = (icon, label, fn, opts = {}) => el("button", { class: "mrow" + (opts.warn ? " warn" : ""), disabled: opts.write && !w || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+  const isOn = st === "done" || st === "skipped" || st === "snoozed", kind = primaryAction(t);
+  const row = moreRow;
   const back = el("button", { class: "mrow", onclick: () => { moreStep = "menu"; moreRefocus = "Snooze…"; drawMore() } }, ico("chevron-left"), "Back");
   let rows;
   if (moreStep === "snooze") {
@@ -1434,28 +1439,46 @@ function drawMore() {
     row("ban", st === "skipped" ? "Unskip" : "Skip", () => st === "skipped" ? undo(t) : act(t, "skip"), { write: true }),
     st === "snoozed" ? row("alarm-clock", "Unsnooze", () => undo(t), { write: true })
       : !isOn ? el("button", { class: "mrow", disabled: !w ? true : null, onclick: () => { moreStep = "snooze"; drawMore() } }, ico("alarm-clock"), "Snooze…") : null,
-    row("message-square-plus", "Add note", () => { noteOpen.add(key); render(); setTimeout(() => document.getElementById("note-" + key)?.focus(), 0) }),
-    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", { prompt: t.prompt, machine: t.machine || null }), { write: true, disabled: d.ran }) : null,
-    t.prompt && kind !== "prompt" ? row("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
-    t.run && kind !== "run" ? row("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null,
-    open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
-    row("message-circle-question", "Ask the session about it", () => copy(askLine(t), "Question copied: paste it into the session")),
+    noteRow(t),
+    t.prompt ? row("bot", d.ran ? "Agent asked" : "Have an agent do it", () => act(t, "run", agentArgs(t)), { write: true, disabled: !canAskAgent(t, st, d) }) : null,
+    ...copyRows(t, kind),
+    ...openRows(t, kind),
     t.manual_task && !isOn ? row("search-check", d.checkAsked ? "Check asked" : "Check it", () => act(t, "check"), { write: true }) : null,
     row("link", "Copy reference", () => copy(refText(t), "Reference copied: paste it into a session")),
-    t.kind === "issue" && !readOnlyOrg && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn)
-      ? [el("hr"), row("circle-x", t.manual_task ? "Close anyway" : "Done & close issue", () => act(t, "done_close"), { write: true, warn: true })] : null];
+    canClose(t, st, d)
+      ? [el("hr"), row("circle-x", closeLabel(t), () => act(t, "done_close"), { write: true, warn: true })] : null];
+  fillMore(shortRef(t.id), t.title || t.ask, rows);
+}
+function fillMore(title, what, rows) {
   // a redraw (a render while it is open) replaces the focused row: focus goes back to the row with the same
   // words, else to the dialog's first control, never to the page's body (#359)
   const dl = $("#more"), had = moreRefocus ?? (dl.contains(document.activeElement) ? document.activeElement.textContent : null);
+  const row = dl.contains(document.activeElement) ? document.activeElement.dataset.row : null;  // its words may count again
   moreRefocus = null;
   fillPanel(dl, el("div", { class: "morebody" },
-    el("div", { class: "sheethead" }, el("h2", {}, shortRef(t.id)), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
-    el("p", { class: "small morewhat" }, t.title || t.ask),
+    el("div", { class: "sheethead" }, el("h2", {}, title), el("button", { class: "xbtn", "aria-label": "Close", onclick: closeMore }, ico("x"))),
+    what ? el("p", { class: "small morewhat" }, what) : null,
     ...rows.flat()));
   if (had !== null && dl.open) {
     const controls = [...dl.querySelectorAll("button:not([disabled]), a[href]")];
-    (controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
+    (row && controls.find(c => c.dataset.row === row) || controls.find(c => c.textContent === had) || controls.find(c => c.classList.contains("mrow")) || controls[0])?.focus({ preventScroll: true });
   }
+}
+
+function moreRow(icon, label, fn, opts = {}) {
+  return el("button", { class: "mrow" + (opts.warn ? " warn" : ""), "data-row": opts.key, disabled: opts.write && !canWrite() || opts.disabled ? true : null, onclick: () => { closeMore(); fn() } }, ico(icon), label);
+}
+/* What means something for one task only (scope `one`): on its card's More, and on the selection's when one task is
+   picked. `kind` is the card's main button, which a row does not repeat. */
+function noteRow(t, ready = () => true) { return moreRow("message-square-plus", "Add note", () => { if (!ready()) return; noteOpen.add(docId(t.id)); render(); setTimeout(() => document.getElementById("note-" + docId(t.id))?.focus(), 0) }) }
+function copyRows(t, kind) {
+  return [t.prompt && kind !== "prompt" ? moreRow("copy", "Copy prompt", () => copy(t.prompt, "Prompt copied")) : null,
+    t.run && kind !== "run" ? moreRow("copy", "Copy run line", () => copy(t.run, "Copied: paste it into a terminal on the Mac")) : null];
+}
+function openRows(t, kind) {
+  const open = t.links?.[0]?.url || t.url;
+  return [open && kind !== "open" ? el("a", { class: "mrow", href: open, target: "_blank", rel: "noopener", onclick: closeMore }, ico("external-link"), "Open on GitHub") : null,
+    moreRow("message-circle-question", "Ask the session about it", () => copy(askLine(t), "Question copied: paste it into the session"))];
 }
 
 /* --- Filter and sort: a sheet with the order, then one section per family, with conjunctive counts --- */
@@ -1530,7 +1553,7 @@ function viewTasks(m) {
     m.classList.toggle("selmode", !WIDE.matches);
     if (focused) m.querySelector(`.selrow[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     selRefocus(m);
-    if (moreTask) drawMore();
+    if (moreSel) drawSelMore();
     return;
   }
   const cards = [];
@@ -1577,23 +1600,36 @@ function viewTasks(m) {
   if (moreTask) drawMore();
 }
 
-/* ---------- the Tasks selection mode (#355): pick tasks, then Done, Skip, Snooze, Copy or Check it once over all of them ---------- */
+/* ---------- the Tasks selection mode (#355): pick tasks, then one action over all of them ---------- */
 /* Each batch action is the card's own action over the picks it applies to (the gate is the card's: More shows Snooze
    only for a task not done, skipped or snoozed, and not past its snooze limit; Check it only on a manual task), declared
    once here with its scope (tw-frontend-ux, selection and bulk actions § 2). Copy reference is `set`: one text of every
    pick's reference, written nowhere. The card's other actions are `one`, each about one task: Add note, Open on GitHub,
-   Ask the session, Copy prompt or run line, a decision's answer. Have an agent do it and Close anyway are batch actions
-   left for later, both costly: #373. */
+   Ask the session, Copy prompt or run line (in the selection's More when one task is picked), a decision's answer (on
+   the card only). `more`: the action sits in More, not in the row; `asks`: it asks first, always. */
 const SEL_OFF = ["done", "skipped", "snoozed"];
 const SEL_ACTIONS = [
   { k: "done", label: "Done", past: "Marked done", gate: (t, st) => st !== "done", why: "already done" },
   { k: "skip", label: "Skip", past: "Skipped", gate: (t, st) => st !== "skipped", why: "already skipped" },
   { k: "snooze", label: "Snooze…", past: "Snoozed", why: `done, skipped or snoozed already, or snoozed ${SNOOZE_LIMIT} times (do it, drop it or decide it)`,
     gate: (t, st) => !SEL_OFF.includes(st) && snoozeCount(eventsByTask()[t.id] || []) < SNOOZE_LIMIT },
-  { k: "check", label: "Check it", past: "Asked to check", gate: (t, st, d) => !!t.manual_task && !SEL_OFF.includes(st) && !d.checkAsked, why: "not a manual task to do, or a check already asked" },
+  { k: "check", label: "Check it", past: "Asked to check", gate: (t, st, d) => !!t.manual_task && !SEL_OFF.includes(st) && !d.checkAsked, why: "not a manual task to do, or a check already asked", more: true, asks: true },
+  { k: "run", label: "Have an agent do it", past: "Asked agents to do", args: agentArgs,
+    // in a read-only organisation the receiver only notes it: no agent would start
+    gate: (t, st, d) => canAskAgent(t, st, d) && !(CONFIG_OK && readOnly(t.org)), why: "no prompt, an agent already asked, or in an organisation where Claude only reads", more: true, asks: true },
+  { k: "done_close", label: "Done & close issues", past: "Closing the issues of", gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
 ];
-const SEL_SHORT = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check" };
-const SEL_ICON = { done: "circle-check", skip: "ban", snooze: "alarm-clock", check: "search-check" };
+const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
+function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
+function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
+/* A manual task closes through Done and its check; without the check only once Done was tried and left it open. */
+function canClose(t, st, d) {
+  const isOn = SEL_OFF.includes(st);
+  return t.kind === "issue" && !readOnly(t.org) && (t.manual_task ? ["attempted", "no-check"].includes(d.verdict?.task) : !isOn);
+}
+function closeLabel(t) { return t.manual_task ? "Close anyway" : "Done & close issue" }
+const SEL_SHORT = { done: "Done", skip: "Skip", snooze: "Snooze", check: "Check", run: "Have an agent do", done_close: "Done & close" };
+const SEL_ICON = { done: "circle-check", skip: "ban", snooze: "alarm-clock", check: "search-check", run: "bot", done_close: "circle-x" };
 const tsel = { on: false, ids: new Set(), step: null, focus: null, flipRender: -1 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function selEnd() { tsel.on = false; tsel.ids.clear(); tsel.step = null }
@@ -1604,8 +1640,9 @@ function selPrune() { const on = new Set(TASKS.map(t => t.id)); for (const id of
    The tier (selection and bulk actions § 3): act, then one Undo, when one Undo takes all of it back and every target is
    shown; ask first, with the count on the button, when a target is hidden by the search, filters or status, when Done
    would speak on GitHub (the receiver comments "Done by the owner." on each issue outside the read-only orgs, and the
-   Mac's `ol done` closes a manual task's issue: a message sent, which Undo retracts but cannot unsend), and for Check it
-   (each one starts an agent, a cost Undo cannot refund). undo-toast's advise does not take hidden targets or costs yet
+   Mac's `ol done` closes a manual task's issue: a message sent, which Undo retracts but cannot unsend), and always for
+   Check it and Have an agent do it (each one starts an agent, a cost Undo cannot refund) and for closing issues, which
+   from SEL_TYPE_FROM up asks for the count typed. undo-toast's advise does not take hidden targets or costs yet
    (undo-toast#13): promoted here. */
 function selPlan(k, picked, shownIds) {
   const a = SEL_ACTIONS.find(x => x.k === k), targets = [], left = [];
@@ -1613,41 +1650,60 @@ function selPlan(k, picked, shownIds) {
   const hidden = targets.filter(t => !shownIds.has(t.id)).length;
   // the receiver writes nothing in a read-only org; with no settings loaded the page cannot tell which those are (it
   // reads every org as read-only), while the receiver reads its own, so every Done is taken to speak and asks
-  const speaks = k === "done" ? targets.filter(t => !CONFIG_OK || !readOnly(t.org)) : [];
+  const speaks = ["done", "run", "done_close"].includes(k) ? targets.filter(t => !CONFIG_OK || !readOnly(t.org)) : [];
   const manual = speaks.filter(t => t.manual_task).length, posts = speaks.length;
-  return { k, a, targets, left, hidden, manual, posts, ask: k === "check" || posts > 0 || hidden > 0, key: targets.map(t => t.id).sort().join(" ") };
+  return { k, a, targets, left, hidden, manual, posts, ask: !!a.asks || posts > 0 || hidden > 0, typed: k === "done_close" && targets.length >= SEL_TYPE_FROM, key: targets.map(t => t.id).sort().join(" ") };
 }
 function selAskText(plan, extra) {
   const n = plan.targets.length, what = plural(n, "task", "tasks");
   const verb = { done: "Mark", skip: "Skip", snooze: "Snooze", check: "Ask for a check of" }[plan.k];
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
-  if (plan.posts) {
+  const unsure = "Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.";
+  if (plan.k === "run") {
+    if (!CONFIG_OK) lines.push(unsure);
+    lines.push("Each task goes to an agent on the Mac with its own prompt; tasks of one repository share an agent. They move to Done now, before the work is finished.");
+    if (plan.posts) lines.push(`${plural(plan.posts, CONFIG_OK ? "gets" : "may get", CONFIG_OK ? "get" : "may get")} a comment on GitHub that says so.`);
+    lines.push("To take one back, tap Undo on its card, under Done. A working agent hears of it only when it is free, and may have finished by then.");
+  } else if (plan.k === "done_close") {
+    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task: it closes", "are manual tasks: they close")} without a check that passed.`);
+    lines.push(`${plural(n, "issue gets", "issues get")} a comment on GitHub, "Done by the owner.", and ${n === 1 ? "is" : "are"} closed.`);
+    lines.push("To take one back, tap Undo on its card, under Done: its issue is reopened, with a second comment.");
+  } else if (plan.posts) {
     // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
     const comments = plan.posts - plan.manual, may = !CONFIG_OK;
-    if (may) lines.push("Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.");
+    if (may) lines.push(unsure);
     if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
     if (comments > 0) lines.push(`${plural(comments, may ? "may get" : "gets", may ? "may get" : "get")} a comment on GitHub: "Done by the owner."`);
     lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
   }
   if (plan.k === "check") lines.push(`Each check starts an agent on the Mac: ${plural(n, "agent", "agents")}.`);
   if (plan.left.length) lines.push(`${plural(plan.left.length, "pick is", "picks are")} left as ${plan.left.length === 1 ? "it is" : "they are"}: ${plan.a.why}.`);
+  if (plan.k === "run") return { title: `Have agents do ${what}?`, lines, button: `Start ${what}` };
+  if (plan.k === "done_close") return { title: `Close ${plural(n, "issue", "issues")} on GitHub?`, lines, button: `Close ${plural(n, "issue", "issues")}` };
   const button = `${SEL_SHORT[plan.k]} ${n}`;
   return { title: `${verb} ${what}${plan.k === "done" ? " done" : ""}${plan.k === "snooze" && extra.label ? " until " + extra.label.toLowerCase() : ""}?`, lines, button };
 }
 /* The confirmation answers its own plan: what runs at the yes is what was counted when asked; picks that changed since
-   ask again. Cancel takes the focus, so a held Enter never confirms. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
+   ask again. Cancel takes the focus, so a held Enter never confirms. The yes opens under the finger that tapped More's last
+   row, so it hears nothing until the question has been up for ASK_READ_MS: a double tap never answers it, asked again or not. A dialog of the page, not the browser's: the claude.ai frame ignores that one. */
+const ASK_READ_MS = 700;
+let askedAt = 0;
 function selAsk(plan, extra) {
   const dl = $("#selask"), said = selAskText(plan, extra);
   // the control that asks, from the action itself: Safari gives a clicked button no focus, and a poll may have replaced it
-  selAskFrom = plan.k === "snooze" ? "snooze-first" : plan.k;
-  const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel");
+  selAskFrom = plan.a.more ? "more" : plan.k === "snooze" ? "snooze-first" : plan.k;
+  const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel"), n = plan.targets.length;
+  const yes = el("button", { class: "btn " + (["check", "run"].includes(plan.k) ? "primary" : "warn"), disabled: plan.typed ? true : null,
+    onclick: () => { if (!dl.open || Date.now() - askedAt < ASK_READ_MS) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button);
+  // the count is what one is most likely wrong about, so typing it makes one read it
+  const typed = plan.typed ? el("label", { class: "asktyped" }, `Type ${n} to close them`,
+    el("input", { type: "text", inputmode: "numeric", autocomplete: "off", oninput: e => { yes.disabled = e.target.value.trim() !== String(n) } })) : null;
   fillPanel(dl, el("div", { class: "morebody" },
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
     ...said.lines.map(l => el("p", { class: "small" }, l)),
-    el("div", { class: "sub askrow" }, cancel,
-      el("button", { class: "btn " + (plan.k === "check" ? "primary" : "warn"), onclick: () => { if (!dl.open) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button))));
-  dl.setAttribute("aria-labelledby", "selask-title");
+    typed, el("div", { class: "sub askrow" }, cancel, yes)));
+  dl.setAttribute("aria-labelledby", "selask-title"); askedAt = Date.now();
   if (!dl.open) { dl.showModal(); holdPanel(dl, () => shutDialog(dl)) }
   cancel.focus();
 }
@@ -1661,10 +1717,10 @@ function selRun(k, extra = {}, confirmed = null) {
   if (plan.ask && confirmed !== plan.key) { if (confirmed !== null) toast("Your picks changed: check the count again"); selAsk(plan, extra); return }
   document.activeElement?.blur?.();
   const batch = "b" + Date.now().toString(36) + rid().slice(0, 4), { label, ...args } = extra;
-  const evs = plan.targets.map(t => newEvent(t, k, { ...args, batch }));
+  const evs = plan.targets.map(t => newEvent(t, k, { ...plan.a.args?.(t), ...args, batch }));
   for (const t of plan.targets) acted.add(t.id);
   evCache = null; selEnd(); tsel.focus = "select";
-  const msg = `${plan.a.past} ${plural(evs.length, "task", "tasks")}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"} (${plan.a.why})` : "");
+  const msg = `${plan.a.past} ${plural(evs.length, "task", "tasks")}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"}` + (plan.ask ? "" : ` (${plan.a.why})`) : "");  // a question has said why
   // never both a confirmation and an undo toast for one action: an asked one is acknowledged with a plain toast
   if (plan.ask || typeof UndoToast === "undefined") toast(msg + ". Claude acts on it within a few minutes.");
   // the Done, Skipped and Snoozed views keep every one of them with its own Undo, so the toast is a shortcut (hasTrash)
@@ -1729,6 +1785,37 @@ function selHeld() {
   if (!a || !$("#main").contains(a)) return null;
   return a.dataset?.selfocus || (a.matches?.(".summary .count") ? "count" : null);
 }
+/* An action over the picks: what its control says, and whether none of them can take it.
+   Applies to K of N: it says so ("Check 3 of 5"), runs on those, and the toast names the rest. One that none can take
+   stays in place, aria-disabled, and a tap says why. */
+function selLabel(a, picked, shown) {
+  const k = picked.length, n = selPlan(a.k, picked, shown).targets.length;
+  return { none: k > 0 && n === 0, label: k > 1 && n < k ? `${SEL_SHORT[a.k]} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.k === "done_close" && k === 1 ? closeLabel(picked[0]) : a.label };
+}
+/* The selection's More: the batch actions the row has no place for, and, with one task picked, what means something for one task only. */
+function openSelMore(opener) { moreSel = true; moreOpener = opener; drawSelMore(); showMore() }
+function drawSelMore() {
+  const picked = selPicked(), shown = selShown(), one = picked.length === 1 ? picked[0] : null;
+  const batch = a => {
+    const { label, none } = selLabel(a, picked, shown);
+    const row = moreRow(SEL_ICON[a.k], label, () => none ? toast(`${one ? "This task cannot" : "None of them can"} take it: ${a.why}.`) : selRun(a.k), { key: a.k, write: true, disabled: !picked.length, warn: a.k === "done_close" });
+    if (none) row.setAttribute("aria-disabled", "true");
+    return row;
+  };
+  const [check, agent, close] = SEL_ACTIONS.filter(a => a.more).map(batch);
+  fillMore(`${picked.length} selected`, one ? shortRef(one.id) + ": " + (one.title || one.ask) : null,
+    [agent, ...(one ? [selNoteRow(one), ...copyRows(one), ...openRows(one)] : []), check, el("hr"), close].filter(Boolean));
+}
+/* A note is written on the card, so the mode ends there; a pick the view hides has no card to write on. */
+function selNoteRow(t) {
+  const at = [...selShown()].indexOf(t.id), row = noteRow(t, () => {
+    if (at < 0) { toast("It is hidden by your search, filters or status: show it first"); return false }
+    selEnd(); tq.sel = t.id; tq.pinQ = TV.q;  // this one, not a task the search names by its ref
+    tq.limit = Math.max(tq.limit || PAGE, at + 1); return true;
+  });
+  if (at < 0) row.setAttribute("aria-disabled", "true");
+  return row;
+}
 /* The count, then the batch actions. On a phone the count is one row pinned under the bar and the actions one row docked
    at the bottom; on a wide window both sit in the detail pane. */
 function selPanel(list) {
@@ -1745,19 +1832,15 @@ function selPanel(list) {
       ...SNOOZES.map(([label, until], i) => el("button", { class: "btn", "data-selfocus": i ? null : "snooze-first", disabled: !w || !k, onclick: () => selRun("snooze", { until: until().toISOString(), label }) }, label)));
   } else {
     const button = a => {
-      const plan = selPlan(a.k, picked, shown), n = plan.targets.length;
-      // applies to K of N: the button says so ("Check 3 of 5"), runs on those, and the toast names the rest
-      const label = k && n < k ? `${SEL_SHORT[a.k]} ${n} of ${k}${a.k === "snooze" ? "…" : ""}` : a.label;
-      // an action none of the picks can take stays in place, aria-disabled, and a tap says why
-      const none = k > 0 && n === 0;
+      const { label, none } = selLabel(a, picked, shown);
       return el("button", { class: "btn" + (a.k === "done" ? " good" : ""), "data-selfocus": a.k, disabled: !w || !k, "aria-disabled": none ? "true" : null,
         onclick: () => none ? toast(`None of them can take it: ${a.why}.`) : a.k === "snooze" ? selGo("snooze-first", () => { tsel.step = "snooze" })() : selRun(a.k) },
         ico(SEL_ICON[a.k]), label);
     };
     const copyRefs = el("button", { class: "btn", "data-selfocus": "copy", disabled: !k, onclick: () => copy(picked.map(refText).join("\n\n"), `${plural(k, "reference", "references")} copied: paste them into a session`) },
       ico("copy"), "Copy");
-    const [done, skip, snooze, check] = SEL_ACTIONS.map(button);
-    actions = el("div", { class: "selacts", role: "group", "aria-label": "Act on the picks" }, done, skip, snooze, copyRefs, check);
+    const more = el("button", { class: "btn", "data-selfocus": "more", "aria-haspopup": "dialog", disabled: !k, onclick: e => openSelMore(e.currentTarget) }, ico("ellipsis"), "More");
+    actions = el("div", { class: "selacts", role: "group", "aria-label": "Act on the picks" }, ...SEL_ACTIONS.filter(a => !a.more).map(button), copyRefs, more);
   }
   const card = el("section", { class: "card selpanel", role: "group", "aria-label": "Selected tasks" }, head);
   if (WIDE.matches) { card.append(actions); return [card] }
@@ -2498,7 +2581,9 @@ $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
 setNav(load("navopen", false) === true);
 /* Closing the question or the filter sheet never leaves the focus on the page body: a redraw under it may have
    replaced the control that opened it, so the focus goes to what replaced it. */
-const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
+const focusLost = () => { const a = document.activeElement;
+  // a row of the More that asked is still connected, in a dialog that is closed: nothing of it is drawn
+  return !a || a === document.body || !a.isConnected || a.getClientRects?.().length === 0 };
 $("#selask").addEventListener("close", () => {
   if ($("#selask").open) return; // asked again at once: this close belongs to the first question
   const k = selAskFrom; selAskFrom = null;
