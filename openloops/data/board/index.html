@@ -238,6 +238,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .asked p { margin: 0; font-size: var(--fs-2) }
 .asked .actions { display: flex; flex-wrap: wrap }
 .asked .btn { min-height: 44px; padding: 0 12px }
+.alone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-left: 3px solid var(--line); padding: 2px 0 2px 10px }
+.alone p { margin: 0; font-size: var(--fs-2); flex: 1 1 180px }
+.alone .btn { min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px }
 .back { display: grid; gap: 6px; border-left: 3px solid var(--warn); padding: 2px 0 2px 10px }
 .back p { margin: 0; font-size: var(--fs-2); overflow-wrap: anywhere }
 .back .actions { display: flex; flex-wrap: wrap }
@@ -848,7 +851,7 @@ function act(t, action, extra = {}, key = docId(t.id)) {
   newEvent(t, action, extra);
   if (note) setDraft(key, "", true);
   acted.add(t.id); evCache = null;
-  toast(action === "note" ? "Note saved. Claude posts it within a few minutes." : "Saved. Claude acts on it within a few minutes.");
+  toast(action === "note" ? readOnly(t.org) ? "Note saved on this board." : "Note saved. Claude posts it within a few minutes; no agent acts on it." : "Saved. Claude acts on it within a few minutes.");
   render();
   return true;
 }
@@ -1335,6 +1338,15 @@ function noteBox(key, taskId, label) {
   ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
   return [ta, status];
 }
+/* What a card says of notes nobody acts on, with the tap that gives them to an agent (see agentArgs). Not while the question of the
+   card is open: its answer is the tap that starts work. */
+function noteLine(t, answering) {
+  const notes = inLiveRequest(t.id) ? [] : notesAlone(t); if (!notes.length) return null;
+  const all = notes.every(e => server.receipts[e.id]?.status === "posted"), one = notes.length === 1, where = t.kind === "pr" ? "pull request" : "issue";
+  return el("div", { class: "alone", role: "group", "aria-label": one ? "Your note" : "Your notes" },
+    el("p", {}, `Your ${one ? "note" : "notes"} ${all ? (one ? "is" : "are") : (one ? "goes" : "go")} on the ${where}. No agent acts on ${one ? "it" : "them"}.`),
+    t.kind === "issue" && !answering ? el("button", { class: "btn", disabled: !canWrite(), onclick: () => act(t, "run", agentArgs(t)) }, ico("bot"), "Have an agent do it") : null);
+}
 const askLine = t => `${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`;
 const refText = t => t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n");
 function card(t) {
@@ -1366,6 +1378,8 @@ function card(t) {
   const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
   const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered && !d.back;
   if (back) kids.push(backBox(t));
+  const alone = back ? null : noteLine(t, answering || (kind === "accept" && !isOn));
+  if (alone) kids.push(alone);
   if (answering) kids.push(el("div", { class: "opts" },
     /* A decision's options are its action, so More sits at the end of its question line, not on a row of its own. */
     el("div", { class: "qrow" }, el("p", { class: "q" }, t.decision.question && t.decision.question !== head ? t.decision.question : ""), moreBtn),
@@ -1699,7 +1713,18 @@ const SEL_ACTIONS = [
   { k: "done_close", label: "Done & close issues", past: "Closing", nouns: ["issue", "issues"], gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
 ];
 const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
-function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
+/* The notes on a task that no later tap acted on (#546), oldest first, while the task is still to do. A note
+   that failed, or that the receiver had nowhere to post, is not one: its receipt says what happened. */
+function notesAlone(t) {
+  const evs = eventsByTask()[t.id] || [];
+  if (!evs.some(e => e.action === "note") || !["todo", "maybe"].includes(stOf(t)) || readOnly(t.org)) return [];
+  const u = undoneIds(evs); let notes = [];
+  for (const e of evs) if (!u.has(e.id) && !(FAILS.has(e.action) && failedForGood(server.receipts[e.id]))) { if (e.action === "note") notes.push(e); else if (e.action === "run" || e.action === "answer") notes = [] }
+  return notes.filter(e => { const st = server.receipts[e.id]?.status; return !e._stuck && (!st || ["posted", "processing", "queued"].includes(st)) });
+}
+/* An agent asked while a note stands is told of it, from the card's line, its More menu or a selection alike: the event names the
+   notes, and the receiver finds them on the issue. */
+function agentArgs(t) { const notes = notesAlone(t).map(e => e.id); return { prompt: t.prompt || null, machine: t.machine || null, ...(notes.length ? { note_of: notes } : {}) } }
 function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
 /* The question before a task in a repository others may see is closed on the person's word: asked once, before the first Done where the
    board knows (board.json close_owners), else after the receiver refused it. Null when there is nothing to ask. */

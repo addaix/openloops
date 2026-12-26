@@ -204,3 +204,18 @@ def test_done_on_work_that_came_back_asks_in_place_of_it(phone):  # noqa: F811
     card.get_by_role("button", name="Not now").tap()
     card.locator(".back").wait_for()
     assert card.locator(".btn.primary").all_inner_texts() == ["Give it to a new agent"]
+
+
+def test_a_note_beside_work_that_came_back_asks_nothing_of_its_own(phone):  # noqa: F811
+    fake = _handed("declined", why="no checkout here", tap={"action": "run"})
+    note = "20261226091500000-d-b"
+    fake.docs["outbox"][note] = {
+        **TAP,
+        "id": note,
+        "action": "note",
+        "note": "try the other one",
+    }
+    page = phone("#tasks", board=fake)
+    card = page.locator("article.card", has_text="Task 1")
+    assert card.locator(".back").count() == 1 and card.locator(".alone").count() == 0
+    assert page.evaluate("agentArgs(TASKS[0]).note_of") == [note]
