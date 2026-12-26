@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 import pytest
 
@@ -173,6 +174,13 @@ def test_each_answer_at_a_real_terminal(tmp_path, monkeypatch, keys, second):
         terminal.until("s1 failed.")
         terminal.until(" > ")
         terminal.type(keys)
+        if keys == b"\x03":
+            # a Ctrl-C between the prompt and the read is only acted on at the next key
+            end = time.monotonic() + 2
+            while "END" not in terminal.shown and time.monotonic() < end:
+                terminal.read(0.1)
+            if "END" not in terminal.shown:
+                terminal.type(b"\r")
         shown = terminal.until(" END")
         assert terminal.finish() == 0
     assert f"VERDICT failed {second} END" in shown
@@ -221,3 +229,13 @@ def test_a_yes_typed_before_the_question_is_dropped(monkeypatch):
     monkeypatch.setattr("builtins.input", lambda *a: order.append("ask") or "no")
     cli._terminal_yes({"plan": "p", "hash": "0" * 64}, what="it")
     assert order == ["flush", "ask"]
+
+
+def test_keys_that_are_no_text_are_a_no(monkeypatch):
+    from openloops import __main__ as cli
+
+    def undecodable(prompt):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    monkeypatch.setattr("builtins.input", undecodable)
+    assert not rr.goes_on(cli._ask("s1 failed."))

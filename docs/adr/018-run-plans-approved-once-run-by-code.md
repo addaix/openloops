@@ -182,3 +182,15 @@ Known limits. Halves saved before `split_from` was kept are known by their date 
 **After a failed step** at the terminal, an Enter alone, `y`, `yes` or `go` goes on; any other answer, the end of the input and Ctrl-C stop the run (`runbook_run.goes_on`). When a step this run can still start cannot be undone, or needed a yes by name (`runbook_run.no_way_back`), stopping is the default and only a typed `go` goes on. The question says what each answer does, and is not asked when nothing is left that could run. What was typed before the question answers nothing. With `--tty` and no terminal to answer from, a failed step stops the run.
 
 Confirmation: `tests/test_after_a_failed_step_552.py`.
+
+## Amendment (2026-12-26): one yes covers no `discuss` step of a batch
+
+**A batch** (`ol runbook-issue` with several issues, `--from-owed` or `--also`) holds no step marked `discuss`, by the floor or by the review, and none that cannot be undone (the same `no_way_back` as above). Its whole task is left out, since a check says little of half a task, and is listed under `skipped` with the reason and the line that runs it alone. What stays is a plan of its own: its id, its steps and its hash are those of a batch the task was never in. The review is asked once, and what it said of the steps that stay is kept.
+
+Unchanged: one issue planned alone runs its `discuss` steps on the one yes to that task, and a plan an agent wrote names each such step in `--discussed`. A batch saved before this rule is not changed by it.
+
+Known limit. A smaller or a larger batch is a new plan with a memory of its own: a command that succeeded in one batch, of an issue that is still open, runs again in the next one, on the yes to that plan. The list of tasks need not differ: when the review judges one task differently, the same command line also gives a new plan, and steps that already succeeded stand in it again. The line that runs a left-out task alone runs all its steps, one that cannot be undone included. Until #560, the plan marks each such step "ran before, on <day>" (`runbook_run.ran_before`: the same command, of the same issue, succeeded in another run), at the terminal and on the page, for one issue and for the tasks left out too. The mark skips nothing. When a saved report cannot be read, the plan says that it is not known.
+
+When several tasks are left out, one line runs them one after another (`obligations.runbook_lines`). It is one line since a question drops the lines typed before it. A no goes on to the next task; a Ctrl-C ends `ol` as a signal does, so bash and zsh drop the rest of the line; some older shells (the bash 3.2 of macOS) go on to the next question, where nothing runs without a yes.
+
+Confirmation: `tests/test_batch_stops_552.py`.

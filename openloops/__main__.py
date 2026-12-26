@@ -15,6 +15,7 @@ the useful thing.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
@@ -2928,14 +2929,18 @@ def _say(text):
 
 
 def _ask(prompt):
-    """The owner's answer; a closed input, a Ctrl-C or keys that are no text mean stop.
+    """The owner's answer; a closed input or keys that are no text mean stop, and a Ctrl-C
+    is raised: it stops the run too, and then the line that ``ol`` stands in.
     What was typed before the question (an Enter while a step ran) is dropped."""
     from openloops.runbook_run import flush_stdin
 
     flush_stdin()
     try:
         return input(prompt)
-    except (EOFError, KeyboardInterrupt, ValueError):
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        raise
+    except (EOFError, ValueError):
         print(file=sys.stderr)
         return "q"
 
@@ -2944,6 +2949,8 @@ def _step_lines(step):
     """One step as the owner reads it before he says yes: command, reviewer, reasons."""
     hands = ", at your terminal" if step["interactive"] else ""
     lines = [f"  {step['id']}  [{step['level']}{hands}]"]
+    if step.get("ran_before"):
+        lines.append(f"      {step['ran_before']}")
     lines.append(f"      {cue_text(read_step(step))}")
     lines += [f"      $ {part}" for part in visible(step["command"]).split("\n")]
     review = step.get("review") or {}
@@ -2971,6 +2978,8 @@ def _issue_plan_text(row):
         f"{row['issue']}: {visible(row['title'])}",
         f"  plan {row['plan']} at hash {row['hash'][:12]}{_unreviewed(row)}",
     ]
+    if row.get("note"):
+        lines.append(f"  {row['note']}")
     for step in row["steps"]:
         lines += _step_lines(step)
     check = visible(row["steps"][-1]["check"])
@@ -2987,6 +2996,8 @@ def _batch_plan_text(row):
         f"batch {row['plan']} at hash {row['hash'][:12]}: "
         f"{len(row['issues'])} issue(s){_unreviewed(row)}"
     ]
+    if row.get("note"):
+        lines.append(row["note"])
     by_id = {s["id"]: s for s in row["steps"]}
     for item in row["issues"]:
         state = (
@@ -3009,12 +3020,14 @@ def _batch_plan_text(row):
             lines += _step_lines(step)
     for item in row["skipped"]:
         lines.append(f"skipped {item['issue']}: {item['why']}")
+    if row.get("alone_line"):
+        from openloops.obligations import ONE_BY_ONE
+
+        lines += [ONE_BY_ONE, f"  {row['alone_line']}"]
     if row["truncated"]:
         lines.append(
             "the list of manual tasks was cut short: run it again for the rest"
         )
-    if row["discuss"]:
-        lines.append(_discuss_line(row))
     return "\n".join(lines)
 
 
@@ -3061,6 +3074,9 @@ def _approve_and_run(row, *, what, via, confirm=None):
         say=_say,
         ask=_ask,
     )
+    if report.get("interrupted"):
+        print(_run_report_text(report))
+        raise KeyboardInterrupt  # ends `ol runbook-issue A; ol runbook-issue B` too
     return _run_report_text(report)
 
 
@@ -3142,7 +3158,9 @@ def runbook_issue(
 
     Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
-    each ended on its own check, refused ones listed and left out.
+    each ended on its own check. Left out, and listed with the reason: a refused one, and
+    one with a step that needs a yes of its own (the rules or the reviewer mark it
+    `discuss`, or it cannot be undone). Run that one alone, by its REF.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent
@@ -3599,8 +3617,23 @@ def main(argv: list[str] | None = None) -> None:
         message = exc.args[0] if exc.args else str(exc)
         print(f"ol: {message}", file=sys.stderr)
         sys.exit(2)
+    except KeyboardInterrupt:
+        _end_by_ctrl_c()
     if code:
         raise SystemExit(code)
+
+
+def _end_by_ctrl_c() -> None:
+    """End as a program that Ctrl-C ended, and not with a status of its own: only then does
+    the shell drop the rest of the line (``ol runbook-issue A; ol runbook-issue B``)."""
+    print(file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    if sys.platform != "win32":
+        import signal
+
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    sys.exit(130)
 
 
 if __name__ == "__main__":

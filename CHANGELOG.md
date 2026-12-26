@@ -63,6 +63,9 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 - After a failed step, `ol runbook-run --tty` and `ol runbook-issue` go on only at an Enter or a clear yes; any other answer stops the run. When a step still to come cannot be undone, or needed a yes by name, only a typed `go` goes on (#552).
 - `ol` drops what was typed before one of its questions, in `ol do` and `ol runbook-issue` too; `ol runbook-run --tty` with no terminal to answer from stops at a failed step (#552).
+- A batch (`ol runbook-issue A#1 B#2`, `--from-owed`) leaves out a task with a step marked `discuss`, or that cannot be undone, lists it with the reason, and names the line that runs it alone, and one line for all of them (#552).
+- `ol runbook-issue` marks a step whose command already succeeded for the same issue in another run: "ran before, on <day>", at the terminal and on the page. It skips nothing for it, and says so when a saved report cannot be read (#552).
+- Ctrl-C at a question of `ol runbook-issue`, or while a step runs, also ends the rest of the line it stands in (`ol runbook-issue A; ol runbook-issue B`); some older shells go on to the next question (#552).
 - The phone board's Run view: "Select all" and the filters that are on are in sight on a phone, the filters on a row of their own in short words; the order is in the filter sheet, with a "Sort: …" pill when it is not the suggested one (#544). In the Tasks view too, a filter with many values wraps instead of running off the side.
 - The README no longer says the obligation half is withheld pending a measurement. That
   measurement was cancelled; the smallest useful version shipped instead, and it names

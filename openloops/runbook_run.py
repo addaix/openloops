@@ -64,6 +64,7 @@ from openloops.runbook import (
     HALF_SUFFIXES,
     Plan,
     Step,
+    normal_ref,
     plan_hash,
     split,
     steps_by_issue,
@@ -85,6 +86,9 @@ __all__ = [
     "run_task",
     "run_plan",
     "goes_on",
+    "history",
+    "ran_before",
+    "ran_before_text",
     "no_way_back",
     "flush_stdin",
     "shell_runner",
@@ -442,6 +446,92 @@ def _is_a_report(row: Any) -> bool:
     )
 
 
+def _read_report(name: str, store: Mapping[str, str]) -> dict[str, Any] | None:
+    """The stored run report *name*; ``None`` when it is gone since. ``ValueError`` when it
+    cannot be read."""
+    try:
+        row = json.loads(store[name])
+        if not _is_a_report(row):
+            raise ValueError("it is not a report")
+    except KeyError:
+        return None
+    except (ValueError, OSError, RecursionError) as exc:
+        raise ValueError(
+            f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
+            "what already ran: look at it, then move it away"
+        ) from exc
+    return row
+
+
+def history(store: Mapping[str, str]) -> tuple[list[dict[str, Any]], str]:
+    """Every run report in *store*, and what to say when some cannot be read (``""`` when all
+    can): then whether a step ran before is not known."""
+    reports: list[dict[str, Any]] = []
+    unread: list[str] = []
+    for name in sorted(k for k in store if k.startswith("reports/")):
+        try:
+            row = _read_report(name, store)
+            if row and any(
+                r.get("result") == "ok" and not isinstance(r.get("command"), str)
+                for r in row["steps"]
+            ):
+                raise ValueError("a step in it has no command")
+        except ValueError:
+            unread.append(name)
+        else:
+            reports += [row] if row else []
+    if not unread:
+        return reports, ""
+    named = ", ".join(unread[:3]) + (", ..." if len(unread) > 3 else "")
+    return reports, (
+        f"{len(unread)} saved run report(s) cannot be read ({named}): whether a step ran "
+        "before is not known for sure"
+    )
+
+
+def ran_before(plan: Plan, reports: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """``{step id: day}``: the steps of *plan* whose command already succeeded for the same
+    issue in another run, and the last day it did. To be shown: it skips nothing. Not the
+    steps this very plan did, which its next run skips."""
+
+    def key(issue: str, command: str) -> tuple[str, str]:
+        try:
+            return normal_ref(issue).lower(), command.strip()
+        except ValueError:
+            return issue, command.strip()
+
+    digest = plan_hash(plan)
+    days: dict[tuple[str, str], str] = {}
+    own: set[str] = set()
+    for report in reports:
+        mine = (report.get("plan"), report["hash"]) == (plan.id, digest)
+        for row in report["steps"]:
+            if mine and row.get("result") in ("ok", "done-earlier"):
+                own.add(row.get("step") or "")
+            if row.get("result") == "ok" and row.get("issue"):
+                k = key(row["issue"], row["command"])
+                days[k] = max(days.get(k, ""), _day(report.get("started")))
+    marks = {s.id: days.get(key(s.issue, s.command)) for s in plan.steps if s.issue}
+    return {i: day for i, day in marks.items() if day is not None and i not in own}
+
+
+def _day(started: str | None) -> str:
+    """The day of *started* here, not in UTC; ``""`` when it says none."""
+    try:
+        return datetime.fromisoformat(started or "").astimezone().date().isoformat()
+    except (ValueError, OverflowError, OSError):
+        return ""
+
+
+def ran_before_text(day: str) -> str:
+    """The mark of a step that ran before.
+
+    >>> ran_before_text("2026-12-01"), ran_before_text("")
+    ('ran before, on 2026-12-01', 'ran before, on a day its report does not say')
+    """
+    return f"ran before, on {day or 'a day its report does not say'}"
+
+
 def _reports(
     store: MutableMapping[str, str], plan: Plan, *, digest: str
 ) -> list[dict[str, Any]]:
@@ -450,18 +540,8 @@ def _reports(
     key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
     rows = []
     for name in sorted(k for k in store if key.match(k)):
-        try:
-            row = json.loads(store[name])
-            if not _is_a_report(row):
-                raise ValueError("it is not a report")
-        except KeyError:  # gone since
-            continue
-        except (ValueError, OSError, RecursionError) as exc:
-            raise ValueError(
-                f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
-                "what already ran: look at it, then move it away"
-            ) from exc
-        if row["hash"] == digest:
+        row = _read_report(name, store)
+        if row and row["hash"] == digest:
             rows.append(row)
     return rows
 
@@ -1145,6 +1225,7 @@ def run_plan(
                 row["interrupted"] = True
             if row.pop("interrupted", False):
                 stopped_at = step.id
+                report["interrupted"] = True
         outcome[step.id] = row["result"]
         report["steps"].append(row)
         if say and row["result"] != "held":
@@ -1159,11 +1240,13 @@ def run_plan(
                 plan.steps[position:], outcome, earlier=earlier, selected=selected
             )
             final = [s.id for s in ahead if no_way_back(s)]
-            if ahead and not goes_on(
-                _answer(ask, _question(step.id, ahead[0].id, final=final)),
-                typed_go=bool(final),
-            ):
-                stopped_at = step.id
+            if ahead:
+                try:
+                    answer = _answer(ask, _question(step.id, ahead[0].id, final=final))
+                except KeyboardInterrupt:
+                    answer, report["interrupted"] = None, True
+                if not goes_on(answer, typed_go=bool(final)):
+                    stopped_at = step.id
 
     if not dry_run:
         report["issues"] = _report_issues(
@@ -1213,8 +1296,8 @@ def _can_still_run(
 
 
 def no_way_back(step: Step) -> bool:
-    """Whether *step* cannot be undone, or needs the owner's yes by name: the
-    question after a failed step then asks for a typed ``go``.
+    """Whether *step* cannot be undone, or needs the owner's yes by name: the one answer
+    for the question after a failed step, and for what a batch may not hold.
 
     >>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
     [True, False]
@@ -1226,10 +1309,10 @@ def no_way_back(step: Step) -> bool:
 
 def _answer(ask: Callable[[str], str], question: str) -> str | None:
     """What *ask* gives, or ``None`` when it could not ask: that stops the run, and the
-    report of what ran is kept."""
+    report of what ran is kept. A Ctrl-C is the caller's to note."""
     try:
         return ask(question)
-    except (Exception, KeyboardInterrupt):
+    except Exception:
         return None
 
 

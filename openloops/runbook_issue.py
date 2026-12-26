@@ -793,6 +793,8 @@ def parse_review(text: str, *, ids: Sequence[str]) -> list[dict[str, Any]]:
     got = {str(r.get("id")) for r in rows}
     if missing := [i for i in ids if i not in got]:
         raise ValueError(f"the reviewer did not judge {', '.join(missing)}")
+    if len(got) < len(rows):
+        raise ValueError("the reviewer judged a step twice")
     return rows
 
 
