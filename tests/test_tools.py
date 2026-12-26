@@ -112,6 +112,7 @@ def test_the_dispatch_list_is_the_public_surface():
     names = {f.__name__ for f in tools._dispatch_funcs}
     assert names == {
         "runbook_floor",
+        "runbook_read",
         "runbook_candidates",
         "runbook_plans",
         "runbook_looks",

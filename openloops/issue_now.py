@@ -1,14 +1,20 @@
 """Has an issue changed since a saved plan was made from it? (#569, ADR-018)
 
 A plan is a snapshot: it runs the commands it was approved with. When one is corrected in its
-issue afterwards, the plan still holds the old one. So a plan keeps a digest of what it took
-from each issue (:func:`digest_of`), and a run compares it with the issue as it stands
+issue afterwards, the plan still holds the old one. So a plan keeps a digest of what it was
+made from, per issue (:func:`digest_of`), and a run compares it with the issue as it stands
 (:func:`compared`), all of them before its first step and each once more just before its own.
 
-``""`` means the same text. :data:`CHANGED`: it is another by now, and the whole plan stops,
-with the line for a fresh one. :data:`UNKNOWN`: the issue could not be read, or the plan
-cannot tell which text its steps were made from. That is never taken for unchanged: the owner
-is asked, and with nobody to ask the plan stops.
+``""`` means the same. :data:`CHANGED`: a command or the check is another by now, and the
+whole plan stops, with the line for a fresh one. :data:`UNKNOWN`: the issue could not be
+read, or the plan cannot tell. That is never taken for unchanged: the owner is asked, and
+with nobody to ask the plan stops.
+
+An agent may word a command its own way, or take it from anywhere in the text. So it reads
+its issues with :func:`reading` (``ol runbook-read``), which gives their text and the digests
+of that very text, the whole of it; it puts them in its plan, and :func:`unread` refuses the
+plan at the save when an issue is another by then. Neither a date nor a command is guessed
+from: a plan without such a digest cannot tell, and says so.
 
 :func:`read_now` reads any number of issues in one call. The rest is pure.
 """
@@ -18,22 +24,35 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
-from openloops.obligations import HAND_STEP, command_blocks, done_by_hand, parse_verify
-from openloops.runbook import Plan, parse_ref
+from openloops.obligations import (
+    HAND_STEP,
+    command_blocks,
+    done_by_hand,
+    names_two_commands,
+    parse_verify,
+)
+from openloops.runbook import Plan, normal_ref, parse_ref
+from openloops.visible_text import visible
 
-__all__ = ["CHANGED", "UNKNOWN", "Found", "digest_of", "compared", "note", "read_now"]
+__all__ = [
+    "CHANGED",
+    "UNKNOWN",
+    "Found",
+    "digest_of",
+    "compared",
+    "reading",
+    "unread",
+    "read_now",
+]
 
 CHANGED = "changed"
 UNKNOWN = "unknown"
 #: How many issues one call reads.
 PER_CALL = 20
-#: How far a date with no time zone may be from the same date in UTC.
-_ZONES = timedelta(hours=14)
-#: What a plan keeps for an issue when it cannot tell which text its steps were made from.
-NOT_KNOWN = ""
+#: Between the two digests of an agent's reading: the commands and the check, then all of it.
+_AND = "+"
 
 
 class Found(NamedTuple):
@@ -44,34 +63,51 @@ class Found(NamedTuple):
     why: str
 
 
+def _lf(text: str | None) -> str:
+    return (text or "").replace("\r\n", "\n")
+
+
+def _verify(text: str) -> str:
+    command, field = parse_verify(text)
+    return command or (field if names_two_commands(command, field) else "")
+
+
 def _taken(issue: Mapping[str, Any]) -> tuple[list[str], str]:
     """The command blocks and the check that a plan takes from *issue*'s body."""
-    body = (issue.get("body") or "").replace("\r\n", "\n")
+    body = _lf(issue.get("body"))
     blocks = command_blocks(body)
     if not blocks and done_by_hand(body):
         blocks = [HAND_STEP]
-    return blocks, parse_verify(body)[0] or ""
+    return blocks, _verify(body)
 
 
-def _late_commands(issue: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """``(when, block)`` for each command that a comment gives since the body's last edit and
-    the body does not: a fresh plan is refused for one, so a saved one does not run either."""
+def _late(issue: Mapping[str, Any]) -> list[str]:
+    """Each command and Verify line that a comment gives since the body's last edit and the
+    body does not have: a correction that never reached the body."""
     from openloops.runbook_issue import newer_commands
 
-    since = issue.get("lastEditedAt") or issue.get("createdAt") or ""
-    nodes = (issue.get("comments") or {}).get("nodes") or []
-    return [
-        (max(c.get("createdAt") or "", c.get("lastEditedAt") or ""), block)
-        for c in nodes
-        if (c.get("createdAt") or "") > since
-        for block in newer_commands(issue.get("body") or "", [c.get("body") or ""])
-    ]
+    body, since = _lf(issue.get("body")), issue.get("lastEditedAt") or ""
+    known, found = _verify(body), []
+    for comment in (issue.get("comments") or {}).get("nodes") or []:
+        text = _lf(comment.get("body"))
+        if (
+            max(comment.get("createdAt") or "", comment.get("lastEditedAt") or "")
+            > since
+        ):
+            found += newer_commands(body, [text])
+            found += [v] if (v := _verify(text)) and v != known else []
+    return found
 
 
-def digest_of(issue: Mapping[str, Any]) -> str:
+def _sha(*what: Any) -> str:
+    raw = json.dumps(what, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()
+
+
+def digest_of(issue: Mapping[str, Any], *, whole: bool = False) -> str:
     """A digest of what a plan takes from *issue* (``{body, lastEditedAt, comments}``): its
-    command blocks, its Verify line, and a command that only a later comment gives. Other
-    text does not count.
+    command blocks, its Verify line, and those that only a later comment gives. Other text
+    does not count, unless ``whole``: then all of the body is in a second digest beside it.
 
     >>> a = digest_of({"body": "**Verify:** `test -f x`\\n\\n```bash\\ntouch x\\n```"})
     >>> a == digest_of({"body": "Why.\\n\\n**Verify:** `test -f x`\\n\\n```bash\\ntouch x\\n```\\nMore."})
@@ -79,9 +115,9 @@ def digest_of(issue: Mapping[str, Any]) -> str:
     >>> a == digest_of({"body": "**Verify:** `test -f x`\\n\\n```bash\\ntouch y\\n```"})
     False
     """
-    late = [block for _, block in _late_commands(issue)]
-    raw = json.dumps([*_taken(issue), late], ensure_ascii=False)
-    return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()
+    if not whole:
+        return _sha(_taken(issue), _late(issue))
+    return f"{_sha(_taken(issue))}{_AND}{_sha(_lf(issue.get('body')), _late(issue))}"
 
 
 def _word_for_word(plan: Plan, ref: str, issue: Mapping[str, Any]) -> bool:
@@ -90,87 +126,75 @@ def _word_for_word(plan: Plan, ref: str, issue: Mapping[str, Any]) -> bool:
     steps = [s for s in plan.steps if s.issue == ref]
     return (
         [s.command for s in steps] == blocks
-        and {s.check or "" for s in steps} == {verify}
-        and not _late_commands(issue)
+        and all((s.check or "") == verify for s in steps)
+        and not _late(issue)
     )
 
 
 def compared(plan: Plan, ref: str, now: Mapping[str, Any] | None) -> Found:
-    """Is the issue *ref* as it stands *now* (``None``: not read) what *plan* took from it?"""
+    """Is the issue *ref* as it stands *now* (``None``: not read) what *plan* was made from?"""
     if now is None:
         return Found(
             UNKNOWN,
             f"{ref} could not be read, so nothing shows whether its command was changed "
-            f"since this plan was made ({plan.created})",
+            f"since this plan was made ({visible(plan.created)})",
         )
-    kept = plan.taken.get(ref)
-    if (kept and kept == digest_of(now)) or _word_for_word(plan, ref, now):
+    kept = plan.taken.get(ref) or ""
+    by_agent = _AND in kept
+    if kept == digest_of(now, whole=by_agent) or _word_for_word(plan, ref, now):
         return Found("", "")
-    if kept or plan.made_by.startswith(
-        "ol runbook-issue"
-    ):  # that copies, so a difference is an edit
+    if by_agent:
+        changed = kept.split(_AND)[0] != digest_of(now, whole=True).split(_AND)[0]
+    else:  # `ol runbook-issue` copies, so there a difference is an edit, digest or not
+        changed = bool(kept) or plan.made_by.startswith("ol runbook-issue")
+    if changed:
         return Found(
             CHANGED,
             f"a command or the Verify line of {ref} was changed after this plan was made "
-            f"({plan.created})",
+            f"({visible(plan.created)})",
         )
     return Found(
         UNKNOWN,
-        f"this plan cannot tell whether it was made from what {ref} says now, and its steps "
-        "are not word for word what the issue says",
+        f"the text of {ref} was edited after this plan was made ({visible(plan.created)}), and its "
+        "steps are not word for word what the issue says"
+        if by_agent
+        else f"this plan does not say which text of {ref} it was made from, and its steps are "
+        "not word for word what the issue says",
     )
 
 
-def _moment(text: Any) -> datetime | None:
-    """The earliest moment an ISO text can mean: 14 hours less when it names no zone."""
-    try:
-        at = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=timezone.utc) - _ZONES
+def reading(issues: Mapping[str, Mapping[str, Any] | None]) -> dict[str, Any]:
+    """What an agent plans from: ``issues`` (the text of each), ``taken`` (what its plan
+    keeps of them, as it is), and ``unread``."""
+    read = {normal_ref(ref): issue for ref, issue in issues.items()}
+    return {
+        "taken": {
+            r: digest_of(i, whole=True) for r, i in read.items() if i is not None
+        },
+        "issues": {r: i for r, i in read.items() if i is not None},
+        "unread": [r for r, i in read.items() if i is None],
+    }
 
 
-def note(
-    plan: Plan, issues: Mapping[str, Mapping[str, Any]], *, before: Iterable[Plan] = ()
-) -> list[str]:
-    """Keep in *plan*, which an agent wrote, what its *issues* say now; return those it can
-    not vouch for: a command there is newer than the plan's date, or a plan saved *before*
-    holds the same step and was made from another text. A new date alone is no new reading."""
-    before = list(before)
-
-    def older(ref: str, issue: Mapping[str, Any], made: datetime | None) -> bool:
-        edits = [issue.get("lastEditedAt"), *(at for at, _ in _late_commands(issue))]
-        return any(
-            made is None or (at := _moment(edit)) is None or at > made
-            for edit in edits
-            if edit
-        )
-
-    def steps_of(p: Plan, ref: str) -> set[tuple[str, str]]:
-        return {(s.command, s.check or "") for s in p.steps if s.issue == ref}
-
-    unsure = []
+def unread(
+    plan: Plan, issues: Mapping[str, Mapping[str, Any]]
+) -> tuple[list[str], list[str]]:
+    """Of the *issues* of a *plan* that is about to be saved: those that are another text by
+    now than the plan says it read, and those of which it does not say what it read (none
+    where its steps are the issue's own words)."""
+    edited, unsaid = [], []
     for ref, issue in issues.items():
-        now = digest_of(issue)
-        doubt = plan.taken.get(ref, now) != now or older(
-            ref, issue, _moment(plan.created)
-        )
-        for p in before:
-            if steps_of(p, ref) & steps_of(plan, ref):
-                doubt |= (
-                    p.taken[ref] != now
-                    if ref in p.taken
-                    else older(ref, issue, _moment(p.created))
-                )
-        plan.taken[ref] = NOT_KNOWN if doubt else now
-        if doubt and not _word_for_word(plan, ref, issue):
-            unsure.append(ref)
-    return unsure
+        found = compared(plan, ref, issue)
+        if found.state and plan.taken.get(ref):
+            edited.append(ref)
+        elif found.state:
+            unsaid.append(ref)
+    return edited, unsaid
 
 
 _FIELDS = (
-    "body createdAt lastEditedAt "
-    "comments(last: 100) { nodes { body createdAt lastEditedAt } }"
+    "title state body createdAt lastEditedAt "
+    "comments(last: 100) { nodes { author { login } body createdAt lastEditedAt } }"
 )
 
 
@@ -186,7 +210,13 @@ def _query(refs: Sequence[str]) -> str:
 
 
 def _is_an_issue(row: Any) -> bool:
-    return isinstance(row, Mapping) and isinstance(row.get("body"), str)
+    """Whole, or not read at all: comments that are missing may hold a correction."""
+    return (
+        isinstance(row, Mapping)
+        and isinstance(row.get("body"), str)
+        and isinstance(comments := row.get("comments"), Mapping)
+        and isinstance(comments.get("nodes"), list)
+    )
 
 
 def read_now(
@@ -195,9 +225,11 @@ def read_now(
     """Each of *refs* as it stands on GitHub, ``None`` for one that could not be read: one
     call for up to :data:`PER_CALL` of them, and a few more to find one that does not exist.
 
-    >>> said = '{"data": {"i0": {"issue": {"body": "b"}}, "i1": {"issue": {"body": "c"}}}}'
-    >>> read_now(["o/r#1", "o/r#2"], gh=lambda args: (0, said))
-    {'o/r#1': {'body': 'b'}, 'o/r#2': {'body': 'c'}}
+    >>> none = {"comments": {"nodes": []}}
+    >>> data = {"i0": {"issue": {"body": "b", **none}}, "i1": {"issue": {"body": "c", **none}}}
+    >>> read = read_now(["o/r#1", "o/r#2"], gh=lambda args: (0, json.dumps({"data": data})))
+    >>> [read["o/r#1"]["body"], read["o/r#2"]["body"]]
+    ['b', 'c']
     >>> read_now(["o/r#1"], gh=lambda args: (1, "no network"))
     {'o/r#1': None}
     """

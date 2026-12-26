@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -14,6 +14,7 @@ from openloops import runbook_run as rr
 from openloops import tools
 from openloops.obligations import PredicateOutcome
 from openloops.runbook import Plan, Step, plan_hash, split
+from openloops.runbook_issue import plan_from_issue
 
 from test_batch_stops_552 import REFS, _three
 from test_runbook import FakeRunner, _closes
@@ -115,7 +116,10 @@ def test_an_edit_to_other_text_stops_nothing(batch):
     assert ran == ALL
 
 
-def test_a_command_given_in_a_later_comment_is_a_change(batch):
+@pytest.mark.parametrize(
+    "given", ["```bash\ntouch right\n```", "**Verify:** `test -f right`"]
+)
+def test_what_a_later_comment_corrects_is_a_change(batch, given):
     row, store, issues = batch
     comment = {"body": "Rather:\n```bash\ntouch right\n```", "createdAt": "2099-01-01T00:00:00Z"}  # fmt: skip
     issues.rows["me/r#2"]["comments"] = {"nodes": [comment]}
@@ -272,16 +276,105 @@ def test_a_yes_is_to_the_text_that_was_there(tmp_path):
         plan.id, store, lambda refs: {refs[0]: {"body": next(texts)}}, ask=ask
     )
     assert ran == [] and len(asked) == 2 and report["steps"][0]["result"] == "held"
-    assert "cannot tell whether it was made from" in asked[0]
+    assert "does not say which text of me/r#7" in asked[0]
 
 
 def test_a_dry_run_asks_nothing_and_says_an_edit(batch):
     row, store, issues = batch
     report, _ = _run(row["plan"], store, _raises, ask=pytest.fail, dry_run=True)
     assert {s["result"] for s in report["steps"]} == {"would-run"}
+    assert "could not be read" in cli._run_report_text(report)
     _corrected(issues)
     report, _ = _run(row["plan"], store, issues, ask=pytest.fail, dry_run=True)
     assert "me/r#2 was changed" in report["refused"]
+
+
+def _stopped_after_one(row, store, issues, **kw):
+    """The first task done, the second failed, the rest left."""
+    first = FakeRunner({ALL[1]: (1, "wrong flag\n")})
+    return _run(row["plan"], store, issues, runner=first, ask=lambda q: "no", **kw)
+
+
+def test_a_dry_run_and_the_approval_leave_out_what_is_done(tmp_path, batch):
+    row, store, issues = batch
+    _stopped_after_one(row, store, issues)
+    _corrected(issues, "me/r#1")
+    assert not _run(row["plan"], store, issues, dry_run=True)[0]["refused"]
+    kw = {"store": str(tmp_path), "issues_now": issues}
+    assert tools.runbook_changed(row["plan"], **kw) == []
+    _corrected(issues, "me/r#3")
+    said = tools.runbook_changed(row["plan"], **kw)
+    assert (
+        "me/r#3 was changed" in said[0] and "ol runbook-issue me/r#2 me/r#3" in said[-1]
+    )
+
+
+@pytest.mark.parametrize("tty", [True, False])
+def test_unread_half_way_the_same_plan_goes_on_later(batch, tty):
+    row, store, issues = batch
+    rows = dict(issues.rows)
+    runner = Meanwhile(issues.rows.clear)
+    report, ran = _run(row["plan"], store, issues, runner=runner, tty=tty)
+    assert (
+        ran == ALL[:1]
+        and "run it again when they can be read" in report["steps"][1]["why"]
+    )
+    assert [p["state"] for p in rr.plans(store=store)] == ["approved"]
+    issues.rows = rows
+    assert _run(row["plan"], store, issues, approve=False, tty=tty)[1] == ALL[1:]
+
+
+def test_a_ctrl_c_at_a_question_half_way_is_no_failed_step(batch):
+    row, store, issues = batch
+    closed, close = _closes()
+
+    def ask(question):
+        raise KeyboardInterrupt
+
+    plan = rr.load_plan(row["plan"], store=store)
+    rr.approve(plan, via="terminal", store=store)
+    report = rr.run_plan(
+        plan, store=store, runner=Meanwhile(issues.rows.clear), close=close,
+        run_check=lambda c: PredicateOutcome(1, ""), issues_now=issues, ask=ask,
+    )  # fmt: skip
+    assert [s["result"] for s in report["steps"]] == ["ok", "held", "held"]
+    assert report["interrupted"] and [ref for ref, *_ in closed] == ["me/r#1"]
+
+
+@pytest.mark.parametrize(
+    "odd", [{"body": "b", "comments": {"nodes": [None]}}, {"body": 3}, [], "x"]
+)
+def test_an_answer_that_makes_no_sense_is_not_a_read(batch, odd):
+    row, store, issues = batch
+    runner = Meanwhile(lambda: issues.rows.update({"me/r#2": odd}))
+    report, ran = _run(row["plan"], store, issues, runner=runner)
+    assert ran == ALL[:1] and "me/r#2 could not be read" in report["steps"][1]["why"]
+
+
+def test_a_command_with_no_issue_does_not_run_after_the_stop(tmp_path):
+    gh = _three()
+    row = _batch(gh, tmp_path, REFS[:2], also=["touch /nonexistent/loose"])
+    store, issues = rr.runbooks_store(str(tmp_path)), Issues(gh)
+    runner = Meanwhile(lambda: _corrected(issues))
+    report, ran = _run(row["plan"], store, issues, runner=runner)
+    assert ran == ALL[:1] and {s["result"] for s in report["steps"][1:]} == {"held"}
+    assert "1 command(s) that belong to no issue" in report["steps"][1]["why"]
+
+
+def test_the_order_of_blocks_and_a_block_added_count():
+    two = "**Verify:** `test -f b`\n\n```bash\ntouch a\n```\n\n```bash\n{}\n```"
+    issue = {"ref": "me/r#9", "title": "", "body": two.format("touch b")}
+    plan = plan_from_issue(issue)
+    more = issue["body"] + "\n\n```bash\ntouch c\n```"
+    turned = two.format("touch a").replace("touch a", "touch b", 1)
+    for taken in (plan.taken, {}):
+        plan.taken = taken
+        assert issue_now.compared(plan, "me/r#9", issue).state == ""
+        for body in (more, turned, two.format("touch  b")):
+            assert (
+                issue_now.compared(plan, "me/r#9", {"body": body}).state
+                == issue_now.CHANGED
+            )
 
 
 def test_checks_only_reads_nothing(batch):
@@ -323,9 +416,10 @@ def test_the_digest_goes_with_a_batch_its_parts_and_its_halves(tmp_path, batch):
     )
     assert set(rr.load_plan(part["plan"], store=store).taken) == set(REFS[1:])
     _corrected(issues, "me/r#1")
-    assert _run(part["plan"], store, issues)[1] == ALL[1:]  # a task left out may change
+    dry = {"dry_run": True}  # a task left out may change
+    assert not _run(part["plan"], store, issues, **dry)[0]["refused"]
     _corrected(issues)
-    assert _run(part["plan"], store, issues, dry_run=True)[0]["refused"]
+    assert _run(part["plan"], store, issues, **dry)[0]["refused"]
     plan.steps[0].interactive = True
     for half in split(plan):
         assert set(half.taken) == {s.issue for s in half.steps}
@@ -381,92 +475,135 @@ def test_the_ol_commands_compare(tmp_path, batch, monkeypatch):
 
 
 # --------------------------------------------------------------------------------
-# A plan that an agent wrote: what its issues say is noted when it is saved.
-
-
-HOUR = timedelta(hours=1)
-
-
-def _ago(hours):
-    return (datetime.now(timezone.utc) - hours * HOUR).isoformat(timespec="seconds")
+# A plan that an agent wrote, from what `ol runbook-read` gave it.
 
 
 def _written(command="touch rewritten", plan_id="p7", **kw):
     step = Step("s1", "me/r#7", command, check="test -f x")
-    return Plan(plan_id, kw.pop("created", _ago(3)), steps=[step], **kw)
+    made = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return Plan(plan_id, made, steps=[step], **kw)
 
 
-def _save(tmp_path, plan, body=QUIET, *, edited=None, comments=()):
-    path = tmp_path / "plan.json"
-    path.write_text(json.dumps(plan.to_dict()), encoding="utf-8")
-    history = {
+def _text(body=QUIET, *, edited=None, comments=()):
+    """An issue as GitHub gives it to both readers."""
+    return {
         "body": body,
-        "createdAt": _ago(900),
+        "createdAt": "2020-01-01T00:00:00Z",
         "lastEditedAt": edited,
         "author": {"login": "me"},
         "userContentEdits": {"totalCount": 0, "nodes": []},
         "comments": {"nodes": list(comments)},
     }
+
+
+def _comment(body, *, at="2020-01-02T00:00:00Z", edited=None):
+    return {
+        "body": body,
+        "createdAt": at,
+        "lastEditedAt": edited,
+        "author": {"login": "me"},
+    }
+
+
+def _taken(issue):
+    return tools.runbook_read(["me/r/7"], issues_now=lambda refs: {refs[0]: issue})[
+        "taken"
+    ]
+
+
+def _save(tmp_path, plan, issue):
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan.to_dict()), encoding="utf-8")
     kw = {"store": str(tmp_path / "s"), "login": "me", "help_of": lambda *a, **k: None}
-    row = tools.runbook_save(str(path), history_of=lambda ref: history, **kw)
-    kept = rr.load_plan(plan.id, store=rr.runbooks_store(kw["store"]))
-    return row.get("unsure", []), issue_now.compared(kept, "me/r#7", history).state
+    row = tools.runbook_save(str(path), history_of=lambda ref: issue, **kw)
+    return row, rr.load_plan(plan.id, store=rr.runbooks_store(kw["store"]))
 
 
-KNOWN, ASKED = ([], ""), (["me/r#7"], issue_now.UNKNOWN)
 LOUD = QUIET.replace("quiet", "loud")
 
 
-def test_saving_notes_what_the_issue_says(tmp_path):
-    assert _save(tmp_path, _written()) == KNOWN
-    kept = rr.load_plan("p7", store=rr.runbooks_store(str(tmp_path / "s")))
-    assert issue_now.compared(kept, "me/r#7", {"body": LOUD}).state == issue_now.CHANGED
+def test_what_an_agent_reads_is_the_text_and_its_digest(tmp_path):
+    rows = {"me/r#7": _text(comments=[_comment("why")]), "me/r#8": None}
+    read = tools.runbook_read(
+        ["https://github.com/me/r/issues/7", "me/r#8"], issues_now=lambda refs: rows
+    )
+    assert read["issues"]["me/r#7"]["body"] == QUIET and read["unread"] == ["me/r#8"]
+    row, kept = _save(tmp_path, _written(taken=read["taken"]), rows["me/r#7"])
+    assert "unsaid" not in row and kept.taken == read["taken"]
+    assert issue_now.compared(kept, "me/r#7", rows["me/r#7"]).state == ""
 
 
-@pytest.mark.parametrize("plan_id", ["p7", "p8"])
-def test_a_new_date_or_a_new_id_is_no_new_reading(tmp_path, plan_id):
-    assert _save(tmp_path, _written()) == KNOWN
-    again = _written(plan_id=plan_id, created=_ago(0))
-    for _ in range(2):  # nor is saving it twice
-        assert _save(tmp_path, again, LOUD, edited=_ago(1)) == ASKED
-    # another command was written after reading
-    fresh = _written("touch loudly", plan_id=plan_id, created=_ago(0))
-    assert _save(tmp_path, fresh, LOUD, edited=_ago(1)) == KNOWN
+def test_a_plan_made_from_an_older_text_is_not_saved(tmp_path):
+    """Whatever its date and id, and however its commands are worded."""
+    old = _taken(_text())
+    for plan in (_written(taken=old), _written("touch  other", "p8", taken=old)):
+        with pytest.raises(ValueError, match="me/r#7 is another text now") as refused:
+            _save(tmp_path, plan, _text(LOUD))
+        assert "ol runbook-read me/r#7" in str(refused.value)
+    row, _ = _save(tmp_path, _written(taken=_taken(_text(LOUD))), _text(LOUD))
+    assert "unsaid" not in row  # read again: nothing is held against it
 
 
-def test_nor_for_a_plan_saved_before_the_digests(tmp_path):
-    store = rr.runbooks_store(str(tmp_path / "s"))
-    rr.save_plan(_written(), store=store)
-    again = _written(created=_ago(0))
-    assert (
-        _save(tmp_path, again, edited=_ago(5)) == KNOWN
-    )  # it was read after that edit
-    rr.save_plan(_written(), store=store)
-    assert _save(tmp_path, again, edited=_ago(1)) == ASKED
+def test_a_plan_that_does_not_say_what_it_read_is_asked_about(tmp_path):
+    row, kept = _save(tmp_path, _written(), _text())
+    assert row["unsaid"] == ["me/r#7"] and kept.taken == {}
+    found = issue_now.compared(kept, "me/r#7", _text())
+    assert found.state == issue_now.UNKNOWN and "does not say which text" in found.why
+    ((block,), check) = issue_now._taken(_text())
+    own = _written(block, "p8")
+    own.steps[0].check = check
+    assert "unsaid" not in _save(tmp_path, own, _text())[0]  # the issue's own words
 
 
 @pytest.mark.parametrize(
-    "created, edited, found",
-    [(_ago(1), _ago(2), KNOWN), (_ago(2), _ago(1), ASKED), ("soon", _ago(1), ASKED),
-     (_ago(1)[:19], _ago(2), ASKED), (_ago(1)[:19], _ago(20), KNOWN)],
+    "ask", ["```\ntouch old\n```", "Run `touch old`.", "- do\n  ```\n  touch old\n  ```",
+            "<details>\n\n```bash\ntouch old\n```\n\n</details>"],
 )  # fmt: skip
-def test_an_issue_edited_after_the_plan_was_made(tmp_path, created, edited, found):
-    """A date with no time zone may be hours earlier than it reads."""
-    assert _save(tmp_path, _written(created=created), edited=edited) == found
+def test_a_command_anywhere_in_the_text_counts_for_an_agents_plan(ask):
+    before = _text(f"**Verify:** `test -f x`\n\n{ask}")
+    after = {**before, "body": before["body"].replace("old", "right")}
+    plan = _written(taken=_taken(before))
+    assert issue_now.compared(plan, "me/r#7", before).state == ""
+    assert issue_now.compared(plan, "me/r#7", after).state == issue_now.UNKNOWN
 
 
-@pytest.mark.parametrize("posted, found", [(4, KNOWN), (1, ASKED)])
-def test_a_command_in_a_comment_after_the_plan_was_made(tmp_path, posted, found):
-    comment = {"body": "```bash\ntouch right\n```", "createdAt": _ago(posted),
-               "author": {"login": "me"}}  # fmt: skip
-    assert _save(tmp_path, _written(), comments=[comment]) == found
+def test_for_an_agents_plan_a_changed_command_stops_and_other_text_asks():
+    plan = _written(taken=_taken(_text()))
+    states = {
+        name: issue_now.compared(plan, "me/r#7", issue).state
+        for name, issue in {
+            "command": _text(LOUD),
+            "check": _text(QUIET.replace("**Verify:** `", "**Verify:** `true && ")),
+            "text": _text(QUIET + "\nMore."),
+            "line ends": _text(QUIET.replace("\n", "\r\n")),
+            "a remark": _text(
+                comments=[_comment("Thanks. Check (its Verify line): fails.")]
+            ),
+            "a comment with a command": _text(
+                comments=[_comment("```bash\ntouch y\n```")]
+            ),
+        }.items()
+    }
+    assert states == {
+        "command": issue_now.CHANGED,
+        "check": issue_now.CHANGED,
+        "text": issue_now.UNKNOWN,
+        "line ends": "",
+        "a remark": "",
+        "a comment with a command": issue_now.UNKNOWN,
+    }
 
 
-def test_what_is_the_issues_own_words_needs_no_vouching(tmp_path):
-    (block,) = issue_now._taken({"body": QUIET})[0]
-    plan = _written(block)
-    plan.steps[0].check = issue_now._taken({"body": QUIET})[1]
-    assert _save(tmp_path, plan, edited=_ago(0)) == KNOWN
+def test_the_command_line_says_how_to_settle_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        tools,
+        "runbook_save",
+        lambda *a, **k: {"plan": "p7", "hash": "0" * 64, "unsaid": ["me/r#7"]},
+    )
+    said = cli.runbook_save("plan.json")
+    assert "ol runbook-read me/r#7" in said and "does not start unattended" in said
+    monkeypatch.setattr(issue_now, "read_now", lambda refs: {r: _text() for r in refs})
+    assert json.loads(cli.runbook_read("me/r#7"))["taken"] == _taken(_text())
 
 
 # --------------------------------------------------------------------------------
@@ -488,7 +625,12 @@ def _github(rows, calls):
         if missing := [r for r in refs.values() if r not in rows]:
             return 1, f"gh: Could not resolve to an Issue ({missing[0]})"
         return 0, json.dumps(
-            {"data": {a: {"issue": {"body": rows[r]}} for a, r in refs.items()}}
+            {
+                "data": {
+                    a: {"issue": {"body": rows[r], "comments": {"nodes": []}}}
+                    for a, r in refs.items()
+                }
+            }
         )
 
     return gh
@@ -516,9 +658,10 @@ def test_a_failed_call_is_not_repeated():
 
 @pytest.mark.parametrize(
     "said", ["", "[]", "null", '{"data": null}', '{"data": []}', '{"data": {"i0": []}}',
-             '{"data": {"i0": {"issue": {"body": null}}}}'],
+             '{"data": {"i0": {"issue": {"body": null, "comments": {"nodes": []}}}}}',
+             '{"data": {"i0": {"issue": {"body": "b", "comments": null}}}}'],
 )  # fmt: skip
 def test_an_answer_of_another_shape_is_not_a_read(said):
     assert issue_now.read_now(["o/r#1"], gh=lambda args: (0, said)) == {"o/r#1": None}
-    good = '{"data": {"i0": {"issue": {"body": "b"}}}}'
+    good = '{"data": {"i0": {"issue": {"body": "b", "comments": {"nodes": []}}}}}'
     assert issue_now.read_now(["o/r#1"], gh=lambda args: (1, good)) == {"o/r#1": None}

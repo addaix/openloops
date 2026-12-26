@@ -225,14 +225,18 @@ A batch had two answers, all of it or none. Now whole tasks can be left out and 
 
 ## Amendment (2026-12-26): a plan stops when an issue of it was changed
 
-A plan is a snapshot: it runs the commands that were approved. When a command is corrected in its issue afterwards, the saved plan still holds the old one ([#569](https://github.com/addaix/openloops/issues/569)). So a plan keeps a digest of what it took from each issue: its command blocks, its Verify line, and a command that only a later comment gives (`Plan.taken`; outside the hash, since it changes nothing of what is approved). A run compares it with the issue (`issue_now.compared`).
+A plan is a snapshot: it runs the commands that were approved. When a command is corrected in its issue afterwards, the saved plan still holds the old one ([#569](https://github.com/addaix/openloops/issues/569)). So a plan keeps a digest of what it was made from, per issue (`Plan.taken`; outside the hash, since it changes nothing of what is approved), and a run compares it with the issue (`issue_now.compared`).
 
-**The whole plan stops.** Changed in any task still to run: nothing more runs, and the plan names the issue and gives the line that makes a fresh one. The old plan is not repaired and its other tasks do not go on alone, so there is one plan to read, and it is whole. Other text of an issue does not count, nor does an edit to a task that is done.
+**The whole plan stops.** A command or the check changed in any task still to run: nothing more runs, and the plan names the issue and gives the line that makes a fresh one. The old plan is not repaired and its other tasks do not go on alone, so there is one plan to read, and it is whole. An edit to a task that is done does not count.
+
+**What counts as changed.** The shell blocks and the Verify line of the body, and a shell block or a Verify line that a comment gives since the body's last edit. A correction told in other words, in a comment without either, is not seen.
 
 **When.** All issues with a step still to run are read in one call before the first step, and the issue of a step once more just before it. So an edit made while the question waited, while the batch ran, or before a stopped batch is taken up again is seen. Two are not: an edit made while the task's own check or command runs, and one made after its command ran and before its issue is closed on the plan's check.
 
-**What is not known is asked, never taken for unchanged.** The issue cannot be read, or the plan has no digest for it and its steps are not word for word the issue's own. The owner is asked once for all of them, only a typed yes goes on, and with nobody to ask the plan stops. A plan of `ol runbook-issue` copies its issues, so there a difference is a change, digest or not.
+**What is not known is asked, never taken for unchanged.** The issue cannot be read, or the plan cannot tell which text it was made from. The owner is asked once for all of them, only a typed yes goes on, and with nobody to ask the plan stops; the same plan can be run again when the issue can be read.
 
-**A plan an agent wrote** may reword a command, so its digests are noted when it is saved (`ol runbook-save`). A new date is no new reading: no digest is given when a command there is newer than the plan's date, or when an earlier saved plan holds the same step and was made from another text. The save says so, and the run asks.
+**A plan of `ol runbook-issue`** copies its issues, so a difference is a change, also in a plan from before the digests.
+
+**A plan an agent wrote** may word a command its own way, or take it from anywhere in the text. So the agent reads its issues with `ol runbook-read`, which gives their text and the digest of that very text, all of the body; the digests go in the plan, and `ol runbook-save` refuses the plan when an issue is another text by then. Any later edit of the body is then asked about, and one of its shell blocks or its Verify line stops the plan. A plan without these digests says so at the save, and a run asks first. Not chosen: to tell from the plan's date, or from earlier plans, which text was read. A date is written by hand, and a plan is copied.
 
 `--only-checks` runs no command and compares nothing; `--only` compares its own tasks. Confirmation: `tests/test_edited_since_planned_569.py`.
