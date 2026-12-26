@@ -1,0 +1,13 @@
+openloops.block\_failures
+=========================
+
+.. automodule:: openloops.block_failures
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      goes_on_after_failure
+      goes_on_text
+   

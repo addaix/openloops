@@ -72,6 +72,7 @@
 
    asks
    base
+   block_failures
    block_nudge
    blockers
    board

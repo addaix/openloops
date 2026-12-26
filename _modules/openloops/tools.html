@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=7768b615"></script>
+    <script src="../../_static/documentation_options.js?v=d310320c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.320" />
+  <meta name="docsearch:version" content="0.1.321" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2919,8 +2919,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">plan</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,</span>
-<span class="sd">    and ``syntax``: flags a step passes that its program's ``--help`` does not list."""</span>
+<span class="sd">    ``goes_on`` (why its block goes on after a command in it that failed, ``""`` when</span>
+<span class="sd">    nothing was found, which does not say that it stops), and ``syntax``: flags a step passes that its program's ``--help`` does not list."""</span>
     <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.block_failures</span><span class="w"> </span><span class="kn">import</span> <span class="n">goes_on_text</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">combine</span><span class="p">,</span> <span class="n">interactive_reasons</span><span class="p">,</span> <span class="n">risk_floor</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">placeholders</span><span class="p">,</span> <span class="n">plan_hash</span><span class="p">,</span> <span class="n">validate</span>
 
@@ -2940,6 +2942,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"reasons"</span><span class="p">:</span> <span class="n">reasons</span><span class="p">,</span>
                 <span class="s2">"hands"</span><span class="p">:</span> <span class="n">interactive_reasons</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">),</span>
                 <span class="s2">"interactive"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">interactive</span><span class="p">,</span>
+                <span class="s2">"goes_on"</span><span class="p">:</span> <span class="n">goes_on_text</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">),</span>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="n">approval</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">approval_of</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">the_store</span><span class="p">)</span>
@@ -3259,9 +3262,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ran</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with</span>
-<span class="sd">    no issue): a step the rules or the review refuse, or one that needs a yes of its own</span>
-<span class="sd">    (:func:`_held_by_name`). A row says which of the task's steps ran before: *ran* is</span>
+<span class="sd">    no issue): a step the rules or the review refuse, one that needs a yes of its own</span>
+<span class="sd">    (:func:`_held_by_name`), or one that goes on after a command in it that failed</span>
+<span class="sd">    (:mod:`openloops.block_failures`). A row says which of the task's steps ran before: *ran* is</span>
 <span class="sd">    ``{issue: {id in that issue's own plan: day}}``. ``alone``: it can be run by its REF."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.block_failures</span><span class="w"> </span><span class="kn">import</span> <span class="n">goes_on_text</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.command_risk</span><span class="w"> </span><span class="kn">import</span> <span class="n">risk_floor</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_line</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">held_steps</span><span class="p">,</span> <span class="n">validate</span><span class="p">,</span> <span class="n">visible</span>
@@ -3292,6 +3297,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">task</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span> <span class="k">if</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">)</span> <span class="o">==</span> <span class="n">key</span><span class="p">]</span>
         <span class="n">why</span> <span class="o">=</span> <span class="p">[</span><span class="n">own_yes</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">task</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">held</span><span class="p">]</span>
         <span class="n">why</span> <span class="o">+=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">task</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">refused</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="p">())]</span>
+        <span class="n">marks</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">2</span><span class="p">]:</span> <span class="n">goes_on_text</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">task</span><span class="p">}</span>
+        <span class="n">why</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">mark</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">mark</span> <span class="ow">in</span> <span class="n">marks</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">mark</span><span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">why</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span><span class="o">.</span><span class="n">ran_before_text</span>
@@ -3384,7 +3391,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    check). An issue that is refused (closed, waiting, not yours, GitHub unreadable), or</span>
 <span class="sd">    whose steps the review or the floor refuses, is listed under ``skipped`` with its</span>
 <span class="sd">    reason and does not stop the others. So is one with a step marked ``discuss``, or that</span>
-<span class="sd">    cannot be undone: one yes to a batch never covers such a step, and</span>
+<span class="sd">    cannot be undone, or whose block goes on after a command in it that failed: one yes to</span>
+<span class="sd">    a batch never covers such a step, and</span>
 <span class="sd">    :func:`runbook_issue` runs that task on a yes of its own. The steps of the rest are</span>
 <span class="sd">    merged in one plan, the ones needing the owner's hands last, and the reviewer judges</span>
 <span class="sd">    all of them in one call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:</span>
@@ -3560,6 +3568,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""The steps of *plan* as every surface shows them. ``ran_before`` (``{id: day}``): the</span>
 <span class="sd">    ones to mark, see :func:`openloops.runbook_run.ran_before`."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.block_failures</span><span class="w"> </span><span class="kn">import</span> <span class="n">goes_on_text</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_step</span>
 
     <span class="k">return</span> <span class="p">[</span>
@@ -3575,6 +3584,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"ran_before"</span><span class="p">:</span> <span class="n">_runbook_run_module</span><span class="p">()</span><span class="o">.</span><span class="n">ran_before_text</span><span class="p">(</span><span class="n">ran_before</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ran_before</span> <span class="ow">or</span> <span class="p">{})</span>
             <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="s2">"goes_on"</span><span class="p">:</span> <span class="n">goes_on_text</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">),</span>
             <span class="s2">"reading"</span><span class="p">:</span> <span class="n">read_step</span><span class="p">(</span>
                 <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">review</span><span class="p">}</span>
             <span class="p">),</span>

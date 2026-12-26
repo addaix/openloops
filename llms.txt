@@ -9,6 +9,7 @@
 - [openloops](_autosummary/openloops.html.md): What your Claude Code sessions were doing — kept after the transcripts are gone.
 - [openloops.asks](_autosummary/openloops.asks.html.md): Questions and asks as open loops: what a person asked a session, and what a session
 - [openloops.base](_autosummary/openloops.base.html.md): Data structures shared across openloops: what a session is, and what a digest is.
+- [openloops.block_failures](_autosummary/openloops.block_failures.html.md): Lines of a shell block that nothing chains: a failed one does not stop the next.
 - [openloops.block_nudge](_autosummary/openloops.block_nudge.html.md): One daily reminder while a manual task blocks other work (ADR-015 §5).
 - [openloops.blockers](_autosummary/openloops.blockers.html.md): The other kind of open loop: the one that points at a repository, not at a person.
 - [openloops.board](_autosummary/openloops.board.html.md): The phone task board: task records in, a static page and its data files out.
@@ -82,7 +83,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 16:15 UTC from commit 85820ca on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 17:07 UTC from commit 152ec87 on branch main, for openloo...
 
 ## Optional
 

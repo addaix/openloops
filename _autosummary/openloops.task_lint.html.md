@@ -37,6 +37,9 @@ What is checked, by code:
   **Run it:** line over inline code only, a placeholder in a block, a step the risk floor
   refuses, a Verify that writes; [`openloops.obligations.not_runnable()`](openloops.obligations.html.md#openloops.obligations.not_runnable)). Only under
   a Run it line, which promises the run.
+- `goes-on`: a command block goes on after a command in it that failed, so a batch leaves
+  the task out ([`openloops.block_failures`](openloops.block_failures.html.md#module-openloops.block_failures)). It says how to write the block instead.
+  It does not find every such block, and looks only under a Run it line.
 - `browser-prompt-missing` / `browser-prompt-unsafe`: browser steps in a list item or
   the Ask line need a `**Browser prompt:**` for Claude in Chrome, with stop rules; the
   escape hatch is `**Browser prompt:** none: <reason>`. Blocking (an error) only when a
