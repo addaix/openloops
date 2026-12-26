@@ -44,6 +44,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   did not write it puts it through `Sanitizer` first. No `_register`/`_rail` alias is
   kept: unlike `CSS` and `Sanitizer` they were never imported anywhere.
 
+### Fixed
+
+- On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
+
 ### Changed
 
 - The README no longer says the obligation half is withheld pending a measurement. That
