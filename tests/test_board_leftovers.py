@@ -33,9 +33,9 @@ def phone(browser):
     """Open the board at an address, on a phone; the page's errors fail the test."""
     contexts, pages = [], []
 
-    def open_(address="#tasks", *, size=PHONE, scheme="light", board=None):
+    def open_(address="#tasks", *, size=PHONE, scheme="light", board=None, touch=True):
         context = browser.new_context(
-            viewport=size, is_mobile=True, has_touch=True, color_scheme=scheme
+            viewport=size, is_mobile=touch, has_touch=touch, color_scheme=scheme
         )
         contexts.append(context)
         board = board or FakeBoard(
@@ -211,6 +211,18 @@ def test_a_task_just_answered_never_reads_to_do_again(phone):
     assert page.evaluate("stOf(TASKS[0])") == "done"
 
 
+def test_an_event_listed_before_its_answer_came_is_not_kept(phone):
+    page = phone(board=FakeBoard([a_task(1), a_task(2)], poll_ms=60_000))
+    page.evaluate(
+        """() => { const put = window.fetch; window.fetch = (url, how) => { if (how?.method === 'PUT') {
+            const e = JSON.parse(how.body); server.outbox = { ...server.outbox, [e.id]: e } } return put(url, how) } }"""
+    )
+    page.evaluate("act(TASKS[0], 'done')")
+    page.wait_for_function("Object.keys(pending).length === 0")
+    assert page.evaluate("Object.keys(server.outbox).length") == 1
+    assert page.evaluate("Object.keys(landed).length") == 0
+
+
 def test_an_event_the_store_lists_is_read_from_the_store(phone):
     board = FakeBoard(
         [a_task(1), a_task(2)], poll_ms=1500
@@ -247,6 +259,18 @@ def test_a_long_sheet_keeps_its_title_and_its_close_button(phone, which):
     head.locator("button").tap()
     page.wait_for_timeout(SETTLE_MS)
     assert page.locator(".sheetbody").count() == 0
+
+
+@pytest.mark.parametrize("width", [390, 1000])
+def test_the_title_covers_nothing_of_an_unscrolled_sheet(phone, width):
+    """On a wide window the grabber is hidden, and the title needs no room under it."""
+    page = phone(size={"width": width, "height": 800}, touch=width == 390)
+    page.evaluate("openTasksSheet()")
+    page.wait_for_timeout(SETTLE_MS)
+    assert page.locator("[data-sheet-grabber]").is_visible() == (width == 390)
+    hit = """() => { const m = document.querySelector('.sheetbody .sortby select'), r = m.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + 2) === m }"""
+    assert page.evaluate(hit)
 
 
 def test_order_stands_clear_of_its_menu(phone):

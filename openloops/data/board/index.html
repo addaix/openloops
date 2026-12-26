@@ -180,7 +180,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
 /* a long sheet keeps its title and its way out; the shadow covers the panel's padding above, under the grabber */
 .sheetbody > .sheethead { position: sticky; top: 0; z-index: 1; padding-bottom: 10px; margin-bottom: -10px; background: var(--bg); box-shadow: 0 -26px 0 var(--bg) }
-.sheetbody > [data-sheet-grabber] ~ .sheethead { top: 10px }
+.sheetbody > [data-sheet-grabber]:not([style*="display: none"]) ~ .sheethead { top: 10px }  /* on a wide window it is there, hidden */
 .sheetbody { scroll-padding-block: 84px 76px }  /* a control reached by key is not left under the title or the buttons */
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
 .xbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
