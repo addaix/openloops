@@ -7,23 +7,24 @@ said of the step before the yes, and a batch leaves such a task out. The block i
 never changed: what text is safe to add depends on what its author meant.
 
 **The mark is a help and does not see everything.** No mark does not say that a block stops
-at a failure, or is safe. Only a block made of plain command lines is looked at. One with a
-``set``, ``||``, an ``exit``, a ``trap``, an ``if``, a loop, a group, a here-document, a
-``$(...)`` or a ``&`` in it gets no mark, whatever it does: there a failure may be an answer.
-In a plain block two things are marked:
+at a failure, or is safe. Two things are marked, both only when a command that does something
+comes after:
 
-- a line that can fail with a line after it that can fail too (``git pull`` / ``make``), and
-- a ``cd`` with another command after it, also on its own line (``cd ts; npm publish``).
+- a ``cd`` into a folder that may not be there, on its own line or before a ``;``, and
+- a line made only of commands the next line rests on (:data:`_RELIED_ON`): ``git pull``,
+  ``npm ci``, ``make``.
 
-A line that only says, shows or tidies up something (``echo``, ``X=1``, ``git status``, ``rm``)
-does not count, and one with a test in it (``[ -f x ] && a``, ``grep -q x f``) asks something. A pipe is not marked: ``&&`` after it sees
-the last part alone.
-Pure: no I/O.
+Any other command gets no mark: whether its failure matters, only the author knows. Nor does
+a block that is more than plain command lines: one with a ``set``, ``||``, a ``trap``, an
+``if``, a loop, a group, a here-document, a ``$(...)`` or a ``&`` in it. ``|| exit 1`` at the
+end of a line is read, and that line stops the block. Pure: no I/O.
 
 >>> goes_on_after_failure("cd ts && npm publish")
 ''
->>> print(goes_on_after_failure("cd ts\nnpm publish"))
-`cd ts` has a command after it: chain them with `&&`, or make `set -e` the first line
+>>> goes_on_after_failure("cd ts || exit 1\nnpm publish")
+''
+>>> goes_on_after_failure("cd ts\nnpm publish")
+'after `cd ts`: join it with `&&` to what needs it, or write `|| exit 1` at its end'
 """
 
 from __future__ import annotations
@@ -35,7 +36,8 @@ __all__ = ["goes_on_after_failure", "goes_on_text"]
 _TOKEN = re.compile(
     r"""
     (?P<space>[ \t]+|\\\n|(?<![^\s;&|])\#[^\n]*)
-    | (?P<redirect>\d*(?:&>>?|>>|>&|<&|>\||[<>](?![<(])))
+    | (?P<exits>\|\|[ \t]*exit(?:[ \t]+\d+)?(?=[ \t]*(?:[\n;\#]|$)))
+    | \d*(?:&>>?|>>|>&|<&|>\||[<>](?![<(]))[ \t]*(?P<file>(?=[^\s;&|()<>]))?
     | (?P<op>\n|&&|;(?!;)|\|(?![|&]))
     | (?P<word>(?:\\.|'[^']*'|"(?:\\.|[^"\\])*"|[^\s;&|()<>'"\\`])+)
     """,
@@ -46,45 +48,56 @@ _NOT_PLAIN = frozenset(
     "set shopt trap exit exec eval return break continue if then else elif fi for while "
     "until do done case esac select function coproc time { } ! [[".split()
 )
-#: Nothing rests on these: they do not fail, wait, only show something, or tidy up what may
-#: not be there.
+#: What the next line rests on, by its first words. Short on purpose: not here is a command
+#: that may fail and be right (``docker rm x``, ``git commit`` with nothing to commit), that
+#: only shows something, or that is often one of several with nothing to do with each other.
+_RELIED_ON = tuple(
+    line.split()
+    for line in (
+        "git pull", "git checkout", "git switch", "git merge", "git rebase", "npm ci",
+        "npm test", "npm run build", "npm run test", "uv sync", "uv build", "make", "pytest",
+        "uv run pytest",
+    )
+)  # fmt: skip
+#: Folders that are always there.
+_THERE = frozenset(["~", "~/", "$HOME", "..", ".", "-", "/", "/tmp"])
+#: A command after a failure that these start does no harm: it says, waits or shows.
 _QUIET = frozenset(
-    "echo printf : true clear sleep wait read export unset umask pwd date stty open ls cat "
-    "head tail wc du df ps rm rmdir mkdir kill killall pkill launchctl".split()
+    "echo printf : true clear sleep wait read export unset pwd date open ls cat".split()
 )
-#: Nor on a command with one of these (``git status``, ``gh pr view 3``, ``uv --version``).
-_LOOKS = frozenset("status log diff show view list ls checks --version --help".split())
-#: Nor on one that takes away what may not be there (``docker rm x``, ``x delete-key``).
-_TAKES_AWAY = re.compile(r"(?:rm|delete|remove|uninstall|unload|stop|down|logout)\b")
-#: Whose failure is an answer.
-_ASKS = frozenset("[ test grep egrep fgrep rg diff cmp command which type".split())
+_LOOKS = frozenset("status log diff show view list --version --help".split())
 _ASSIGNS = re.compile(r"[A-Za-z_]\w*\+?=")
 
 
-def _commands(block: str) -> list[tuple[list[str], str, int]] | None:
-    """Each command of *block*: its words, the operator after it, and where it starts;
-    ``None`` when the block is not plain."""
+def _commands(block: str) -> list[tuple[list[str], str, int, int]] | None:
+    """Each command of *block*: its words, what comes after it (an operator, ``|| exit`` or
+    nothing), where it starts and ends; ``None`` when the block is not plain."""
     if "$(" in block or "`" in block:
         return None
-    found: list[tuple[list[str], str, int]] = []
+    found: list[tuple[list[str], str, int, int]] = []
     words: list[str] = []
-    at = start = 0
+    at = start = end = 0
+    is_file = stops = False  # the next word is a redirect's; a `|| exit` was just read
     while at < len(block):
         if not (m := _TOKEN.match(block, at)):
             return None
         if m["word"]:
-            start = start if words else at
-            words.append(m["word"])
-        elif m["op"]:
-            if words:
-                found.append((words, m["op"], start))
-            elif m["op"] != "\n":
+            if stops:
                 return None
-            words = []
+            start, end = start if words else at, m.end()
+            if not is_file:
+                words.append(m["word"])
+        elif m["op"] or m["exits"]:
+            if words:
+                found.append((words, m["op"] or "|| exit", start, end))
+            elif m["exits"] or not (stops or m["op"] == "\n"):
+                return None
+            words, stops = [], bool(m["exits"])
+        is_file = m["file"] is not None or (is_file and bool(m["space"]))
         at = m.end()
     if words:
-        found.append((words, "", start))
-    for words, _, _ in found:
+        found.append((words, "", start, end))
+    for words, *_ in found:
         while words and _ASSIGNS.match(words[0]):
             del words[0]
         if words and (words[0] in _NOT_PLAIN or re.search(r"[$'\"\\]", words[0])):
@@ -92,64 +105,59 @@ def _commands(block: str) -> list[tuple[list[str], str, int]] | None:
     return found
 
 
-def _counts(words: list[str]) -> bool:
-    """Can this command fail, and does something rest on it?"""
-    if not words or words[0] in _QUIET:
-        return False
-    first = words[1:4]
-    return _LOOKS.isdisjoint(first) and not any(map(_TAKES_AWAY.match, first))
+def _matters(words: list[str]) -> bool:
+    """Does this command do something, when it runs after a failure?"""
+    return bool(words) and words[0] not in _QUIET and _LOOKS.isdisjoint(words[1:4])
+
+
+def _is_relied_on(words: list[str]) -> bool:
+    if words[:1] == ["cd"]:
+        return len(words) == 2 and words[1].strip("'\"") not in _THERE
+    return "clean" not in words and any(
+        words[: len(first)] == first for first in _RELIED_ON
+    )
 
 
 def goes_on_after_failure(block: str) -> str:
-    """Why *block*, plain lines alone, goes on after a command in it that failed, and how to
-    write it instead; ``""`` when nothing was found, which does not say that it stops.
+    r"""After which line *block* goes on though it failed, and how to write it instead; ``""``
+    when nothing was found, which does not say that it stops.
 
-    >>> goes_on_after_failure("git pull\\nmake")
-    '`git pull` has a command after it: chain them with `&&`, or make `set -e` the first line'
-    >>> goes_on_after_failure("cd a; make")[:32]
-    '`cd a` has a command after it: c'
-    >>> goes_on_after_failure("echo start\\nmake\\necho done")
+    >>> goes_on_after_failure("git pull\nmake")[:17]
+    'after `git pull`:'
+    >>> goes_on_after_failure("cd a; make")[:13]
+    'after `cd a`:'
+    >>> goes_on_after_failure("echo start\nmake\necho done")
     ''
     """
-    commands = _commands(block)
-    if commands is None:
-        return ""
-    names = [words[0] if words else "" for words, _, _ in commands]
-    counts = [_counts(words) for words, _, _ in commands]
-    line = 0  # the command its line, or its part up to a `;`, starts with
-    for n, (_, after, start) in enumerate(commands[:-1]):
-        if after not in ("\n", ";"):
+    commands = _commands(block) or []
+    last = max((n for n, c in enumerate(commands) if _matters(c[0])), default=-1)
+    first = 0  # of the line, or of the part of it up to a `;`
+    for n, (_, after, _, end) in enumerate(commands[: max(last, 0)]):
+        if after in ("&&", "|"):
             continue
-        first, line = line, n + 1
-        if _ASKS.intersection(names[first : n + 1]) or not any(counts[n + 1 :]):
-            continue
-        if any(op == "|" for _, op, _ in commands[first : n + 1]):
-            continue  # its status is that of the last part: `&&` would not mend it
-        end = commands[n + 1][2]
-        said = " ".join(block[commands[first][2] : end].strip(" \t\n;").split())
-        said = said if len(said) <= 60 else said[:59] + "…"
-        if names[first] == "cd" and first == n:
-            return _said(said, one=True)
-        if after == "\n" and any(counts[first : n + 1]):
-            return _said(said, one=first == n)
+        line, first = commands[first : n + 1], n + 1
+        alone_cd = len(line) == 1 and line[0][0][:1] == ["cd"]
+        if (after == "\n" or (after == ";" and alone_cd)) and all(
+            c[1] != "|" and _is_relied_on(c[0]) for c in line
+        ):
+            said = " ".join(block[line[0][2] : end].split())
+            said = said if len(said) <= 60 else said[:59] + "…"
+            return (
+                f"after `{said}`: join it with `&&` to what needs it, or write "
+                "`|| exit 1` at its end"
+            )
     return ""
 
 
-def _said(line: str, *, one: bool) -> str:
-    # `set -e` passes over the first part of `a && b`
-    also = ", or make `set -e` the first line" if one else ""
-    return f"`{line}` has a command after it: chain them with `&&`{also}"
-
-
 def goes_on_text(block: str) -> str:
-    """:func:`goes_on_after_failure` as a step is marked with it; ``""`` for no mark.
+    r""":func:`goes_on_after_failure` as a step is marked with it; ``""`` for no mark.
 
     >>> goes_on_text("cd ts && npm publish")
     ''
-    >>> goes_on_text("cd ts\\nnpm publish")[:52]
-    'goes on after a failed command: `cd ts` has a comman'
+    >>> goes_on_text("cd ts\nnpm publish")[:43]
+    'goes on though a line failed, after `cd ts`'
     """
     from openloops.runbook import visible
 
     why = goes_on_after_failure(block)
-    return f"goes on after a failed command: {visible(why)}" if why else ""
+    return f"goes on though a line failed, {visible(why)}" if why else ""
