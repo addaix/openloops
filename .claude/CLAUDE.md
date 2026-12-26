@@ -40,7 +40,7 @@ the records.
 - `board.py` — `build_board()`: tasks.json, runs.json (run specs are data:
   `openloops/data/board/runs.json`), board.json, and the page template shipped in
   `openloops/data/board/`. The write side is the `openloops-phone-board` skill (ADR-008).
-- The board's Pile tab (#268, ADR-022): `board.pile_records`/`write_pile` make `pile.json` (open captures, scrubbed, credential-like items left out, a `copy` text each); `refresh_board(pile=)` (scope, off by default; `ol board-refresh WORK --pile on`) writes it on every run and empties it when turned off; the page shows the tab while the pile is on (`pile.json` has a `repo`) or has items; Copy is each row's main action, and since slice 3 (ADR-023) Capture, Edit, Drop and Delete with Undo write one outbox event each (`pile_events`).
+- The board's pile (#268, ADR-022): `board.pile_records`/`write_pile` make `pile.json` (open captures, scrubbed, credential-like items left out, a `copy` text each); `refresh_board(pile=)` (scope, off by default; `ol board-refresh WORK --pile on`) writes it on every run and empties it when turned off; a self-hosted board links to the Pile page (`pile_page`, `../pile/`) with the count while the pile is on (`pile.json` has a `repo`) or has items (#463); that page alone lists the captures and writes Capture, Edit, Drop and Delete with Undo, one outbox event each (`pile_events`, ADR-023), and reads the state rules the board page keeps (`pile_kit`).
 - `board_store.py` — the board store API's rules over any MutableMapping (roles,
   immutable events, newest-wins drafts); no network. `board_server.py` — optional
   FastAPI app (`openloops[server]`) wrapping it; nothing else imports it (ADR-009).

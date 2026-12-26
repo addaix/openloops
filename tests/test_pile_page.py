@@ -403,6 +403,21 @@ def test_several_items_go_at_once_with_one_undo(served):
     assert sorted(u["undoes"] for u in undos) == sorted(e["id"] for e in deletes)
 
 
+def test_several_items_dropped_share_one_batch_and_one_reason(served):
+    page = ready(served())
+    place(page).locator(".pl-select").tap()
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).locator("#pile-15 .pl-head").tap()
+    bar = place(page).locator(".pl-selbar")
+    bar.get_by_role("button", name="Drop…").tap()
+    bar.get_by_role("button", name="Not needed").tap()
+    expect(place(page).locator(".pl-card:not(.new)")).to_have_count(1)
+    one, two = served.board.written
+    assert {one["action"], two["action"]} == {"pile_drop"}
+    assert one["batch"] and one["batch"] == two["batch"]
+    assert one["reason"] == two["reason"] == "Not needed"
+
+
 def test_a_way_back_to_the_page_it_came_from(served):
     page = ready(served("?back=/home/%23inbox&from=Home"))
     back = page.locator("#back")
@@ -427,6 +442,45 @@ def test_a_way_back_never_leaves_the_site(served, bad):
 
     page = ready(served("?back=" + quote(bad, safe="")))
     expect(page.locator("#back")).to_be_hidden()
+
+
+def test_words_typed_and_not_sent_are_there_after_the_page_was_left(served):
+    page = ready(served())
+    page.locator("#pl-capture").fill("half a thought")
+    page.reload()
+    ready(page)
+    assert page.locator("#pl-capture").input_value() == "half a thought"
+    place(page).get_by_role("button", name="Add").tap()
+    expect(place(page).locator(".pl-card.new")).to_have_count(1)
+    page.reload()
+    ready(page)
+    assert page.locator("#pl-capture").input_value() == ""  # sent: not kept
+
+
+def test_an_edit_begins_with_the_words_of_now_after_the_page_was_left(served):
+    """A kept edit would write old words over newer ones."""
+    page = ready(served("#7"))
+    place(page).get_by_role("button", name="Edit").tap()
+    page.locator("#pl-edit-7").fill("an old thought")
+    served.board.pile["items"][1]["words"] = "the lamp is fixed"
+    page.reload()
+    ready(page)
+    place(page).get_by_role("button", name="Edit").tap()
+    assert page.locator("#pl-edit-7").input_value() == "the lamp is fixed"
+
+
+def test_a_repaint_waits_for_the_end_of_a_press(served):
+    """A reading of the store lands while a mouse button is down on Delete (#359)."""
+    page = ready(served("#7"))
+    delete = place(page).get_by_role("button", name="Delete").first
+    box = delete.bounding_box()
+    page.mouse.move(box["x"] + 8, box["y"] + 8)
+    page.mouse.down()
+    page.evaluate("window.dispatchEvent(new Event('hashchange'))")  # it repaints
+    page.mouse.up()
+    page.wait_for_function("n => n > 0", arg=len(served.board.written) + 1)
+    page.wait_for_timeout(300)
+    assert [w["action"] for w in served.board.written] == ["pile_delete"]
 
 
 def test_signed_out_is_said_never_an_empty_pile(served):
