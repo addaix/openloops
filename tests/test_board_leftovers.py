@@ -12,7 +12,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from board_browser import PHONE, FakeBoard, a_task, open_board  # noqa: E402
+from board_browser import PHONE, FakeBoard, a_task, drag, open_board  # noqa: E402
 
 SETTLE_MS = 700  # past a sheet's closing and the tap guard
 
@@ -108,6 +108,73 @@ def test_closing_a_run_sheet_leaves_no_step_behind(phone, which, way):
     page.wait_for_function("location.hash === '#tasks'")
 
 
+@pytest.mark.parametrize("which", RUN_SHEETS)
+@pytest.mark.parametrize("first", ["Back", "Escape"])
+def test_a_press_that_ends_after_the_sheet_is_closed_takes_no_step(phone, which, first):
+    """The pointer is down on the ✕ when Back or Escape closes the sheet, then it lifts."""
+    page, _ = _on_run(phone, which)
+    box = page.locator(".sheethead button").bounding_box()
+    page.mouse.move(box["x"] + 20, box["y"] + 20)
+    page.mouse.down()
+    if first == "Back":
+        page.go_back()
+    else:
+        page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    page.mouse.up()
+    page.wait_for_timeout(SETTLE_MS)
+    assert page.locator(".sheetbody").count() == 0
+    assert page.evaluate("location.hash").startswith("#run")
+
+
+@pytest.mark.parametrize("way", ["a swipe down", "a press beside it"])
+def test_a_finger_closes_a_run_sheet_with_one_step(phone, way):
+    page, _ = _on_run(phone, "filters")
+    if way == "a swipe down":
+        at = page.locator("[data-sheet-grabber]").bounding_box()
+        x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2
+        drag(page, (x, y), (x, y + 420))
+    else:
+        page.touchscreen.tap(195, 40)
+    page.wait_for_timeout(SETTLE_MS)
+    assert page.locator(".sheetbody").count() == 0
+    assert page.evaluate("[location.hash, scrollY]") == ["#run", 200]
+    page.go_back()
+    page.wait_for_function("location.hash === '#tasks'")
+
+
+@pytest.mark.parametrize("way", ["the ✕", "Back"])
+def test_the_focus_returns_after_a_tick_was_taken_back(phone, way):
+    """The step back then changes the address too, which drops the focus on its own."""
+    page, _ = _on_run(phone, "filters")
+    page.evaluate("setRunFilter('ready', ['ready'], false)")
+    if way == "the ✕":
+        page.evaluate("setRunFilter('ready', JSON.parse(run.sheetFrom).ready, false)")
+        page.locator(".sheethead button").tap()
+    else:
+        page.go_back()
+    page.wait_for_timeout(SETTLE_MS)
+    assert page.locator(".sheetbody").count() == 0
+    assert page.evaluate("document.activeElement.id") == "run-filters"
+
+
+def test_a_control_reached_by_key_is_never_under_the_title_or_the_buttons(phone):
+    page, _ = _on_run(phone, "filters")
+    page.evaluate(
+        "[...document.querySelectorAll('.sheetbody .pick input')].at(-1).focus()"
+    )
+    hidden = """() => { const a = document.activeElement; if (!a.closest('.pick')) return null;
+        const r = a.getBoundingClientRect(), head = document.querySelector('.sheethead').getBoundingClientRect(),
+          foot = document.querySelector('.sheetfoot').getBoundingClientRect();
+        return r.top < head.bottom - 10 || r.bottom > foot.top }"""
+    seen = []
+    for key in ["Shift+Tab"] * 12 + ["Tab"] * 12:
+        page.keyboard.press(key)
+        page.wait_for_timeout(30)
+        seen.append(page.evaluate(hidden))
+    assert seen.count(False) > 15 and True not in seen
+
+
 def test_a_changed_run_filter_is_one_step_and_back_undoes_it(phone):
     page, _ = _on_run(phone, "filters")
     page.evaluate("setRunFilter('ready', ['ready'], false)")
@@ -167,6 +234,13 @@ def test_a_long_sheet_keeps_its_title_and_its_close_button(phone, which):
     assert page.evaluate("document.querySelector('.sheetbody').scrollTop") > 100
     now = head.bounding_box()
     assert abs(now["y"] - at["y"]) <= 2
+    # the strip above it is covered by its shadow, which no point test sees
+    css = "getComputedStyle(document.querySelector('.sheetbody > %s')).%s"
+    ground = page.evaluate(css % (".sheethead", "backgroundColor"))
+    shadow = page.evaluate(css % (".sheethead", "boxShadow"))
+    assert ground in shadow and "0px -26px 0px 0px" in shadow
+    over = [css % (s, "zIndex") for s in ("[data-sheet-grabber]", ".sheethead")]
+    assert int(page.evaluate(over[0])) > int(page.evaluate(over[1]))
     seen = """([x, y]) => document.elementFromPoint(x, y)?.closest('.sheethead, [data-sheet-grabber]') !== null"""
     for y in (now["y"] - 6, now["y"] + 4, now["y"] + now["height"] - 4):
         assert page.evaluate(seen, [120, y]), y  # nothing of the list shows through
@@ -194,6 +268,12 @@ def test_an_unticked_box_is_empty_and_a_ticked_one_is_filled(phone, scheme):
     accent = "getComputedStyle(document.querySelector('.sheetfoot .btn.primary')).backgroundColor"
     assert page.evaluate(fill % ":not(:checked)") == "rgba(0, 0, 0, 0)"
     assert page.evaluate(fill % ":checked") == page.evaluate(accent)
+    tick = "getComputedStyle(document.querySelector('.sheetbody .pick input%s'), '::before').content"
+    assert page.evaluate(tick % ":checked") == '""'
+    assert page.evaluate(tick % ":not(:checked)") == "none"
+    ring = """() => { const b = document.querySelector('.sheetbody .pick input:checked'); b.focus({ focusVisible: true });
+        const c = getComputedStyle(b); return [c.outlineStyle, c.outlineOffset] }"""
+    assert page.evaluate(ring) == ["solid", "2px"]
 
 
 @pytest.mark.parametrize("width", [320, 360, 390])
@@ -202,6 +282,9 @@ def test_each_label_of_the_selections_row_fits_its_button(phone, width):
     page.evaluate("tsel.on = true; tsel.ids = new Set(['o/r#1']); render()")
     over = page.evaluate(
         """() => [...document.querySelectorAll('.selacts .btn')].map(b => { const r = document.createRange();
-        r.selectNodeContents(b.lastChild); return [b.textContent, r.getBoundingClientRect().width - b.clientWidth] }).filter(x => x[1] > 0)"""
+        r.selectNodeContents(b.lastChild); return [b.textContent, r.getBoundingClientRect().width - b.clientWidth + 6] }).filter(x => x[1] > 0)"""
     )
-    assert over == []
+    assert over == []  # with 3 px to spare on each side
+    row = "[...document.querySelectorAll('.selacts')].map(r => r.scrollWidth - r.clientWidth)"
+    assert page.evaluate(row) == [0]
+    assert page.evaluate("document.documentElement.scrollWidth") == width

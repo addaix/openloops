@@ -54,7 +54,7 @@ nav.views a[aria-current="page"] { background: var(--accent); color: var(--accen
 .pick input:checked { border-color: var(--accent); background: var(--accent) }
 .pick input:checked::before { content: ""; width: 11px; height: 6px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) }
 .pick input:disabled { opacity: .5 }
-@media (forced-colors: active) { .pick input { appearance: auto; -webkit-appearance: auto } }
+.pick input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
 main { display: grid; gap: 12px; padding-top: 14px }
@@ -179,7 +179,9 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
 /* a long sheet keeps its title and its way out; the shadow covers the panel's padding above, under the grabber */
-.sheetbody > .sheethead { position: sticky; top: 10px; z-index: 1; background: var(--bg); box-shadow: 0 -26px 0 var(--bg) }
+.sheetbody > .sheethead { position: sticky; top: 0; z-index: 1; padding-bottom: 10px; margin-bottom: -10px; background: var(--bg); box-shadow: 0 -26px 0 var(--bg) }
+.sheetbody > [data-sheet-grabber] ~ .sheethead { top: 10px }
+.sheetbody { scroll-padding-block: 84px 76px }  /* a control reached by key is not left under the title or the buttons */
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
 .xbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
 .selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
@@ -289,9 +291,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .selpanel .pile-sel-head strong { flex: 1; min-width: 0 }
 .selpanel .iconbtn { min-width: 44px; width: 44px; padding: 0; flex: none }
 .selpanel .linkbtn { min-height: 44px; padding-inline: 10px; font: 600 var(--fs-2) var(--f-body) }
-.selacts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
-.selacts .btn { min-height: 56px; min-width: 44px; padding: 4px 2px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
-@media (max-width: 359px) { .selacts:not(.step) { gap: 4px; grid-template-columns: 1fr 1fr 1.25fr 1fr 1fr } }  /* "Snooze…" is the long one */
+/* a column is never narrower than its longest word ("Snooze…" on a 320 px phone) */
+.selacts { display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)); gap: 6px }
+.selacts .btn { min-height: 56px; min-width: 44px; padding: 4px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
 .selacts.step { grid-template-columns: repeat(3, 1fr) }
 .selacts.step .btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: var(--fs-2) }
 .seldock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) }
@@ -714,7 +716,7 @@ function flush() {
     const body = pending[path];
     inflight.add(path);
     db.doc(path).set(body).then(() => {
-      if (path.startsWith("outbox/")) landed[body.id] = body;
+      if (path.startsWith("outbox/") && !(body.id in server.outbox)) landed[body.id] = body;
       if (pending[path] === body) { delete pending[path]; confirmed.add(path); savePending() }
       backoff = 0;
     }).catch(e => {
@@ -1107,7 +1109,7 @@ function pileMatch(r, tokens) {
 
 /* ---------- the Tasks view (#336): the bar's search and filter button, the status segment, what is shown, the cards, the sheet ----------
    Named commands (for an assistant): setTasksQuery(q), setTasksStatus(st), setTasksFilter(family, values), setTasksSort(k),
-   clearTasksFilters(). Typing replaces the address entry; a committed change (a status, a sort, closing the sheet, removing a
+   clearTasksFilters(). Typing replaces the address entry; a committed change (a status, a sort, opening the sheet, removing a
    pill, Clear) pushes one, so Back undoes it. */
 let TV = { ...TASKS_DEFAULT, f: {} };
 let LEFT_OUT = 0, GATHERED = null;          // tasks the board leaves out (status not-for-user), and when tasks.json was written
@@ -1989,7 +1991,7 @@ function planRequestsCard() {
 /* The selection bar of "Runnable by command": select all / clear, and one button that asks an agent for a run plan over the picked tasks.
    Nothing runs from here: the agent re-checks each issue, has the commands reviewed and rewritten, and asks you once to approve the plan (ADR-018). */
 /* ---------- the address as history: a view's state is written with replaceState while it is being composed (typing, ticking
-   boxes in a sheet) and committed with one pushState when the person would call it a new view (closing the sheet, a status,
+   boxes in a sheet) and committed with one pushState when the person would call it a new view (opening a sheet, a status,
    removing a pill), so Back returns to the last committed view. Committing after replaces first puts the committed address
    back, then pushes the new one: pushing the address the replaces already wrote would add no entry and Back would leave. */
 let committedUrl = null;
@@ -2007,7 +2009,8 @@ function viewToUrl(url, push) {
    Presence is a split, not a checkbox facet: the owner launches what runs without him, and does the rest later.
    Filters: OR within a family, AND across families (said in words in the sheet and the summary). Counts are
    conjunctive, recomputed on every toggle. The view's state lives in the address (#run?p=…&f=…): a toggle in the
-   sheet replaces the entry, closing the sheet or switching the split pushes one, so Back undoes a filter.
+   sheet replaces the entry the sheet was opened with, which closing keeps when the list changed and takes back when it did
+   not; switching the split pushes one. So Back undoes a filter, and closes an open sheet.
    Named commands (for an assistant): setRunPresence(p), setRunFilter(family, values), selectTasks(ids),
    unselectTasks(ids), reviewRunPlan(), makeRunPlan(ids, extra). */
 let FAMILIES = [];
@@ -2184,25 +2187,26 @@ function planLabel(pl) {
   return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
 }
 /* A sheet of this view is a step of the history, so Back closes it and stays here; closing it another way takes that step
-   back. The popstate that follows redraws, then runs `after`; where none comes (a page this one is embedded in took the
-   step), a timer does. */
-let afterStep = null;
+   back. The popstate that follows redraws, then focuses the button that opened the sheet and runs `after`; where none
+   comes (a page this one is embedded in took the step), a timer does. */
+let stepping = null, refocus = null;
 function sheetStep() { history.pushState(null, "", location.href); committedUrl = location.hash }
-function stepBack(after) {
-  afterStep = after; history.back();
-  setTimeout(() => { if (afterStep === after) { afterStep = null; after() } }, BACK_MS);
+function stepBack(id, after = () => {}) {
+  const step = stepping = { id, after }; history.back();
+  setTimeout(() => { if (stepping === step) { stepping = null; focusOn(id); after() } }, BACK_MS);
 }
 const runOpener = () => run.sheet ? "run-filters" : run.review ? "run-send" : null;
 function focusOn(id) { if (id && focusLost()) document.getElementById(id)?.focus({ preventScroll: true }) }
 function reviewRunPlan() { if (run.review) return; run.review = true; sheetStep(); render() }
-function closeRunReview(after = () => {}) { run.review = false; render(); focusOn("run-send"); stepBack(() => { focusOn("run-send"); after() }) }
+function closeRunReview(after) { if (!run.review) return; run.review = false; render(); focusOn("run-send"); stepBack("run-send", after) }
 function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); sheetStep(); render() }
 function closeRunSheet() {
+  if (!run.sheet) return;  // a press on the ✕ that Back or Escape came before
   const changed = run.sheetFrom !== JSON.stringify(runFilters());
   run.sheet = false;
   if (changed) { runToUrl(false); committedUrl = location.hash }  // the sheet's step is the new list's
   render(); focusOn("run-filters");
-  if (changed) scrollTo(0, 0); else stepBack(() => focusOn("run-filters"));  // another list: from its top
+  if (changed) scrollTo(0, 0); else stepBack("run-filters");  // another list: from its top
 }
 function reviewSheet() {
   const pl = planOf([...picked]);
@@ -2619,10 +2623,10 @@ $("#selask").addEventListener("close", () => {
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
-addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing, opener = runOpener(), after = afterStep; afterStep = null; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had); focusOn(opener); after?.() });
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing, step = stepping; stepping = null; refocus = runOpener() || step?.id || null; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had); focusOn(refocus); step?.after() });
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { run.sheet ? closeRunSheet() : closeRunReview() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
-addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
+addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render(); focusOn(refocus) });
 
 /* ---------- Needs me (#387): needs-me.json, written on the Mac by `ol needs-me --write-board` ---------- */
 let NEEDS = null;           // {at, rows, total, counts, labels, sources, last_review} or null when the board has none
