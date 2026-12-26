@@ -58,17 +58,19 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
+from openloops.leave_out import MAX_REASON, parse_leave_out, tasks_of
 from openloops.plan_page import (
     DFLT_PAGES_DIR,
     HASH_SHOWN,
     STATE_OPEN,
+    Answer,
     _e,
     approve_phrase,
     ended_page,
@@ -87,8 +89,9 @@ LOOPBACK = "127.0.0.1"
 TOKEN_BYTES = 32
 #: How long the question waits for an answer before it declines (seconds).
 DFLT_TIMEOUT_S = 600
-#: The largest answer body accepted (the form sends well under 200 bytes).
-MAX_BODY = 2048
+#: The largest answer body accepted (the form sends a few
+#: bytes per ticked task, and a short reason).
+MAX_BODY = 16384
 #: How much of a refused request's body is read and dropped, and for how long (seconds):
 #: closing on what is unread resets the connection, and Windows then loses the answer.
 MAX_DROPPED = 1 << 20
@@ -109,9 +112,32 @@ _HEADERS = {
 }
 
 
-def _answered_page(decision: str, via: str, *, nonce: str) -> str:
+#: The form's answer that approves a batch without its ticked tasks.
+REST = "rest"
+TICK_SOME = "Tick the tasks to leave out: at least one, and not all of them."
+TICKED = (
+    "Some tasks are ticked to be left out, or a reason to leave some out is written. "
+    "Approve them all with none ticked and no reason, or press “Leave out the ticked, "
+    "approve the rest”."
+)
+
+
+def _again_page(why: str) -> str:
+    """What an answer that says two things gets: nothing was decided, go back."""
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        "<title>Not answered yet</title><style>body{font:16px/1.5 system-ui,sans-serif;"
+        "margin:0 auto;max-width:36em;padding:24px}@media (prefers-color-scheme:dark)"
+        "{body{background:#0e0e10;color:#ededf0}}</style></head><body><main>"
+        f"<h1>Not answered yet</h1><p>{_e(why)}</p><p>Nothing was approved. Go back to "
+        "the plan and answer again.</p></main></body></html>"
+    )
+
+
+def _answered_page(decision: str, via: str, *, nonce: str, left: int = 0) -> str:
     said = {
-        ("approve", "page"): "Approved",
+        ("approve", "page"): f"Approved, {left} left out" if left else "Approved",
         ("decline", "page"): "Declined",
     }.get((decision, via), "Already answered")
     return (
@@ -157,6 +183,10 @@ class ApprovalServer:
         self._answered = threading.Event()
         self.decision: str | None = None
         self.via: str | None = None
+        self.leave: tuple[str, ...] = ()
+        self.reason = ""
+        tasks = tasks_of(row) if "issues" in row else []
+        self._keys = {t["key"] for t in tasks}
         self._httpd = _QuietServer((host, 0), self._handler())
         self.port = self._httpd.server_address[1]
         self._path = f"/p/{self._token}"
@@ -181,14 +211,18 @@ class ApprovalServer:
             self._httpd.shutdown()
         self._httpd.server_close()
 
-    def answer(self, decision: str, *, via: str) -> bool:
-        """Record *decision* if the question is still open; True if it was the first."""
+    def answer(
+        self, decision: str, *, via: str, leave: Sequence[str] = (), reason: str = ""
+    ) -> bool:
+        """Record *decision* if the question is still open; True if it was the first.
+        *leave*: the tasks (their keys) that are left out of what is approved."""
         if decision not in DECISIONS:
             raise ValueError(f"decision must be one of {DECISIONS}, not {decision!r}")
         with self._lock:
             if self.decision is not None or self._closed:
                 return False
             self.decision, self.via = decision, via
+            self.leave, self.reason = tuple(leave), reason
         self._answered.set()
         return True
 
@@ -257,7 +291,10 @@ class ApprovalServer:
                     "frame-ancestors 'none'"
                 )
                 page = _answered_page(
-                    server.decision or "", server.via or "", nonce=nonce
+                    server.decision or "",
+                    server.via or "",
+                    nonce=nonce,
+                    left=len(server.leave),
                 )
                 self._send(status, page, csp=csp)
 
@@ -306,18 +343,32 @@ class ApprovalServer:
                 sent_hash = form.get("hash", [""])
                 if (
                     len(decision) != 1
-                    or decision[0] not in DECISIONS
+                    or decision[0] not in (*DECISIONS, REST)
                     or len(sent_hash) != 1
                     or not hmac.compare_digest(
                         sent_hash[0].encode(), server._hash.encode()
                     )
                 ):
                     return self._send(HTTPStatus.BAD_REQUEST)
+                some = decision[0] == REST
+                out = list(dict.fromkeys(form.get("out", [])))
+                if not server._keys.issuperset(out):
+                    return self._send(HTTPStatus.BAD_REQUEST)
+                if some and not 0 < len(out) < len(server._keys):
+                    return self._send(HTTPStatus.BAD_REQUEST, _again_page(TICK_SOME))
+                reason = " ".join(form.get("reason", [""])[0].split())[:MAX_REASON]
+                if decision[0] == "approve" and (out or reason):
+                    return self._send(HTTPStatus.BAD_REQUEST, _again_page(TICKED))
                 typed = normal_phrase(form.get("typed", [""])[0])
                 phrase = approve_phrase(server.row)
-                if decision[0] == "approve" and phrase and typed != phrase:
+                if decision[0] != "decline" and phrase and typed != phrase:
                     return self._send(HTTPStatus.BAD_REQUEST)
-                if not server.answer(decision[0], via="page"):
+                if not server.answer(
+                    "approve" if some else decision[0],
+                    via="page",
+                    leave=out if some else (),
+                    reason=reason if some else "",
+                ):
                     return self._send_answered(HTTPStatus.CONFLICT)
                 return self._send_answered(HTTPStatus.OK)
 
@@ -420,7 +471,9 @@ def confirm_on_page(
     the command that opens a new page, for the page to give once it has expired. Returns ``(approved, via)``, *via* being
     ``"page"``, ``"terminal"`` or ``"timeout"``: a ``confirm=`` strategy of
     ``ol runbook-issue``. Raises ``OSError`` when no server can listen (the caller asks in
-    the terminal instead)."""
+    the terminal instead). Its ``leave`` names the tasks of a batch that are left out:
+    approved on the page, the yes is to the rest; typed here (``leave out 12 34``), it is
+    no yes yet."""
     from openloops.plan_page import _open
 
     short = str(row["hash"])[:HASH_SHOWN]
@@ -453,7 +506,13 @@ def confirm_on_page(
                     server.answer("decline", via="timeout")
                     break
                 if read_ready(min(poll, left)):
-                    typed = _typed_answer(read_line())
+                    line = read_line()
+                    if "issues" in row and (asked := parse_leave_out(line)):
+                        server.answer(
+                            "decline", via="terminal", leave=asked[0], reason=asked[1]
+                        )
+                        break
+                    typed = _typed_answer(line)
                     if typed is None:
                         drop_typed_ahead()  # the rest of what came with that Enter
                         say("Type yes or no, or answer on the page.")
@@ -467,9 +526,10 @@ def confirm_on_page(
     if via in ("page", "timeout"):
         flush()
         said = (
-            f"{'approved' if decision == 'approve' else 'declined'} on the page"
+            (f"{len(server.leave)} left out, the rest " if server.leave else "")
+            + f"{'approved' if decision == 'approve' else 'declined'} on the page"
             if via == "page"
             else f"no answer in {int(timeout)} s: declined"
         )
         say(f"{said} (anything typed here meanwhile was discarded)")
-    return decision == "approve", via
+    return Answer(decision == "approve", via, leave=server.leave, reason=server.reason)

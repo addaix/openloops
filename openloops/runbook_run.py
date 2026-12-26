@@ -37,7 +37,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -71,6 +70,7 @@ from openloops.runbook import (
     validate,
 )
 from openloops.issue_now import CHANGED, UNKNOWN, compared, digest_of
+from openloops.leave_out import approved_since
 from openloops.obligations import runbook_line
 from openloops.predicate_safety import write_effect
 from openloops.stakes import read_step
@@ -88,6 +88,7 @@ __all__ = [
     "run_task",
     "run_plan",
     "goes_on",
+    "done_steps",
     "history",
     "ran_before",
     "ran_before_text",
@@ -274,7 +275,8 @@ def not_current(
     """Why *plan* is no longer the plan to approve or run ('' when it is).
 
     ``superseded``: it was split into halves saved on their own, or it is a half of a plan
-    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its
+    that was changed or made again since, or another batch of its family (one cut from the
+    other, :mod:`openloops.leave_out`) was approved after it was made. ``stale``: it is over ``stale_days`` old (its
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
@@ -298,6 +300,15 @@ def not_current(
         )
     if halves:
         return f"superseded: split into {', '.join(halves)}; approve those"
+    try:
+        other = approved_since(plan, store=store)
+    except ValueError as error:
+        return f"stale: {error}, and a part of this plan may have run; {remake}"
+    if other:
+        return (
+            f"superseded: {other}, with some of the same tasks, was approved after this "
+            f"plan was made; for what is left, {remake}"
+        )
     if parent := _made_again(plan, store):
         return (
             f"superseded: {parent} was made again since this half was split from it; "
@@ -557,6 +568,21 @@ def _reports(
     return rows
 
 
+def _succeeded(reports: Iterable[Mapping[str, Any]]) -> set[str]:
+    return {
+        r["step"]
+        for report in reports
+        for r in report.get("steps", ())
+        if r.get("result") in ("ok", "done-earlier")
+    }
+
+
+def done_steps(plan: Plan, *, store: MutableMapping[str, str]) -> set[str]:
+    """The ids of the steps that succeeded in a run of this very plan, at this hash: its next
+    run skips them. ``ValueError`` when a report of it cannot be read."""
+    return _succeeded(_reports(store, plan, digest=plan_hash(plan)))
+
+
 #: What a report ends as when GitHub did not take it, or not all of it (the comment can be
 #: posted and the close fail): the next run makes it again.
 _NOT_TAKEN = frozenset({"error", "refused"})
@@ -620,7 +646,8 @@ def plans(
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
     ``approved`` (approved, no run since, or GitHub did not take a report of the last one:
     run it again, no step runs twice), ``ran`` (a report exists since the approval),
-    ``superseded`` (split into halves saved on their own, or a half of a plan made again)
+    ``superseded`` (split into halves saved on their own, a half of a plan made again, or
+    approved with more or fewer of its tasks)
     or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves
     saved: make it again), the last two whether or not it was approved, since
     :func:`run_plan` refuses both. ``ran`` and ``superseded``
@@ -1191,12 +1218,7 @@ def run_plan(
     if not (only_checks or dry_run):
         old_reports = _reports(store, plan, digest=digest)
         said = _last_said(old_reports)
-        for old in old_reports:
-            earlier |= {
-                r["step"]
-                for r in old.get("steps", ())
-                if r.get("result") in ("ok", "done-earlier")
-            }
+        earlier = _succeeded(old_reports)
     outcome: dict[str, str] = {}
     stopped_at = ""
     total = len(plan.steps)

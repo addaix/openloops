@@ -314,10 +314,18 @@ def test_a_batch_from_before_is_compared_word_for_word(batch, part):
     assert ran == [] and "me/r#2 was changed" in report["refused"]
 
 
-def test_the_digest_goes_with_a_batch_and_its_halves(batch):
-    row, store, _ = batch
+def test_the_digest_goes_with_a_batch_its_parts_and_its_halves(tmp_path, batch):
+    row, store, issues = batch
     plan = rr.load_plan(row["plan"], store=store)
     assert set(plan.taken) == set(REFS)
+    part = tools.runbook_leave_out(
+        row["plan"], ["me/r#1"], shown_hash=row["hash"], store=str(tmp_path)
+    )
+    assert set(rr.load_plan(part["plan"], store=store).taken) == set(REFS[1:])
+    _corrected(issues, "me/r#1")
+    assert _run(part["plan"], store, issues)[1] == ALL[1:]  # a task left out may change
+    _corrected(issues)
+    assert _run(part["plan"], store, issues, dry_run=True)[0]["refused"]
     plan.steps[0].interactive = True
     for half in split(plan):
         assert set(half.taken) == {s.issue for s in half.steps}

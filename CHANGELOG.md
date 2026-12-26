@@ -10,6 +10,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Added
 
 - A saved plan does not run once a command or a Verify line was changed in an issue it still has to do, in the body or by a later comment: the whole plan stops, before its first step or half way, names the issue and gives the line for a fresh plan. An issue that cannot be read is asked about, and with nobody to ask the plan stops. `ol runbook-approve` says it too, and `ol runbook-save` when a plan cannot show that it was made from the issue's present text (#569).
+- `ol runbook-issue` with several issues: leave whole tasks out and approve the rest. Tick them on the page, or type `leave out 12 34 because WHY` at the question. What stays is a plan of its own, with its own hash; the tasks left out stay open, and the next batch says when and why. One yes ends the choice: of a batch and the parts cut from it, only one is approved and run. Each task has a prompt to copy, to ask an agent about it (#550).
 - The Pile page searches its items by words and numbers, copies one with a tap on its closed card and all that are shown with "Copy all (4)", and a selection names the picks the search hides (#536).
 - The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
 - The phone board's Pile tab is a link to the Pile page, with its count; the board no longer lists the captures itself (#463).
