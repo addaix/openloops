@@ -186,3 +186,21 @@ def test_a_tap_taken_back_is_not_handed_over_any_more(phone):  # noqa: F811
     assert page.locator(".back").count() == 0
     [again] = page.locator(".card.run .btn.primary").all()
     assert again.is_enabled()  # it can be asked for anew
+
+
+def test_done_on_work_that_came_back_asks_in_place_of_it(phone):  # noqa: F811
+    """One question a card, also where the closer may not write (#549 beside #548)."""
+    fake = _handed("declined", why="no checkout here", tap={"action": "run"})
+    fake.files["tasks.json"] = [a_task(1, manual_task=True), a_task(2)]
+    fake.files["board.json"]["close_owners"] = ["me"]
+    page = phone("#tasks", board=fake)
+    card = page.locator("article.card", has_text="Task 1")
+    assert card.locator(".back").count() == 1 and card.locator(".asked").count() == 0
+    card.get_by_role("button", name="Done", exact=True).tap()
+    card.locator(".asked").wait_for()
+    assert card.locator(".back").count() == 0
+    assert card.locator(".btn.primary").all_inner_texts() == ["Close the issue"]
+    page.wait_for_timeout(500)
+    card.get_by_role("button", name="Not now").tap()
+    card.locator(".back").wait_for()
+    assert card.locator(".btn.primary").all_inner_texts() == ["Give it to a new agent"]

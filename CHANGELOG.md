@@ -50,6 +50,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
+- The phone board: Done on a task in a repository the closer may not write to no longer shows an internal sentence. The card asks "Others may see this repository. Close the issue?", before anything is sent where the board knows it, and a second tap closes the issue. The usual other refusals are said in plain words, and a close, an answer or a run that failed for good leaves the task as it was, with what was written in it (#546).
 - The phone board: the Run view's order menu fits a phone, the filter panel of a wide window stays when nothing matches, and the search field's words are never cut (#541).
 - A Verify field whose second command follows an "if it fails" in mid-sentence, or that must hold after one, is read as two commands, so a task no longer closes on half of its check (#525, #539).
 - The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).
@@ -67,6 +68,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.315] - 2026-12-26
+
+- Run view on a phone: every filter and "Select all" in sight, the order in the sheet ([#545](https://github.com/addaix/openloops/pull/545))
 
 ## [0.1.314] - 2026-12-26
 
