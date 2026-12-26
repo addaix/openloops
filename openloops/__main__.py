@@ -2914,7 +2914,8 @@ def runbook_run(
         only_checks=only_checks,
         dry_run=dry_run,
         say=_say if attended else None,
-        ask=_ask if attended else None,
+        # --tty with no terminal to answer from: a failed step stops the run
+        ask=_ask if attended else (lambda question: "no") if tty else None,
     )
     return json.dumps(report, indent=1) if json_out else _run_report_text(report)
 
@@ -2927,7 +2928,7 @@ def _say(text):
 def _ask(prompt):
     """The owner's answer; a closed input, a Ctrl-C or keys that are no text mean stop.
     What was typed before the question (an Enter while a step ran) is dropped."""
-    from openloops.plan_approval import flush_stdin
+    from openloops.runbook_run import flush_stdin
 
     flush_stdin()
     try:
@@ -3010,8 +3011,6 @@ def _batch_plan_text(row):
         lines.append(
             "the list of manual tasks was cut short: run it again for the rest"
         )
-    if row["discuss"]:
-        lines.append(_discuss_line(row))
     return "\n".join(lines)
 
 
@@ -3022,7 +3021,10 @@ def _at_terminal():
 
 def _terminal_yes(row, *, what):
     """The owner's yes, typed here, to the plan and hash the question names:
-    ``(approved, "terminal")``."""
+    ``(approved, "terminal")``. What was typed before the question is no answer to it."""
+    from openloops.runbook_run import flush_stdin
+
+    flush_stdin()
     try:
         answer = input(
             f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
@@ -3137,8 +3139,8 @@ def runbook_issue(
     Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
     each ended on its own check. Left out, and listed with the reason: a refused one, and
-    one with a step that needs a yes of its own (`discuss`: it cannot be undone, or reaches
-    beyond your machine). Run that one alone, by its REF.
+    one with a step that needs a yes of its own (the rules or the reviewer mark it
+    `discuss`, or it cannot be undone). Run that one alone, by its REF.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent

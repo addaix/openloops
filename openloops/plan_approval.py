@@ -76,6 +76,7 @@ from openloops.plan_page import (
     plan_page,
     write_private,
 )
+from openloops.runbook_run import flush_stdin
 from openloops.stake_cues import normal_phrase
 
 __all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
@@ -334,15 +335,6 @@ def _stdin_ready(timeout: float) -> bool:
 
 def _stdin_line() -> str:
     return sys.stdin.readline()
-
-
-def flush_stdin() -> None:
-    """Drop what was typed but not yet read (a half-typed ``yes`` must not reach a step)."""
-    with contextlib.suppress(Exception):
-        import termios
-
-        if sys.stdin.isatty():
-            termios.tcflush(sys.stdin, termios.TCIFLUSH)
 
 
 def _launcher(url: str) -> str:

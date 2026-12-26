@@ -31,6 +31,7 @@ command is run; ``ol do`` (ADR-015 §2) is meant to call it too.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
@@ -53,6 +54,7 @@ except ImportError:  # pragma: no cover - Windows
     termios = None  # type: ignore[assignment]
 
 from openloops import closer as _closer
+from openloops.command_risk import combine
 from openloops.obligations import (
     DFLT_CHECK_TIMEOUT,
     PredicateOutcome,
@@ -83,6 +85,8 @@ __all__ = [
     "run_task",
     "run_plan",
     "goes_on",
+    "no_way_back",
+    "flush_stdin",
     "shell_runner",
     "approve_line",
 ]
@@ -703,6 +707,14 @@ def _sane_terminal() -> list | None:
     return sane
 
 
+def flush_stdin() -> None:
+    """Drop what was typed but not yet read: it answers no question asked after it, and a
+    half-typed ``yes`` does not reach a step."""
+    with contextlib.suppress(Exception):
+        if termios is not None and sys.stdin.isatty():
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
 def _set_terminal(attrs: list | None) -> None:
     if termios is None or attrs is None:
         return
@@ -1108,11 +1120,7 @@ def run_plan(
         # Order guards commands; a check-only pass runs none, so a step whose work is
         # already done closes even when the step before it is held or not yet done.
         elif not only_checks and (
-            blocked := [
-                d
-                for d in step.after
-                if outcome.get(d) not in ("ok", "already-done", "done-earlier")
-            ]
+            blocked := [d for d in step.after if outcome.get(d) not in _SUCCEEDED]
         ):
             row.update(result="skipped", why=f"waits on {', '.join(blocked)}")
         elif dry_run and not only_checks:
@@ -1146,15 +1154,15 @@ def run_plan(
                 tty and step.interactive and row["result"] in ("ok", "failed")
             )
             say(("\n" if ended_mid_line else "") + _result_line(row))
-        if ask and row["result"] == "failed" and position < total and not stopped_at:
-            ahead = [
-                s
-                for s in plan.steps[position:]
-                if s.id not in earlier and (selected is None or s.id in selected)
-            ]
-            final = [s.id for s in ahead if _no_way_back(s)]
-            question = _question(step.id, plan.steps[position].id, final=final)
-            if not goes_on(ask(question), typed_go=bool(final)):
+        if ask and row["result"] == "failed" and not stopped_at:
+            ahead = _can_still_run(
+                plan.steps[position:], outcome, earlier=earlier, selected=selected
+            )
+            final = [s.id for s in ahead if no_way_back(s)]
+            if ahead and not goes_on(
+                _answer(ask, _question(step.id, ahead[0].id, final=final)),
+                typed_go=bool(final),
+            ):
                 stopped_at = step.id
 
     if not dry_run:
@@ -1177,12 +1185,52 @@ def run_plan(
     return report
 
 
-def _no_way_back(step: Step) -> bool:
-    """Whether *step* cannot be undone, or needs the owner's yes by name."""
-    read = read_step(
-        {"command": step.command, "level": step.level, "review": step.review}
-    )
+#: The results of a step that the steps after it may build on.
+_SUCCEEDED = frozenset({"ok", "already-done", "done-earlier"})
+
+
+def _can_still_run(
+    steps: Iterable[Step],
+    outcome: Mapping[str, str],
+    *,
+    earlier: set[str],
+    selected: set[str] | None,
+) -> list[Step]:
+    """Those of *steps* (what is left of the plan) that this run can still start: not done
+    in an earlier run, not held back, and waiting on no step that did not succeed."""
+    stuck = {sid for sid, result in outcome.items() if result not in _SUCCEEDED}
+    found = []
+    for step in steps:
+        if step.id in earlier:
+            continue
+        if stuck & set(step.after) or (
+            selected is not None and step.id not in selected
+        ):
+            stuck.add(step.id)
+        else:
+            found.append(step)
+    return found
+
+
+def no_way_back(step: Step) -> bool:
+    """Whether *step* cannot be undone, or needs the owner's yes by name: the one answer
+    for the question after a failed step, and for what a batch may not hold.
+
+    >>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
+    [True, False]
+    """
+    level = combine(step.level, (step.review or {}).get("level", "run"))
+    read = read_step({"command": step.command, "level": level, "review": step.review})
     return read["undo"] == "none" or read["level"] in ("discuss", "refuse")
+
+
+def _answer(ask: Callable[[str], str], question: str) -> str | None:
+    """What *ask* gives, or ``None`` when it could not ask: that stops the run, and the
+    report of what ran is kept."""
+    try:
+        return ask(question)
+    except (Exception, KeyboardInterrupt):
+        return None
 
 
 def goes_on(answer: str | None, *, typed_go: bool = False) -> bool:

@@ -15,6 +15,8 @@ BODY = (
     "**Ask:** publish it\n\n**Verify:** `test -f /nonexistent/done`\n\n"
     "```bash\ncd ~/proj && make build\n```\n\n```bash\nnpm publish --access public\n```\n"
 )
+#: The same task with a step for his hands that a batch may hold (a publish has no undo).
+HANDS = BODY.replace("npm publish --access public", "npm login")
 
 
 def _no_help(argv, cwd=None, **kw):
@@ -263,7 +265,7 @@ def _batch(gh, tmp_path, refs, *, reviewer=None, **kw):
 
 
 def test_several_issues_are_one_plan_with_the_hands_steps_last(tmp_path):
-    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+    gh = FakeGh({"me/r#1": _issue(HANDS), "me/r#2": _issue(QUIET)})
     reviews = []
 
     def reviewer(plan, facts):
@@ -275,7 +277,7 @@ def test_several_issues_are_one_plan_with_the_hands_steps_last(tmp_path):
     assert [i["issue"] for i in row["issues"]] == [
         "me/r#2",
         "me/r#1",
-    ]  # npm publish last
+    ]  # npm login last
     assert [s["id"] for s in row["steps"]] == ["i1.s1", "i2.s1", "i2.s2"]
     assert all(i["closes"] for i in row["issues"])
     assert row["run_line"] == (
@@ -417,7 +419,7 @@ def test_an_already_done_issue_is_said_so_in_the_batch(tmp_path):
 def test_the_batch_screen_shows_what_the_single_screen_shows(tmp_path):
     from openloops.__main__ import _batch_plan_text
 
-    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+    gh = FakeGh({"me/r#1": _issue(HANDS), "me/r#2": _issue(QUIET)})
 
     def reviewer(plan, facts):
         return [
@@ -429,7 +431,7 @@ def test_the_batch_screen_shows_what_the_single_screen_shows(tmp_path):
     text = _batch_plan_text(row)
     assert "undo: rebuild it" in text and "where: this machine" in text
     assert "check (run first, and after): test -f /nonexistent/done" in text
-    assert "skipped me/r#9" in text and "$ npm publish --access public" in text
+    assert "skipped me/r#9" in text and "$ npm login" in text
 
 
 def test_merge_plans_sorts_hands_last_and_by_issue():

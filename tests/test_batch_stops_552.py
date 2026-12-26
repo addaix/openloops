@@ -3,6 +3,7 @@ of its own (#552)."""
 
 from __future__ import annotations
 
+import os
 import sys
 
 import pytest
@@ -89,6 +90,60 @@ def test_the_reviewers_word_that_there_is_no_undo_counts_too(tmp_path):
         "stakes": {"undo": "easy"},
     }
     assert _run(steps, tmp_path, "")[0] == ["touch a"]
+
+
+def test_a_step_held_by_name_asks_for_a_go_whatever_its_undo(tmp_path):
+    steps = _steps("touch a", "touch b")
+    steps[1].review = {"level": "discuss", "stakes": {"undo": "easy"}}
+    ran, (question,), _ = _run(steps, tmp_path, "yes", discussed=["s2"])
+    assert ran == ["touch a"] and "Type go" in question
+
+
+def test_a_step_done_in_an_earlier_run_asks_for_no_go(tmp_path):
+    steps = _steps("touch a", "npm publish", "touch c", interactive=True)
+    assert _run(steps, tmp_path, "go")[0] == ["touch a", "npm publish", "touch c"]
+    steps[2].after = ["s2"]  # another plan, so nothing of it ran
+    assert _run(steps, tmp_path, "go")[0] == ["touch a", "npm publish", "touch c"]
+    ran, asked, results = _run(steps, tmp_path, "")
+    assert ran == ["touch a"] and asked == []  # the rest is done: nothing to go on to
+    assert results == ["failed", "done-earlier", "done-earlier"]
+
+
+def test_what_waits_on_the_failed_step_is_not_asked_about(tmp_path):
+    steps = _steps("touch a", "npm publish", "touch c", "touch d", interactive=True)
+    steps[1].after, steps[2].after = ["s1"], ["s2"]
+    ran, (question,), results = _run(steps, tmp_path, "")
+    assert "go on to s4" in question and "Type go" not in question
+    assert ran == ["touch a", "touch d"]
+    assert results == ["failed", "skipped", "skipped", "ok"]
+
+
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt, EOFError])
+def test_a_question_that_cannot_be_asked_stops_and_the_report_is_kept(tmp_path, error):
+    plan, store = Plan("p", MADE, steps=_steps("touch a", "touch b")), _store(tmp_path)
+    rr.approve(plan, via="terminal", store=store, now=NOW)
+
+    def ask(question):
+        raise error
+
+    runner = FakeRunner(FIRST_FAILS)
+    rr.run_plan(
+        plan, store=store, runner=runner, close=_closes()[1], ask=ask, tty=True, now=NOW
+    )
+    assert runner.ran == ["touch a"]
+    assert [k for k in store if k.startswith("reports/")]
+
+
+def test_with_tty_and_no_terminal_to_answer_from_a_failure_stops(monkeypatch):
+    from openloops import __main__ as cli
+
+    seen = {}
+    monkeypatch.setattr(cli.tools, "runbook_run", lambda plan, **kw: seen.update(kw))
+    monkeypatch.setattr(cli.sys, "stdin", open(os.devnull))
+    cli.runbook_run("p", tty=True, json_out=True)
+    assert not rr.goes_on(seen["ask"]("s1 failed."))
+    cli.runbook_run("p", json_out=True)
+    assert seen["ask"] is None  # an unattended run holds what waits on the failed step
 
 
 def test_a_step_with_no_undo_that_this_run_leaves_alone_asks_for_no_go(tmp_path):
@@ -184,6 +239,61 @@ def test_the_floor_alone_keeps_such_a_step_out(tmp_path):
     assert "deletes files" in row["skipped"][0]["why"]
 
 
+def test_a_step_that_cannot_be_undone_is_left_out_whatever_its_level(tmp_path):
+    gh = _three()
+    gh.issues["me/r#2"] = _issue(
+        QUIET.replace("touch /nonexistent/quiet", "npm publish")
+    )
+    for kw in ({"review": False}, {"reviewer": _reviewer([])}):
+        row = _batch(gh, tmp_path, REFS, **kw)
+        assert [i["issue"] for i in row["issues"]] == ["me/r#1", "me/r#3"]
+        assert "publi" in row["skipped"][0]["why"]
+
+
+def test_the_reason_is_of_who_held_the_step(tmp_path):
+    gh = _three()
+    gh.issues["me/r#2"] = _issue(QUIET.replace("touch /", "rm -rf /"))
+    (left,) = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["skipped"]
+    assert "deletes files" in left["why"] and "makes the site" not in left["why"]
+
+
+def test_one_held_step_keeps_its_whole_task_out(tmp_path):
+    two = QUIET + "```bash\ntouch /nonexistent/second\n```\n"
+    gh = FakeGh({"me/r#1": _issue(two), "me/r#3": _issue(QUIET)})
+    row = _batch(
+        gh,
+        tmp_path,
+        ["me/r#1", "me/r#3"],
+        reviewer=_reviewer(["touch /nonexistent/second"]),
+    )
+    assert [s["issue"] for s in row["steps"]] == ["me/r#3"]
+    assert row["skipped"][0]["why"].startswith("s2 needs a yes of its own")
+
+
+def test_a_refused_task_is_not_said_to_run_alone(tmp_path):
+    def refuses(plan, facts):
+        return [
+            {"id": s.id, "level": "refuse", "undo": "x"} for s in plan.steps[:1]
+        ] + [{"id": s.id, "level": "show", "undo": "x"} for s in plan.steps[1:]]
+
+    (left,) = _batch(_three(), tmp_path, REFS, reviewer=refuses)["skipped"]
+    assert "refused" in left["why"] and "run it alone" not in left["why"]
+
+
+def test_a_larger_plan_approved_before_does_not_run_any_more(tmp_path):
+    store = rr.runbooks_store(str(tmp_path))
+    before = _batch(_three(), tmp_path, REFS, reviewer=_reviewer([]))
+    rr.approve(rr.load_plan(before["plan"], store=store), via="terminal", store=store)
+    now = _batch(_three(), tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))
+    assert now["plan"] != before["plan"]
+    old = rr.load_plan(before["plan"], store=store)
+    runner = FakeRunner({})
+    report = rr.run_plan(old, store=store, runner=runner, close=_closes()[1])
+    assert report["refused"] and runner.ran == []
+    with pytest.raises(ValueError, match="yes by name"):
+        rr.approve(old, via="terminal", store=store)
+
+
 def test_a_batch_of_such_steps_alone_has_nothing_to_run(tmp_path):
     with pytest.raises(ValueError, match="nothing to run: .*yes of its own"):
         _batch(_three(), tmp_path, ["me/r#1"], reviewer=_reviewer(["me/r#1"]))
@@ -215,12 +325,14 @@ def test_one_task_on_its_own_still_runs_on_its_one_yes(tmp_path):
         (b"no\r", "held"),
         (b"n\r", "held"),
         (b"huh\r", "held"),
+        (b"no\ryes\r", "held"),  # several lines pasted: the first is the answer
         (b"\xff\xfe\r", "held"),  # keys that are no text
         (b"\x04", "held"),  # the end of the input
         (b"\x03", "held"),  # Ctrl-C
     ],
 )
-def test_each_answer_at_a_real_terminal(tmp_path, keys, second):
+def test_each_answer_at_a_real_terminal(tmp_path, monkeypatch, keys, second):
+    monkeypatch.setenv("PYTHONIOENCODING", "utf-8:strict")
     with Terminal(_source(tmp_path, "false")) as terminal:
         terminal.until("s1 failed.")
         terminal.until(" > ")
@@ -263,3 +375,11 @@ report = run_plan(plan, store=store, close=_closes()[1], tty=True, say=_say, ask
                   now=NOW, log_dir=tmp / "logs")
 print("\\nVERDICT", *[r["result"] for r in report["steps"]], "END", flush=True)
 """
+
+
+def test_a_reviewer_that_judges_a_step_twice_is_not_believed():
+    from openloops.runbook_issue import parse_review
+
+    twice = '[{"id": "s1", "level": "discuss"}, {"id": "s1", "level": "show"}]'
+    with pytest.raises(ValueError, match="judged a step twice"):
+        parse_review(twice, ids=["s1"])
