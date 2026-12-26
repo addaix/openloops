@@ -1879,7 +1879,8 @@ ONE_BY_ONE = "the tasks left out, one after another, with a yes for each:"
 def runbook_lines(refs: Sequence[str]) -> str:
     """One line that runs each of several issues by itself, one after another; ``""`` for
     fewer than two. One line, since a question drops the lines typed before it; joined
-    with ``;``, so a no goes on to the next. A Ctrl-C ends the whole line.
+    with ``;``, so a no goes on to the next. A Ctrl-C ends the whole line (some
+    older shells go on to the next question).
 
     >>> runbook_lines(["acme/widget#7", "acme/widget#8"])
     'cd ~ && ol runbook-issue acme/widget#7; ol runbook-issue acme/widget#8'

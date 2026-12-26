@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -403,6 +404,11 @@ cli.main(["runbook-issue", sys.argv[1]])
 )
 def test_ctrl_c_at_a_question_ends_the_whole_line(tmp_path, keys, goes_on):
     """At an interactive shell of its own, as the line is pasted."""
+    version = subprocess.run(
+        ["/bin/bash", "-c", "echo $BASH_VERSINFO"], capture_output=True, text=True
+    )
+    if int(version.stdout) < 4:
+        pytest.skip("this bash goes on to the next command of the line")
     (tmp_path / "ol.py").write_text(ONE_RUN)
     ol = f"{sys.executable} {tmp_path}/ol.py"
     shell = "import os; os.execv('/bin/bash', ['bash', '--norc', '--noprofile', '-i'])"
