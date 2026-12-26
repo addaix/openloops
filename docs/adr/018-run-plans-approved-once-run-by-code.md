@@ -194,3 +194,17 @@ Known limit. A smaller or a larger batch is a new plan with a memory of its own:
 When several tasks are left out, one line runs them one after another (`obligations.runbook_lines`). It is one line since a question drops the lines typed before it. A no goes on to the next task; a Ctrl-C ends `ol` as a signal does, so bash and zsh drop the rest of the line; some older shells (the bash 3.2 of macOS) go on to the next question, where nothing runs without a yes.
 
 Confirmation: `tests/test_batch_stops_552.py`.
+
+## Amendment (2026-12-26): a block that goes on after a failed command is marked
+
+A step is one shell block, and bash goes on to the next line after a line that failed: in `cd ts`, then `npm publish`, a failed `cd` publishes from the wrong folder. The run sees only the status of the last command.
+
+`block_failures.goes_on_after_failure` reads a block as `set -e` would run it and says why it goes on, with how to write it instead. The step is marked with it before the yes: at the terminal, on the page, in the plan's rows and in `ol runbook-check`. A batch leaves such a task out, by the rule above and in the same list, and `ol task-lint` reports it (`goes-on`, a warning) to whoever writes the task. One task planned alone runs as it stands, on its own yes.
+
+**Nothing is added to a block.** A `set -e` or an `|| exit` put in by code would make many blocks stop, and would change others: a retry (`a && break` in a loop), a test that is false (`[ -f x ] && b`), a cleanup in a `trap`. Only the author knows which failure is an answer, so what runs is always the text that was shown.
+
+**In doubt a block is marked.** A mark too many costs one more yes. A block that goes on and is not marked runs as every block did before this rule.
+
+Known limit. Not read: a file that is sourced or run, the text of a `trap`, a script in another language, a command whose name a variable holds, and what a program itself does after a failure. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
+
+Confirmation: `tests/test_block_goes_on_551.py`, where bash runs random blocks and nothing runs after a failed command in one with no mark.
