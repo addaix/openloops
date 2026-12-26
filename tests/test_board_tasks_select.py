@@ -427,7 +427,7 @@ const dialog = { open: false, showModal() { this.open = true }, setAttribute() {
 let onClose;
 const $ = q => q === "#main" ? main : dialog, fillPanel = (_, ...kids) => { said = kids }, holdPanel = () => {}, shutDialog = dl => dl.close();
 let said;
-let later = 0; const clock = Date.now; Date.now = () => clock() + later;
+let later = 0; const clock = performance.now.bind(performance); performance.now = () => clock() + later;
 // a press comes once the question was read
 const press = word => { later += 1000; const walk = n => n?.tag === "button" && String(n.kids[0]).startsWith(word) ? n : (n?.kids || n || []).map?.(walk).find(Boolean);
   walk(said).attrs.onclick() };
@@ -530,9 +530,9 @@ def test_agents_and_closing_apply_to_what_the_card_offers_them_for():
     assert out["run"] == [["o/r#1"], True, 1, False]
     assert out["done_close"] == [["o/r#1", "o/r#4"], True, 2, False]
     run, close = out["said"]
-    assert (run["title"], run["button"]) == ("Have agents do 1 task?", "Start 1 task")
-    assert "tasks of one repository share an agent" in run["lines"][0]
-    assert run["lines"][1] == "1 gets a comment on GitHub that says so."
+    assert (run["title"], run["button"]) == ("Have an agent do 1 task?", "Start 1 task")
+    assert "before the work is finished" in run["lines"][0]
+    assert run["lines"][1] == "1 gets a comment on GitHub that an agent was asked."
     assert run["lines"][-1].startswith("5 picks are left as they are: no prompt")
     assert close["title"] == "Close 2 issues on GitHub?"
     assert close["button"] == "Close 2 issues"
@@ -549,7 +549,7 @@ def test_the_agents_question_says_may_with_no_settings_loaded():
     out.lines = selAskText(selPlan("run", TASKS, new Set(["o/r#1"])), {}).lines;
     """)
     assert out["lines"][0].startswith("Board settings did not load")
-    assert "1 may get a comment on GitHub that says so." in out["lines"]
+    assert "1 may get a comment on GitHub that an agent was asked." in out["lines"]
 
 
 def test_a_double_tap_never_answers_the_question():

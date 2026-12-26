@@ -1617,7 +1617,7 @@ const SEL_ACTIONS = [
   { k: "run", label: "Have an agent do it", past: "Asked agents to do", args: agentArgs,
     // in a read-only organisation the receiver only notes it: no agent would start
     gate: (t, st, d) => canAskAgent(t, st, d) && !(CONFIG_OK && readOnly(t.org)), why: "no prompt, an agent already asked, or in an organisation where Claude only reads", more: true, asks: true },
-  { k: "done_close", label: "Done & close issues", past: "Closing the issues of", gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
+  { k: "done_close", label: "Done & close issues", past: "Closing", nouns: ["issue", "issues"], gate: canClose, why: "done already, not Claude's to close, or a manual task to mark Done first", more: true, asks: true },
 ];
 const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
 function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
@@ -1659,16 +1659,18 @@ function selAskText(plan, extra) {
   const verb = { done: "Mark", skip: "Skip", snooze: "Snooze", check: "Ask for a check of" }[plan.k];
   const lines = [];
   if (plan.hidden) lines.push(`${plural(plan.hidden, "of them is", "of them are")} hidden by your search, filters or status.`);
+  const undo = `To take ${n === 1 ? "it" : "one"} back, tap Undo under Done, on its card or in its More`;
   const unsure = "Board settings did not load, so this page cannot tell where Claude acts: what follows may not happen for some or all of them.";
   if (plan.k === "run") {
     if (!CONFIG_OK) lines.push(unsure);
-    lines.push("Each task goes to an agent on the Mac with its own prompt; tasks of one repository share an agent. They move to Done now, before the work is finished.");
-    if (plan.posts) lines.push(`${plural(plan.posts, CONFIG_OK ? "gets" : "may get", CONFIG_OK ? "get" : "may get")} a comment on GitHub that says so.`);
-    lines.push("To take one back, tap Undo on its card, under Done. A working agent hears of it only when it is free, and may have finished by then.");
+    lines.push(n === 1 ? "It goes to an agent on the Mac with its own prompt, and moves to Done now, before the work is finished."
+      : "Each task goes to an agent on the Mac with its own prompt; tasks of one repository share an agent. They move to Done now, before the work is finished.");
+    if (plan.posts) lines.push(`${plan.posts} ${CONFIG_OK ? (plan.posts === 1 ? "gets" : "get") : "may get"} a comment on GitHub that an agent was asked.`);
+    lines.push(`${undo}. A working agent hears of it only when it is free, and may have finished by then.`);
   } else if (plan.k === "done_close") {
     if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task: it closes", "are manual tasks: they close")} without a check that passed.`);
     lines.push(`${plural(n, "issue gets", "issues get")} a comment on GitHub, "Done by the owner.", and ${n === 1 ? "is" : "are"} closed.`);
-    lines.push("To take one back, tap Undo on its card, under Done: its issue is reopened, with a second comment.");
+    lines.push(`${undo}: ${n === 1 ? "the" : "its"} issue is reopened, with a second comment.`);
   } else if (plan.posts) {
     // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
     const comments = plan.posts - plan.manual, may = !CONFIG_OK;
@@ -1679,7 +1681,7 @@ function selAskText(plan, extra) {
   }
   if (plan.k === "check") lines.push(`Each check starts an agent on the Mac: ${plural(n, "agent", "agents")}.`);
   if (plan.left.length) lines.push(`${plural(plan.left.length, "pick is", "picks are")} left as ${plan.left.length === 1 ? "it is" : "they are"}: ${plan.a.why}.`);
-  if (plan.k === "run") return { title: `Have agents do ${what}?`, lines, button: `Start ${what}` };
+  if (plan.k === "run") return { title: n === 1 ? "Have an agent do 1 task?" : `Have agents do ${what}?`, lines, button: `Start ${what}` };
   if (plan.k === "done_close") return { title: `Close ${plural(n, "issue", "issues")} on GitHub?`, lines, button: `Close ${plural(n, "issue", "issues")}` };
   const button = `${SEL_SHORT[plan.k]} ${n}`;
   return { title: `${verb} ${what}${plan.k === "done" ? " done" : ""}${plan.k === "snooze" && extra.label ? " until " + extra.label.toLowerCase() : ""}?`, lines, button };
@@ -1694,8 +1696,8 @@ function selAsk(plan, extra) {
   // the control that asks, from the action itself: Safari gives a clicked button no focus, and a poll may have replaced it
   selAskFrom = plan.a.more ? "more" : plan.k === "snooze" ? "snooze-first" : plan.k;
   const cancel = el("button", { class: "btn", onclick: () => shutDialog(dl) }, "Cancel"), n = plan.targets.length;
-  const yes = el("button", { class: "btn " + (["check", "run"].includes(plan.k) ? "primary" : "warn"), disabled: plan.typed ? true : null,
-    onclick: () => { if (!dl.open || Date.now() - askedAt < ASK_READ_MS) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button);
+  const yes = el("button", { class: "btn yes " + (["check", "run"].includes(plan.k) ? "primary" : "warn"), disabled: plan.typed ? true : null,
+    onclick: () => { if (!dl.open || performance.now() - askedAt < ASK_READ_MS) return; shutDialog(dl); selRun(plan.k, extra, plan.key) } }, said.button);
   // the count is what one is most likely wrong about, so typing it makes one read it
   const typed = plan.typed ? el("label", { class: "asktyped" }, `Type ${n} to close them`,
     el("input", { type: "text", inputmode: "numeric", autocomplete: "off", oninput: e => { yes.disabled = e.target.value.trim() !== String(n) } })) : null;
@@ -1703,7 +1705,8 @@ function selAsk(plan, extra) {
     el("div", { class: "sheethead" }, el("h2", { id: "selask-title" }, said.title)),
     ...said.lines.map(l => el("p", { class: "small" }, l)),
     typed, el("div", { class: "sub askrow" }, cancel, yes)));
-  dl.setAttribute("aria-labelledby", "selask-title"); askedAt = Date.now();
+  dl.setAttribute("aria-labelledby", "selask-title"); askedAt = performance.now();
+  if (!plan.typed) yes.animate?.({ opacity: [.45, .45] }, ASK_READ_MS);  // dim while it hears nothing
   if (!dl.open) { dl.showModal(); holdPanel(dl, () => shutDialog(dl)) }
   cancel.focus();
 }
@@ -1720,7 +1723,7 @@ function selRun(k, extra = {}, confirmed = null) {
   const evs = plan.targets.map(t => newEvent(t, k, { ...plan.a.args?.(t), ...args, batch }));
   for (const t of plan.targets) acted.add(t.id);
   evCache = null; selEnd(); tsel.focus = "select";
-  const msg = `${plan.a.past} ${plural(evs.length, "task", "tasks")}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"}` + (plan.ask ? "" : ` (${plan.a.why})`) : "");  // a question has said why
+  const msg = `${plan.a.past} ${plural(evs.length, ...(plan.a.nouns || ["task", "tasks"]))}` + (plan.left.length ? `; ${plan.left.length} left as ${plan.left.length === 1 ? "it was" : "they were"}` + (plan.ask ? "" : ` (${plan.a.why})`) : "");  // a question has said why
   // never both a confirmation and an undo toast for one action: an asked one is acknowledged with a plain toast
   if (plan.ask || typeof UndoToast === "undefined") toast(msg + ". Claude acts on it within a few minutes.");
   // the Done, Skipped and Snoozed views keep every one of them with its own Undo, so the toast is a shortcut (hasTrash)

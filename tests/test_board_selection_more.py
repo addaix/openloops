@@ -171,13 +171,11 @@ def test_the_page_stays_held_from_more_to_the_question(page):
 
 
 def test_a_redraw_of_the_open_menu_counts_again_and_keeps_the_focus(page):
-    _pick(page, 1, 2)
+    _pick(page, 4, 5)
     _more(page)
-    page.locator("#more .mrow", has_text="Have an agent").focus()
-    page.evaluate("TASKS.find(t => t.id === 'o/r#2').prompt = null; render()")
-    assert (
-        page.evaluate("document.activeElement.textContent") == "Have an agent do 1 of 2"
-    )
+    page.locator("#more .mrow", has_text="Done & close").focus()  # not the first row
+    page.evaluate("TASKS.find(t => t.id === 'o/r#5').kind = 'pr'; render()")
+    assert page.evaluate("document.activeElement.textContent") == "Done & close 1 of 2"
 
 
 @pytest.mark.parametrize("pause", [60, 300, 500])
@@ -201,14 +199,17 @@ def test_a_note_opens_on_the_picked_task_or_says_why_not(browser):
     context = browser.new_context(viewport={"width": 1000, "height": 800})
     page = open_board(context, board)
     page.wait_for_selector("main .card")
-    pick = "tsel.on = true; tsel.ids = new Set(['o/r#%s']); render(); openSelMore()"
     note = page.locator("#more .mrow", has_text="Add note")
-    page.evaluate("setTasksQuery('r#1')")
-    page.evaluate(pick % 3)
+    in_mode = "tsel.on = true; tsel.ids = new Set(['o/r#%s']); render(); setTasksQuery('r#1'); render(); openSelMore()"
+    page.evaluate(in_mode % 3)
     page.wait_for_timeout(GUARD_MS)
     note.click(force=True)  # aria-disabled
     assert "hidden by your search" in page.locator("#toast").inner_text()
-    page.evaluate(pick % 2)
+    page.keyboard.press("Escape")
+    page.evaluate("setTasksQuery('')")
+    page.evaluate(
+        in_mode % 2
+    )  # the search names #1 by its ref, and finds #2 by its title
     page.wait_for_timeout(GUARD_MS)
     note.click()
     page.wait_for_function("document.activeElement.id === 'note-' + docId('o/r#2')")
@@ -219,6 +220,7 @@ def test_a_note_opens_on_the_picked_task_or_says_why_not(browser):
 def test_a_card_has_its_own_menu_again_after_the_selections(page):
     _pick(page, 1, 2)
     _more(page)
+    page.evaluate("render()")  # the More under it is another button now
     page.keyboard.press("Escape")
     page.wait_for_function("document.activeElement.dataset.selfocus === 'more'")
     page.evaluate("selEnd(); render()")
@@ -226,3 +228,28 @@ def test_a_card_has_its_own_menu_again_after_the_selections(page):
     page.locator(".btn.more").first.tap()
     page.evaluate("render()")
     assert page.locator("#more h2").inner_text() == "r#1"
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.activeElement.classList.contains('more')")
+
+
+def test_a_note_opens_on_a_task_past_the_first_page(browser):
+    board = FakeBoard([a_task(n) for n in range(1, 91)])
+    context = browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
+    page = open_board(context, board)
+    page.wait_for_selector("main .card")
+    page.evaluate(
+        "tsel.on = true; tsel.ids = new Set(['o/r#85']); render(); openSelMore()"
+    )
+    page.wait_for_timeout(GUARD_MS)
+    page.locator("#more .mrow", has_text="Add note").tap()
+    page.wait_for_function("document.activeElement.id === 'note-' + docId('o/r#85')")
+    context.close()
+
+
+def test_the_yes_is_dim_while_it_hears_nothing(page):
+    _pick(page, 4, 5)
+    page.evaluate("selRun('done_close')")
+    dim = "getComputedStyle(document.querySelector('#selask .yes')).opacity"
+    assert float(page.evaluate(dim)) < 1
+    page.wait_for_timeout(READ_MS)
+    assert page.evaluate(dim) == "1"
