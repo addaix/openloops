@@ -363,9 +363,11 @@ class _Reader:
 
     def pipeline(self) -> _Pipeline:
         negated = False
-        while self.is_word("!"):
-            self.take()
-            negated = True
+        while self.is_word("!", "time"):
+            if self.take().text == "!":
+                negated = True
+            elif self.is_word("-p"):
+                self.take()
         commands = [self.command()]
         while self.is_op("|", "|&"):
             self.take()
@@ -571,10 +573,16 @@ class _Judge:
         self, chains: list[_Chain], *, more: bool, unseen: bool, asked: bool
     ) -> None:
         """*more*: another command may run after this list. *unseen*: ``set -e`` is off in
-        all of it. *asked*: it is a condition, its failure an answer (so unseen too)."""
+        all of it. *asked*: it is a condition, its failure an answer (so unseen too).
+
+        A ``set -e`` or ``set -o pipefail`` of the list mends what comes after it here."""
+        mended: dict[str, int] = {}
         for n, chain in enumerate(chains):
             follows = n + 1 < len(chains)
-            if follows and not _only_talks(chain) and not _ends_in_exit(chain):
+            for option in _set_here(chain):
+                found = self.pipes if option == "pipefail" else self.errexit
+                mended.setdefault(option, len(found))
+            if follows and not _cannot_fail(chain) and not _ends_in_exit(chain):
                 self.errexit.append(
                     self.shown(chain)
                     + " has a command after it: chain them with `&&`, "
@@ -587,6 +595,10 @@ class _Judge:
                         "its commands with `&&`",
                     )
             self.chain(chain, more=more or follows, unseen=unseen, asked=asked)
+        if "errexit" in mended and not unseen:
+            del self.errexit[mended["errexit"] :]
+        if "pipefail" in mended:
+            del self.pipes[mended["pipefail"] :]
 
     def chain(self, chain: _Chain, *, more: bool, unseen: bool, asked: bool) -> None:
         if chain.background:
@@ -662,7 +674,7 @@ class _Judge:
             again = command.kind == "loop"  # the next round follows the last command
             goes_on = again or (more and command.kind != "subshell")
             self.list(body, more=goes_on, unseen=unseen, asked=asked)
-            if again and not (_only_talks(body[-1]) or _ends_in_exit(body[-1])):
+            if again and not (_cannot_fail(body[-1]) or _ends_in_exit(body[-1])):
                 if unseen:
                     self.say(
                         chain,
@@ -738,7 +750,7 @@ class _Judge:
             self.say(
                 chain,
                 "goes on with what a `$(...)` gave, also when that failed: give the value "
-                'first (`X=$(...) && ... "$X"`)',
+                f"first (`X=$(...) && ... {_as_quoted(command.words)}`)",
             )
 
     def script(self, script: str, chain: _Chain) -> None:
@@ -775,13 +787,16 @@ _HIDES_A_FAILURE = re.compile(r"\b(?:set|shopt|eval|source|exit\s+0)\b")
 _SHELLS = frozenset("bash sh zsh dash ksh ash fish su runuser flock script npx".split())
 #: What runs a quoted text among its arguments as a script.
 _RUN_TEXT = {"ssh", "tmux", "foreach"}
+_BASH_LIKE = {"bash", "zsh", "ksh"}
+#: How many ``ssh`` one line may hold inside each other.
+MAX_INSIDE = 3
 _ONLY_NAME = {"echo", "printf", ":", "command", "which", "type"}
 #: The options of ``ssh`` that take a value.
 _SSH_VALUE = re.compile(r"-\w*[bcDEeFIiJLlmOopQRSWw]")
 _SEVERAL = re.compile(r"[;&|\n`]|\$\(")
 
 
-def _script_of(called: list[str], *, fed: bool) -> str:
+def _script_of(called: list[str], *, fed: bool, depth: int = 0) -> str:
     """The shell script that ``ssh``, a shell or the like in *called* (``sudo bash -c '...'``)
     is given in quotes; ``""`` for none, or for a file. :class:`_Unreadable` for one that is
     not read. *fed*: it has an input, a pipe or a here-document."""
@@ -794,34 +809,54 @@ def _script_of(called: list[str], *, fed: bool) -> str:
             raise _Unreadable("a script that `sudo` reads from its input")
         return ""
     name, args = names[at], called[at + 1 :]
+    own: list[str] = []  # what the shell is told to be, `bash -e -c '...'`
     if name in _RUN_TEXT:
+        if depth > MAX_INSIDE:
+            raise _Unreadable("`ssh` inside `ssh`, too deep")
         if name == "ssh":
             args = _after_host(args)
         scripts = [a for a in args if _SEVERAL.search(a)]
         if scripts and name == "ssh" and len(args) > 1:
             raise _Unreadable("a script in several parts for `ssh`")
         reads = name == "ssh" and not args
-        if name == "ssh" and len(args) == 1:
-            scripts = args  # `ssh h 'bash -s'` too
-        elif name == "ssh" and args and not scripts:
-            _script_of(args, fed=fed)  # raises for a shell that reads its input
+        if name == "ssh" and args and not scripts:
+            # raises for a shell that reads its input, `ssh h 'bash -s'` too
+            plain = [part for word in args for part in _literal(word).split()]
+            _script_of(plain, fed=fed, depth=depth + 1)
     else:
         flags = [n for n, a in enumerate(args) if re.fullmatch(r"-\w*c", _literal(a))]
+        before = args[: flags[0] + 1] if flags else args
         after = args[flags[0] + 1 :] if flags else []
         scripts = [a for a in after if not a.startswith("-")][:1]
-        file = any(not a.startswith("-") for a in args) and "-s" not in args
+        files = [
+            a
+            for n, a in enumerate(args)
+            if not a.startswith("-") and not (n and re.fullmatch(r"-\w*o", args[n - 1]))
+        ]
+        file = files and "-s" not in args
         reads = not flags and not file and "--version" not in args and (fed or not at)
+        if name in _BASH_LIKE:
+            own = [
+                option
+                for option, on in (
+                    ("e", any(re.fullmatch(r"-[a-z]*e[a-z]*", a) for a in before)),
+                    ("o pipefail", "pipefail" in before),
+                )
+                if on
+            ]
     if reads:
-        raise _Unreadable(f"a script that `{name}` reads from its input")
+        raise _Unreadable(
+            f"a script that `{name}` reads from its input: give it in single quotes"
+        )
     if not scripts:
         return ""
     if len(scripts) > 1:
         raise _Unreadable(f"a script in several parts for `{name}`")
     word = scripts[0]
-    if re.fullmatch(r"'[^']*'", word):
-        return word[1:-1]
-    if re.fullmatch(r'"([^"\\`$]|\$\w|\$\{\w+\})*"', word):
-        return word[1:-1]
+    if re.fullmatch(r"'[^']*'", word) or re.fullmatch(
+        r'"([^"\\`$]|\$\w|\$\{\w+\})*"', word
+    ):
+        return "".join(f"set -{option}\n" for option in own) + word[1:-1]
     if "$'" not in word and not _SEVERAL.search(word):
         return ""  # one command, whatever it is
     raise _Unreadable(f"the script for `{name}`: put it in single quotes")
@@ -843,7 +878,7 @@ def _exits(chain: _Chain, *, bare: bool) -> bool:
     command = chain.pipelines[0].commands[0]
     if command.words[:1] != ["exit"] or not _MESSAGE.issuperset(command.redirects):
         return False
-    if len(command.words) == 1:
+    if len(command.words) == 1 or command.words[1] in ("$?", '"$?"'):
         return bare
     return bool(re.fullmatch(r"0*[1-9]\d?", command.words[1]))
 
@@ -863,7 +898,7 @@ def _ends_in_exit(chain: _Chain) -> bool:
         return (
             _MESSAGE.issuperset(command.redirects)
             and _exits(end, bare=not before)
-            and all(map(_only_talks, before))
+            and all(map(_cannot_fail, before))
         )
     return _exits(_Chain([last], [], chain.start, chain.end), bare=True)
 
@@ -876,9 +911,15 @@ def _ends_as_if_well(chain: _Chain) -> bool:
     *before, end = last.bodies[0]
     return (
         bool(before)
-        and _only_talks(before[-1])
+        and _cannot_fail(before[-1])
         and (_exits(end, bare=True) and not _exits(end, bare=False))
     )
+
+
+def _as_quoted(words: list[str]) -> str:
+    """``$X``, in quotes when the ``$(...)`` of *words* are: without them it may be several
+    words, as in ``for i in $(seq 3)``."""
+    return '"$X"' if all('"' in w for w in words if _substitutions(w)) else "$X"
 
 
 def _ends_early(command: _Command) -> bool:
@@ -908,9 +949,50 @@ def _only_shows(command: _Command) -> bool:
     )
 
 
-def _only_talks(chain: _Chain) -> bool:
+#: Commands that do not fail as they are written in a task: nothing rests on their status.
+_NEVER_FAIL = frozenset("set shopt trap true unset umask".split())
+_EXIT = re.compile(r"\d+")
+
+
+def _cannot_fail(chain: _Chain) -> bool:
+    """One command that says something, gives a variable a plain value or sets an option; or
+    a guard, ``if a; then echo no; exit 1; fi``, whose condition is asked."""
     commands = [c for p in chain.pipelines for c in p.commands]
-    return len(commands) == 1 and _talks(commands[0])
+    if len(commands) != 1 or chain.background:
+        return False
+    command = commands[0]
+    if _talks(command):
+        return True
+    if not _MESSAGE.issuperset(command.redirects):
+        return False
+    if command.kind == "if":
+        return all(
+            _cannot_fail(part) or _leaves(part)
+            for body in command.bodies
+            for part in body
+        )
+    if command.kind != "simple" or any(
+        "$((" in word or _substitutions(word) for word in command.words
+    ):
+        return False
+    given, called = _called(command.words)
+    if not called:
+        return bool(given)
+    if called[0] in ("export", "readonly"):
+        return all(re.match(r"[A-Za-z_]\w*(=|$)", word) for word in called[1:])
+    return called[0] in _NEVER_FAIL
+
+
+def _leaves(chain: _Chain) -> bool:
+    """Is it an ``exit`` with a number?"""
+    words = chain.pipelines[0].commands[0].words
+    return (
+        len(chain.pipelines) == len(chain.pipelines[0].commands) == 1
+        and not chain.background
+        and len(words) == 2
+        and words[0] == "exit"
+        and bool(_EXIT.fullmatch(words[1]))
+    )
 
 
 def _substitutions(word: str, *, quotes: bool = True) -> list[str]:
@@ -947,15 +1029,14 @@ def _substitutions(word: str, *, quotes: bool = True) -> list[str]:
     return found
 
 
-def _set_already(chains: list[_Chain]) -> tuple[bool, bool]:
-    """Whether the block's first command is a ``set`` that turns on (-e, pipefail)."""
-    if not chains or chains[0].joins or chains[0].background:
-        return False, False
-    first, *others = chains[0].pipelines[0].commands
-    if others or first.words[:1] != ["set"] or first.redirects:
-        return False, False
-    on = _options_set(first.words[1:])
-    return "errexit" in on, "pipefail" in on
+def _set_here(chain: _Chain) -> set[str]:
+    """What a ``set`` at the start of *chain* turns on: ``errexit``, ``pipefail`` or both."""
+    first, *others = chain.pipelines[0].commands
+    if "||" in chain.joins or chain.background or others:
+        return set()
+    if first.words[:1] != ["set"] or first.redirects:
+        return set()
+    return {"errexit", "pipefail"} & _options_set(first.words[1:])
 
 
 def goes_on_after_failure(block: str) -> str:
@@ -979,15 +1060,12 @@ def goes_on_after_failure(block: str) -> str:
                 "it has a `$(...)` in a here-document, whose failure is not seen: give "
                 "the value first (`X=$(...)`)"
             )
-        errexit, pipefail = _set_already(chains)
     except RecursionError:
         return "it nests too deep to be read"
     except _Unreadable as exc:
         return f"it cannot be read for sure: {exc}"
-    without = [] if errexit else judge.errexit
-    unseen = [] if pipefail else judge.pipes
     # what the first line would mend is said first only when it mends all
-    return next(iter([*judge.why, *unseen, *without]), "")
+    return next(iter([*judge.why, *judge.pipes, *judge.errexit]), "")
 
 
 def goes_on_text(block: str) -> str:

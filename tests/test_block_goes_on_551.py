@@ -69,6 +69,25 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="bash only")
         "a || exit",
         "docker exec -i c psql -c 'select 1; select 2'",
         "brew install bash && a",
+        "set -e\nset -o pipefail\na | b\nc",
+        "set -e; set -u; set -o pipefail; a | b; c",
+        "set -u\nset -e\na\nb",
+        "echo Start\nset -euo pipefail\na\nb",
+        "cd x || exit 1\nset -euo pipefail\na\nb",
+        "(set -euo pipefail; a; b)",
+        'REPO=me/r\ngh a -R "$REPO" && b',
+        'DIR=~/x; cd "$DIR" && b',
+        "export A=1 B\na && b",
+        "set -x\na && b",
+        "set -o pipefail; a | b",
+        "umask 077; a && b",
+        "trap 'rm -f x' EXIT\na && b",
+        "if [ ! -d x ]; then echo no >&2; exit 1; fi\ncd x && b",
+        "cd x || exit $?\nb",
+        "bash -ec 'a; b'",
+        "set -o pipefail && a | b",
+        "a && time b",
+        "bash -euo pipefail -c 'a | b; c'",
     ],
 )
 def test_a_block_that_stops_is_not_marked(block):
@@ -103,6 +122,20 @@ def test_a_block_that_stops_is_not_marked(block):
         ("tmux new-session -d 'cd a; b'", "runs a script that goes on"),
         ("set -e\ntrap 'exit 0' EXIT\na\nb", "hide a failure"),
         ("a\n" * 20_000, "too long"),
+        ("a\nset -e\nb\nc", "`a` has a command after it"),
+        ("time a\nb", "has a command after it"),
+        ("set -o pipefail || a | b", "goes on when its first part fails"),
+        ("a | b || exit 1\nset -o pipefail\nc", "goes on when its first part fails"),
+        ("(set -e; a; b) && c", "where `set -e` is off"),
+        ("A=$(a)\nb", "has a command after it"),
+        ("A=1 > d/f\nb", "has a command after it"),
+        ("if a; then b; fi\nc", "has a command after it"),
+        ("cd a || { echo no; exit $?; }", "write `exit 1`"),
+        ("bash -c 'a; b' -e", "runs a script that goes on"),
+        ("bash -o pipefail <<'EOF'\na\nEOF", "reads from its input"),
+        ("cat <<'EOF' | ssh h bash\na\nEOF", "reads from its input"),
+        ("for i in $(seq 3); do a || exit 1; done", "&& ... $X`"),
+        ('cd "$(a)" && b', '&& ... "$X"`'),
         ("A=$(a) b", "a line of its own"),
         ("A=$(a)$(b)", "a line of its own"),
         ('a > "$(b)"', "give the value first"),
@@ -411,7 +444,9 @@ def test_in_bash_a_block_written_as_the_mark_says_stops_and_has_no_mark(
     assert done.returncode and not (tmp_path / "M").exists()
 
 
-@pytest.mark.parametrize("text", ["a | b && ", "a\\\n", "x=$(", "'a' ", "{ "])
+@pytest.mark.parametrize(
+    "text", ["ssh ", "ssh h ", "a | b && ", "a\\\n", "x=$(", "'a' ", "{ "]
+)
 def test_a_long_block_is_judged_at_once(text):
     start = time.monotonic()
     goes_on_after_failure(text * (19_000 // len(text)) + "'x'")
