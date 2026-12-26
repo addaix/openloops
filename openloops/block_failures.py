@@ -11,17 +11,19 @@ The mark is a help, and does not see everything: no mark does not say that a blo
 The block is read (:func:`_read`, a small strict reader of shell lists) as ``set -e`` would
 run it. In doubt the answer is that it goes on. It does where:
 
-- a command has another one after it, and the block does not start with ``set -e``;
+- a command that can fail has another one after it, with no ``set -e`` before it;
 - ``set -e`` passes over the failure: ``a && b`` with a command after it, ``! a``, ``a &``,
   ``export X=$(a)``, ``X=$(a) b``, ``X=$(a)$(b)``, ``b $(a)``, ``$(a; b)``, ``a; b`` in a condition
   or left of ``&&``, and ``( ... )`` or ``[[ ... ]]`` with a command after it (bash 3.2, the one
   of macOS, goes on);
 - a pipe starts with a command that can fail, with no ``pipefail``;
-- a script given in quotes to ``ssh``, ``bash -c`` or the like goes on itself;
-- the reader does not know what it does (``case``, a function, ``set +e``, ``eval``).
+- a script given in quotes or a here-document to ``ssh``, ``bash`` or the like goes on itself;
+- the reader does not know what it does (``set +e``, ``eval``, a function other than one like
+  ``die() { echo no; exit 1; }``).
 
 What the author asks may fail: ``if a``, and ``a || b``, also where ``b`` only reports it
-(``a || echo failed``). A failed ``echo`` is nothing. Not looked at: a file that is sourced or
+(``a || echo failed``). A failed ``echo``, ``X=1`` or ``$(date)`` is nothing, and a ``grep`` that a
+failed command feeds finds nothing. Not looked at: a file that is sourced or
 run, what a ``trap`` does as a cleanup, a script in another language, a text that a program not
 known here runs as a script, a command whose name a variable holds, and what a program itself
 does after a failure (``find -exec``). Pure: no I/O.
@@ -50,6 +52,16 @@ class _Unreadable(ValueError):
     """The reader does not know what this text does."""
 
 
+class _FromInput(_Unreadable):
+    """A script that comes from the input. *own*: what its shell is told to be."""
+
+    def __init__(self, name: str, own: str = "") -> None:
+        super().__init__(
+            f"a script that `{name}` reads from its input: give it in single quotes"
+        )
+        self.own = own
+
+
 # --------------------------------------------------------------------------------
 # Words and operators.
 
@@ -58,7 +70,9 @@ class _Unreadable(ValueError):
 class _Token:
     text: str
     kind: (
-        str  # "word", "op" (an operator, ``\n`` too), "text" (a here-document) or "end"
+        # "word", "op" (an operator, ``\n`` too), "text" (a here-document), "quoted" (one
+        # that bash does not expand) or "end"
+        str
     )
     start: int
     end: int
@@ -92,8 +106,8 @@ def _tokens(text: str) -> list[_Token]:
             i += 1
             for word, dash, quoted in bodies:
                 start, i = i, _after_heredoc(text, i, word, dash=dash, quoted=quoted)
-                if not quoted:
-                    out.append(_Token(text[start:i], "text", start, i))
+                kind = "quoted" if quoted else "text"
+                out.append(_Token(text[start:i], kind, start, i))
             bodies = []
         elif c == "#":
             i = _line_end(text, i)
@@ -267,6 +281,9 @@ class _Command:
     redirects: list[tuple[str, str]] = field(default_factory=list)  # operator, target
     conditions: list[list[_Chain]] = field(default_factory=list)
     bodies: list[list[_Chain]] = field(default_factory=list)
+    script: str | None = (
+        None  # the here-document it reads, where bash changes nothing in it
+    )
 
 
 @dataclass
@@ -288,7 +305,7 @@ class _Chain:
 
 _WRITE_INSTEAD = "leave it out, write it with `if`, or put it in a script file"
 _CLOSERS = {"then", "do", "done", "fi", "elif", "else", "}", "esac"}
-_UNKNOWN = {"case", "function", "select", "coproc", "time"}
+_UNKNOWN = {"function", "select", "coproc", "time"}
 _REDIRECTS = {"<<", "<", ">", ">>", "<>", ">|", ">&", "<&", "&>", "&>>"}
 
 
@@ -296,8 +313,10 @@ class _Reader:
     def __init__(self, text: str) -> None:
         self.text = text
         read = _tokens(text)
-        self.tokens = [t for t in read if t.kind != "text"]
+        self.tokens = [t for t in read if t.kind not in ("text", "quoted")]
         self.heredocs = [t.text for t in read if t.kind == "text"]
+        self.bodies = iter([t for t in read if t.kind in ("text", "quoted")])
+        self.leaves: set[str] = set()  # functions that end in `exit 1`: `die() {...}`
         self.at = 0
         self.depth = 0
 
@@ -389,6 +408,11 @@ class _Reader:
             self.if_(found)
         elif self.is_word("for", "while", "until"):
             self.loop(found)
+        elif self.is_word("case"):
+            self.case(found)
+        elif self.is_function():
+            self.function(found)
+            return found
         elif self.is_word("[["):
             found.kind = "test"
             first = self.at
@@ -427,6 +451,58 @@ class _Reader:
             found.bodies.append(self.body())
         self.expect("fi")
 
+    def case(self, found: _Command) -> None:
+        """``case WORD in a | b) list ;; ... esac``: its lists are as those of an ``if``."""
+        found.kind = "if"
+        self.take()
+        if self.token.kind != "word":
+            raise _Unreadable("a `case` of nothing")
+        found.words = [self.take().text]
+        self.newlines()
+        self.expect("in")
+        self.newlines()
+        while not self.is_word("esac"):
+            if self.is_op("("):
+                self.take()
+            while True:
+                if self.token.kind != "word":
+                    raise _Unreadable("a `case` whose pattern is not plain")
+                self.take()
+                if not self.is_op("|"):
+                    break
+                self.take()
+            self.expect(")")
+            self.newlines()
+            if not self.is_op(";;") and (body := self.list()):
+                found.bodies.append(body)
+            if not self.is_word("esac"):
+                self.expect(";;")
+            self.newlines()
+        self.take()
+
+    def is_function(self) -> bool:
+        after = self.tokens[self.at + 1 : self.at + 3]
+        return self.token.kind == "word" and [t.text for t in after] == ["(", ")"]
+
+    def function(self, found: _Command) -> None:
+        """``die() { echo "$1" >&2; exit 1; }``: from here on ``die`` is an ``exit 1``. Any
+        other function is not read: what stops in it depends on where it is called."""
+        name = self.take().text
+        self.expect("(")
+        self.expect(")")
+        self.newlines()
+        body = self.command()
+        if (
+            body.kind != "group"
+            or body.redirects
+            or not re.fullmatch(r"[\w-]+", name)
+            or not all(map(_cannot_fail, body.bodies[0][:-1]))
+            or not _exits(body.bodies[0][-1], bare=False)
+        ):
+            raise _Unreadable(f"a function: {_WRITE_INSTEAD}")
+        self.leaves.add(name)
+        found.words, found.end = [":"], body.end
+
     def loop(self, found: _Command) -> None:
         found.kind = "loop"
         if self.take().text == "for":
@@ -445,9 +521,10 @@ class _Reader:
         found.words = self.words(found)
         if self.is_op("("):
             raise _Unreadable(
-                "a function, an array or a `(` where no command starts: "
-                + _WRITE_INSTEAD
+                "a function or a `(` where no command starts: " + _WRITE_INSTEAD
             )
+        if found.words and found.words[0] in self.leaves:
+            found.words[:1] = ["exit", "1"]
         if self.at == first:
             raise _Unreadable(f"{self.token.text!r} where a command should start")
 
@@ -458,7 +535,23 @@ class _Reader:
                 continue
             if self.token.kind != "word":
                 return found
-            found.append(self.take().text)
+            word = self.take()
+            text = word.text
+            if (
+                self.is_op("(")
+                and _ASSIGNS.fullmatch(text)
+                and self.token.start == word.end
+            ):
+                text += self.array()
+            found.append(text)
+
+    def array(self) -> str:
+        """The ``(a b)`` of ``X=(a b)``, as a part of its word."""
+        start = self.take().start
+        while self.token.kind == "word" or self.is_op("\n"):
+            self.take()
+        self.expect(")")
+        return self.text[start : self.tokens[self.at - 1].end]
 
     def redirect(self, command: _Command) -> bool:
         if not self.is_op(*_REDIRECTS):
@@ -467,6 +560,11 @@ class _Reader:
         if self.token.kind != "word":
             raise _Unreadable("a redirect to nothing")
         command.redirects.append((operator, self.take().text))
+        if operator == "<<":
+            body = next(self.bodies)
+            plain = body.kind == "quoted" or not re.search(r"[$`\\]", body.text)
+            lines = body.text.rstrip("\n").split("\n")[:-1]
+            command.script = "\n".join(lines) if plain else None
         return True
 
 
@@ -578,7 +676,8 @@ class _Judge:
         A ``set -e`` or ``set -o pipefail`` of the list mends what comes after it here."""
         mended: dict[str, int] = {}
         for n, chain in enumerate(chains):
-            follows = n + 1 < len(chains)
+            after = chains[n + 1 :]
+            follows = bool(after) and not (len(after) == 1 and _hands_on(after[0]))
             for option in _set_here(chain):
                 found = self.pipes if option == "pipefail" else self.errexit
                 mended.setdefault(option, len(found))
@@ -644,7 +743,11 @@ class _Judge:
                 "`if ...; then exit 1; fi`",
             )
         asked, unseen = asked or pipeline.negated, unseen or pipeline.negated
-        if not asked and not all(map(_talks, pipeline.commands[:-1])):
+        if not (
+            asked
+            or all(map(_talks, pipeline.commands[:-1]))
+            or _finds(pipeline.commands[-1])
+        ):
             self.pipes.append(
                 self.shown(chain)
                 + " is a pipe that goes on when its first part fails: "
@@ -705,7 +808,13 @@ class _Judge:
         if name == "trap" and any(map(_HIDES_A_FAILURE.search, called[1:])):
             raise _Unreadable("a `trap` that may hide a failure")
         fed = fed or any(operator in ("<<", "<") for operator, _ in command.redirects)
-        if script := _script_of(called, fed=fed):
+        try:
+            script = _script_of(called, fed=fed)
+        except _FromInput as exc:
+            if command.script is None:
+                raise
+            script = exc.own + command.script
+        if script:
             self.script(script, chain)
         if name == "shopt" and not (
             called[1:2] in (["-s"], ["-u"]) and _HARMLESS.issuperset(called[2:])
@@ -713,16 +822,16 @@ class _Judge:
             raise _Unreadable("a `shopt` that may turn the stop off")
         if name == "eval":
             raise _Unreadable("an `eval`, whose text is not read")
-        inner = [body for word in command.words for body in _substitutions(word)]
+        inner = [body for word in command.words for body in _relied_on(word)]
         for body in inner:
             self.substitution(body, chain, asked=asked)
-        if any(_substitutions(target) for _, target in command.redirects):
+        if any(_relied_on(target) for _, target in command.redirects):
             self.say(
                 chain,
                 "has a `$(...)` after a `<` or `>`, whose failure is not seen: give the "
                 "value first (`X=$(...)`)",
             )
-        values = sum(len(_substitutions(word)) for word in given)
+        values = sum(len(_relied_on(word)) for word in given)
         if inner and name in _KEEPS_NO_STATUS and (more or not asked):
             self.say(
                 chain,
@@ -746,6 +855,7 @@ class _Judge:
             and called
             and not asked
             and (piped or self.is_value or not _only_shows(command))
+            and not _fails_for_nothing(command.words)
         ):
             self.say(
                 chain,
@@ -806,7 +916,7 @@ def _script_of(called: list[str], *, fed: bool, depth: int = 0) -> str:
     at = next((n for n, x in enumerate(names) if x in _RUN_TEXT | _SHELLS), None)
     if at is None:
         if fed and names[0] == "sudo" and any(re.match(r"-\w*[si]", a) for a in names):
-            raise _Unreadable("a script that `sudo` reads from its input")
+            raise _FromInput("sudo")
         return ""
     name, args = names[at], called[at + 1 :]
     own: list[str] = []  # what the shell is told to be, `bash -e -c '...'`
@@ -844,10 +954,9 @@ def _script_of(called: list[str], *, fed: bool, depth: int = 0) -> str:
                 )
                 if on
             ]
+    told = "".join(f"set -{option}\n" for option in own)
     if reads:
-        raise _Unreadable(
-            f"a script that `{name}` reads from its input: give it in single quotes"
-        )
+        raise _FromInput(name, told)
     if not scripts:
         return ""
     if len(scripts) > 1:
@@ -856,7 +965,7 @@ def _script_of(called: list[str], *, fed: bool, depth: int = 0) -> str:
     if re.fullmatch(r"'[^']*'", word) or re.fullmatch(
         r'"([^"\\`$]|\$\w|\$\{\w+\})*"', word
     ):
-        return "".join(f"set -{option}\n" for option in own) + word[1:-1]
+        return told + word[1:-1]
     if "$'" not in word and not _SEVERAL.search(word):
         return ""  # one command, whatever it is
     raise _Unreadable(f"the script for `{name}`: put it in single quotes")
@@ -881,6 +990,11 @@ def _exits(chain: _Chain, *, bare: bool) -> bool:
     if len(command.words) == 1 or command.words[1] in ("$?", '"$?"'):
         return bare
     return bool(re.fullmatch(r"0*[1-9]\d?", command.words[1]))
+
+
+def _hands_on(chain: _Chain) -> bool:
+    """Is it a bare ``exit``, which ends with the status of the command before it?"""
+    return _exits(chain, bare=True) and not _exits(chain, bare=False)
 
 
 def _ends_in_exit(chain: _Chain) -> bool:
@@ -909,17 +1023,65 @@ def _ends_as_if_well(chain: _Chain) -> bool:
     if chain.joins[-1:] != ["||"] or last.kind != "group":
         return False
     *before, end = last.bodies[0]
-    return (
-        bool(before)
-        and _cannot_fail(before[-1])
-        and (_exits(end, bare=True) and not _exits(end, bare=False))
+    return bool(before) and _cannot_fail(before[-1]) and _hands_on(end)
+
+
+def _finds(command: _Command) -> bool:
+    """Is it a ``grep``? What reaches it of a part that failed is nothing, and it fails too,
+    or holds what was looked for."""
+    return command.words[:1] in (["grep"], ["egrep"], ["fgrep"], ["rg"]) and not any(
+        re.match(r"-\w*L|--files-without", word) for word in command.words[1:]
     )
+
+
+#: Programs that do not fail as they are used in a value.
+_ALWAYS_WORK = frozenset(
+    "date id whoami uname hostname pwd seq echo printf basename dirname".split()
+)
+
+
+def _always_works(body: str) -> bool:
+    """Is the ``$(...)`` with *body* one plain command like ``date +%F``?"""
+    try:
+        chains, _ = _read(body)
+    except _Unreadable:
+        return False
+    commands = [c for chain in chains for p in chain.pipelines for c in p.commands]
+    return (
+        len(commands) == 1
+        and commands[0].kind == "simple"
+        and not commands[0].redirects
+        and commands[0].words[:1] != []
+        and commands[0].words[0] in _ALWAYS_WORK
+        and not any(map(_relied_on, commands[0].words))
+    )
+
+
+def _relied_on(word: str) -> list[str]:
+    """:func:`_substitutions` whose command may fail."""
+    return [body for body in _substitutions(word) if not _always_works(body)]
+
+
+def _fails_for_nothing(words: list[str]) -> bool:
+    """Is it a test that says no to an empty value, ``[ "$(a)" = main ]`` or
+    ``[ -n "$(a)" ]``? Then it says no when ``a`` failed."""
+    if words[:1] not in (["["], ["[["], ["test"]):
+        return False
+    match words[1:-1] if words[0] == "[" else words[1:]:
+        case ["-n", value]:
+            return value.startswith('"$(') and value.endswith(')"')
+        case [value, "=" | "==", wanted]:
+            return bool(
+                re.fullmatch(r'"\$\(.*\)"', value, re.S)
+                and re.fullmatch(r"""["']?[\w./:@-]+["']?""", wanted)
+            )
+    return False
 
 
 def _as_quoted(words: list[str]) -> str:
     """``$X``, in quotes when the ``$(...)`` of *words* are: without them it may be several
     words, as in ``for i in $(seq 3)``."""
-    return '"$X"' if all('"' in w for w in words if _substitutions(w)) else "$X"
+    return '"$X"' if all('"' in w for w in words if _relied_on(w)) else "$X"
 
 
 def _ends_early(command: _Command) -> bool:
@@ -950,7 +1112,7 @@ def _only_shows(command: _Command) -> bool:
 
 
 #: Commands that do not fail as they are written in a task: nothing rests on their status.
-_NEVER_FAIL = frozenset("set shopt trap true unset umask".split())
+_NEVER_FAIL = frozenset("set shopt trap true unset umask sleep".split())
 _EXIT = re.compile(r"\d+")
 
 
@@ -972,7 +1134,7 @@ def _cannot_fail(chain: _Chain) -> bool:
             for part in body
         )
     if command.kind != "simple" or any(
-        "$((" in word or _substitutions(word) for word in command.words
+        "$((" in word or _relied_on(word) for word in command.words
     ):
         return False
     given, called = _called(command.words)
@@ -989,7 +1151,7 @@ def _leaves(chain: _Chain) -> bool:
     return (
         len(chain.pipelines) == len(chain.pipelines[0].commands) == 1
         and not chain.background
-        and len(words) == 2
+        and len(words) > 1
         and words[0] == "exit"
         and bool(_EXIT.fullmatch(words[1]))
     )
@@ -1055,7 +1217,11 @@ def goes_on_after_failure(block: str) -> str:
         chains, heredocs = _read(block)
         judge = _Judge(block)
         judge.list(chains, more=False, unseen=False, asked=False)
-        if any(_substitutions(text, quotes=False) for text in heredocs):
+        if any(
+            not _always_works(body)
+            for text in heredocs
+            for body in _substitutions(text, quotes=False)
+        ):
             return (
                 "it has a `$(...)` in a here-document, whose failure is not seen: give "
                 "the value first (`X=$(...)`)"
