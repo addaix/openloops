@@ -121,7 +121,7 @@ def test_an_edit_to_other_text_stops_nothing(batch):
 )
 def test_what_a_later_comment_corrects_is_a_change(batch, given):
     row, store, issues = batch
-    comment = {"body": "Rather:\n```bash\ntouch right\n```", "createdAt": "2099-01-01T00:00:00Z"}  # fmt: skip
+    comment = {"body": f"Rather:\n{given}", "createdAt": "2099-01-01T00:00:00Z"}
     issues.rows["me/r#2"]["comments"] = {"nodes": [comment]}
     report, ran = _run(row["plan"], store, issues)
     assert ran == [] and "me/r#2 was changed" in report["refused"]
@@ -550,9 +550,9 @@ def test_a_plan_that_does_not_say_what_it_read_is_asked_about(tmp_path):
     found = issue_now.compared(kept, "me/r#7", _text())
     assert found.state == issue_now.UNKNOWN and "does not say which text" in found.why
     ((block,), check) = issue_now._taken(_text())
-    own = _written(block, "p8")
+    own = _written(block, "p8")  # nor when its steps are the issue's own words
     own.steps[0].check = check
-    assert "unsaid" not in _save(tmp_path, own, _text())[0]  # the issue's own words
+    assert _save(tmp_path, own, _text())[0]["unsaid"] == ["me/r#7"]
 
 
 @pytest.mark.parametrize(
@@ -565,6 +565,58 @@ def test_a_command_anywhere_in_the_text_counts_for_an_agents_plan(ask):
     plan = _written(taken=_taken(before))
     assert issue_now.compared(plan, "me/r#7", before).state == ""
     assert issue_now.compared(plan, "me/r#7", after).state == issue_now.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "before, after", [("old:", "new:"), ("old:", "old, not before Monday:")]
+)
+def test_the_text_around_a_command_counts_for_an_agents_plan(tmp_path, before, after):
+    """Its step can be the very block, and take its folder from the words before it."""
+    text = _text(
+        f"**Verify:** `test -f x`\n\nIn `~/{before}\n\n```bash\ntouch made\n```"
+    )
+    plan = _written("touch made", taken=_taken(text))
+    plan.steps[0].cwd = "~/old"
+    edited = {**text, "body": text["body"].replace(before, after)}
+    assert issue_now.compared(plan, "me/r#7", text).state == ""
+    assert issue_now.compared(plan, "me/r#7", edited).state == issue_now.UNKNOWN
+    with pytest.raises(ValueError, match="is another text now"):
+        _save(tmp_path, plan, edited)
+    store = rr.runbooks_store(str(tmp_path / "s"))
+    rr.save_plan(plan, store=store)
+    report, ran = _run("p7", store, lambda refs: {r: edited for r in refs})
+    assert ran == [] and "was edited after this plan was made" in report["refused"]
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        {"body": "Now:\n**Verify:** `test -f right`", "createdAt": "2099-01-01T00:00:00Z"},
+        {"body": "```bash\ntouch right\n```", "createdAt": "2020-01-01T00:00:00Z",
+         "lastEditedAt": "2099-01-01T00:00:00Z"},
+    ],
+)  # fmt: skip
+def test_a_fresh_plan_is_refused_for_what_would_stop_it(monkeypatch, comment):
+    """Else the line for a fresh plan would lead back to the old text."""
+    from openloops import runbook_issue as ri
+
+    real = ri.issue_history
+    given = {
+        **comment,
+        "author": {"login": "me"},
+        "userContentEdits": {"totalCount": 0, "nodes": []},
+    }
+
+    def history(ref, **kw):
+        return {
+            **real(ref, **kw),
+            "lastEditedAt": "2021-01-01T00:00:00Z",
+            "comments": {"nodes": [given]},
+        }
+
+    monkeypatch.setattr(ri, "issue_history", history)
+    with pytest.raises(ValueError, match="a comment gives"):
+        tools._issue_plan("me/r#1", gh=_three(), blockers_of=lambda repo, n: [])
 
 
 def test_for_an_agents_plan_a_changed_command_stops_and_other_text_asks():

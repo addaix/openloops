@@ -2418,7 +2418,7 @@ def _issue_plan(
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
     from openloops.blockers import _repo_of_blocker, gh_blocked_by
-    from openloops.issue_now import digest_of
+    from openloops.issue_now import digest_of, late
     from openloops.runbook import placeholders
 
     gh_kw = {"gh": gh} if gh is not None else {}
@@ -2481,8 +2481,13 @@ def _issue_plan(
     keep_open = _closer.refusal(
         {**issue, "state": "OPEN"}, owners=owners, login=login, shared_repos=shared
     )
+    if late(history):  # a Verify line, or a command in a comment that was edited since
+        raise ValueError(
+            f"{where}: a comment gives a command or a Verify line its body does not. Edit "
+            "the issue so its body carries the current ones, then run this again"
+        )
     plan = ri.plan_from_issue(issue, keep_open=keep_open)
-    plan.taken = {where: digest_of(history)}  # with what later comments give
+    plan.taken = {where: digest_of(history)}
     if unfilled := placeholders(plan):
         raise ValueError(
             "not planned: " + "; ".join(unfilled) + " (fill it in the issue first)"

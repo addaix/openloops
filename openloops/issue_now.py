@@ -41,6 +41,7 @@ __all__ = [
     "UNKNOWN",
     "Found",
     "digest_of",
+    "late",
     "compared",
     "reading",
     "unread",
@@ -81,7 +82,7 @@ def _taken(issue: Mapping[str, Any]) -> tuple[list[str], str]:
     return blocks, _verify(body)
 
 
-def _late(issue: Mapping[str, Any]) -> list[str]:
+def late(issue: Mapping[str, Any]) -> list[str]:
     """Each command and Verify line that a comment gives since the body's last edit and the
     body does not have: a correction that never reached the body."""
     from openloops.runbook_issue import newer_commands
@@ -116,18 +117,19 @@ def digest_of(issue: Mapping[str, Any], *, whole: bool = False) -> str:
     False
     """
     if not whole:
-        return _sha(_taken(issue), _late(issue))
-    return f"{_sha(_taken(issue))}{_AND}{_sha(_lf(issue.get('body')), _late(issue))}"
+        return _sha(_taken(issue), late(issue))
+    return f"{_sha(_taken(issue))}{_AND}{_sha(_lf(issue.get('body')), late(issue))}"
 
 
 def _word_for_word(plan: Plan, ref: str, issue: Mapping[str, Any]) -> bool:
-    """Whether *plan*'s steps for *ref* are what *issue* says, block by block."""
+    """Whether *plan*'s steps for *ref* are what *issue* says, block by block: how a plan
+    that `ol runbook-issue` copied before it kept digests is compared."""
     blocks, verify = _taken(issue)
     steps = [s for s in plan.steps if s.issue == ref]
     return (
         [s.command for s in steps] == blocks
         and all((s.check or "") == verify for s in steps)
-        and not _late(issue)
+        and not late(issue)
     )
 
 
@@ -141,12 +143,15 @@ def compared(plan: Plan, ref: str, now: Mapping[str, Any] | None) -> Found:
         )
     kept = plan.taken.get(ref) or ""
     by_agent = _AND in kept
-    if kept == digest_of(now, whole=by_agent) or _word_for_word(plan, ref, now):
+    copied = not kept and plan.made_by.startswith("ol runbook-issue")
+    if kept == digest_of(now, whole=by_agent):
+        return Found("", "")
+    if copied and _word_for_word(plan, ref, now):
         return Found("", "")
     if by_agent:
         changed = kept.split(_AND)[0] != digest_of(now, whole=True).split(_AND)[0]
     else:  # `ol runbook-issue` copies, so there a difference is an edit, digest or not
-        changed = bool(kept) or plan.made_by.startswith("ol runbook-issue")
+        changed = bool(kept) or copied
     if changed:
         return Found(
             CHANGED,
@@ -155,11 +160,10 @@ def compared(plan: Plan, ref: str, now: Mapping[str, Any] | None) -> Found:
         )
     return Found(
         UNKNOWN,
-        f"the text of {ref} was edited after this plan was made ({visible(plan.created)}), and its "
-        "steps are not word for word what the issue says"
+        f"the text of {ref} was edited after this plan was made ({visible(plan.created)}), "
+        "and its steps are an agent's wording, so nothing shows whether they still hold"
         if by_agent
-        else f"this plan does not say which text of {ref} it was made from, and its steps are "
-        "not word for word what the issue says",
+        else f"this plan does not say which text of {ref} it was made from",
     )
 
 
@@ -180,8 +184,7 @@ def unread(
     plan: Plan, issues: Mapping[str, Mapping[str, Any]]
 ) -> tuple[list[str], list[str]]:
     """Of the *issues* of a *plan* that is about to be saved: those that are another text by
-    now than the plan says it read, and those of which it does not say what it read (none
-    where its steps are the issue's own words)."""
+    now than the plan says it read, and those of which it does not say what it read."""
     edited, unsaid = [], []
     for ref, issue in issues.items():
         found = compared(plan, ref, issue)
