@@ -2916,7 +2916,8 @@ def runbook_run(
         only_checks=only_checks,
         dry_run=dry_run,
         say=_say if attended else None,
-        ask=_ask if attended else None,
+        # --tty with no terminal to answer from: a failed step stops the run
+        ask=_ask if attended else (lambda question: "no") if tty else None,
     )
     return json.dumps(report, indent=1) if json_out else _run_report_text(report)
 
@@ -2927,10 +2928,14 @@ def _say(text):
 
 
 def _ask(prompt):
-    """The owner's answer; a closed input or a Ctrl-C here means stop."""
+    """The owner's answer; a closed input, a Ctrl-C or keys that are no text mean stop.
+    What was typed before the question (an Enter while a step ran) is dropped."""
+    from openloops.runbook_run import flush_stdin
+
+    flush_stdin()
     try:
         return input(prompt)
-    except (EOFError, KeyboardInterrupt):
+    except (EOFError, KeyboardInterrupt, ValueError):
         print(file=sys.stderr)
         return "q"
 
@@ -3020,7 +3025,10 @@ def _at_terminal():
 
 def _terminal_yes(row, *, what):
     """The owner's yes, typed here, to the plan and hash the question names:
-    ``(approved, "terminal")``."""
+    ``(approved, "terminal")``. What was typed before the question is no answer to it."""
+    from openloops.runbook_run import flush_stdin
+
+    flush_stdin()
     try:
         answer = input(
             f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "

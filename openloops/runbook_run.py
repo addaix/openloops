@@ -17,7 +17,8 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   succeeded stays done; the same line resumes);
 - at a terminal, ``say=`` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and ``ask=`` is asked before going
-  on past a step that failed, so no step's end runs silently into the next one's prompt;
+  on past a step that failed, so no step's end runs silently into the next one's prompt:
+  only a clear yes goes on (:func:`goes_on`), anything else stops the run;
 - after an issue's last step it hands the outcome to :mod:`openloops.closer`, which
   closes the issue only on a passing check (ADR-015).
 
@@ -30,6 +31,7 @@ command is run; ``ol do`` (ADR-015 §2) is meant to call it too.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
@@ -52,6 +54,7 @@ except ImportError:  # pragma: no cover - Windows
     termios = None  # type: ignore[assignment]
 
 from openloops import closer as _closer
+from openloops.command_risk import combine
 from openloops.obligations import (
     DFLT_CHECK_TIMEOUT,
     PredicateOutcome,
@@ -67,6 +70,7 @@ from openloops.runbook import (
     validate,
 )
 from openloops.predicate_safety import write_effect
+from openloops.stakes import read_step
 from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
@@ -80,6 +84,9 @@ __all__ = [
     "run_step",
     "run_task",
     "run_plan",
+    "goes_on",
+    "no_way_back",
+    "flush_stdin",
     "shell_runner",
     "approve_line",
 ]
@@ -700,6 +707,14 @@ def _sane_terminal() -> list | None:
     return sane
 
 
+def flush_stdin() -> None:
+    """Drop what was typed but not yet read: it answers no question asked after it, and a
+    half-typed ``yes`` does not reach a step."""
+    with contextlib.suppress(Exception):
+        if termios is not None and sys.stdin.isatty():
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
 def _set_terminal(attrs: list | None) -> None:
     if termios is None or attrs is None:
         return
@@ -1006,8 +1021,9 @@ def run_plan(
     """Run *plan*'s approved steps, in order; return the run report (also stored).
 
     ``say`` (the owner's terminal) is told what each step is before it runs and how it
-    ended after; ``ask`` is asked, after a step fails, whether to go on: ``q`` holds the
-    rest (rerun the same line later: what succeeded does not run twice).
+    ended after; ``ask`` is asked, after a step fails, whether to go on
+    (:func:`goes_on`): any other answer holds the rest (rerun the same line later: what
+    succeeded does not run twice).
 
     ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an
     issue with a held step is not reported (it closes when its last step has run).
@@ -1104,11 +1120,7 @@ def run_plan(
         # Order guards commands; a check-only pass runs none, so a step whose work is
         # already done closes even when the step before it is held or not yet done.
         elif not only_checks and (
-            blocked := [
-                d
-                for d in step.after
-                if outcome.get(d) not in ("ok", "already-done", "done-earlier")
-            ]
+            blocked := [d for d in step.after if outcome.get(d) not in _SUCCEEDED]
         ):
             row.update(result="skipped", why=f"waits on {', '.join(blocked)}")
         elif dry_run and not only_checks:
@@ -1142,13 +1154,15 @@ def run_plan(
                 tty and step.interactive and row["result"] in ("ok", "failed")
             )
             say(("\n" if ended_mid_line else "") + _result_line(row))
-        if ask and row["result"] == "failed" and position < total and not stopped_at:
-            following = plan.steps[position].id
-            answer = ask(
-                f"   {step.id} failed. Enter: go on to {following} · q: stop here "
-                "(rerun the same line later; what succeeded will not run again) > "
+        if ask and row["result"] == "failed" and not stopped_at:
+            ahead = _can_still_run(
+                plan.steps[position:], outcome, earlier=earlier, selected=selected
             )
-            if (answer or "").strip().lower().startswith("q"):
+            final = [s.id for s in ahead if no_way_back(s)]
+            if ahead and not goes_on(
+                _answer(ask, _question(step.id, ahead[0].id, final=final)),
+                typed_go=bool(final),
+            ):
                 stopped_at = step.id
 
     if not dry_run:
@@ -1169,6 +1183,91 @@ def run_plan(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+#: The results of a step that the steps after it may build on.
+_SUCCEEDED = frozenset({"ok", "already-done", "done-earlier"})
+
+
+def _can_still_run(
+    steps: Iterable[Step],
+    outcome: Mapping[str, str],
+    *,
+    earlier: set[str],
+    selected: set[str] | None,
+) -> list[Step]:
+    """Those of *steps* (what is left of the plan) that this run can still start: not done
+    in an earlier run, not held back, and waiting on no step that did not succeed."""
+    stuck = {sid for sid, result in outcome.items() if result not in _SUCCEEDED}
+    found = []
+    for step in steps:
+        if step.id in earlier:
+            continue
+        if stuck & set(step.after) or (
+            selected is not None and step.id not in selected
+        ):
+            stuck.add(step.id)
+        else:
+            found.append(step)
+    return found
+
+
+def no_way_back(step: Step) -> bool:
+    """Whether *step* cannot be undone, or needs the owner's yes by name: the
+    question after a failed step then asks for a typed ``go``.
+
+    >>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
+    [True, False]
+    """
+    level = combine(step.level, (step.review or {}).get("level", "run"))
+    read = read_step({"command": step.command, "level": level, "review": step.review})
+    return read["undo"] == "none" or read["level"] in ("discuss", "refuse")
+
+
+def _answer(ask: Callable[[str], str], question: str) -> str | None:
+    """What *ask* gives, or ``None`` when it could not ask: that stops the run, and the
+    report of what ran is kept."""
+    try:
+        return ask(question)
+    except (Exception, KeyboardInterrupt):
+        return None
+
+
+def goes_on(answer: str | None, *, typed_go: bool = False) -> bool:
+    """Whether *answer*, given after a step failed, lets the run go on: an Enter alone or
+    a clear yes, and only the word ``go`` where ``typed_go`` (a step still to come cannot be
+    undone). Anything else, no answer included, stops the run.
+
+    >>> [goes_on(a) for a in ("", "yes", "go", "no", "n", "q", "what?", None)]
+    [True, True, True, False, False, False, False, False]
+    >>> [goes_on(a, typed_go=True) for a in ("go", "", "yes")]
+    [True, False, False]
+    """
+    if answer is None:
+        return False
+    said = answer.strip().lower()
+    return said == "go" if typed_go else said in ("", "y", "yes", "go")
+
+
+def _question(failed: str, following: str, *, final: Iterable[str]) -> str:
+    """What is asked after step *failed*: what each answer does (:func:`goes_on`).
+
+    >>> print(_question("s1", "s2", final=["s4"]))
+       s1 failed, and s4 cannot be undone or needed your yes by name.
+       Type go: go on to s2 · anything else, Enter too: stop here (rerun the same line later; what succeeded will not run again) >
+    """
+    if final := list(final):
+        ids = ", ".join(final[:5]) + (", ..." if len(final) > 5 else "")
+        asked = (
+            f"   {failed} failed, and {ids} cannot be undone or needed your yes by name."
+            f"\n   Type go: go on to {following} · anything else, Enter too: stop here "
+        )
+    else:
+        asked = (
+            f"   {failed} failed. Enter: go on to {following} (or type yes) · "
+            "anything else: stop here "
+        )
+    return asked + "(rerun the same line later; what succeeded will not run again) > "
 
 
 def _last_line(output: str | None) -> str:
