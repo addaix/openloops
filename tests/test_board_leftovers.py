@@ -318,9 +318,10 @@ def test_each_label_of_the_selections_row_fits_its_button(phone, width):
 
 
 @pytest.mark.parametrize("sort", ["suggested", "checked"])
-@pytest.mark.parametrize("width", [360, 390])
+@pytest.mark.parametrize("width", [320, 360, 390])
 def test_the_run_views_order_menu_is_whole(phone, width, sort):
     page = phone("#run", size={"width": width, "height": 844})
+    page.evaluate(MANY % 88)
     page.evaluate("s => setRunSort(s)", sort)
     page.wait_for_timeout(100)
     box = page.locator(".sumline .sortby select").bounding_box()
@@ -339,6 +340,10 @@ def test_the_filter_panel_stays_beside_a_list_that_matches_nothing(phone, select
     assert [panel["x"], panel["width"]] == [before["x"], before["width"]]
     assert empty["x"] >= panel["x"] + panel["width"]
     assert page.locator(".empty").count() == 1
+    if not selecting:  # there it stands in the list's own column
+        middle = (panel["x"] + panel["width"] + 1280) / 2
+        assert abs(empty["x"] + empty["width"] / 2 - middle) < 20
+        assert empty["width"] == 420
     page.locator(".empty button").first.click()  # and it can be widened again
     page.wait_for_selector(".lrow")
 
@@ -350,16 +355,70 @@ def test_an_empty_list_has_no_panel_where_there_is_no_room(phone):
     assert page.locator(".fpanel").count() == 0
 
 
-@pytest.mark.parametrize("width", [320, 359, 360, 390])
+def _cut(page):
+    """Whether the field paints less than its words: it is drawn again with all its room."""
+    was = page.locator("#q").screenshot()
+    whole = """() => { const q = document.getElementById('q'), f = q.cloneNode(); f.id = 'whole'; f.type = 'text';
+        f.style.cssText = `width:${q.clientWidth}px; flex:none`; q.after(f); q.style.display = 'none' }"""
+    page.evaluate(whole)
+    same = page.locator("#whole").screenshot() == was
+    page.evaluate(
+        "document.getElementById('whole').remove(); document.getElementById('q').style.display = ''"
+    )
+    return not same
+
+
+def _hint(page):
+    return page.locator("#q").get_attribute("placeholder")
+
+
+ROOM = """() => { const q = document.getElementById('q'), c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(q);
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return q.clientWidth - c.measureText(q.placeholder).width }"""
+MANY = "TASKS.push(...Array.from({ length: %d }, (_, n) => ({ ...TASKS[0], id: `o/r#${n + 100}` }))); render()"
+
+
+@pytest.mark.parametrize("width", [320, 340, 360, 368, 375, 390])
 def test_what_the_search_field_says_fits_it(phone, width):
     page = phone(size={"width": width, "height": 640})
-    room = """() => { const q = document.getElementById('q'), c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(q);
-        c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-        return q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - c.measureText(q.placeholder).width }"""
-    assert page.evaluate(room) >= 0
-    said = page.locator("#q").get_attribute("placeholder")
-    assert said == ("Search 40 tasks" if width > 320 else "Search")
-    page.evaluate(
-        "TASKS.push(...Array.from({ length: 999 }, (_, n) => ({ ...TASKS[0], id: `o/r#${n + 100}` }))); render()"
+    for more in (0, 88, 1100):
+        page.evaluate(MANY % more)
+        assert _hint(page).startswith("Search")
+        assert page.evaluate(ROOM) >= 0 and not _cut(page), (more, _hint(page))
+    page.locator("#q").fill("lamp")  # its clear button is there once there is a word
+    page.evaluate("render()")
+    assert page.locator("#q").input_value() == "lamp"
+
+
+def test_the_search_field_says_as_much_as_it_can_after_a_turn_of_the_phone(phone):
+    page = phone(size={"width": 740, "height": 360})
+    assert _hint(page) == "Search 40 tasks"
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.wait_for_function("document.getElementById('q').placeholder === 'Search'")
+    page.set_viewport_size({"width": 640, "height": 320})
+    page.wait_for_function(
+        "document.getElementById('q').placeholder === 'Search 40 tasks'"
     )
-    assert page.evaluate(room) >= 0
+
+
+@pytest.mark.parametrize("query", ["", "nothing has these words"])
+def test_a_tick_in_the_filter_panel_keeps_its_place_and_the_focus(phone, query):
+    page = phone(size={"width": 1280, "height": 600}, touch=False)
+    page.evaluate("q => setTasksQuery(q)", query)
+    page.evaluate("document.querySelector('.fpanel').scrollTop = 300")
+    state = """() => { const p = document.querySelector('.fpanel'), a = document.activeElement;
+        return [Math.round(p.scrollTop), p.contains(a) ? (a.closest('label') || a).textContent.replace(/\\d+$/, '') : null, a.checked ?? null] }"""
+    boxes = page.locator(".fpanel .pick input")
+    seen = "b => { const r = b.getBoundingClientRect(), p = b.closest('.fpanel').getBoundingClientRect(); return r.top > p.top + 40 && r.bottom < p.bottom - 40 }"
+    n = next(i for i in range(boxes.count()) if boxes.nth(i).evaluate(seen))
+    boxes.nth(n).focus()
+    page.keyboard.press("Space")
+    page.wait_for_timeout(100)
+    scroll, name, ticked = page.evaluate(state)
+    assert (scroll, ticked) == (300, True) and name
+    page.keyboard.press("Space")
+    page.wait_for_timeout(100)
+    assert page.evaluate(state) == [300, name, False]
+    page.locator(".fpanel .btn", has_text="More groups").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(100)
+    assert page.evaluate("document.activeElement.textContent") == "Fewer groups"

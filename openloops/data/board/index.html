@@ -191,7 +191,7 @@ main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .sumline .pill { min-height: 44px }
-.sumline .sortby select { max-width: 42vw; text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
+.sumline .sortby select { max-width: min(42vw, 100vw - 208px); text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -201,6 +201,8 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted) }
 .find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent-soft) }
 .find input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: 400 var(--fs-3) var(--f-body); padding: 0; outline: none }
+/* the clear button takes its room in an empty field too, and cut the words there */
+.find input:placeholder-shown::-webkit-search-cancel-button { display: none }
 /* `hidden` wins over a component's own display (the Filter button showed on every view, #339) */
 [hidden] { display: none !important }
 .iconbtn { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); cursor: pointer }
@@ -283,6 +285,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
   .fpanel { display: grid; gap: 10px; align-content: start; position: sticky; top: calc(var(--bar-h, 120px) + 8px); max-height: calc(100vh - var(--bar-h, 120px) - 24px); overflow: auto; padding-right: 4px }
   .fpanel h2 { font-size: var(--fs-3) }
   .ld.none { grid-template-columns: 260px 1fr }
+  .ld.none .empty { justify-self: center; width: min(100%, 420px) }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 /* the Tasks selection mode (#355): a row is a checkbox at every width */
@@ -1146,16 +1149,20 @@ const applied = () => Object.entries(TV.f).filter(([k, x]) => x.length && taskFa
 /* --- the bar: search field and the Filter-and-sort button, shown in the Tasks view only --- */
 /* The first of these that fits the field: a count cut in the middle reads as another count. */
 const ink = document.createElement("canvas").getContext("2d");
-function searchHint(q, ...hints) {
+let hints = [];
+function searchHint(...said) {
+  hints = said;
+  const q = $("#q");
   const s = getComputedStyle(q); ink.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-  q.placeholder = hints.find(h => ink.measureText(h).width <= q.clientWidth) || hints.at(-1);
+  q.placeholder = hints.find(h => ink.measureText(h).width <= q.clientWidth) || hints.at(-1) || "";
 }
+addEventListener("resize", () => searchHint(...hints));
 function tasksBar(on, pile = false) {
   $("#find").hidden = !(on || pile); $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on || pile;
   const q = $("#q");
   if (pile) {  // the same field searches the pile's items (#339)
     if (document.activeElement !== q && q.value !== PQ) q.value = PQ;
-    searchHint(q, `Search ${PILE.length} in the pile`, "Search the pile", "Search"); q.setAttribute("aria-label", "Search the pile");
+    searchHint(`Search ${PILE.length} in the pile`, "Search the pile", "Search"); q.setAttribute("aria-label", "Search the pile");
     return;
   }
   if (!on) return;
@@ -1163,7 +1170,7 @@ function tasksBar(on, pile = false) {
   if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
   const n = applied().length + (TV.s !== "suggested" ? 1 : 0);
   $("#fbadge").hidden = !n; $("#fbadge").textContent = n;
-  searchHint(q, `Search ${TASKS.length} tasks`, "Search tasks", "Search");
+  searchHint(`Search ${TASKS.length} tasks`, "Search tasks", "Search");
   $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
 }
 const onPile = () => (location.hash || "").startsWith("#pile");
@@ -1554,6 +1561,17 @@ function listRow(t, on) {
     el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
 }
 
+/* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used. */
+function keepPanel(draw) {
+  const controls = p => [...p.querySelectorAll("input, select, button")];
+  const was = document.querySelector(".fpanel"), top = was?.scrollTop, before = was ? controls(was) : [], at = before.indexOf(document.activeElement);
+  draw();
+  const now = document.querySelector(".fpanel");
+  if (!was || !now) return;
+  now.scrollTop = top;
+  // the two buttons that close the panel stay last when it shows more groups
+  if (at >= 0 && focusLost()) controls(now).at(at >= before.length - 2 ? at - before.length : at)?.focus({ preventScroll: true });
+}
 function viewTasks(m) {
   // a redraw (the store's next snapshot) keeps the focus on the selection's control, or the count line, that held it
   tsel.focus = tsel.focus || selHeld();
@@ -2607,14 +2625,15 @@ function render() {
   else if (tsel.on) selEnd();  // the selection mode belongs to the Tasks view
   if (v !== "tasks") { $("#main").classList.remove("selmode"); document.documentElement.style.removeProperty("--undo-toast-dock") }
   if (v === "pile") PQ = new URLSearchParams((location.hash.split("?")[1]) || "").get("q") || "";
-  document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks"); tasksBar(v === "tasks", v === "pile");
+  document.body.classList.toggle("v-tasks", v === "tasks"); document.body.classList.toggle("v-needs", v === "needs"); $("#main").classList.toggle("tasks", v === "tasks");
   const VIEW = { needs: "Needs me", tasks: "Tasks", run: "Run", desk: "Decide", runs: "Runs", kit: "Phone kit", pile: "Pile" }[v] || "Tasks";
   $("#navlabel").textContent = VIEW;
+  tasksBar(v === "tasks", v === "pile");  // after the switcher's word, whose width leaves the search field its own
   $("#tally").textContent = v === "needs" && NEEDS ? `${NEEDS.total} need you` : v === "pile" ? `${PILE.length} in the pile` : `${TASKS.filter(t => stOf(t) === "todo").length} to do · ${TASKS.filter(t => stOf(t) === "done").length} done`;
   syncLine();
   document.documentElement.style.setProperty("--bar-h", (document.querySelector("header.bar")?.offsetHeight || 0) + "px");
   const m = $("#main");
-  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else if (v === "needs") viewNeeds(m); else viewTasks(m);
+  if (v === "runs") viewRuns(m); else if (v === "run") viewRun(m); else if (v === "desk") viewDesk(m); else if (v === "kit") viewKit(m); else if (v === "pile") viewPile(m); else if (v === "needs") viewNeeds(m); else keepPanel(() => viewTasks(m));
   drawSheet(v === "tasks" ? tq.sheet && !WIDEST.matches ? tasksSheet() : null
     : v === "run" && run.review ? reviewSheet() : v === "run" && run.sheet ? filterSheet() : null);
 }
