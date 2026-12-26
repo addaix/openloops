@@ -76,6 +76,7 @@ from openloops.plan_page import (
     plan_page,
     write_private,
 )
+from openloops.runbook_run import flush_stdin
 from openloops.stake_cues import normal_phrase
 
 __all__ = ["ApprovalServer", "confirm_on_page", "DFLT_TIMEOUT_S"]
@@ -336,15 +337,6 @@ def _stdin_line() -> str:
     return sys.stdin.readline()
 
 
-def _flush_stdin() -> None:
-    """Drop what was typed but not yet read (a half-typed ``yes`` must not reach a step)."""
-    with contextlib.suppress(Exception):
-        import termios
-
-        if sys.stdin.isatty():
-            termios.tcflush(sys.stdin, termios.TCIFLUSH)
-
-
 def _launcher(url: str) -> str:
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
@@ -416,8 +408,8 @@ def confirm_on_page(
     opener: Callable[[str], bool] | None = None,
     read_ready: Callable[[float], bool] = _stdin_ready,
     read_line: Callable[[], str] = _stdin_line,
-    flush: Callable[[], Any] = _flush_stdin,
-    drop_typed_ahead: Callable[[], Any] = _flush_stdin,
+    flush: Callable[[], Any] = flush_stdin,
+    drop_typed_ahead: Callable[[], Any] = flush_stdin,
     say: Callable[[str], Any] = print,
     pages_dir: str | os.PathLike | None = None,
     poll: float = 0.2,

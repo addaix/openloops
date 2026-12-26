@@ -61,6 +61,8 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Changed
 
+- After a failed step, `ol runbook-run --tty` and `ol runbook-issue` go on only at an Enter or a clear yes; any other answer stops the run. When a step still to come cannot be undone, or needed a yes by name, only a typed `go` goes on (#552).
+- `ol` drops what was typed before one of its questions, in `ol do` and `ol runbook-issue` too; `ol runbook-run --tty` with no terminal to answer from stops at a failed step (#552).
 - The phone board's Run view: "Select all" and the filters that are on are in sight on a phone, the filters on a row of their own in short words; the order is in the filter sheet, with a "Sort: …" pill when it is not the suggested one (#544). In the Tasks view too, a filter with many values wraps instead of running off the side.
 - The README no longer says the obligation half is withheld pending a measurement. That
   measurement was cancelled; the smallest useful version shipped instead, and it names
