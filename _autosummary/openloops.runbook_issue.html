@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5dd371cf"></script>
+    <script src="../_static/documentation_options.js?v=7768b615"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.319" />
+  <meta name="docsearch:version" content="0.1.320" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -373,6 +373,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.runbook_issue</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook_run.html">openloops.runbook_run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook_walk.html">openloops.runbook_walk</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runners.html">openloops.runners</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.session_page.html">openloops.session_page</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
@@ -505,7 +506,7 @@ the one place openloops asks a model, and only when the owner runs this command.
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.batch_id" title="openloops.runbook_issue.batch_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">batch_id</span></code></a>(refs[, also])</p></td>
 <td><p>The plan id of a batch: the same set of issues is the same batch, in any order.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.merge_plans" title="openloops.runbook_issue.merge_plans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_plans</span></code></a>(plans, *[, also, plan_id_, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.runbook_issue.merge_plans" title="openloops.runbook_issue.merge_plans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_plans</span></code></a>(plans, *[, also, in_order, ...])</p></td>
 <td><p>One plan from several one-issue plans, run one after another.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.runbook_issue.gather_facts" title="openloops.runbook_issue.gather_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gather_facts</span></code></a>(plan, *[, run, help_of])</p></td>
@@ -725,7 +726,7 @@ name), and the text of a script it starts, which is read, not started
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.runbook_issue.merge_plans">
-<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">merge_plans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plans</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">also</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plan_id_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ol</span> <span class="pre">runbook-issue</span> <span class="pre">(batch)'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#merge_plans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.merge_plans" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.runbook_issue.</span></span><span class="sig-name descname"><span class="pre">merge_plans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plans</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">also</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">in_order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plan_id_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ol</span> <span class="pre">runbook-issue</span> <span class="pre">(batch)'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/runbook_issue.html#merge_plans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.runbook_issue.merge_plans" title="Link to this definition">#</a></dt>
 <dd><p>One plan from several one-issue plans, run one after another. Pure.</p>
 <p>Issues whose steps need the owner’s hands (a login, a one-time code) come last, so the
 unattended ones are done before he is asked; within each group they are sorted by
@@ -734,7 +735,8 @@ issue’s steps keep their own order and <code class="docutils literal notransla
 <code class="docutils literal notranslate"><span class="pre">i2.s1</span></code> …) and never wait on another issue’s, so one failed issue holds only
 itself. Each issue keeps its own <code class="docutils literal notranslate"><span class="pre">close</span></code> step: the batch closes what passes. <code class="docutils literal notranslate"><span class="pre">also</span></code>
 are commands that belong to no issue: each is an untracked step (<code class="docutils literal notranslate"><span class="pre">u1</span></code>, <code class="docutils literal notranslate"><span class="pre">u2</span></code> …,
-<code class="docutils literal notranslate"><span class="pre">issue=&quot;&quot;</span></code>, never closing anything) after the issues’ steps, with its own risk floor.</p>
+<code class="docutils literal notranslate"><span class="pre">issue=&quot;&quot;</span></code>, never closing anything) after the issues’ steps, with its own risk floor.
+<code class="docutils literal notranslate"><span class="pre">in_order</span></code> keeps the plans in the order given.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">plan_from_issue</span><span class="p">({</span><span class="s1">'ref'</span><span class="p">:</span> <span class="s1">'o/r#1'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'A'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'**Verify:** `true`</span><span class="se">\n</span><span class="s1">```bash</span><span class="se">\n</span><span class="s1">npm publish</span><span class="se">\n</span><span class="s1">```'</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">plan_from_issue</span><span class="p">({</span><span class="s1">'ref'</span><span class="p">:</span> <span class="s1">'o/r#2'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="s1">'**Verify:** `true`</span><span class="se">\n</span><span class="s1">```bash</span><span class="se">\n</span><span class="s1">touch x</span><span class="se">\n</span><span class="s1">```'</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">merge_plans</span><span class="p">([</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">])</span>

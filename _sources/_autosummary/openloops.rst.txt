@@ -123,6 +123,7 @@
    runbook
    runbook_issue
    runbook_run
+   runbook_walk
    runners
    session_page
    skills

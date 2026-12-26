@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5dd371cf"></script>
+    <script src="../../_static/documentation_options.js?v=7768b615"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.319" />
+  <meta name="docsearch:version" content="0.1.320" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3642,6 +3642,42 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
         <span class="s2">"run_line"</span><span class="p">:</span> <span class="n">line</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" --discussed </span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">discuss</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">discuss</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
     <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">reviewer_for_each</span><span class="p">(</span>
+    <span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">gh</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">blockers_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">help_of</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``reviewer=`` with which :func:`runbook_issue` runs each of *refs* in turn after</span>
+<span class="sd">    one review call about all of them (:func:`openloops.runbook_walk.reviewed_together`).</span>
+
+<span class="sd">    An issue that cannot be planned now is left for its turn: the refusal is said there, and</span>
+<span class="sd">    one that waits on an earlier task may be free by then. Runs nothing, writes nothing.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook_walk</span><span class="w"> </span><span class="kn">import</span> <span class="n">reviewed_together</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">who</span> <span class="o">=</span> <span class="n">_closer</span><span class="o">.</span><span class="n">who</span><span class="p">(</span><span class="o">**</span><span class="p">({</span><span class="s2">"gh"</span><span class="p">:</span> <span class="n">gh</span><span class="p">}</span> <span class="k">if</span> <span class="n">gh</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot tell whose issues these are: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">plans</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">issue</span><span class="p">,</span> <span class="n">plan</span> <span class="o">=</span> <span class="n">_issue_plan</span><span class="p">(</span>
+                <span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">,</span> <span class="n">blockers_of</span><span class="o">=</span><span class="n">blockers_of</span><span class="p">,</span> <span class="n">help_of</span><span class="o">=</span><span class="n">help_of</span><span class="p">,</span> <span class="n">who</span><span class="o">=</span><span class="n">who</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">LookupError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">plans</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">plan</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">reviewed_together</span><span class="p">(</span>
+        <span class="nb">list</span><span class="p">(</span><span class="n">plans</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">reviewer</span><span class="o">=</span><span class="n">reviewer</span> <span class="ow">or</span> <span class="n">ri</span><span class="o">.</span><span class="n">claude_reviewer</span><span class="p">()</span>
+    <span class="p">)</span>
 
 
 <span class="c1">#: Single source of truth for what every surface exposes. The CLI dispatches this list;</span>

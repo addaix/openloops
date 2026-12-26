@@ -60,6 +60,7 @@
 - [openloops.runbook](_autosummary/openloops.runbook.html.md): Run plans: the owner’s command-line manual tasks, planned by an agent, run without one.
 - [openloops.runbook_issue](_autosummary/openloops.runbook_issue.html.md): One manual-task issue, from its number to a reviewed run plan, with no agent in between.
 - [openloops.runbook_run](_autosummary/openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
+- [openloops.runbook_walk](_autosummary/openloops.runbook_walk.html.md): Several tasks run in turn, each on a yes of its own (#561): ol runbook-issue A B --each.
 - [openloops.runners](_autosummary/openloops.runners.html.md): Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
 - [openloops.session_page](_autosummary/openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](_autosummary/openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
@@ -81,7 +82,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 14:39 UTC from commit be621d2 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 16:15 UTC from commit 85820ca on branch main, for openloo...
 
 ## Optional
 

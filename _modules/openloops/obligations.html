@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5dd371cf"></script>
+    <script src="../../_static/documentation_options.js?v=7768b615"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.319" />
+  <meta name="docsearch:version" content="0.1.320" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2624,19 +2624,17 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">runbook_lines</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One line that runs each of several issues by itself, one after another; ``""`` for</span>
-<span class="sd">    fewer than two. One line, since a question drops the lines typed before it; joined</span>
-<span class="sd">    with ``;``, so a no goes on to the next. A Ctrl-C ends the whole line (some</span>
-<span class="sd">    older shells go on to the next question).</span>
+<span class="w">    </span><span class="sd">"""The one line that runs several issues in turn, each on a yes of its own</span>
+<span class="sd">    (:mod:`openloops.runbook_walk`); ``""`` for fewer than two.</span>
 
 <span class="sd">    &gt;&gt;&gt; runbook_lines(["acme/widget#7", "acme/widget#8"])</span>
-<span class="sd">    'cd ~ &amp;&amp; ol runbook-issue acme/widget#7; ol runbook-issue acme/widget#8'</span>
+<span class="sd">    'cd ~ &amp;&amp; ol runbook-issue acme/widget#7 acme/widget#8 --each'</span>
 <span class="sd">    &gt;&gt;&gt; runbook_lines(["acme/widget#7"])</span>
 <span class="sd">    ''</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
-    <span class="k">return</span> <span class="s2">"cd ~ &amp;&amp; "</span> <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ol runbook-issue </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-issue </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span><span class="si">}</span><span class="s2"> --each"</span>
 
 
 <span class="c1">#: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the</span>

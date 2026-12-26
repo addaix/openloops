@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5dd371cf"></script>
+    <script src="../../_static/documentation_options.js?v=7768b615"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.319" />
+  <meta name="docsearch:version" content="0.1.320" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -858,6 +858,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">plans</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Plan</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">also</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">in_order</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">plan_id_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">made_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"ol runbook-issue (batch)"</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -872,6 +873,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    itself. Each issue keeps its own ``close`` step: the batch closes what passes. ``also``</span>
 <span class="sd">    are commands that belong to no issue: each is an untracked step (``u1``, ``u2`` ...,</span>
 <span class="sd">    ``issue=""``, never closing anything) after the issues' steps, with its own risk floor.</span>
+<span class="sd">    ``in_order`` keeps the plans in the order given.</span>
 
 <span class="sd">    &gt;&gt;&gt; a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})</span>
 <span class="sd">    &gt;&gt;&gt; b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})</span>
@@ -886,12 +888,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">plans</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a batch needs at least one plan"</span><span class="p">)</span>
     <span class="c1"># By hands, then by issue: the same set of issues is the same plan, in any order given.</span>
-    <span class="n">ordered</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-        <span class="n">plans</span><span class="p">,</span>
-        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">interactive</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">),</span>
-            <span class="n">normal_ref</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span><span class="p">),</span>
-        <span class="p">),</span>
+    <span class="n">ordered</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">plans</span>
+        <span class="k">if</span> <span class="n">in_order</span>
+        <span class="k">else</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="n">plans</span><span class="p">,</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="p">(</span>
+                <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">interactive</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">),</span>
+                <span class="n">normal_ref</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">issue</span><span class="p">),</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
     <span class="p">)</span>
     <span class="n">loose</span> <span class="o">=</span> <span class="p">[</span><span class="n">untracked_step</span><span class="p">(</span><span class="sa">f</span><span class="s2">"u</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">command</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">command</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">also</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
     <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
