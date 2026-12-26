@@ -155,6 +155,40 @@ def test_the_source_asks_the_command(correspond):
     assert data["listed"] and [r["ref"] for r in data["rows"]] == ["d1"]
 
 
+def test_a_record_correspond_could_not_read_is_named(correspond):
+    late = _draft(send_by=_at(days=-3))
+    damaged = ["d2.json", "d3\x1b[8m.json"]
+    correspond(json.dumps({"ok": True, "drafts": [late], "unreadable": damaged}))
+    data = _asked()
+    assert [r["ref"] for r in data["rows"]] == ["d1"]
+    said = data["sources"]["drafts"]["error"]
+    assert "2 records could not be read by correspond: d2.json, d3" in said
+    assert "\x1b" not in said
+
+
+@pytest.mark.parametrize("unreadable", [{}, {"unreadable": []}, {"unreadable": None}])
+def test_nothing_unreadable_is_the_whole_answer(correspond, unreadable):
+    records = [_draft(send_by=_at(days=-3))]
+    correspond(json.dumps({"ok": True, "drafts": records, **unreadable}))
+    assert D.drafts_source(NOW)["partial"] is None
+
+
+@pytest.mark.parametrize("odd", [5, True, "d2.json", {"d2": 1}, ["\x1b" * 100] * 25])
+def test_an_odd_list_of_the_unreadable_hides_no_draft(correspond, odd):
+    records = [_draft(send_by=_at(days=-3))]
+    correspond(json.dumps({"ok": True, "drafts": records, "unreadable": odd}))
+    found = D.drafts_source(NOW)
+    assert len(found["rows"]) == 1 and "\x1b" not in found["partial"]
+    assert "by correspond" in found["partial"] and len(found["partial"]) < 300
+
+
+def test_what_neither_could_read_is_said_together(correspond):
+    correspond(json.dumps({"ok": True, "drafts": [5], "unreadable": ["d2"]}))
+    assert D.drafts_source(NOW)["partial"] == (
+        "1 record could not be read; 1 record could not be read by correspond: d2"
+    )
+
+
 def test_years_of_sent_messages_do_not_stop_it(monkeypatch, tmp_path):
     sent = [_draft(id=f"s{n}", state="sent", intent="x" * 1500) for n in range(1500)]
     path = tmp_path / "all.json"

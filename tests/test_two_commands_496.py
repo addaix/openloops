@@ -64,6 +64,10 @@ TWO = [
     "`gh x y`. To see more than the first page, `gh x z` lists it",
     "`gh x y`. If it is red, rerun it, and `gh x z` must print `3`",
     "`gh x y`. When this fails, `gh x z` must list it",
+    "`gh x y` prints `1` if it fails, and `gh x z` prints `0`",
+    "`gh x y`. If it fails, rerun it, and `gh x z` must print `3`",
+    "`gh x y`. If not, wait an hour and then check that `gh x z` prints `3`",
+    "`gh x y` prints `1` if it is not there, and `gh x z` prints `0`",
 ]
 ONE = [
     *(
@@ -87,6 +91,9 @@ ONE = [
     "`dig +short x.com` then `203.0.113.1` appears",
     "`gh run view 3` is green. If not, run `gh run view 3 --log`",
     "`test -f x`. If it fails, `cat /tmp/log` says why",
+    "`gh x y`. If not, run `gh run view 3 --log`",
+    "`gh x y`. If it fails, log in again and run `gh x z`",
+    "`gh x y`. Otherwise, `gh x z` says why",
     "`test -f a`. If it is red, `gh run view 3 --log`",
     "`test -f a`. When it fails, `gh run view 3`",
     "`test -f a`. When it turns red, run `gh run view 3`",
