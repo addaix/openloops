@@ -65,6 +65,8 @@ from openloops.runbook import (
     HALF_SUFFIXES,
     Plan,
     Step,
+    has_batch_ids,
+    made_as_batch,
     normal_ref,
     plan_hash,
     split,
@@ -370,7 +372,7 @@ def problems_of(plan: Plan, *, discussed: Iterable[str] = ()) -> list[str]:
     named = set(discussed)
     problems = validate(plan, discussed=named)
     told = {p.split(":", 1)[0] for p in problems}
-    if plan.id.startswith(BATCH):
+    if made_as_batch(plan):
         problems += [
             f"{s.id}: cannot be undone, and the yes to a batch does not name it: plan "
             "the batch again"
@@ -394,12 +396,13 @@ def _task_of(step: Step) -> str:
 
 
 def _saved_batches(store: Mapping[str, str]) -> list[Plan]:
-    """The batches saved in *store*, their halves too; one that cannot be read cannot run."""
+    """The batches the planner saved in *store*, their halves too (:func:`made_as_batch`);
+    one that cannot be read cannot run."""
     names = sorted(k for k in store if re.fullmatch(rf"plans/{BATCH}[\w.-]+\.json", k))
     ids = (k[len("plans/") : -len(".json")] for k in names)
     saved = ((name, _saved(name, store)) for name in ids)
     # a file that holds another plan's id is not that plan's
-    return [plan for name, plan in saved if plan and plan.id == name]
+    return [p for name, p in saved if p and p.id == name and made_as_batch(p)]
 
 
 def hold_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) -> None:
@@ -420,20 +423,26 @@ def hold_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) ->
 def ran_in_batches(plan: Plan, *, store: MutableMapping[str, str]) -> dict[str, str]:
     """``{step id: day}`` for the steps of the batch *plan* that succeeded in any batch: the
     same command at the same place in the same issue, whatever else that batch held. A
-    command with no issue counts when the two batches share one. ``{}`` for a plan that is
-    not a batch."""
+    command with no issue counts when the two batches share one. ``{}`` for a plan that
+    the batch planner did not make, and what ran in such a plan is not counted."""
 
     def key(step_id: str, issue: str, command: str) -> tuple[str, str, str]:
         # the batch numbers its tasks (``i2.s3``); one task may hold a command twice
         place = step_id.rpartition(".")[2] if issue else ""
         return _same_task(issue or command), place, command.strip()
 
-    if not plan.id.startswith(BATCH):
+    if not made_as_batch(plan):
         return {}
+    batches = {p.id for p in _saved_batches(store)} | {plan.id}
     issues = {_task_of(s) for s in plan.steps if s.issue}
     ran: dict[tuple[str, str, str], str] = {}
     for report in _read_reports(store, re.compile(rf"^reports/{BATCH}")):
         rows = [r for r in report["steps"] if isinstance(r.get("command"), str)]
+        named = (
+            (r.get("step") or "", r.get("issue") or "", r["command"]) for r in rows
+        )
+        if report.get("plan") not in batches or not has_batch_ids(named):
+            continue
         shared = issues & {_same_task(r["issue"]) for r in rows if r.get("issue")}
         for row in rows:
             if row.get("result") == "ok" and (row.get("issue") or shared):

@@ -49,7 +49,14 @@ from openloops.obligations import (
     names_two_commands,
     parse_verify,
 )
-from openloops.runbook import BATCH, Plan, Step, normal_ref, parse_ref
+from openloops.runbook import (
+    BATCH,
+    BATCH_MADE_BY,
+    Plan,
+    Step,
+    normal_ref,
+    parse_ref,
+)
 from openloops.stakes import no_undo
 
 __all__ = [
@@ -137,7 +144,7 @@ def merge_plans(
     *,
     also: Sequence[str] = (),
     plan_id_: str | None = None,
-    made_by: str = "ol runbook-issue (batch)",
+    made_by: str = BATCH_MADE_BY,
     now: datetime | None = None,
 ) -> Plan:
     """One plan from several one-issue plans, run one after another. Pure.

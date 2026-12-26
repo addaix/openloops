@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timezone
 
 import pytest
 
 from openloops import runbook_run as rr
 from openloops import tools
 from openloops.obligations import PredicateOutcome
-from openloops.runbook import Plan, Step, split
+from openloops.runbook import BATCH_MADE_BY, Plan, Step, split
 
 from test_runbook import MADE, NOW, FakeGh, FakeRunner, _closes, _issue, _store
 from test_runbook_issue import QUIET, _batch
@@ -233,21 +234,27 @@ def test_no_batch_approved_before_runs_a_step_that_is_held_now(tmp_path, then, k
     assert "yes by name" in refused and ran == []
 
 
+def _as_batch(*steps, plan_id="batch-0123456789", made_by=BATCH_MADE_BY):
+    """A plan of *steps* (one issue each) with the ids and the mark of the batch planner."""
+    steps = [replace(s, id=f"i{n}.s1") for n, s in enumerate(steps, 1)]
+    return Plan(plan_id, MADE, steps=steps, made_by=made_by)
+
+
 def test_a_batch_saved_without_the_rule_is_neither_approved_nor_run(tmp_path):
     store = _store(tmp_path)
-    steps = _steps("touch a", "npm publish", interactive=True)
-    batch = Plan("batch-0123456789", MADE, steps=steps)
-    with pytest.raises(ValueError, match="s2: cannot be undone"):
+    batch = _as_batch(*_steps("touch a", "npm publish", interactive=True))
+    steps = batch.steps
+    with pytest.raises(ValueError, match="i2.s1: cannot be undone"):
         rr.approve(batch, via="terminal", store=store, now=NOW)
     rr.approve(
-        replace(batch, steps=steps), via="x", discussed=["s2"], store=store, now=NOW
+        replace(batch, steps=steps), via="x", discussed=["i2.s1"], store=store, now=NOW
     )
     # an approval from before the rule names nothing
     key = next(k for k in store if k.startswith("approvals/"))
-    store[key] = store[key].replace('"s2"', "")
+    store[key] = store[key].replace('"i2.s1"', "")
     runner = FakeRunner({})
     report = rr.run_plan(batch, store=store, runner=runner, close=_closes()[1], now=NOW)
-    assert "s2: cannot be undone" in report["refused"] and runner.ran == []
+    assert "i2.s1: cannot be undone" in report["refused"] and runner.ran == []
     # one task alone, planned with its one yes, is not a batch
     rr.approve(replace(batch, id="me-r-1"), via="terminal", store=store, now=NOW)
 
@@ -416,19 +423,20 @@ def test_a_batch_report_that_cannot_be_read_stops_the_next_batch(tmp_path):
 @pytest.mark.parametrize("spelt", ["me/r#2", "ME/R#2"])
 def test_a_task_is_held_in_halves_and_whatever_its_spelling(tmp_path, spelt):
     store = _store(tmp_path)
-    ids = {"batch-0123456789-auto": spelt, "batch-0123456789": spelt}
-    for plan_id, issue in ids.items():
+    ids = ["batch-0123456789-auto", "batch-0123456789"]
+    for plan_id in ids:
         steps = [
-            Step("s1", issue, "touch a", close=False),
-            Step("s2", "", f" {ONCE} ", close=False),
-            Step("s3", issue, "touch b", level="refuse", close=False),
-            Step("s4", "me/r#1", "touch c", close=False),
+            Step("i1.s1", spelt, "touch a", close=False),
+            Step("i1.s2", spelt, "touch b", level="refuse", close=False),
+            Step("i2.s1", "me/r#1", "touch c", close=False),
+            Step("u1", "", f" {ONCE} ", close=False),
         ]
-        rr.save_plan(Plan(plan_id, MADE, steps=steps), store=store)
+        plan = Plan(plan_id, MADE, steps=steps, made_by=BATCH_MADE_BY)
+        rr.save_plan(plan, store=store)
     rr.hold_in_batches(["me/r#2", ONCE], store=store)
     for plan_id in ids:
         levels = [s.level for s in rr.load_plan(plan_id, store=store).steps]
-        assert levels == ["discuss", "discuss", "refuse", "show"]
+        assert levels == ["discuss", "refuse", "show", "discuss"]
 
 
 def test_a_file_that_holds_another_plan_is_left_alone(tmp_path):
@@ -443,10 +451,10 @@ def test_a_file_that_holds_another_plan_is_left_alone(tmp_path):
 
 def test_the_check_of_a_plan_says_what_the_run_would(tmp_path):
     store = rr.runbooks_store(str(tmp_path))
-    steps = _steps("touch a", "npm publish", interactive=True)
-    rr.save_plan(Plan("batch-0123456789", MADE, steps=steps), store=store)
+    batch = _as_batch(*_steps("touch a", "npm publish", interactive=True))
+    rr.save_plan(batch, store=store)
     got = tools.runbook_check("batch-0123456789", store=str(tmp_path))
-    assert "s2: cannot be undone" in str(got)
+    assert "i2.s1: cannot be undone" in str(got)
 
 
 def test_a_saved_batch_that_cannot_be_read_does_not_stop_a_new_one(tmp_path):
@@ -493,3 +501,81 @@ def test_when_all_are_left_out_each_reason_has_its_line(tmp_path):
     with pytest.raises(ValueError) as none_left:
         _batch(_three(), tmp_path, REFS, reviewer=_reviewer(REFS))
     assert len(str(none_left.value).splitlines()) == 3
+
+
+# --- plans the batch planner did not make -------------------------------------------------
+
+A, B, C = "touch a", "touch b", "touch c"
+
+
+def _by_hand(*rows, plan_id="batch-by-hand", made_by="a session"):
+    """A plan written by hand under a batch's name: ``(id, issue, command)`` each."""
+    steps = [Step(i, ref, c, close=False) for i, ref, c in rows]
+    today = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return Plan(plan_id, today, steps=steps, made_by=made_by)
+
+
+SAME_TAIL = [("pre.1", "o/r#1", A), ("mid.1", "o/r#1", B), ("post.1", "o/r#1", A)]
+LOOSE_TWICE = [("s1", "", A), ("s2", "o/r#2", B), ("s3", "", A)]
+TWO_NUMBERS = [("i1.s1", "o/r#1", A), ("i2.s1", "o/r#2", B), ("i3.s1", "O/R#1", A)]
+
+
+@pytest.mark.parametrize("made_by", ["a session", "", BATCH_MADE_BY])
+@pytest.mark.parametrize("rows", [SAME_TAIL, LOOSE_TWICE, TWO_NUMBERS])
+def test_two_equal_commands_in_a_plan_written_by_hand_both_run(tmp_path, rows, made_by):
+    store = _store(tmp_path)
+    last = ("end.1", "o/r#1", C)
+    rr.save_plan(_by_hand(*rows, last, made_by=made_by), store=store)
+    stop = {"ask": lambda question: "no", "tty": True}
+    assert _go("batch-by-hand", store, fails=[B], **stop)[0] == [A, B]
+    assert _go("batch-by-hand", store)[0] == [B, A, C]
+
+
+@pytest.mark.parametrize("first_by_hand", [True, False])
+def test_a_plan_written_by_hand_and_a_batch_know_nothing_of_each_other(
+    tmp_path, first_by_hand
+):
+    store = _store(tmp_path)
+    theirs = _by_hand(("i1.s1", "o/r#1", A))
+    ours = replace(theirs, id="batch-0123456789", made_by=BATCH_MADE_BY)
+    for plan in (theirs, ours) if first_by_hand else (ours, theirs):
+        rr.save_plan(plan, store=store)
+        assert _go(plan.id, store)[0] == [A]
+        assert _go(plan.id, store)[0] == []  # each keeps its own memory
+
+
+def test_the_rules_of_a_batch_do_not_bind_a_plan_written_by_hand(tmp_path):
+    store = _store(tmp_path)
+    plan = _by_hand(("s1", "o/r#1", "npm publish"))
+    plan.steps[0].interactive = True
+    rr.approve(plan, via="terminal", store=store)
+    rr.save_plan(plan, store=store)
+    before = store["plans/batch-by-hand.json"]
+    rr.hold_in_batches(["o/r#1"], store=store)
+    assert store["plans/batch-by-hand.json"] == before
+
+
+def test_the_planner_marks_its_batches_and_their_halves(tmp_path):
+    from openloops.runbook import made_as_batch
+
+    store = rr.runbooks_store(str(tmp_path))
+    row = _batch(_three(), tmp_path, REFS, reviewer=_reviewer([]), also=[ONCE])
+    plan = rr.load_plan(row["plan"], store=store)
+    assert made_as_batch(plan) and all(map(made_as_batch, split(plan)))
+    assert not made_as_batch(replace(plan, made_by="a session"))
+    assert not made_as_batch(replace(plan, id="another"))
+
+
+def test_one_issue_alone_runs_again_after_a_batch(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    _go(_batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"], store)
+    row = tools.runbook_issue(
+        "me/r#1",
+        gh=gh,
+        reviewer=_reviewer([]),
+        blockers_of=lambda repo, n: [],
+        run_check=lambda c: rr.PredicateOutcome(1, ""),
+        help_of=lambda *a, **k: None,
+        store=str(tmp_path),
+    )
+    assert _go(row["plan"], store)[0] == _q(1)
