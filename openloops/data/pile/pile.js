@@ -23,6 +23,7 @@
     done: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>',
     failed: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>',
     back: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+    copy: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
     out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
   };
 
@@ -80,6 +81,10 @@
   function tellAround() { /* the shell keeps the address bar in step with what is shown */
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
+  function setPlace() { /* the address says what is searched for, else which card is open */
+    var q = ''; try { q = encodeURIComponent(PL.q.trim()); } catch (e) { /* half of an emoji: the search holds, the address does not say it */ }
+    setHash(q ? 'q=' + q : Object.keys(PL.open)[0] || '');
+  }
   function setHash(h) {
     var url = location.pathname + location.search + (h ? '#' + h : '');
     try { history.replaceState(history.state, '', url); } catch (e) { return; }
@@ -97,7 +102,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '', q: '', fresh: {} };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -273,8 +278,38 @@
   }
   function openCard(n, open) {
     if (open) PL.open[n] = true; else { delete PL.open[n]; delete PL.mode[n]; }
-    var first = Object.keys(PL.open)[0];
-    setHash(first || '');
+    setPlace();
+  }
+  /* ---------- the search: words and numbers, in any order, accents and case folded ---------- */
+  function found(rs, words) {
+    var link = 'https://github.com/' + PL.repo + '/issues/'; /* an item's link, pasted, is its number */
+    var tokens = PK.fold(PL.repo ? PL.q.split(link).join('#') : PL.q).split(/\s+/).filter(Boolean);
+    return rs.filter(function (r) { var h = PK.fold(words(r)); return tokens.every(function (t) { return h.indexOf(t) >= 0; }); });
+  }
+  /* What was added or edited since the search began stays in sight with it: words that vanish when they are sent look lost. */
+  function shown(rs, hits, id) { return rs.filter(function (r) { return hits.indexOf(r) >= 0 || PL.fresh[id(r)]; }); }
+  function search(q) { PL.q = q; PL.fresh = {}; if (FIND.box.value !== q) FIND.box.value = q; setPlace(); paint(); }
+  /* One field for the life of the page: a repaint draws the list around it, so the caret, the phone's keyboard and a word
+     being composed stay. */
+  var FIND = (function () {
+    var box = el('input', { type: 'search', id: 'pl-q', 'aria-label': 'Search the pile', placeholder: 'Search the pile', enterkeyhint: 'search', maxlength: '200', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', on: {
+      input: function () { search(box.value); },
+      keydown: function (e) { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); box.blur(); } else if (e.key === 'Escape' && box.value) { e.preventDefault(); search(''); } }
+    } });
+    var said = el('span', { role: 'status' }), clear = el('button', { type: 'button', class: 'pl-clear', text: 'Clear', on: { click: function (e) { search(''); if (!e.detail) box.focus(); /* from the keyboard: the button is gone */ } } });
+    var all = el('button', { type: 'button', class: 'btn', title: 'Copies every item shown, to paste into one session' });
+    var line = el('div', { class: 'pl-found' }, [said, clear]);
+    return { box: box, said: said, line: line, all: all, row: el('div', { class: 'pl-find' }, [el('div', { class: 'pl-findrow' }, [box, all]), line]) };
+  })();
+  function drawFind(every, rs, hits) { /* the field, "Copy all (4)" for what is shown, and what the search found: *hits*, new captures with the rest */
+    var on = !!PL.q.trim(), n = rs.length, all = every.length + (every.captures || []).length;
+    FIND.line.hidden = !on;
+    var said = !on || !PL.checked ? '' : hits ? hits + ' of ' + all + ' match' : 'Nothing on the pile matches \u201c' + PL.q.trim() + '\u201d'; /* before the first read, nothing is known */
+    if (FIND.said.textContent !== said) FIND.said.textContent = said; /* a status line speaks when it changes */
+    FIND.all.hidden = PL.selecting || n < 2;
+    FIND.all.label = 'Copy all (' + n + ')';
+    if (!FIND.all.dataset.was) FIND.all.textContent = FIND.all.label;
+    FIND.all.onclick = function () { copyFor(FIND.all, rs); };
   }
   function card(r, rs) {
     var n = r.number, task = 'pile:' + n, open = !!PL.open[n] && !PL.selecting, mode = PL.mode[n] || '', x = item(n), picked = PL.sel.has(n);
@@ -286,7 +321,7 @@
       : el('button', { type: 'button', class: 'pl-head', 'aria-expanded': String(open), on: { click: function () { openCard(n, !open); paint(); } } }, [el('span', { class: 'turn', html: CHEVRON }), text]);
     var ed = lastEdit(n), es = ed ? standing(ed) : null, key = 'edit:' + (ed ? ed.id : '');
     var showMark = es && (es.kind !== 'done' || Date.now() - new Date(es.doneAt || 0) < 36e5); /* a done edit is marked for an hour, then it is just the words */
-    var top = el('div', { class: 'pl-top' }, [head, showMark ? mark('pile_edit', es, key, n) : null]);
+    var top = el('div', { class: 'pl-top' }, [head, showMark ? mark('pile_edit', es, key, n) : null, open || PL.selecting ? null : copyIcon(r)]);
     var c = el('article', { class: 'pl-card' + (open ? ' open' : '') + (picked ? ' picked' : ''), id: 'pile-' + n }, [top, showMark ? why('pile_edit', es, key, n) : null]);
     if (!open) return c;
     var acts = el('div', { class: 'pl-acts' });
@@ -300,7 +335,7 @@
         if (!words) { say('The words cannot be empty: delete it instead.'); return; }
         press(this); jot('edit-' + n); delete PL.mode[n];
         var e = write(task, 'pile_edit', Object.assign({ text: words }, r.base ? { base_key: r.base } : {}));
-        PL.why['edit:' + e.id] = true; /* say at once what happens next, on the card */
+        PL.fresh[n] = true; PL.why['edit:' + e.id] = true; /* say at once what happens next, on the card */
         paint();
       } } }));
       acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { jot('edit-' + n); delete PL.mode[n]; paint(); } } }));
@@ -320,48 +355,76 @@
     return c;
   }
   function copyFor(btn, picked) {
-    var was = btn.textContent;
+    var was = btn.dataset.was || btn.textContent; /* a second tap in these two seconds finds "Copied" there */
+    btn.dataset.was = was;
+    btn.style.minWidth = btn.offsetWidth + 'px'; /* "Copied" is shorter: what stands beside it stays put */
     press(btn);
-    copyText(picked.map(function (r) { return r.copy || r.words; }).join('\n—\n\n')).then(function (ok) { btn.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(function () { btn.textContent = was; }, 2000); });
+    copyText(textOf(picked)).then(function (ok) { btn.textContent = ok ? 'Copied' : 'Could not copy'; clearTimeout(btn.back); btn.back = setTimeout(function () { btn.textContent = btn.label || was; btn.style.minWidth = ''; delete btn.dataset.was; if (btn === FIND.all) paint(); }, 2000); });
   }
-  function selBar(rs) { /* while selecting: the selection's own bar, in place of the capture field */
-    var k = PL.sel.size, picked = rs.filter(function (r) { return PL.sel.has(r.number); });
-    var end = function () { PL.selecting = false; PL.selDrop = false; PL.sel.clear(); paint(); };
+  function copyOf(r) { /* pile.json's text for a session, with the words the card shows when an edit is newer */
+    var was = item(r.number).words;
+    if (!r.copy || !was || r.words === was) return r.copy || r.words;
+    return r.copy.indexOf(was) < 0 ? r.words : r.copy.replace(was, function () { return r.words; });
+  }
+  function textOf(picked) { return picked.map(copyOf).join('\n—\n\n'); }
+  function copyIcon(r) { /* a closed card's Copy, in one tap: what "Copy for a session" copies once it is open */
+    var name = 'Copy #' + r.number + ' for a session', b = el('button', { type: 'button', class: 'pl-mark pl-copy', 'aria-label': name, title: name, html: ICON.copy, on: { click: function () {
+      press(b);
+      copyText(textOf([r])).then(function (ok) {
+        if (ok) say(''); else say('Could not copy #' + r.number + ': open it and select the words.');
+        b.innerHTML = ok ? ICON.done : ICON.failed; b.classList.toggle('done', ok); b.classList.toggle('failed', !ok); /* said where the finger is, too */
+        b.setAttribute('aria-label', (ok ? 'Copied #' : 'Could not copy #') + r.number);
+        clearTimeout(b.back); b.back = setTimeout(function () { b.innerHTML = ICON.copy; b.classList.remove('done', 'failed'); b.setAttribute('aria-label', name); }, ok ? 2000 : 5000);
+      });
+    } } });
+    return b;
+  }
+  var NAMED = 6; /* hidden picks named one by one: more would push the list off a small screen */
+  function selBar(every, rs) { /* while selecting: the selection's own bar, in place of the capture field */
+    var k = PL.sel.size, picked = every.filter(function (r) { return PL.sel.has(r.number); });
+    /* What the search hides stays picked, and is acted on: it is named, and the actions carry the whole count (#339). */
+    var hidden = picked.filter(function (r) { return rs.indexOf(r) < 0; });
+    var count = hidden.length ? ' ' + k : '';
+    var aside = hidden.length ? el('p', { class: 'pl-hidden', role: 'status', text: 'Hidden by the search: ' + hidden.slice(0, NAMED).map(function (r) { return '#' + r.number; }).join(', ') + (hidden.length > NAMED ? ' and ' + (hidden.length - NAMED) + ' more' : '') }) : null;
+    var allShown = rs.length > 0 && rs.every(function (r) { return PL.sel.has(r.number); }); /* All and None act on what is shown */
+    var end = function () { PL.selecting = false; PL.selDrop = false; PL.sel.clear(); jot('drop-sel'); paint(); };
     var bar = el('div', { class: 'pl-selbar', role: 'toolbar', 'aria-label': 'What is selected' });
     if (PL.selDrop) {
-      bar.appendChild(el('div', { class: 'pl-selrow' }, [el('strong', { text: 'Drop ' + k + (k === 1 ? ' item' : ' items') }), el('button', { type: 'button', class: 'btn', text: 'Back', on: { click: function () { PL.selDrop = false; paint(); } } })]));
-      bar.appendChild(reasons(function (reason) { var ns = picked.map(function (r) { return r.number; }); end(); remove(ns, 'pile_drop', { reason: reason }, rs); }, 'drop-sel', 'Why drop them'));
+      bar.appendChild(el('div', { class: 'pl-selrow' }, [el('strong', { class: 'pl-k', text: 'Drop ' + k + (k === 1 ? ' item' : ' items') }), el('button', { type: 'button', class: 'btn', text: 'Back', on: { click: function () { PL.selDrop = false; paint(); } } })]));
+      if (aside) bar.appendChild(aside);
+      bar.appendChild(reasons(function (reason) { var ns = picked.map(function (r) { return r.number; }); end(); remove(ns, 'pile_drop', { reason: reason }, every); }, 'drop-sel', 'Why drop them'));
       return bar;
     }
     var need = function (fn) { return function () { if (!PL.sel.size) { say('Tick items first.'); return; } fn.call(this); }; };
     bar.appendChild(el('div', { class: 'pl-selrow' }, [
       el('strong', { class: 'pl-k', text: k + ' selected' }),
-      el('button', { type: 'button', class: 'btn', text: k === rs.length ? 'None' : 'All', on: { click: function () { if (k === rs.length) PL.sel.clear(); else rs.forEach(function (r) { PL.sel.add(r.number); }); paint(); } } }),
+      el('button', { type: 'button', class: 'btn', text: allShown ? 'None' : 'All', on: { click: function () { rs.forEach(function (r) { if (allShown) PL.sel.delete(r.number); else PL.sel.add(r.number); }); paint(); } } }),
       el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: end } })]));
+    if (aside) bar.appendChild(aside);
     bar.appendChild(el('div', { class: 'pl-selrow' }, [
-      el('button', { type: 'button', class: 'btn', text: 'Drop…', on: { click: need(function () { PL.selDrop = true; paint(); }) } }),
-      el('button', { type: 'button', class: 'btn', text: 'Copy', on: { click: need(function () { copyFor(this, picked); }) } }),
-      el('button', { type: 'button', class: 'btn pl-del', text: 'Delete', on: { click: need(function () { var ns = picked.map(function (r) { return r.number; }); end(); remove(ns, 'pile_delete', {}, rs); }) } })]));
+      el('button', { type: 'button', class: 'btn', text: 'Drop' + count + '…', on: { click: need(function () { PL.selDrop = true; paint(); }) } }),
+      el('button', { type: 'button', class: 'btn', text: 'Copy' + count, on: { click: need(function () { copyFor(this, picked); }) } }),
+      el('button', { type: 'button', class: 'btn pl-del', text: 'Delete' + count, on: { click: need(function () { var ns = picked.map(function (r) { return r.number; }); end(); remove(ns, 'pile_delete', {}, every); }) } })]));
     return bar;
   }
   function waiting() { /* how many taps the Mac has not done yet, for the line under the field */
     return events().filter(function (e) { return e.action !== 'undo' && standing(e).kind === 'waits'; }).length;
   }
   function draw() {
-    var into = $('pile');
+    var into = document.createDocumentFragment();
     var t = $('top'); if (t) document.body.style.setProperty('--top-h', t.offsetHeight + 'px');
-    var rs = rows(), oldest = rs.length ? item(rs[0].number).created : '';
-    var shown = {}; rs.forEach(function (r) { shown[r.number] = true; });
-    PL.sel.forEach(function (n) { if (!shown[n]) PL.sel.delete(n); });
-    if (PL.selecting && !rs.length) { PL.selecting = false; PL.selDrop = false; }
-    document.title = PL.state === 'ok' ? 'Pile (' + rs.length + ')' : 'Pile';
-    into.textContent = '';
-    var pick = rs.length > 1 && !PL.selecting ? el('button', { type: 'button', class: 'pl-select', text: 'Select', on: { click: function () { press(this); PL.selecting = true; PL.open = {}; PL.mode = {}; setHash(''); paint(); } } }) : null;
+    var every = rows(), hits = found(every, function (r) { return '#' + r.number + ' ' + (r.words || r.first || ''); }), rs = shown(every, hits, function (r) { return r.number; });
+    var newHits = found(every.captures || [], function (c) { return c.first; }), oldest = every.length ? item(every[0].number).created : '';
+    var open = {}; every.forEach(function (r) { open[r.number] = true; });
+    PL.sel.forEach(function (n) { if (!open[n]) PL.sel.delete(n); });
+    if (PL.selecting && !every.length) { PL.selecting = false; PL.selDrop = false; }
+    document.title = PL.state === 'ok' ? 'Pile (' + every.length + ')' : 'Pile';
+    var pick = every.length > 1 && !PL.selecting ? el('button', { type: 'button', class: 'pl-select', text: 'Select', on: { click: function () { press(this); PL.selecting = true; PL.open = {}; PL.mode = {}; setPlace(); paint(); } } }) : null;
     var barEnd = $('top-end'); barEnd.textContent = '';
     if (back && pick) { barEnd.appendChild(pick); pick = null; } /* with a bar, Select sits at its end: one row of controls fewer above the list */
     into.appendChild(el('div', { class: 'ap-head' }, [
       el('h1', { text: 'Pile' }),
-      el('span', { class: 'count', text: PL.state === 'ok' || rs.length ? rs.length + ' open' + (oldest ? ' · oldest ' + since(oldest).replace(' ago', '') : '') : '' }),
+      el('span', { class: 'count', text: PL.state === 'ok' || every.length ? every.length + ' open' + (oldest ? ' · oldest ' + since(oldest).replace(' ago', '') : '') : '' }),
       pick ? el('span', { class: 'head-end' }, [pick]) : null]));
     if (PL.state === 'failed') {
       into.appendChild(el('div', { class: 'ap-warn', role: 'alert' }, [
@@ -370,7 +433,7 @@
           ? el('button', { type: 'button', class: 'btn', text: 'Sign in', on: { click: function () { press(this); around().location.reload(); } } })
           : el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { press(this); this.textContent = 'Reading…'; read(); } } })]));
     } else if (PL.state === 'loading') into.appendChild(el('p', { class: 'calm', 'aria-busy': 'true', text: 'Reading the pile…' }));
-    if (PL.selecting) into.appendChild(selBar(rs));
+    if (PL.selecting) into.appendChild(selBar(every, rs));
     else {
       var cap = draft('capture');
       cap.setAttribute('rows', '1');
@@ -378,13 +441,16 @@
         var words = cap.value.trim();
         if (!words) { say('Type what to add first.'); cap.focus(); return; }
         press(this); jot('capture'); cap.value = '';
-        write('pile:new', 'pile_capture', { text: words });
+        PL.fresh[write('pile:new', 'pile_capture', { text: words }).id] = true;
+        paint();
       } } })]));
     }
     into.appendChild(el('p', { class: 'pl-said', id: 'pl-said', role: 'status', text: PL.flash || '' }));
     var k = PL.state === 'ok' ? waiting() : 0;
     if (k) { var h = heardLine(); into.appendChild(el('p', { class: 'pl-pending' + (h.down ? ' down' : ''), id: 'pl-pending' }, [el('span', { html: ICON.waits }), k + (k === 1 ? ' change waits' : ' changes wait') + ' for the Mac · ' + h.text.replace('The Mac last checked the board', 'last check').replace('The Mac has not checked the board yet', 'no check yet')])); }
-    if (!PL.selecting) (rs.captures || []).forEach(function (cp) {
+    var searchable = every.length > 1 || !!PL.q;
+    if (searchable) { drawFind(every, rs, hits.length + newHits.length); into.appendChild(el('i', { id: 'pl-here' })); }
+    if (!PL.selecting) shown(every.captures || [], newHits, function (c) { return c.id; }).forEach(function (cp) {
       var ev = PL.evs[cp.id] || (MINE[cp.id] && MINE[cp.id].body), s = ev ? standing(ev) : null, key = 'cap:' + cp.id;
       into.appendChild(el('article', { class: 'pl-card new' }, [
         el('div', { class: 'pl-top' }, [el('p', { class: 'pl-first', text: cp.first }), s ? mark('pile_capture', s, key, 0) : null]),
@@ -393,11 +459,11 @@
         cp.canTakeBack ? el('div', { class: 'pl-acts' }, [el('button', { type: 'button', class: 'btn', text: 'Take back', on: { click: function () { press(this); write('pile:new', 'undo', { undoes: cp.id, undoes_action: 'pile_capture' }); } } })]) : null]));
     });
     rs.forEach(function (r) { into.appendChild(card(r, rs)); });
-    if (PL.state === 'ok' && !rs.length && !(rs.captures || []).length) into.appendChild(el('p', { class: 'calm', text: PL.on ? 'Nothing on the pile.' : 'The board does not list the pile: run `ol board-refresh WORK --pile on` on the Mac.' }));
+    if (PL.state === 'ok' && !every.length && !(every.captures || []).length) into.appendChild(el('p', { class: 'calm', text: PL.on ? 'Nothing on the pile.' : 'The board does not list the pile: run `ol board-refresh WORK --pile on` on the Mac.' }));
     if (PL.held) into.appendChild(el('p', { class: 'reg-note', text: PL.held + (PL.held === 1 ? ' item is' : ' items are') + ' not shown here because it looks like it holds a secret: see `ol pile` on the Mac.' }));
-    var groups = PK.pileGroups(rs.removed || []);
+    var groups = PK.pileGroups(every.removed || []);
     if (groups.length && !PL.selecting) {
-      var fold = el('details', { class: 'more pl-removed', open: PL.removedOpen ? '' : null }, [el('summary', {}, [el('span', { class: 'turn', html: CHEVRON }), 'Removed today (' + (rs.removed || []).length + ')'])]);
+      var fold = el('details', { class: 'more pl-removed', open: PL.removedOpen ? '' : null }, [el('summary', {}, [el('span', { class: 'turn', html: CHEVRON }), 'Removed today (' + (every.removed || []).length + ')'])]);
       fold.addEventListener('toggle', function () { PL.removedOpen = fold.open; });
       groups.forEach(function (g) {
         var first = g.items[0], n = g.items.length, s = standing(first.ev), key = 'rm:' + first.ev.id;
@@ -413,7 +479,14 @@
     }
     into.appendChild(el('p', { class: 'reg-note pl-route' }, [PL.listAt ? 'The list was written at ' + clock(PL.listAt) + '; a new capture by voice shows once the Mac writes it again. ' : '', 'What you said to “Add to My Pile”, oldest first. Each tap is carried out by the Mac within minutes; a mark on a card says what still waits. To route an item (a reminder, an idea, an issue in its repository): Copy for a session, and paste it there.',
       PL.repo ? el('span', {}, [' Kept as issues in ', el('a', { href: 'https://github.com/' + PL.repo + '/issues', target: '_blank', rel: 'noopener', text: PL.repo }), '.']) : null]));
-    if (PL.landOn) { var t2 = $('pile-' + PL.landOn); PL.landOn = 0; if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
+    put(into, searchable);
+    if (PL.landOn) { var t2 = $('pile-' + PL.landOn); if (t2 || PL.checked) PL.landOn = 0; /* not before the first read */ if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
+  }
+  function put(drawn, searchable) { /* what was drawn, around the search field: taken out of the page, it would lose the focus */
+    var at = $('pile'), kids = Array.from(drawn.childNodes), i = kids.findIndex(function (k) { return k.id === 'pl-here'; });
+    if (!searchable || FIND.row.parentNode !== at) { at.textContent = ''; at.appendChild(drawn); if (searchable) at.replaceChild(FIND.row, kids[i]); return; }
+    Array.from(at.childNodes).forEach(function (k) { if (k !== FIND.row) k.remove(); });
+    kids.forEach(function (k, j) { if (j < i) at.insertBefore(k, FIND.row); else if (j > i) at.appendChild(k); });
   }
   /* No repaint lands inside a press: the button under it would be another one, and the click lost. The board has the same
      rule, and says why these events (#359, #372). */
@@ -434,9 +507,11 @@
     });
     document.body.classList.add('has-back');
   }
-  function fromHash() { /* `#12` opens item 12 and brings it into view */
-    var m = /^#(\d+)$/.exec(location.hash);
+  function fromHash() { /* `#12` opens item 12 and brings it into view; `#q=lamp` searches */
+    var m = /^#(\d+)$/.exec(location.hash), s = /^#q=(.*)$/.exec(location.hash), q = '';
     if (m) { PL.open = {}; PL.open[+m[1]] = true; PL.landOn = +m[1]; }
+    if (s) { try { q = Array.from(decodeURIComponent(s[1])).slice(0, 200).join(''); } catch (e) { /* a broken address searches nothing */ } }
+    if (m || s || !location.hash) { PL.q = q; PL.fresh = {}; FIND.box.value = q; } /* a search would hide the item the address names */
   }
   if (window.UndoToast) window.UndoToast.mountUndoToast(); /* the toast's host, once */
   fromHash();
