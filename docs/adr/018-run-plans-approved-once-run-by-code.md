@@ -208,3 +208,17 @@ A step is one shell block, and bash goes on to the next line after a line that f
 Not chosen: a reader of the whole shell grammar that marks what it cannot follow. It saw far more, and also marked everyday blocks that do stop, which teaches a reader to pass over the mark (#563).
 
 Confirmation: `tests/test_block_goes_on_551.py`.
+
+## Amendment (2026-12-26): a batch is approved without some of its tasks
+
+A batch had two answers, all of it or none. Now whole tasks can be left out and the rest approved ([#550](https://github.com/addaix/openloops/issues/550)), on the page (a box at each task) or at the question (`leave out 12 34 because WHY`).
+
+**What runs is still exactly what was approved.** `leave_out.without()` cuts the tasks out of the very plan that was shown, and what stays is a plan of its own with its own hash, its steps in the order that was shown. The approval binds to that hash. There is no approval with exceptions beside it. A batch and all that was ever cut from it are one family, since they hold the same tasks, and one yes ends the choice between them: once one is approved, on whichever surface, the others that were made before that are superseded, like a plan that was split. They are not listed as waiting, and neither approved nor run, their halves included; a batch planned afresh is current again. The families are read off the names of the records, which are written before the smaller plan is saved, and the rest off the approvals themselves. On the page the button says how many are left out and how many are approved; in the terminal what stays is shown and asked again.
+
+**An answer that says two things decides nothing.** "Approve all" with a box ticked or a reason written, or "leave out" with none or all ticked, is refused and asked again. No key answers: Return in a field or on a box does nothing, and the boxes work only with the page's script (without it, the terminal's `leave out` does the same). If the smaller plan cannot be made (a number that names no task, a batch that changed since it was shown), a yes is not asked for again, since it would be to the whole batch: only another `leave out` goes on.
+
+**A task the batch already began goes too.** A plan never repeats its own steps, but a smaller plan is a new one and would, so a task with a step that already succeeded is left out with the others, and named; what stays is then asked at the terminal, also after a yes on the page, since that yes was to more. When the batch's own report cannot be read, nothing is left out.
+
+**Left out is not declined.** The task stays open and nothing is written on its issue. The day, the plan and the reason are kept in the runbooks store, and once the rest was approved the next batch shows them at the task (not at a command that belongs to no issue).
+
+**A prompt to copy.** Each task has one for any agent session: its link, commands, check and what the reviewer said, quoted as data, through the egress scrubbing. A task whose text looks like it holds a credential is named only.
