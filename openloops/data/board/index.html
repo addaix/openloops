@@ -233,6 +233,9 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .foot .btn { min-height: 44px; flex: 1; gap: 6px; padding: 0 12px }
 .foot .btn.more { flex: none; width: 48px; padding: 0; margin-left: auto }
 .composer { display: grid; gap: 6px }
+.alone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-left: 3px solid var(--line); padding: 2px 0 2px 10px }
+.alone p { margin: 0; font-size: var(--fs-2); flex: 1 1 180px }
+.alone .btn { min-height: 44px; padding: 0 12px }
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
 .details .orig { color: var(--fg); font-size: var(--fs-2) }
 /* More: a dialog, a bottom sheet on a phone */
@@ -798,7 +801,7 @@ function act(t, action, extra = {}, key = docId(t.id)) {
   newEvent(t, action, extra);
   if (note) setDraft(key, "", true);
   acted.add(t.id); evCache = null;
-  toast(action === "note" ? "Note saved. Claude posts it within a few minutes." : "Saved. Claude acts on it within a few minutes.");
+  toast(action === "note" ? "Note saved. It goes on the issue; no agent acts on it." : "Saved. Claude acts on it within a few minutes.");
   render();
 }
 function undo(t) { const d = derived(t.id); if (d.ev) act(t, "undo", { undoes: d.ev.id, undoes_action: d.ev.action }) }
@@ -1269,6 +1272,22 @@ function noteBox(key, taskId, label) {
   ta.addEventListener("blur", () => { if (draftTimers[key]) storeDraft(key); if (needsRender) renderAfterTap() });
   return [ta, status];
 }
+/* A note only goes on the issue (#546): the newest one that no later tap acted on, while the task is still to do. Null when there is none. */
+function noteAlone(t, d) {
+  if (d.status !== "todo" || readOnly(t.org)) return null;
+  const evs = eventsByTask()[t.id] || [], u = undoneIds(evs); let note = null;
+  for (const e of evs) if (!u.has(e.id)) { if (e.action === "note") note = e; else if (e.action === "run" || e.action === "answer") note = null }
+  return note && !note._stuck && server.receipts[note.id]?.status !== "failed" ? note : null;
+}
+/* Says that nobody acts on the note, with the tap that gives it to an agent: a run that names the note, whose text the receiver
+   takes from the issue and never from this event. */
+function noteLine(t, d) {
+  const note = noteAlone(t, d); if (!note) return null;
+  const there = server.receipts[note.id]?.status === "posted";
+  return el("div", { class: "alone", role: "group", "aria-label": "Your note" },
+    el("p", {}, `Your note ${there ? "is" : "goes"} on the issue. No agent acts on it.`),
+    t.kind === "issue" ? el("button", { class: "btn", disabled: !canWrite(), onclick: () => act(t, "run", { ...agentArgs(t), note_of: note.id }) }, ico("bot"), "Have an agent do it") : null);
+}
 const askLine = t => `${SESSION}: tell me about ${t.id}: what it asks, the trade-offs, and your recommendation.`;
 const refText = t => t.ref || [t.title || t.ask, t.url || t.id].filter(Boolean).join("\n");
 function card(t) {
@@ -1293,6 +1312,8 @@ function card(t) {
     el("button", { class: "cardhead", "aria-expanded": String(isOpen), onclick: () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render() } },
       el("span", { class: "ask" }, head), sub ? el("span", { class: "sub1" }, sub) : null, ico("chevron-down"))];
   if (requestedLine(t)) kids.push(requestedLine(t));
+  const alone = noteLine(t, d);
+  if (alone) kids.push(alone);
   /* the one action that moves the loop */
   const pickOpt = o => act(t, "answer", { answer: o, question: t.decision.question || t.ask, recommendation: rec || null });
   const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
