@@ -60,6 +60,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.308] - 2026-12-26
+
+- The path scrubber leaves a --root option alone ([#482](https://github.com/addaix/openloops/pull/482))
+
 ## [0.1.307] - 2026-12-26
 
 - Have an agent do it, and close issues, over the board's selection ([#373](https://github.com/addaix/openloops/issues/373)) ([#534](https://github.com/addaix/openloops/pull/534))
