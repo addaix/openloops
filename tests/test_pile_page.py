@@ -824,6 +824,51 @@ def test_an_item_that_arrives_later_is_brought_into_view(served):
     expect(place(page).locator(".pl-lost")).to_be_in_viewport()
 
 
+def _again(page):
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(300)
+
+
+def test_a_reading_never_pulls_the_page_from_where_it_is_read(served):
+    many = [{**_items()[0], "number": 100 + i} for i in range(20)]
+    served.board.pile = {**served.board.pile, "items": [*_items(), *many]}
+    page = ready(served("#12"))
+    page.evaluate("scrollTo(0, 1000)")
+    here = page.evaluate("scrollY")
+    served.board.pile = {**served.board.pile, "items": many}
+    _again(page)
+    expect(place(page).locator(".pl-lost")).to_have_count(1)  # said, not shown off
+    assert place(page).locator("#pile-12").count() == 0 and here > 500
+    assert page.evaluate("scrollY") > 500
+    # nor a failed reading, nor an item that arrives after words were typed
+    page.evaluate("location.hash = '#300'")
+    page.wait_for_timeout(200)
+    page.evaluate("scrollTo(0, 1000)")
+    page.route("**/pile.json", lambda route: route.abort())
+    _again(page)
+    page.unroute("**/pile.json")
+    _again(page)
+    assert page.evaluate("scrollY") > 500
+    page.locator("#pl-capture").fill("water the plants")
+    late = {**_items()[0], "number": 300}
+    served.board.pile = {**served.board.pile, "items": [*many, late]}
+    _again(page)
+    place(page).get_by_role("button", name="Add", exact=True).tap()
+    expect(place(page).locator("#pile-300")).to_have_count(1)
+    expect(place(page).locator(".pl-card.new")).to_be_in_viewport()
+
+
+def test_the_page_draws_again_after_any_order_of_two_fingers(served):
+    page = ready(served())
+    page.evaluate("""() => { const f = (type, id, first) => dispatchEvent(new PointerEvent(type,
+        {pointerType: 'touch', pointerId: id, isPrimary: first}));
+      f('pointerdown', 1, true); f('pointerdown', 2, false); f('pointerup', 1, true);
+      f('pointerdown', 3, false); f('pointerup', 3, false); f('pointerup', 2, false) }""")
+    served.board.pile = {**served.board.pile, "items": _items()[:1]}
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(place(page).locator(".pl-card")).to_have_count(1)
+
+
 def test_an_address_of_an_item_removed_today_points_at_its_undo(served):
     page = ready(served())
     place(page).locator("#pile-7 .pl-head").tap()
@@ -865,8 +910,8 @@ def test_a_list_that_moves_under_a_finger_waits_for_the_tap(served):
         "Pile item 12: buy string for the kite"
     ]  # the tap was the second one's
     # a finger that leaves without a tap holds nothing up for long
-    page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'pen', isPrimary: true}))")  # fmt: skip
-    page.evaluate("dispatchEvent(new PointerEvent('pointerup', {pointerType: 'pen', isPrimary: true}))")  # fmt: skip
+    page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'pen', pointerId: 9, isPrimary: true}))")  # fmt: skip
+    page.evaluate("dispatchEvent(new PointerEvent('pointerup', {pointerType: 'pen', pointerId: 9, isPrimary: true}))")  # fmt: skip
     served.board.pile = {**served.board.pile, "items": _items()}
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(place(page).locator("#pile-7")).to_have_count(1)

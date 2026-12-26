@@ -102,7 +102,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, asked: 0, lost: 0, flash: '', q: '', fresh: {} };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, asked: 0, lost: 0, told: false, flash: '', q: '', fresh: {} };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -236,7 +236,7 @@
   /* ---------- the page ---------- */
   /* Words typed and not sent. A capture outlives the page; an edit does not, as the item can have other words by the time
      one is back, and a reason does not, as it would wait for other items. */
-  function jot(key, words) { if (words === undefined) delete PL.drafts[key]; else PL.drafts[key] = words; if (key === 'capture') keep(key, words || ''); }
+  function jot(key, words) { if (PL.lost) PL.landOn = 0; if (words === undefined) delete PL.drafts[key]; else PL.drafts[key] = words; if (key === 'capture') keep(key, words || ''); }
   function draft(key, initial) {
     var box = el('textarea', { id: 'pl-' + key, rows: '2', 'aria-label': key === 'capture' ? 'Add to your pile' : key.indexOf('edit') === 0 ? 'The words' : 'Why drop it', placeholder: key === 'capture' ? 'Add to your pile' : key.indexOf('drop') === 0 ? 'Or say why' : '' });
     box.value = PL.drafts[key] !== undefined ? PL.drafts[key] : (initial || '');
@@ -485,7 +485,7 @@
     into.appendChild(el('p', { class: 'reg-note pl-route' }, [PL.listAt ? 'The list was written at ' + clock(PL.listAt) + '; a new capture by voice shows once the Mac writes it again. ' : '', 'What you said to “Add to My Pile”, oldest first. Each tap is carried out by the Mac within minutes; a mark on a card says what still waits. To route an item (a reminder, an idea, an issue in its repository): Copy for a session, and paste it there.',
       PL.repo ? el('span', {}, [' Kept as issues in ', el('a', { href: 'https://github.com/' + PL.repo + '/issues', target: '_blank', rel: 'noopener', text: PL.repo }), '.']) : null]));
     /* The address names an item that is not here. Only what the page knows is said: the list is as old as its file, and leaves out what looks like a secret. */
-    var lost = PL.asked && PL.on && PL.state === 'ok' && !open[PL.asked] ? PL.asked : 0, news = lost && PL.lost !== lost, note = null;
+    var lost = PL.asked && PL.on && PL.checked && !open[PL.asked] ? PL.asked : 0, news = lost && !PL.told, note = null;
     if (lost) {
       var was = (every.removed || []).filter(function (x) { return x.number === lost; })[0];
       var said = was ? ' is no longer in this list: see \u201cRemoved today\u201d below.' : ' is not in this list' + (PL.listAt ? ', written at ' + clock(PL.listAt) : '') + '.' + (PL.held ? ' It may be held back, see below.' : '');
@@ -494,7 +494,7 @@
     }
     put(into, searchable);
     PL.lost = lost;
-    if (news && note.scrollIntoView) note.scrollIntoView({ block: 'center' });
+    if (news) { PL.told = true; if (PL.landOn && note.scrollIntoView) note.scrollIntoView({ block: 'center' }); } /* once, and never for an item that was here and went */
     if (PL.landOn) { var t2 = $('pile-' + PL.landOn); if (t2 || (PL.checked && !lost)) PL.landOn = 0; /* not before the first read, nor while it is missing */ if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
   }
   function put(drawn, searchable) { /* what was drawn, around the search field: taken out of the page, it would lose the focus */
@@ -511,10 +511,10 @@
   function paint() { if (pressed) owed = true; else if (!typing()) draw(); }
   function pressEnded() { pressed = false; if (owed) { owed = false; setTimeout(paint, 0); } }
   window.addEventListener('mousedown', function () { pressed = true; }, true);
-  var lifted = 0;
+  var lifted = 0, down = new Set(); /* the fingers on the page */
   function lateMouse(e) { return e.pointerType === 'touch' || e.pointerType === 'pen'; }
-  window.addEventListener('pointerdown', function (e) { if (lateMouse(e)) { clearTimeout(lifted); pressed = true; } }, true);
-  window.addEventListener('pointerup', function (e) { if (!lateMouse(e)) pressEnded(); else if (e.isPrimary) { clearTimeout(lifted); lifted = setTimeout(pressEnded, 400); } }, true); /* a second finger makes no tap */
+  window.addEventListener('pointerdown', function (e) { if (lateMouse(e)) { if (e.isPrimary) down.clear(); down.add(e.pointerId); clearTimeout(lifted); pressed = true; } }, true); /* a first finger means no other is down */
+  window.addEventListener('pointerup', function (e) { if (!lateMouse(e)) pressEnded(); else { down.delete(e.pointerId); if (!down.size) { clearTimeout(lifted); lifted = setTimeout(pressEnded, 400); } } }, true);
   ['wheel', 'touchmove'].forEach(function (type) { window.addEventListener(type, function () { if (PL.lost) PL.landOn = 0; }, { passive: true }); }); /* reading elsewhere: an item that arrives does not pull the page to it */
   ['mouseup', 'pointercancel', 'contextmenu', 'dragend'].forEach(function (type) { window.addEventListener(type, pressEnded, true); });
   window.addEventListener('blur', function (e) { if (e.target === window) pressEnded(); }, true);
@@ -531,7 +531,7 @@
   }
   function fromHash() { /* `#12` opens item 12 and brings it into view; `#q=lamp` searches */
     var m = /^#(\d{1,9})$/.exec(location.hash), s = /^#q=(.*)$/.exec(location.hash), q = '';
-    PL.asked = m ? +m[1] : 0; PL.lost = 0;
+    settled(); PL.told = false; PL.asked = m ? +m[1] : 0;
     if (m) { PL.open = {}; PL.open[+m[1]] = true; PL.landOn = +m[1]; }
     if (s) { try { q = Array.from(decodeURIComponent(s[1])).slice(0, 200).join(''); } catch (e) { /* a broken address searches nothing */ } }
     if (m || s || !location.hash) { PL.q = q; PL.fresh = {}; FIND.box.value = q; } /* a search would hide the item the address names */
