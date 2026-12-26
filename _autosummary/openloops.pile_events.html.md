@@ -2,7 +2,7 @@
 
 Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).
 
-The board’s Pile tab (ADR-022) can capture, edit, drop and delete pile items. Each tap is
+The Pile page beside the board (ADR-022, #463) can capture, edit, drop and delete pile items. Each tap is
 one immutable outbox event (ADR-008/009), and the receiver turns it into a plan with
 [`event_plan()`](#openloops.pile_events.event_plan), then runs the plan’s steps as the `openloops-pile` skill runs any
 other (ADR-014: openloops plans, the caller writes). Nothing here writes to GitHub.
@@ -39,7 +39,7 @@ source is never lost.
 
 ### Module Attributes
 
-| [`PILE_ACTIONS`](#openloops.pile_events.PILE_ACTIONS)   | What the board's Pile tab can ask for (an event's `action`).                                                                                     |
+| [`PILE_ACTIONS`](#openloops.pile_events.PILE_ACTIONS)   | What the Pile page can ask for (an event's `action`).                                                                                            |
 |-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`UNDOABLE`](#openloops.pile_events.UNDOABLE)       | both closed the item as not planned.                                                                                                             |
 | [`NEW`](#openloops.pile_events.NEW)            | it selects no item.                                                                                                                              |
@@ -49,7 +49,7 @@ source is never lost.
 
 ### Functions
 
-| [`is_pile_event`](#openloops.pile_events.is_pile_event)(event)                            | True for an event of the Pile tab: a pile action, or an Undo on a `pile:` item.                                                                                                                                                                                 |
+| [`is_pile_event`](#openloops.pile_events.is_pile_event)(event)                            | True for an event of the Pile page: a pile action, or an Undo on a `pile:` item.                                                                                                                                                                                |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`store_text`](#openloops.pile_events.store_text)(value, \*[, one_line])               | Store text made safe to post, as the receiver's comment rule says: hidden comments (nested or unclosed ones too) and `ptb:` removed until none is left, control characters dropped, one zero-width space after `@` and before `#` so it pings and links no one. |
 | [`words_key`](#openloops.pile_events.words_key)(text)                                 | Sixteen hex characters naming the words an item shows, for an edit's `base_key`: zero-width spaces and byte-order marks dropped, whitespace runs as one space.                                                                                                  |
@@ -80,7 +80,7 @@ it selects no item.
 
 ### openloops.pile_events.PILE_ACTIONS *= ('pile_capture', 'pile_edit', 'pile_drop', 'pile_delete')*
 
-What the board’s Pile tab can ask for (an event’s `action`).
+What the Pile page can ask for (an event’s `action`).
 
 ### openloops.pile_events.UNDOABLE *= ('pile_drop', 'pile_delete')*
 
@@ -112,7 +112,7 @@ an Undo of a closed item still works.
 
 ### openloops.pile_events.is_pile_event(event)
 
-True for an event of the Pile tab: a pile action, or an Undo on a `pile:` item.
+True for an event of the Pile page: a pile action, or an Undo on a `pile:` item.
 
 ```pycon
 >>> is_pile_event({"action": "undo", "task_id": "pile:4"}), is_pile_event({"action": "done"})

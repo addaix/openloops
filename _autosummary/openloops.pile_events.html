@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7e4042c0"></script>
+    <script src="../_static/documentation_options.js?v=49b8c8aa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.311" />
+  <meta name="docsearch:version" content="0.1.312" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -461,7 +461,7 @@
   <section id="module-openloops.pile_events">
 <span id="openloops-pile-events"></span><h1>openloops.pile_events<a class="headerlink" href="#module-openloops.pile_events" title="Link to this heading">#</a></h1>
 <p>Phone-board writes to the pile: one outbox event, one signed pile plan (#268, ADR-023).</p>
-<p>The board’s Pile tab (ADR-022) can capture, edit, drop and delete pile items. Each tap is
+<p>The Pile page beside the board (ADR-022, #463) can capture, edit, drop and delete pile items. Each tap is
 one immutable outbox event (ADR-008/009), and the receiver turns it into a plan with
 <a class="reference internal" href="#openloops.pile_events.event_plan" title="openloops.pile_events.event_plan"><code class="xref py py-func docutils literal notranslate"><span class="pre">event_plan()</span></code></a>, then runs the plan’s steps as the <code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code> skill runs any
 other (ADR-014: openloops plans, the caller writes). Nothing here writes to GitHub.</p>
@@ -497,7 +497,7 @@ source is never lost.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile_events.PILE_ACTIONS" title="openloops.pile_events.PILE_ACTIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PILE_ACTIONS</span></code></a></p></td>
-<td><p>What the board's Pile tab can ask for (an event's <code class="docutils literal notranslate"><span class="pre">action</span></code>).</p></td>
+<td><p>What the Pile page can ask for (an event's <code class="docutils literal notranslate"><span class="pre">action</span></code>).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile_events.UNDOABLE" title="openloops.pile_events.UNDOABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNDOABLE</span></code></a></p></td>
 <td><p>both closed the item as not planned.</p></td>
@@ -521,7 +521,7 @@ source is never lost.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.pile_events.is_pile_event" title="openloops.pile_events.is_pile_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_pile_event</span></code></a>(event)</p></td>
-<td><p>True for an event of the Pile tab: a pile action, or an Undo on a <code class="docutils literal notranslate"><span class="pre">pile:</span></code> item.</p></td>
+<td><p>True for an event of the Pile page: a pile action, or an Undo on a <code class="docutils literal notranslate"><span class="pre">pile:</span></code> item.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.pile_events.store_text" title="openloops.pile_events.store_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_text</span></code></a>(value, *[, one_line])</p></td>
 <td><p>Store text made safe to post, as the receiver's comment rule says: hidden comments (nested or unclosed ones too) and <code class="docutils literal notranslate"><span class="pre">ptb:</span></code> removed until none is left, control characters dropped, one zero-width space after <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> and before <code class="docutils literal notranslate"><span class="pre">#</span></code> so it pings and links no one.</p></td>
@@ -573,7 +573,7 @@ Mac): anyone who can write the outbox could have written them.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="openloops.pile_events.PILE_ACTIONS">
 <span class="sig-prename descclassname"><span class="pre">openloops.pile_events.</span></span><span class="sig-name descname"><span class="pre">PILE_ACTIONS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('pile_capture',</span> <span class="pre">'pile_edit',</span> <span class="pre">'pile_drop',</span> <span class="pre">'pile_delete')</span></span><a class="headerlink" href="#openloops.pile_events.PILE_ACTIONS" title="Link to this definition">#</a></dt>
-<dd><p>What the board’s Pile tab can ask for (an event’s <code class="docutils literal notranslate"><span class="pre">action</span></code>).</p>
+<dd><p>What the Pile page can ask for (an event’s <code class="docutils literal notranslate"><span class="pre">action</span></code>).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -613,7 +613,7 @@ an Undo of a closed item still works.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.pile_events.is_pile_event">
 <span class="sig-prename descclassname"><span class="pre">openloops.pile_events.</span></span><span class="sig-name descname"><span class="pre">is_pile_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/pile_events.html#is_pile_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.pile_events.is_pile_event" title="Link to this definition">#</a></dt>
-<dd><p>True for an event of the Pile tab: a pile action, or an Undo on a <code class="docutils literal notranslate"><span class="pre">pile:</span></code> item.</p>
+<dd><p>True for an event of the Pile page: a pile action, or an Undo on a <code class="docutils literal notranslate"><span class="pre">pile:</span></code> item.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">is_pile_event</span><span class="p">({</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"undo"</span><span class="p">,</span> <span class="s2">"task_id"</span><span class="p">:</span> <span class="s2">"pile:4"</span><span class="p">}),</span> <span class="n">is_pile_event</span><span class="p">({</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"done"</span><span class="p">})</span>
 <span class="go">(True, False)</span>
 </pre></div>

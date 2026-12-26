@@ -243,8 +243,8 @@ would now be built otherwise (#445). Returns what happened; `not_compared` in it
 why that second question could not be answered.
 
 `pile` (a scope setting, saved like the others, off by default) also writes the
-open captures into `WORK/board/pile.json` on every run (#268), so the page’s Pile
-tab can list them; a changed pile alone republishes. Turned off, an existing
+open captures into `WORK/board/pile.json` on every run (#268), for the board’s
+count and the Pile page beside it; a changed pile alone republishes. Turned off, an existing
 `pile.json` is emptied, never left with old captures. `pile_items` replaces the
 read (default: the pile’s open items); when it fails the last file stays and
 `pile` in the result says why.

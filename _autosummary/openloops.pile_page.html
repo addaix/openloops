@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7e4042c0"></script>
+    <script src="../_static/documentation_options.js?v=49b8c8aa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.311" />
+  <meta name="docsearch:version" content="0.1.312" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -465,7 +465,7 @@
 events (ADR-023), so it needs no server of its own: <a class="reference internal" href="openloops.board_server.html#openloops.board_server.mk_app" title="openloops.board_server.mk_app"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.board_server.mk_app()</span></code></a>
 hands it out at <code class="docutils literal notranslate"><span class="pre">pile/</span></code>, next to <code class="docutils literal notranslate"><span class="pre">board/</span></code> and <code class="docutils literal notranslate"><span class="pre">board-store/</span></code>, and every request the
 page makes is relative to that, on its own origin. The pile’s state rules are the board
-page’s own (<a class="reference internal" href="openloops.board.html#openloops.board.pile_kit" title="openloops.board.pile_kit"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.board.pile_kit()</span></code></a>), inlined, so this page, the board’s Pile tab
+page’s own (<a class="reference internal" href="openloops.board.html#openloops.board.pile_kit" title="openloops.board.pile_kit"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.board.pile_kit()</span></code></a>), inlined, so this page, the board’s count
 and any other page that shows the pile agree on every item.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">html</span> <span class="o">=</span> <span class="n">render</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">html</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;!doctype html&gt;"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"olPileKit"</span> <span class="ow">in</span> <span class="n">html</span> <span class="ow">and</span> <span class="s2">"__"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">html</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"&lt;body&gt;"</span><span class="p">)[</span><span class="mi">1</span><span class="p">][:</span><span class="mi">200</span><span class="p">]</span>

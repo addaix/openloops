@@ -6,7 +6,7 @@ The page reads the board’s `pile.json` and store and writes the board’s own 
 events (ADR-023), so it needs no server of its own: [`openloops.board_server.mk_app()`](openloops.board_server.html.md#openloops.board_server.mk_app)
 hands it out at `pile/`, next to `board/` and `board-store/`, and every request the
 page makes is relative to that, on its own origin. The pile’s state rules are the board
-page’s own ([`openloops.board.pile_kit()`](openloops.board.html.md#openloops.board.pile_kit)), inlined, so this page, the board’s Pile tab
+page’s own ([`openloops.board.pile_kit()`](openloops.board.html.md#openloops.board.pile_kit)), inlined, so this page, the board’s count
 and any other page that shows the pile agree on every item.
 
 ```pycon

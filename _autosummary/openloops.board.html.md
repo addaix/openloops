@@ -27,11 +27,11 @@ data anywhere near the repository: where the board lives is the caller’s choic
 
 ### Module Attributes
 
-| [`PILE_FILE`](#openloops.board.PILE_FILE)      | The open captures (#268), written beside the board only when the refresh scope asks for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.   |
-|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NEEDS_ME_FILE`](#openloops.board.NEEDS_ME_FILE)  | written beside the board by `ol needs-me --write-board` and the weekly review; the page's Needs me view reads it.                                                                                                   |
-| [`OPTIONAL_FILES`](#openloops.board.OPTIONAL_FILES) | Files published with the board when they exist (the refresh and the server read this).                                                                                                                              |
-| [`PILE_KIT_NAMES`](#openloops.board.PILE_KIT_NAMES) | What [`pile_kit()`](#openloops.board.pile_kit)'s script defines, for a page that embeds it.                                                                                                       |
+| [`PILE_FILE`](#openloops.board.PILE_FILE)      | The open captures (#268), written beside the board only when the refresh scope asks for them ([`write_pile()`](#openloops.board.write_pile)); the page links to the Pile page only while the pile is on or has items.   |
+|-----------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NEEDS_ME_FILE`](#openloops.board.NEEDS_ME_FILE)  | written beside the board by `ol needs-me --write-board` and the weekly review; the page's Needs me view reads it.                                                                                                                       |
+| [`OPTIONAL_FILES`](#openloops.board.OPTIONAL_FILES) | Files published with the board when they exist (the refresh and the server read this).                                                                                                                                                  |
+| [`PILE_KIT_NAMES`](#openloops.board.PILE_KIT_NAMES) | What [`pile_kit()`](#openloops.board.pile_kit)'s script defines, for a page that embeds it.                                                                                                                           |
 
 ### Functions
 
@@ -63,7 +63,7 @@ Files published with the board when they exist (the refresh and the server read 
 ### openloops.board.PILE_FILE *= 'pile.json'*
 
 The open captures (#268), written beside the board only when the refresh scope asks
-for them ([`write_pile()`](#openloops.board.write_pile)); the page shows its Pile tab only when it has items.
+for them ([`write_pile()`](#openloops.board.write_pile)); the page links to the Pile page only while the pile is on or has items.
 
 ### openloops.board.PILE_KIT_NAMES *= ('PILE_DROPS', 'PILE_REMOVED_H', 'PILE_SAID', 'pileData', 'pileAge', 'pileStatus', 'pileRows', 'pileGroups', 'pileEvent', 'eventIdOf')*
 
