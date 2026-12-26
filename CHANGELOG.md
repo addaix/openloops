@@ -81,6 +81,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.324] - 2026-12-26
+
+- A saved plan stops when a command in one of its issues was changed ([#571](https://github.com/addaix/openloops/pull/571))
+
 ## [0.1.323] - 2026-12-26
 
 - Leave whole tasks out of a batch and approve the rest ([#566](https://github.com/addaix/openloops/pull/566))
