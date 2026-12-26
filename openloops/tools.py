@@ -2844,6 +2844,42 @@ def runbook_issue(
     }
 
 
+def reviewer_for_each(
+    refs: Sequence[str],
+    *,
+    reviewer: Any = None,
+    gh: Any = None,
+    blockers_of: Any = None,
+    help_of: Any = None,
+) -> Any:
+    """The ``reviewer=`` with which :func:`runbook_issue` runs each of *refs* in turn after
+    one review call about all of them (:func:`openloops.runbook_walk.reviewed_together`).
+
+    An issue that cannot be planned now is left for its turn: the refusal is said there, and
+    one that waits on an earlier task may be free by then. Runs nothing, writes nothing.
+    """
+    from openloops import closer as _closer
+    from openloops import runbook_issue as ri
+    from openloops.runbook_walk import reviewed_together
+
+    try:
+        who = _closer.who(**({"gh": gh} if gh is not None else {}))
+    except (RuntimeError, OSError) as exc:
+        raise ValueError(f"cannot tell whose issues these are: {exc}") from exc
+    plans = {}
+    for ref in refs:
+        try:
+            issue, plan = _issue_plan(
+                ref, gh=gh, blockers_of=blockers_of, help_of=help_of, who=who
+            )
+        except (ValueError, LookupError, RuntimeError, OSError):
+            continue
+        plans.setdefault(issue["ref"], plan)
+    return reviewed_together(
+        list(plans.values()), reviewer=reviewer or ri.claude_reviewer()
+    )
+
+
 #: Single source of truth for what every surface exposes. The CLI dispatches this list;
 #: an MCP or HTTP adapter would reference the same names as strings.
 _dispatch_funcs = [

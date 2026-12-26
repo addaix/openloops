@@ -259,6 +259,7 @@ def _single(row: Mapping[str, Any]) -> str:
     )
     return (
         _top(row, title=row.get("title") or "", ref=row.get("issue") or "")
+        + (f'<p class="ref">{_e(row["count"])}</p>' if row.get("count") else "")
         + done
         + _note(row)
         + _discuss(row)
