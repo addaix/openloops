@@ -59,6 +59,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.307] - 2026-12-26
+
+- Have an agent do it, and close issues, over the board's selection ([#373](https://github.com/addaix/openloops/issues/373)) ([#534](https://github.com/addaix/openloops/pull/534))
+
 ## [0.1.306] - 2026-12-26
 
 - Stop what a command started on macOS too; a test's log keeps every call ([#532](https://github.com/addaix/openloops/issues/532), [#531](https://github.com/addaix/openloops/issues/531)) ([#533](https://github.com/addaix/openloops/pull/533))
