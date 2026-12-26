@@ -63,6 +63,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.311] - 2026-12-26
+
+- Verify: "if it fails" in mid-sentence no longer hides a second command ([#542](https://github.com/addaix/openloops/pull/542))
+
 ## [0.1.310] - 2026-12-26
 
 - The phone board's six small leftovers: Back, just answered, long sheets, tick boxes ([#540](https://github.com/addaix/openloops/pull/540))
