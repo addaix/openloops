@@ -189,9 +189,7 @@ def test_the_pile_rows_are_newest_first_with_age_and_source():
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("let PILE = []") : page.index(
-            "/* ---------- end pile state"
-        )
+        page.index("let PILE = []") : page.index("/* ---------- end pile state")
     ]
     stubs = "const el = () => null; const copy = () => null;\n"
     script = (
@@ -225,6 +223,14 @@ def test_an_artifact_board_is_told_to_republish_when_the_pile_changes(tmp_path):
     assert out["status"] == "unchanged" and not out["needs_republish"]
     out = _refresh(tmp_path, pile=False)
     assert out["needs_republish"]  # the emptied file must reach the Artifact too
+
+
+def test_an_artifact_board_is_told_that_nobody_reads_its_pile(tmp_path):
+    out = _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
+    again = _refresh(tmp_path, pile_items=_pile(_item(1, "a"), _item(2, "b")))
+    assert "no Pile page" in again["reason"] and "--pile off" in again["reason"]
+    assert "Pile page" not in _refresh(tmp_path, pile=False).get("reason", "")
+    assert out["needs_republish"]
 
 
 def test_turning_it_off_publishes_the_empty_file(tmp_path):
@@ -334,9 +340,7 @@ def test_the_page_hides_the_tab_without_items_and_drops_bad_rows():
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("let PILE = []") : page.index(
-            "/* ---------- end pile state"
-        )
+        page.index("let PILE = []") : page.index("/* ---------- end pile state")
     ]
     script = (
         "const el = () => null; const copy = () => null;\n"
@@ -364,9 +368,7 @@ def _run_view(script):
         pytest.skip("node is not installed: the behaviour check needs it")
     page = _page()
     block = page[
-        page.index("let PILE = []") : page.index(
-            "/* ---------- end pile state"
-        )
+        page.index("let PILE = []") : page.index("/* ---------- end pile state")
     ]
     stubs = "const el = () => null; const copy = () => null;\n"
     out = subprocess.run(

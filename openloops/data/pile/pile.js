@@ -102,7 +102,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '', q: '', fresh: {} };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: { capture: store('capture', '') }, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, asked: 0, flash: '', q: '', fresh: {} };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -277,6 +277,7 @@
     return wrap;
   }
   function openCard(n, open) {
+    PL.asked = 0;
     if (open) PL.open[n] = true; else { delete PL.open[n]; delete PL.mode[n]; }
     setPlace();
   }
@@ -288,7 +289,7 @@
   }
   /* What was added or edited since the search began stays in sight with it: words that vanish when they are sent look lost. */
   function shown(rs, hits, id) { return rs.filter(function (r) { return hits.indexOf(r) >= 0 || PL.fresh[id(r)]; }); }
-  function search(q) { PL.q = q; PL.fresh = {}; if (FIND.box.value !== q) FIND.box.value = q; setPlace(); paint(); }
+  function search(q) { PL.asked = 0; PL.q = q; PL.fresh = {}; if (FIND.box.value !== q) FIND.box.value = q; setPlace(); paint(); }
   /* One field for the life of the page: a repaint draws the list around it, so the caret, the phone's keyboard and a word
      being composed stay. */
   var FIND = (function () {
@@ -479,6 +480,12 @@
     }
     into.appendChild(el('p', { class: 'reg-note pl-route' }, [PL.listAt ? 'The list was written at ' + clock(PL.listAt) + '; a new capture by voice shows once the Mac writes it again. ' : '', 'What you said to “Add to My Pile”, oldest first. Each tap is carried out by the Mac within minutes; a mark on a card says what still waits. To route an item (a reminder, an idea, an issue in its repository): Copy for a session, and paste it there.',
       PL.repo ? el('span', {}, [' Kept as issues in ', el('a', { href: 'https://github.com/' + PL.repo + '/issues', target: '_blank', rel: 'noopener', text: PL.repo }), '.']) : null]));
+    var lost = PL.asked && PL.state === 'ok' && !open[PL.asked] ? PL.asked : 0; /* the address names an item that is not here */
+    if (lost) {
+      var was = (every.removed || []).filter(function (x) { return x.number === lost; })[0];
+      var note = el('p', { class: 'pl-lost', role: 'status' }, ['#' + lost + ' is not on the pile' + (was ? ': see \u201cRemoved today\u201d below.' : '.'), issueUrl(lost) ? el('a', { href: issueUrl(lost), target: '_blank', rel: 'noopener', text: 'See it on GitHub' }) : null]);
+      into.insertBefore(note, into.childNodes[1] || null);
+    }
     put(into, searchable);
     if (PL.landOn) { var t2 = $('pile-' + PL.landOn); if (t2 || PL.checked) PL.landOn = 0; /* not before the first read */ if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
   }
@@ -489,12 +496,17 @@
     kids.forEach(function (k, j) { if (j < i) at.insertBefore(k, FIND.row); else if (j > i) at.appendChild(k); });
   }
   /* No repaint lands inside a press: the button under it would be another one, and the click lost. The board has the same
-     rule, and says why these events (#359, #372). */
+     rule, and says why these events (#359, #372). A finger's press is held too (#536): its mouse events come only after it is
+     lifted, so a list that moves meanwhile would give the tap to the item now there. Lifted, it waits for those events, or a
+     moment when none come (a long press); a scroll takes the pointer away and ends it at once. */
   var pressed = false, owed = false;
   function paint() { if (pressed) owed = true; else if (!typing()) draw(); }
   function pressEnded() { pressed = false; if (owed) { owed = false; setTimeout(paint, 0); } }
   window.addEventListener('mousedown', function () { pressed = true; }, true);
-  ['mouseup', 'pointerup', 'pointercancel', 'contextmenu', 'dragend'].forEach(function (type) { window.addEventListener(type, pressEnded, true); });
+  var lifted = 0;
+  window.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') { clearTimeout(lifted); pressed = true; } }, true);
+  window.addEventListener('pointerup', function (e) { if (e.pointerType === 'touch') { clearTimeout(lifted); lifted = setTimeout(pressEnded, 400); } else pressEnded(); }, true);
+  ['mouseup', 'pointercancel', 'contextmenu', 'dragend'].forEach(function (type) { window.addEventListener(type, pressEnded, true); });
   window.addEventListener('blur', function (e) { if (e.target === window) pressEnded(); }, true);
 
   /* ---------- start ---------- */
@@ -509,6 +521,7 @@
   }
   function fromHash() { /* `#12` opens item 12 and brings it into view; `#q=lamp` searches */
     var m = /^#(\d+)$/.exec(location.hash), s = /^#q=(.*)$/.exec(location.hash), q = '';
+    PL.asked = m ? +m[1] : 0;
     if (m) { PL.open = {}; PL.open[+m[1]] = true; PL.landOn = +m[1]; }
     if (s) { try { q = Array.from(decodeURIComponent(s[1])).slice(0, 200).join(''); } catch (e) { /* a broken address searches nothing */ } }
     if (m || s || !location.hash) { PL.q = q; PL.fresh = {}; FIND.box.value = q; } /* a search would hide the item the address names */

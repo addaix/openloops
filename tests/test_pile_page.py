@@ -116,6 +116,15 @@ def test_the_board_server_hands_out_the_page_to_its_owner_only(tmp_path):
         TestClient(off).get("/pile/", headers={"x-test-who": "owner"}).status_code
         == 404
     )
+    # the board it serves is told so, and shows no link to a page that is not there (#536)
+    path = tmp_path / "b" / "board.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text('{"title": "T"}', encoding="utf-8")
+    ask = lambda app: TestClient(app).get("/board/board.json", headers={"x-test-who": "owner"})  # noqa: E731  # fmt: skip
+    assert ask(off).json() == {"title": "T", "pile_page": False}
+    assert client.get("/board/board.json", headers={"x-test-who": "owner"}).json() == {"title": "T"}  # fmt: skip
+    path.write_text("not json", encoding="utf-8")
+    assert ask(off).text == "not json"
 
 
 # ---------------------------------------------------------------------- in a browser
@@ -770,3 +779,126 @@ def test_a_copy_that_fails_says_so_on_the_card(served):
     )
     place(page).get_by_role("button", name="Copy #12 for a session").tap()
     expect(place(page).get_by_role("button", name="Could not copy #12")).to_be_visible()
+
+
+# -- an address of an item that is gone, a finger, and rules no test held (#536) --
+
+
+def test_an_address_of_an_item_that_is_gone_says_so(served):
+    page = ready(served("#77"))
+    lost = place(page).locator(".pl-lost")
+    expect(lost).to_contain_text("#77 is not on the pile.")
+    href = lost.get_by_role("link", name="See it on GitHub").get_attribute("href")
+    assert href == "https://github.com/someone/inbox/issues/77"
+    assert lost.get_by_role("link").bounding_box()["height"] >= TARGET
+    place(page).locator("#pile-7 .pl-head").tap()
+    assert lost.count() == 0  # an item opened since answers the question
+    page.evaluate("location.hash = '#12'")
+    expect(place(page).locator("#pile-12.open")).to_be_visible()
+    assert lost.count() == 0
+
+
+def test_an_address_of_an_item_removed_today_points_at_its_undo(served):
+    page = ready(served())
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).get_by_role("button", name="Delete").tap()
+    page.evaluate("location.hash = '#7'")
+    expect(place(page).locator(".pl-lost")).to_contain_text("see “Removed today”")
+
+
+def test_a_list_that_moves_under_a_finger_waits_for_the_tap(served):
+    """The oldest item goes while a finger is on the second one's Copy: the tap is still
+    the second one's, and the list is drawn again after it."""
+    page = ready(served())
+    page.evaluate(COPIES)
+    second = place(page).locator("#pile-12 .pl-copy").bounding_box()
+    at = {"x": second["x"] + 10, "y": second["y"] + 10}
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [at]})
+    served.board.pile = {**served.board.pile, "items": _items()[:1] + _items()[2:]}
+    with page.expect_response("**/pile.json"):
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(300)
+    assert place(page).locator("#pile-7").count() == 1  # not redrawn under the finger
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    expect(place(page).locator("#pile-7")).to_have_count(0)
+    # a finger that leaves without a tap holds nothing up for long
+    page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch'}))")  # fmt: skip
+    page.evaluate("dispatchEvent(new PointerEvent('pointerup', {pointerType: 'touch'}))")  # fmt: skip
+    served.board.pile = {**served.board.pile, "items": _items()}
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(place(page).locator("#pile-7")).to_have_count(1)
+
+
+def test_an_empty_edit_is_refused_and_says_so(served):
+    page = ready(served("#7"))
+    place(page).get_by_role("button", name="Edit").tap()
+    place(page).locator("textarea#pl-edit-7").fill("  ")
+    place(page).get_by_role("button", name="Save").tap()
+    expect(place(page).locator("#pl-said")).to_contain_text("cannot be empty")
+    assert served.board.written == [] and page.locator("#pl-edit-7").count() == 1
+
+
+def test_the_words_of_an_edit_that_failed_can_be_copied(served):
+    page = ready(served("#7"))
+    page.evaluate(COPIES)
+    place(page).get_by_role("button", name="Edit").tap()
+    place(page).locator("textarea#pl-edit-7").fill("the lamp needs a bulb")
+    place(page).get_by_role("button", name="Save").tap()
+    page.wait_for_timeout(200)
+    (sent,) = served.board.written
+    served.board.receipts[sent["id"]] = {"status": "failed", "at": _now(), "result": {"error": "changed since"}}  # fmt: skip
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(place(page).locator("#pile-7 .pl-mark.failed")).to_have_count(1)
+    place(page).get_by_role("button", name="Edit", exact=True).tap()
+    place(page).get_by_role("button", name="Copy my unsaved words").tap()
+    page.wait_for_timeout(200)
+    copied = page.evaluate("copied.concat([])")
+    if not copied:  # through the clipboard, not the old way
+        copied = [page.evaluate("navigator.clipboard.readText()")]
+    assert copied == ["the lamp needs a bulb"]
+
+
+def test_a_capture_can_be_taken_back_while_it_waits(served):
+    page = ready(served())
+    page.locator("#pl-capture").fill("water the plants")
+    place(page).get_by_role("button", name="Add", exact=True).tap()
+    place(page).get_by_role("button", name="Take back").tap()
+    expect(place(page).locator(".pl-card.new")).to_have_count(0)
+    page.wait_for_timeout(200)
+    capture, undo = served.board.written
+    assert (undo["action"], undo["undoes"]) == ("undo", capture["id"])
+
+
+@pytest.mark.parametrize("held, said", [(1, "1 item is"), (3, "3 items are")])
+def test_the_items_held_back_are_counted(served, held, said):
+    served.board.pile["held"] = held
+    page = ready(served())
+    expect(place(page)).to_contain_text(said + " not shown here because it looks like")
+
+
+def test_no_repaint_while_words_are_typed(served):
+    page = ready(served())
+    box = page.locator("#pl-capture")
+    box.tap()
+    page.keyboard.type("water the")
+    served.board.pile = {**served.board.pile, "items": _items()[:1]}
+    with page.expect_response("**/pile.json"):
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(200)
+    page.keyboard.type(" plants")
+    assert box.input_value() == "water the plants"
+    assert len(_cards(page)) == 3  # the new list waits
+    box.blur()
+    expect(place(page).locator(".pl-card")).to_have_count(1)
+
+
+def test_a_write_the_store_refuses_is_marked_as_failed(served):
+    page = ready(served("#7"))
+    page.route("**/board-store/outbox/*", lambda route: route.fulfill(status=413))
+    place(page).get_by_role("button", name="Edit").tap()
+    place(page).locator("textarea#pl-edit-7").fill("too much")
+    place(page).get_by_role("button", name="Save").tap()
+    mark = place(page).locator("#pile-7 .pl-mark.failed")
+    expect(mark).to_have_count(1)
+    assert "the store refused it" in mark.get_attribute("aria-label")

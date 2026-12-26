@@ -57,3 +57,4 @@ A tap is saved on the board at once, and reaches GitHub only when the Mac's rece
 | 2026-12-20 | The list's time ("written at 11:44") is said once, at the end, not in the heading | The design review: freshness was said twice in two formats, and the heading had to wrap. |
 | 2026-12-26 | Search and one-tap Copy came over from the board's Pile tab, which is gone (#463, #536) | They were the two things the tab had and this page had not. |
 | 2026-12-26 | A selection names the picks the search hides ("Hidden by the search: #7, #12") and its actions carry the whole count ("Delete 3"); no second tap is asked | The tab asked for a second tap, since its Undo was a list further down. Here Undo is the toast at once, and names say more than a count. |
+| 2026-12-26 | An address of an item that is gone says so in one line under the heading, with its issue (#536) | The plain list opened and said nothing, so a link from a message looked broken. |

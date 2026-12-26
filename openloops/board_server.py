@@ -30,6 +30,7 @@ for the migration, delete it after. The receiver's credentials cannot open it.
 """
 
 import hashlib
+import json
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -77,6 +78,16 @@ def _etag(text: str) -> str:
     return '"' + hashlib.sha256(text.encode()).hexdigest()[:16] + '"'
 
 
+def _without_pile_page(path: Path) -> dict | None:
+    """The board's settings, saying that this server has no Pile page; ``None`` when the
+    file is not a JSON object (it is then handed out as it is)."""
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {**config, "pile_page": False} if isinstance(config, dict) else None
+
+
 def mk_app(
     *,
     board_dir: str | Path,
@@ -96,7 +107,9 @@ def mk_app(
 
     ``pile_page`` serves the Pile app (:mod:`openloops.pile_page`) at ``GET /pile/``:
     the owner's captures over this board's ``pile.json`` and store, on its own address.
-    A server that has no pile (a desk) passes ``False``.
+    A server that has no pile (a desk) passes ``False``: the ``board.json`` it hands out
+    then says ``"pile_page": false``, so that the board shows no link to a page that is
+    not there.
     """
     from fastapi import FastAPI, HTTPException, Request, Response
     from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -207,6 +220,10 @@ def mk_app(
         path = board / name
         if name not in served or not path.is_file():
             raise HTTPException(404, "no such file")
+        if name == "board.json" and not pile_page:
+            told = _without_pile_page(path)
+            if told is not None:
+                return JSONResponse(told, headers=NO_STORE)
         return FileResponse(path, headers=NO_STORE)
 
     if pile_page:
