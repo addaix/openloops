@@ -68,6 +68,16 @@ TWO = [
     "`gh x y`. If it fails, rerun it, and `gh x z` must print `3`",
     "`gh x y`. If not, wait an hour and then check that `gh x z` prints `3`",
     "`gh x y` prints `1` if it is not there, and `gh x z` prints `0`",
+    "`gh x y` prints `1` if it fails, then `gh x z` prints `0`",
+    "`gh x y` prints `1` if it fails, as well as `gh x z`",
+    "`gh x y` prints `1` if it fails, and on the server `gh x z` prints `0`",
+    "`gh x y` prints `1` if it fails, or `gh x z` prints `0`",
+    "`gh x y` prints `1` if it fails, and run `gh x z`, which prints `0`",
+    "`gh x y`. If it fails, `gh x z` must list it",
+    "`gh x y`. If not, `gh x z` must print `3`",
+    # advice, or the check again? Not to be told apart: two, which costs a check by hand
+    "`gh x y`. If it fails, log in and `gh run rerun 3`",
+    "`gh x y`. If it fails, log in again and check `gh x z`",
 ]
 ONE = [
     *(
@@ -94,6 +104,10 @@ ONE = [
     "`gh x y`. If not, run `gh run view 3 --log`",
     "`gh x y`. If it fails, log in again and run `gh x z`",
     "`gh x y`. Otherwise, `gh x z` says why",
+    "`gh x y` is green; if not, run `gh run view 3 --log`",
+    "`gh x y`\nIf it fails, run `gh run view 3 --log`",
+    "`gh x y` prints `3`, otherwise `gh x z` says why",
+    "`gh x y`. **If not**, `gh x z` should show it",
     "`test -f a`. If it is red, `gh run view 3 --log`",
     "`test -f a`. When it fails, `gh run view 3`",
     "`test -f a`. When it turns red, run `gh run view 3`",
