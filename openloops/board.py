@@ -496,6 +496,7 @@ PILE_KIT_NAMES = (
     "pileGroups",
     "pileEvent",
     "eventIdOf",
+    "fold",
 )
 _KIT_START = "/* ---------- pile state"
 _KIT_END = "/* ---------- end pile state ---------- */"
@@ -510,7 +511,8 @@ def pile_kit() -> dict[str, Any]:
     (``pileRows``, with ``{oldestFirst: true}`` for the order ``ol pile`` uses), and
     builds an event exactly as the board does (``pileEvent``, ``eventIdOf``). It is
     pure: no DOM, no store, nothing defined outside it, so a host can wrap it in a
-    function and take the ``names``. ``schema`` is the board's event schema, which every
+    function and take the ``names``. ``fold`` is how the board's search compares words
+    (lower case, accents dropped), for a host with a search of its own. ``schema`` is the board's event schema, which every
     event carries. It is the board's own code, cut from the page that runs it, so two
     pages never disagree about an item's state; the rules the receiver checks stay in
     :mod:`openloops.pile_events`.
@@ -530,8 +532,11 @@ def pile_kit() -> dict[str, Any]:
     schema = re.search(r"^const SCHEMA = (\d+);", page, re.M)
     if schema is None:  # the page lost its schema line: an embedder must not guess one
         raise ValueError("the board page declares no `const SCHEMA = N;`")
+    fold = re.search(r"^function fold\(x\) \{.*\}$", page, re.M)
+    if fold is None:
+        raise ValueError("the board page declares no one-line `function fold(x)`")
     return {
-        "script": page[start:end],
+        "script": page[start:end] + "\n" + fold.group(0),
         "names": PILE_KIT_NAMES,
         "schema": int(schema.group(1)),
         "actions": [*PILE_ACTIONS, "undo"],

@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- The Pile page searches its items by words and numbers, copies one with a tap on its closed card and all that are shown with "Copy all (4)", and a selection names the picks the search hides (#536).
 - The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
 - The phone board's Pile tab is a link to the Pile page, with its count; the board no longer lists the captures itself (#463).
 - The phone board's selection has a More menu: Have an agent do it and Done & close issues over the picks, each asked first with its count, and, with one task picked, that task's own actions (#373).
@@ -65,6 +66,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.314] - 2026-12-26
+
+- Pile page: a search, and Copy in one tap ([#547](https://github.com/addaix/openloops/pull/547))
 
 ## [0.1.313] - 2026-12-26
 
