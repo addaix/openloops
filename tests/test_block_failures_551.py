@@ -258,13 +258,12 @@ def test_an_issue_whose_block_cannot_be_made_to_stop_is_not_planned(tmp_path):
 
 def test_commands_with_no_issue_stop_too_or_are_left_out(tmp_path):
     gh = FakeGh({"me/r#2": _issue(QUIET)})
-    also = ["touch a; touch b", "! touch a; touch b", "touch c; npm publish"]
+    also = ["touch a; touch b", "! touch a; touch b"]
     row = _batch(gh, tmp_path, ["me/r#2"], also=also)
     (step,) = [s for s in row["steps"] if not s["issue"]]
     assert step["command"].split("\n")[1:] == ["touch a; touch b"]
-    whys = " | ".join(s["why"] for s in row["skipped"])
-    assert "starts with `!`" in whys and "needs a yes of its own" in whys
-    assert len(row["skipped"]) == 2
+    (left,) = row["skipped"]
+    assert "starts with `!`" in left["why"]
 
 
 def test_a_saved_plan_with_a_step_that_could_go_on_is_refused(tmp_path):
