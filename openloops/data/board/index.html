@@ -143,8 +143,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); cursor: pointer }
 .segb[aria-pressed="true"] { background: var(--fg); color: var(--bg) }
 .segb .n, .pick .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 6px }
-.sumline { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; scrollbar-width: none }
-.sumline > * { flex: none }
+.sumline { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.sumline .linkbtn { margin-left: auto; font-size: var(--fs-2) }
 .pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 var(--fs-1) var(--f-body); min-height: 36px; cursor: pointer }
 .conn { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
@@ -173,8 +173,6 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
-.sumline .pill { min-height: 44px }
-.sumline .sortby select { max-width: min(42vw, 100vw - 208px); text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -197,6 +195,9 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .summary .count { margin: 0; font: 600 var(--fs-2) var(--f-body); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px }
 .summary .count .linkbtn { min-height: 32px; font-size: var(--fs-1) }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+/* a filter with many values wraps inside its pill: nothing runs off the side */
+.pills > * { max-width: 100% }
+.pills .pill { min-width: 0; white-space: normal; text-align: left }
 .pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px }
 .pill .ico { width: 14px; height: 14px }
 .boardtotal { text-align: center; padding: 8px 4px }
@@ -233,6 +234,10 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .foot .btn { min-height: 44px; flex: 1; gap: 6px; padding: 0 12px }
 .foot .btn.more { flex: none; width: 48px; padding: 0; margin-left: auto }
 .composer { display: grid; gap: 6px }
+.asked { display: grid; gap: 6px; border-left: 3px solid var(--warn); padding: 2px 0 2px 10px }
+.asked p { margin: 0; font-size: var(--fs-2) }
+.asked .actions { display: flex; flex-wrap: wrap }
+.asked .btn { min-height: 44px; padding: 0 12px }
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
 .details .orig { color: var(--fg); font-size: var(--fs-2) }
 /* More: a dialog, a bottom sheet on a phone */
@@ -584,6 +589,16 @@ const DO_CHIPS = { "do/decide": ["decide", "tap"], "do/run": ["runs", "session"]
 const VERDICT = { closed: "Closed: its check passes", attempted: "Left open: its check does not pass yet", "no-check": "Left open: it has no check that can be run, so only you can close it", refused: "Not done", failed: "Failed" };
 const undoneIds = evs => new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
 const snoozeCount = evs => { const u = undoneIds(evs); return evs.filter(e => e.action === "snooze" && !u.has(e.id)).length };
+/* Why a Done was refused, in plain words, by what closer.refusal answers (a test holds the two together). `ask`: the repository is
+   why, so the person's second tap closes it (#546); without it nothing here can. */
+const REFUSED = [
+  { is: /\(closer\.owners\)$/, ask: "Others may see this repository.", owner: true },
+  { is: /^\S+ is shared \(\d/, ask: "Others can see this repository." },
+  { is: /^\S+ is shared \(unknown/, ask: "Others may see this repository." },
+  { is: /^filed by /, say: "somebody else opened this issue" },
+  { is: /^no `manual-task` label$/, say: "it is no longer marked as a manual task" },
+  { is: /^the check writes \(/, say: "its check would change something, so it was not run" }];
+const refusedFor = v => v?.task === "refused" ? REFUSED.find(x => x.is.test(v.reason || "")) : undefined;
 /* What the receiver said the check decided for the newest live Done: {task, reason}, or null (no Done, or no receipt yet). */
 function doneVerdict(evs, receipts) {
   const u = undoneIds(evs); let last = null;
@@ -592,7 +607,7 @@ function doneVerdict(evs, receipts) {
   if (res?.task) return { task: res.task, reason: res.reason || "" };
   return r?.status === "failed" ? { task: "failed", reason: res?.error || "" } : null;   // a failed receipt left the issue open too
 }
-const verdictLabel = v => (VERDICT[v.task] || v.task) + ((v.task === "refused" || v.task === "failed") && v.reason ? ": " + v.reason : "");
+const verdictLabel = v => refusedFor(v)?.ask ? "Not closed yet: it needs your word" : refusedFor(v)?.say ? "Not closed: " + refusedFor(v).say : (VERDICT[v.task] || v.task) + ((v.task === "refused" || v.task === "failed") && v.reason ? ": " + v.reason : "");
 /* A Done that the check did not accept leaves the task open: it goes back to To do, with its verdict. */
 const leftOpen = v => !!v && v.task !== "closed";   // any verdict but closed keeps the task in To do
 /* In the "accept several at once" set: a manual task whose recommendation is reversible and held with high or moderate confidence, never one labelled irreversible or needs/money. */
@@ -743,14 +758,19 @@ function eventsByTask() {
   for (const e of Object.values(allEvents()).sort((a, b) => a.id < b.id ? -1 : 1)) (by[e.task_id] ||= []).push(e);
   return evCache = by;
 }
+const FAILS = new Set(["done_close", "answer", "run"]);
+const failedForGood = r => r?.status === "failed" && !r.result?.transient;
 function derived(taskId) {
   const evs = eventsByTask()[taskId] || [];
   const undone = new Set(evs.filter(e => e.action === "undo" && e.undoes).map(e => e.undoes));
   let st = { status: "todo" };
-  let checkAsked = false;
+  let checkAsked = false, failed = null;
   for (const e of evs) {
     if (undone.has(e.id) || e.action === "undo" || e.action === "note") continue;
     if (e.action === "check") { checkAsked = true; continue }
+    // a close, an answer or a run that failed for good settles nothing: what stood before it stands, and the card says why
+    if (FAILS.has(e.action) && failedForGood(server.receipts[e.id])) { failed = e; continue }
+    failed = null;
     if (e.action === "done" || e.action === "done_close") st = { status: "done", ev: e };
     else if (e.action === "skip") st = { status: "skipped", ev: e };
     else if (e.action === "snooze") st = { status: "snoozed", until: e.until, ev: e };
@@ -761,6 +781,7 @@ function derived(taskId) {
     const v = doneVerdict(evs, server.receipts);
     if (leftOpen(v)) st = { status: "todo", verdict: v };
   }
+  if (failed) st.failed = failed;
   return checkAsked ? { ...st, checkAsked } : st;
 }
 function stOf(t) {
@@ -800,6 +821,7 @@ function act(t, action, extra = {}, key = docId(t.id)) {
   acted.add(t.id); evCache = null;
   toast(action === "note" ? "Note saved. Claude posts it within a few minutes." : "Saved. Claude acts on it within a few minutes.");
   render();
+  return true;
 }
 function undo(t) { const d = derived(t.id); if (d.ev) act(t, "undo", { undoes: d.ev.id, undoes_action: d.ev.action }) }
 
@@ -1201,7 +1223,7 @@ function tasksSummary(view) {
       `${fam.label}: ${vals.map(x => famLabel(k, x)).join(" or ")}`, ico("x"));
     pills.push(pills.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
-  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": "Back to the suggested order", onclick: () => setTasksSort("suggested") },
+  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${TASK_SORTS.find(x => x.k === TV.s).label}, back to the suggested order`, onclick: () => setTasksSort("suggested") },
     "Sort: " + TASK_SORTS.find(x => x.k === TV.s).label, ico("x")));
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
@@ -1288,7 +1310,7 @@ function card(t) {
     t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
     st === "snoozed" ? el("span", { class: "flag" }, "until " + (d.until || "").slice(0, 10)) : null,
     d.answered ? el("span", { class: "flag ok" }, "answered: " + d.answered.slice(0, 40)) : null,
-    receipt(t.id), planChip(t));
+    closeQuestion(t, st, d) && !d.failed ? null : receipt(t.id), planChip(t));
   const kids = [meta,
     el("button", { class: "cardhead", "aria-expanded": String(isOpen), onclick: () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render() } },
       el("span", { class: "ask" }, head), sub ? el("span", { class: "sub1" }, sub) : null, ico("chevron-down"))];
@@ -1319,13 +1341,17 @@ function card(t) {
     kids.push(el("div", { class: "composer" }, ta, status, el("div", { class: "sub" },
       el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"), clear)));
   }
+  const ask = closeQuestion(t, st, d);
+  if (ask) kids.push(closeBox(t, ask));
+  if (d.failed) kids.push(failedLine(d.failed));
+  const fill = ask ? "btn" : "btn primary";   // one filled button a card: the question's own
   const primary = {
     answer: null,
     accept: !isOn ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
-    run: el("button", { class: "btn primary", onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
-    prompt: el("button", { class: "btn primary", onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
-    open: open ? el("a", { class: "btn primary", href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
-  const doneBtn = kind === "answer" ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, ico("circle-check"), st === "done" ? "Undo" : "Done");
+    run: el("button", { class: fill, onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
+    prompt: el("button", { class: fill, onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
+    open: open ? el("a", { class: fill, href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
+  const doneBtn = kind === "answer" || ask ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : tapDone(t) }, ico("circle-check"), st === "done" ? "Undo" : "Done");
   if (!answering) kids.push(el("div", { class: "foot" }, primary, doneBtn, moreBtn));
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
@@ -1427,7 +1453,7 @@ function drawMore() {
         row("ban", "Drop it", () => act(t, "skip"), { write: true }), row("message-circle-question", "Decide: ask the session", () => copy(askLine(t), "Question copied: paste it into the session")), back]
       : [...SNOOZES.map(([label, until]) => row("alarm-clock", label, () => act(t, "snooze", { until: until().toISOString() }), { write: true })), back];
   } else rows = [
-    kind === "answer" ? row(st === "done" ? "undo-2" : "circle-check", st === "done" ? (d.answered ? "Undo the answer" : "Undo done") : "Done", () => st === "done" ? undo(t) : act(t, "done"), { write: true }) : null,
+    kind === "answer" && !closeQuestion(t, st, d) ? row(st === "done" ? "undo-2" : "circle-check", st === "done" ? (d.answered ? "Undo the answer" : "Undo done") : "Done", () => st === "done" ? undo(t) : tapDone(t), { write: true }) : null,
     row("ban", st === "skipped" ? "Unskip" : "Skip", () => st === "skipped" ? undo(t) : act(t, "skip"), { write: true }),
     st === "snoozed" ? row("alarm-clock", "Unsnooze", () => undo(t), { write: true })
       : !isOn ? el("button", { class: "mrow", disabled: !w ? true : null, onclick: () => { moreStep = "snooze"; drawMore() } }, ico("alarm-clock"), "Snooze…") : null,
@@ -1629,6 +1655,41 @@ const SEL_ACTIONS = [
 const SEL_TYPE_FROM = 10;  // closing this many issues or more asks for the count typed (selection and bulk actions § 3)
 function agentArgs(t) { return { prompt: t.prompt, machine: t.machine || null } }
 function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
+/* The question before a task in a repository others may see is closed on the person's word: asked once, before the first Done where the
+   board knows (board.json close_owners), else after the receiver refused it. Null when there is nothing to ask. */
+const askClose = new Set(), notNow = new Set();   // asked before a Done; answered "Not now" after a refusal
+let CLOSE_OWNERS = null;   // the owners a Done may close by its check (board.json's close_owners, lower case); null: not known
+const ownerOf = t => String(t.id).split("/")[0].toLowerCase();
+const closesOnCheck = t => !CLOSE_OWNERS || CLOSE_OWNERS.includes(ownerOf(t));
+function closeQuestion(t, st, d) {
+  if (!t.manual_task || t.kind !== "issue" || readOnly(t.org) || SEL_OFF.includes(st)) return null;
+  const why = stillRefused(t, d);
+  return askClose.has(t.id) ? why || "Others may see this repository." : why && !notNow.has(t.id) ? why : null;
+}
+/* The question a refused Done leaves, unless the settings name the owner by now: then a new Done runs the check. */
+function stillRefused(t, d) {
+  const no = refusedFor(d.verdict);
+  return no?.ask && !(no.owner && CLOSE_OWNERS?.includes(ownerOf(t))) ? no.ask : null;
+}
+/* Done on a card: a task the check could not close anyway is asked about first, and nothing is written until the answer. */
+function tapDone(t) {
+  if (t.manual_task && t.kind === "issue" && !readOnly(t.org) && (!closesOnCheck(t) || stillRefused(t, derived(t.id)))) { if (guard()) { toast("Tap again: the list just changed under your finger"); return } askClose.add(t.id); render(); return }
+  act(t, "done");
+}
+/* What the person had written in a tap that failed, so that nothing is lost with it. */
+function failedLine(e) {
+  const said = [e.answer ? (e.answer === ACCEPT ? "your yes to the recommendation" : `your answer \u201c${e.answer}\u201d`) : null, e.note ? `your note \u201c${e.note}\u201d` : null].filter(Boolean);
+  const posted = !!server.receipts[e.id]?.result?.comment_url;   // the comment went out, what came after it failed
+  return said.length ? el("p", { class: "small failedtap" }, `${posted ? "Posted on the issue, but nothing more was done" : "Not sent on"}: ${said.join(", ")}.`) : null;
+}
+function closeBox(t, ask) {
+  const w = canWrite();
+  return el("div", { class: "asked", role: "group", "aria-label": "Close the issue?" },
+    el("p", {}, el("strong", {}, ask + " Close the issue?"), " Its check is not run, and a comment there says it is done."),
+    el("div", { class: "actions" },
+      el("button", { class: "btn primary", disabled: !w, onclick: () => { if (act(t, "done_close")) askClose.delete(t.id) } }, "Close the issue"),
+      el("button", { class: "btn", onclick: () => { askClose.delete(t.id); notNow.add(t.id); render() } }, "Not now")));
+}
 /* A manual task closes through Done and its check; without the check only once Done was tried and left it open. */
 function canClose(t, st, d) {
   const isOn = SEL_OFF.includes(st);
@@ -1680,9 +1741,10 @@ function selAskText(plan, extra) {
     lines.push(`${undo}: ${n === 1 ? "the" : "its"} issue is reopened, with a second comment.`);
   } else if (plan.posts) {
     // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
-    const comments = plan.posts - plan.manual, may = !CONFIG_OK;
+    const comments = plan.posts - plan.manual, may = !CONFIG_OK, asks = plan.targets.filter(t => t.manual_task && !readOnly(t.org) && !closesOnCheck(t)).length, checked = plan.manual - asks;
     if (may) lines.push(unsure);
-    if (plan.manual) lines.push(`${plural(plan.manual, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
+    if (asks) lines.push(`${plural(asks, "is in a repository", "are in repositories")} others may see: ${asks === 1 ? "its card asks" : "their cards ask"} before the issue is closed.`);
+    if (checked) lines.push(`${plural(checked, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
     if (comments > 0) lines.push(`${plural(comments, may ? "may get" : "gets", may ? "may get" : "get")} a comment on GitHub: "Done by the owner."`);
     lines.push("Undo retracts what was said, with a second comment; it cannot unsend it.");
   }
@@ -2036,11 +2098,11 @@ const inPresence = (t, p = run.p) => p === "both" || facetVals(t, "presence").in
 function runList(p = run.p) {
   return runBase().filter(t => inPresence(t, p) && passes(t)).sort(sortOrder());
 }
-function setRunSort(k) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(false); render() }
+function setRunSort(k, push = false) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(push); render() }
 const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
 const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
 function sortSelect() {
-  return el("label", { class: "sortby" }, el("select", { "aria-label": "Order", onchange: e => setRunSort(e.target.value) }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
+  return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { setRunSort(e.target.value); document.querySelector(".sheetbody .sortby select")?.focus({ preventScroll: true }) } }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
 
 /* --- the address --- */
@@ -2072,24 +2134,29 @@ function presenceSplit() {
     ...PRESENCE.map(x => el("button", { class: "segb", "aria-pressed": String(run.p === x.k), onclick: () => setRunPresence(x.k) }, x.label, el("span", { class: "n" }, n(x.k)))));
 }
 
-/* --- the summary pills: what is applied, each removable, connectives in words --- */
+/* --- the summary: one line of controls, then what is applied as removable pills, connectives in words (#544) --- */
+/* Families whose values say it alone: their pill leaves the family's name out, so that the two filters that are on from the
+   start share a row of a phone. The name stays in the sheet and in what a screen reader says. A family not here keeps it. */
+const SAID_ALONE = ["ready", "risk", "where", "org", "time"];
 function summaryLine() {
   const parts = [];
   for (const [k, vals] of Object.entries(runFilters())) {
     if (!vals.length) continue;
     const fam = famOf(k); if (!fam) continue;
-    const pill = el("button", { class: "pill", "aria-label": `Remove the ${fam.label} filter`, onclick: () => setRunFilter(k, []) },
-      `${fam.label}: ${vals.map(v => valLabel(k, v)).join(" or ")}`, el("span", { "aria-hidden": "true" }, " ✕"));
+    const said = vals.map(v => valLabel(k, v)).join(" or "), full = `${fam.label}: ${said}`;
+    const pill = el("button", { class: "pill", "aria-label": `Remove the filter ${full}`, onclick: () => setRunFilter(k, []) },
+      SAID_ALONE.includes(k) && vals.length > 1 ? said : full, ico("x"));
     parts.push(parts.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
+  if (run.sort !== "suggested") parts.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${SORTS.find(x => x.k === run.sort).label}, back to the suggested order`, onclick: () => setRunSort("suggested", true) },
+    "Sort: " + SORTS.find(x => x.k === run.sort).label, ico("x")));
   const active = Object.values(runFilters()).filter(v => v.length).length;
   const list = runList();
-  return el("div", { class: "sumline" },
-    el("button", { class: "btn", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
+  return el("div", { class: "summary" }, el("div", { class: "sumline" },
+    el("button", { class: "btn", "aria-label": active ? `Filters and sort: ${active} applied` : "Filters and sort", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
-    sortSelect(),
-    list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null,
-    ...parts);
+    list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null),
+    parts.length ? el("div", { class: "pills" }, ...parts) : null);
 }
 
 /* --- the filter sheet: one section per family, checkboxes with conjunctive counts --- */
@@ -2114,12 +2181,13 @@ function filterSheet() {
   };
   const result = runList().length;
   const close = closeRunSheet;
-  return sheetOf("Filters", "Filters", close,
+  return sheetOf("Filter and sort the commands", "Filter and sort", close,
+      sortSelect(),
       el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
       ...shown.map(section),
       el("button", { class: "btn", onclick: () => { run.more = !run.more; render() } }, run.more ? "Fewer groups" : "More groups (changes, org, time)"),
       el("div", { class: "sub sheetfoot" },
-        el("button", { class: "btn", onclick: () => { run.f = runDefaults(); runToUrl(false); render() } }, "Reset"),
+        el("button", { class: "btn", onclick: () => { run.f = runDefaults(); run.sort = "suggested"; runToUrl(false); render() } }, "Reset"),
         el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`)));
 }
 
@@ -2191,10 +2259,11 @@ const runOpener = () => run.sheet ? "run-filters" : run.review ? "run-send" : nu
 function focusOn(id) { if (id && focusLost()) document.getElementById(id)?.focus({ preventScroll: true }) }
 function reviewRunPlan() { if (run.review) return; run.review = true; sheetStep(); render() }
 function closeRunReview(after) { if (!run.review) return; run.review = false; render(); focusOn("run-send"); stepBack("run-send", after) }
-function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); sheetStep(); render() }
+const runShown = () => JSON.stringify([runFilters(), run.sort]);  // what the filter sheet can change
+function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = runShown(); sheetStep(); render() }
 function closeRunSheet() {
   if (!run.sheet) return;  // a press on the ✕ that Back or Escape came before
-  const changed = run.sheetFrom !== JSON.stringify(runFilters());
+  const changed = run.sheetFrom !== runShown();
   run.sheet = false;
   if (changed) { runToUrl(false); committedUrl = location.hash }  // the sheet's step is the new list's
   render(); focusOn("run-filters");
@@ -2267,6 +2336,7 @@ function viewDesk(m) {
     return el("article", { class: "card" + (acted.has(q.task_id) ? " acted" : "") },
       el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, receipt(q.task_id)),
       el("p", { class: "ask" }, q.question), q.context ? el("p", { class: "note-src" }, q.context) : null,
+      derived(q.task_id).failed ? failedLine(derived(q.task_id).failed) : null,
       reviewLines(t.review),
       q.url ? el("div", { class: "links" }, el("a", { href: q.url, target: "_blank", rel: "noopener" }, "Read the issue")) : null,
       ...noteBox(key, q.task_id, "Note with your answer"),
@@ -2305,11 +2375,11 @@ function viewRuns(m) {
         el("button", { class: "btn", onclick: () => copy(r.prompt, "Prompt copied") }, "Copy prompt")) : null,
       bulk,
       el("div", { class: "items" }, items.map(t => {
-        const st = stOf(t);
+        const st = stOf(t), d = derived(t.id), ask = closeQuestion(t, st, d);
         return el("div", { class: "item" },
-          el("div", {}, el("a", { href: t.links?.[0]?.url || t.url, target: "_blank", rel: "noopener" }, t.pattern_key || t.id), el("div", { class: "small" }, t.id + (st !== "todo" ? " · " + st : "")), receipt(t.id)),
+          el("div", {}, el("a", { href: t.links?.[0]?.url || t.url, target: "_blank", rel: "noopener" }, t.pattern_key || t.id), el("div", { class: "small" }, t.id + (st !== "todo" ? " · " + st : "")), ask && !d.failed ? null : receipt(t.id), ask ? closeBox(t, ask) : null),
           el("div", { class: "sub", style: "flex:none" },
-            el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : act(t, "done") }, st === "done" ? "Undo" : "Done"),
+            ask ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : tapDone(t) }, st === "done" ? "Undo" : "Done"),
             r.key === "cleanup" ? el("button", { class: "btn", disabled: !w, onclick: () => st === "skipped" ? undo(t) : act(t, "skip", { reason: "keep open" }) }, st === "skipped" ? "Kept ✓" : "Keep") : null));
       })),
       r.packages?.length ? el("details", {}, el("summary", { class: "small" }, `Per-package settings links (${r.packages.length})`),
@@ -2664,6 +2734,7 @@ async function boot() {
     if (c && Array.isArray(c.read_only_orgs)) {
       CONFIG_OK = true;
       READ_ONLY_ORGS = c.read_only_orgs.map(o => String(o).toLowerCase());
+      if (Array.isArray(c.close_owners)) CLOSE_OWNERS = c.close_owners.map(o => String(o).toLowerCase());
       if (c.session) SESSION = c.session;
       if (c.machine) RUN_MACHINE = c.machine;
       if (c.title) document.title = c.title

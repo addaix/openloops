@@ -364,6 +364,7 @@ def build_board(
     title: str = DFLT_TITLE,
     session: str | None = None,
     read_only_orgs: Sequence[str] = (),
+    close_owners: Sequence[str] = (),
     machine: str | None = None,
     store: str = "artifact",
     api: str | None = None,
@@ -378,7 +379,9 @@ def build_board(
 
     ``session`` is the name of the Claude session that receives the board's events (the
     page names it in the prompts it copies); ``read_only_orgs`` are organisations whose
-    items the page never offers to close or comment on; ``machine`` is the default
+    items the page never offers to close or comment on; ``close_owners`` are the owners
+    whose tasks a "Done" closes on its check (:func:`openloops.closer.close_settings`):
+    for a task of any other one the page asks for a second tap first; ``machine`` is the default
     machine named by a run's "have an agent start this run".
 
     ``store`` picks where the page keeps its state: ``artifact`` (the claude.ai
@@ -406,6 +409,7 @@ def build_board(
         "title": title,
         "session": session,
         "read_only_orgs": list(read_only_orgs),
+        **({"close_owners": list(close_owners)} if close_owners else {}),
         "machine": machine,
         "store": {"kind": store, **({"api": api} if store == "http" else {})},
         "facets": families_payload(),
