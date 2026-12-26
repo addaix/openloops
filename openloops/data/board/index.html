@@ -106,7 +106,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .sync .ok { color: var(--done) } .sync .bad { color: var(--warn) } .sync .err { color: #c0362c }
 .sync button { font: 600 var(--fs-1) var(--f-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 4px 8px; min-height: 32px }
 .receipt { font: 600 var(--fs-1) var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); text-decoration: none }
-.receipt.failed { background: var(--warn-soft); color: #c0362c }
+.receipt.failed { background: var(--warn-soft); color: var(--warn-ink) }
 .reqs h2 { margin: 0 0 8px }
 .reqlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .req { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
@@ -241,6 +241,10 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .alone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-left: 3px solid var(--line); padding: 2px 0 2px 10px }
 .alone p { margin: 0; font-size: var(--fs-2); flex: 1 1 180px }
 .alone .btn { min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px }
+.back { display: grid; gap: 6px; border-left: 3px solid var(--warn); padding: 2px 0 2px 10px }
+.back p { margin: 0; font-size: var(--fs-2); overflow-wrap: anywhere }
+.back .actions { display: flex; flex-wrap: wrap }
+.back .btn { min-height: 44px; padding: 0 12px; flex: 1 1 auto }
 .details { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
 .details .orig { color: var(--fg); font-size: var(--fs-2) }
 /* More: a dialog, a bottom sheet on a phone */
@@ -615,10 +619,32 @@ const verdictLabel = v => refusedFor(v)?.ask ? "Not closed yet: it needs your wo
 const leftOpen = v => !!v && v.task !== "closed";   // any verdict but closed keeps the task in To do
 /* In the "accept several at once" set: a manual task whose recommendation is reversible and held with high or moderate confidence, never one labelled irreversible or needs/money. */
 const bulkAcceptable = t => !!t.manual_task && !!t.decision?.recommendation && t.impact === "reversible" && ["high", "moderate"].includes(t.confidence) && !(t.task_labels || []).some(l => NEVER_BULK.includes(l));
+/* ---------- work handed to a session (#546): what became of it ----------
+   The newest live answer or "Have an agent do it" of a task, once the receiver handed it over: {ev, status, worker, why}. The status is
+   the receipt's: dispatched (asked), accepted, declined, unanswered, done, or queued for a new session. */
+const HANDED = ["dispatched", "accepted", "declined", "unanswered", "done"];
+function handed(evs, receipts) {
+  const u = undoneIds(evs); let ev = null;
+  for (const e of evs) {   // only the newest tap that settles the task counts, as in openloops.handover
+    if (u.has(e.id)) continue;
+    const got = receipts[e.id], left = got?.result?.task;
+    if ((got?.status === "failed" && !got.result?.transient) || (left && left !== "closed")) continue;   // it settled nothing
+    if (e.action === "answer" || e.action === "run") ev = e;
+    else if (["done", "done_close", "skip"].includes(e.action)) ev = null;
+  }
+  const r = ev && receipts[ev.id], h = r?.result?.handover;
+  if (!r || !(HANDED.includes(r.status) || (r.status === "queued" && h?.again))) return null;
+  // "Give it to a new agent", tapped and not seen by the receiver yet
+  const again = evs.some(e => e.action === "again" && e.of === ev.id && !e._stuck && !receipts[e.id]);
+  return { ev, status: again ? "queued" : r.status, worker: h?.worker || r.result?.worker || "the agent", why: h?.why || "", at: r.at };
+}
+/* Nobody is doing it: it is the person's again. */
+const cameBack = h => !!h && (h.status === "declined" || h.status === "unanswered");
+const handedLabel = h => ({ accepted: `Taken by ${h.worker}`, done: `${h.worker} says it is done`, declined: `Not done: ${h.worker} declined`, unanswered: `Not done: no answer from ${h.worker}` })[h.status];
 const snoozeOpen = new Set();
 const RETRY_MS = 15000, DRAFT_MS = 1000, MAX_INFLIGHT = 4, TAP_GUARD_MS = 400;
-const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran", stale: "Plan out of date" };
-const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran", "stale"]);
+const RECEIPT = { processing: "Claude is on it", posted: "On GitHub", dispatched: "Sent to a worker", recorded: "Recorded", queued: "Queued, no worker yet", failed: "Failed", cancelled: "Cancelled by your undo", ready: "Plan ready", approved: "Plan approved", ran: "Plan ran", stale: "Plan out of date", accepted: "Taken by a worker", declined: "Not done: the worker declined", unanswered: "Not done: no answer from the worker", done: "The worker says it is done" };
+const FINAL = new Set(["posted", "dispatched", "recorded", "cancelled", "ready", "approved", "ran", "stale", "accepted", "declined", "unanswered", "done"]);
 /* A run-plan request older than this with no plan yet is called out: the planner may have stopped. */
 const PLANNING_SLOW_H = 3;
 /* The receiver writes meta/receiver {at} on every check (every 5 min, ADR-011). Older than this, nobody is picking taps up. */
@@ -784,6 +810,9 @@ function derived(taskId) {
     const v = doneVerdict(evs, server.receipts);
     if (leftOpen(v)) st = { status: "todo", verdict: v };
   }
+  // handed over and nobody took it: back to To do, also after a Done its check left open and after a snooze that ended
+  const h = handed(evs, server.receipts), over = st.status === "snoozed" && !(new Date(st.until || 0) > new Date());
+  if (cameBack(h) && (st.status === "todo" || over || (st.status === "done" && h.ev.id === st.ev.id))) st = { status: "todo", back: h, ev: h.ev, ...(st.verdict ? { verdict: st.verdict } : {}) };
   if (failed) st.failed = failed;
   return checkAsked ? { ...st, checkAsked } : st;
 }
@@ -913,7 +942,8 @@ function syncLine() {
 }
 
 function receipt(taskId) {
-  const evs = (eventsByTask()[taskId] || []);
+  // an "again" already applied is left out: the first tap's receipt says what became of the work
+  const evs = (eventsByTask()[taskId] || []).filter(e => !(e.action === "again" && server.receipts[e.id]));
   if (!evs.length) return null;
   // Show the worst unfinished event; if all are finished, the newest one.
   let show = null;
@@ -926,13 +956,26 @@ function receipt(taskId) {
   const { r, st } = show;
   const rs = receiverState(), dead = st === "waiting" && rs.down;
   const verdict = r?.result?.task ? verdictLabel({ task: r.result.task, reason: r.result.reason || "" }) : null;
+  const hand = r?.result?.handover ? handedLabel({ status: st, worker: r.result.handover.worker || "the agent" }) : null;
   const label = st === "stuck" ? "Refused by the store" : st === "local" ? "Saving…"
     : st === "waiting" ? (dead ? `Saved · not picked up: Claude last checked ${rs.seen}` : "Saved · waiting for Claude (checks every 5 min)")
-    : (verdict || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
+    : (verdict || hand || (st === "cancelled" && r?.result?.replaced ? "Replaced by a later tap" : null) || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
     + (r?.at && st !== "waiting" ? " · " + new Date(r.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
   const href = r?.result?.comment_url;
-  const bad = st === "failed" || st === "stuck" || dead || ["attempted", "no-check", "refused"].includes(r?.result?.task);
+  const bad = st === "failed" || st === "stuck" || st === "declined" || st === "unanswered" || dead || ["attempted", "no-check", "refused"].includes(r?.result?.task);
   return href ? el("a", { class: "receipt", href, target: "_blank", rel: "noopener" }, label + " ↗") : el("span", { class: "receipt" + (bad ? " failed" : "") }, label);
+}
+/* What to do about work that came back: who said no and why, then a new agent or the tap taken back. */
+function backBox(t) {
+  const evs = eventsByTask()[t.id] || [], h = handed(evs, server.receipts);
+  if (!cameBack(h)) return null;
+  const w = canWrite(), tell = (action, extra, said) => () => { if (guard()) { toast("Tap again: the list just changed under your finger"); return } newEvent(t, action, extra); acted.add(t.id); evCache = null; toast(said); render() };
+  return el("div", { class: "back", role: "group", "aria-label": "Not done yet" },
+    el("p", {}, el("strong", {}, handedLabel(h)), h.why ? `: \u201c${h.why}\u201d` : "."),
+    h.ev.action === "answer" ? el("p", { class: "small" }, "Your answer: " + (h.ev.answer === ACCEPT ? "do what's recommended" : h.ev.answer)) : null,
+    el("div", { class: "actions" },
+      el("button", { class: "btn primary", disabled: !w, onclick: tell("again", { of: h.ev.id }, "Saved. A new agent is asked within a few minutes.") }, "Give it to a new agent"),
+      el("button", { class: "btn", disabled: !w, onclick: tell("undo", { undoes: h.ev.id, undoes_action: h.ev.action }, "Taken back.") }, h.ev.action === "answer" ? "Take my answer back" : "Leave it")));
 }
 function score(t) { return TIERS.indexOf(t.tier) * 10000 + (t.minutes || 10) * 10 / (1 + (t.unblocks?.length || 0)) }
 
@@ -1030,8 +1073,9 @@ function taskPasses(t, f, skip) {
   return true;
 }
 const _day = t => +(openedDay(t.created) || 0);
+let ranksFirst = () => false;   // what the suggested order puts first; set below by the card code, so that this part stays pure
 const TASK_ORDER = {
-  suggested: (a, b) => score(a) - score(b),
+  suggested: (a, b) => ranksFirst(b) - ranksFirst(a) || score(a) - score(b),
   quickest: (a, b) => (a.minutes ?? 99) - (b.minutes ?? 99) || score(a) - score(b),
   newest: (a, b) => _day(b) - _day(a) || score(a) - score(b),
   oldest: (a, b) => _day(a) - _day(b) || score(a) - score(b),
@@ -1309,6 +1353,8 @@ function card(t) {
   const st = stOf(t), d = derived(t.id), key = docId(t.id), w = canWrite(), open = t.links?.[0]?.url || t.url;
   const readOnlyOrg = readOnly(t.org), isOn = st === "done" || st === "skipped" || st === "snoozed";
   const kind = primaryAction(t), rec = t.decision?.recommendation, opts = t.decision?.options || [], recOpt = recOption(rec, opts);
+  /* One question a card: work that came back, or, once Done was tapped on it, whether to close the issue. */
+  const back = !!d.back && !askClose.has(t.id), ask = back ? null : closeQuestion(t, st, d);
   /* One line of the ask, unless it only repeats the title's first words (the full ask stays in Details). */
   const head = t.title || t.ask, words = s => String(s || "").toLowerCase().split(/\s+/).slice(0, 4).join(" ");
   const sub = t.ask && t.ask !== t.title && words(t.ask) !== words(t.title) ? t.ask : null, isOpen = expanded.has(t.id);
@@ -1322,7 +1368,7 @@ function card(t) {
     t.status && t.status !== "open" ? el("span", { class: "flag" }, t.status) : null,
     st === "snoozed" ? el("span", { class: "flag" }, "until " + (d.until || "").slice(0, 10)) : null,
     d.answered ? el("span", { class: "flag ok" }, "answered: " + d.answered.slice(0, 40)) : null,
-    closeQuestion(t, st, d) && !d.failed ? null : receipt(t.id), planChip(t));
+    back || (ask && !d.failed) ? null : receipt(t.id), planChip(t));
   const kids = [meta,
     el("button", { class: "cardhead", "aria-expanded": String(isOpen), onclick: () => { isOpen ? expanded.delete(t.id) : expanded.add(t.id); render() } },
       el("span", { class: "ask" }, head), sub ? el("span", { class: "sub1" }, sub) : null, ico("chevron-down"))];
@@ -1330,8 +1376,9 @@ function card(t) {
   /* the one action that moves the loop */
   const pickOpt = o => act(t, "answer", { answer: o, question: t.decision.question || t.ask, recommendation: rec || null });
   const moreBtn = el("button", { class: "btn more", "aria-haspopup": "dialog", "aria-label": "More for " + shortRef(t.id), onclick: e => openMore(t, e.currentTarget) }, ico("ellipsis"));
-  const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered;
-  const alone = noteLine(t, answering || (kind === "accept" && !isOn));
+  const answering = kind === "answer" && !isOn && !readOnlyOrg && !d.answered && !d.back;
+  if (back) kids.push(backBox(t));
+  const alone = back ? null : noteLine(t, answering || (kind === "accept" && !isOn));
   if (alone) kids.push(alone);
   if (answering) kids.push(el("div", { class: "opts" },
     /* A decision's options are its action, so More sits at the end of its question line, not on a row of its own. */
@@ -1340,10 +1387,10 @@ function card(t) {
        the task's own decision.recommendation. It comes first, as the recommended choice. */
     rec && !recOpt ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended", el("span", { class: "cap" }, rec)) : null,
     ...opts.map(o => el("button", { class: "btn" + (o === recOpt ? " primary" : ""), disabled: !w, onclick: () => pickOpt(o) }, o, o === recOpt ? el("span", { class: "cap" }, "Recommended") : null))));
-  if (kind === "accept" && !isOn) kids.push(el("p", { class: "rec" }, "Recommended: " + rec));
+  if (kind === "accept" && !isOn && !d.back) kids.push(el("p", { class: "rec" }, "Recommended: " + rec));
   if (kind === "run") kids.push(el("pre", { class: "prompt cmd one", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run));
   if (kind === "prompt") kids.push(el("pre", { class: "prompt three" }, t.prompt));
-  if (noteOpen.has(key) || draftOf(key).trim()) {
+  if (!d.back && (noteOpen.has(key) || draftOf(key).trim())) {
     const [ta, status] = noteBox(key, t.id, "Note for " + t.id);
     const label = () => ta.value.trim() ? "Clear note" : "Close";
     const clear = el("button", { class: "btn", onclick: e => {
@@ -1355,13 +1402,12 @@ function card(t) {
     kids.push(el("div", { class: "composer" }, ta, status, el("div", { class: "sub" },
       el("button", { class: "btn primary", disabled: !w, onclick: () => { noteOpen.delete(key); act(t, "note") } }, "Post note"), clear)));
   }
-  const ask = closeQuestion(t, st, d);
   if (ask) kids.push(closeBox(t, ask));
   if (d.failed) kids.push(failedLine(d.failed));
-  const fill = ask ? "btn" : "btn primary";   // one filled button a card: the question's own
+  const fill = ask || back ? "btn" : "btn primary";   // one filled button a card: the question's own
   const primary = {
     answer: null,
-    accept: !isOn ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
+    accept: !isOn && !d.back ? el("button", { class: "btn primary", disabled: !w, onclick: () => act(t, "answer", { answer: ACCEPT, question: t.decision.question || t.ask, recommendation: rec }) }, "Do what's recommended") : null,
     run: el("button", { class: fill, onclick: () => copy(t.run, "Copied: paste it into a terminal on the Mac") }, ico("copy"), "Copy run line"),
     prompt: el("button", { class: fill, onclick: () => copy(t.prompt, "Prompt copied") }, ico("copy"), "Copy prompt"),
     open: open ? el("a", { class: fill, href: open, target: "_blank", rel: "noopener" }, ico("external-link"), "Open") : null }[kind];
@@ -1370,6 +1416,8 @@ function card(t) {
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
 }
+/* Work that came back comes first: somebody said no, or nobody answered. */
+ranksFirst = t => !!derived(t.id).back;
 /* Everything else a card knows, behind its heading. */
 function cardDetails(t, d, readOnlyOrg) {
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -1560,7 +1608,7 @@ function listRow(t, on) {
   return el("button", { class: "lrow" + (on ? " on" : ""), "aria-current": on ? "true" : null, "data-id": t.id,
       onclick: () => { tq.sel = t.id; render(); document.querySelector(`.lrow[data-id="${CSS.escape(t.id)}"]`)?.focus({ preventScroll: true }) } },
     el("span", { class: "lt" }, t.title || t.ask),
-    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""));
+    el("span", { class: "lm" }, ...tierChips(t), " ", shortRef(t.id), " · ", `${t.minutes ?? "?"} min`, stOf(t) !== "todo" ? " · " + (SHOW_SHORT[stOf(t)] || stOf(t)) : ""), derived(t.id).back ? el("span", { class: "flag" }, "Not done") : null);
 }
 
 /* A redraw replaces the filter panel: it keeps its scroll, and the focus stays on the control that was used,
@@ -1947,7 +1995,7 @@ function selPanel(list) {
 
 /* Accept the recommendation of every card in view, in one tap that has to be repeated (the clean-up run's guard). Only the set bulkAcceptable allows is ever offered. */
 function bulkBar(list) {
-  const targets = list.filter(t => bulkAcceptable(t) && stOf(t) === "todo" && !readOnly(t.org));
+  const targets = list.filter(t => bulkAcceptable(t) && stOf(t) === "todo" && !derived(t.id).back && !readOnly(t.org));   // one that came back has the person's own answer
   const isArmed = armed.bulk && Date.now() - armed.bulk < 6000, w = canWrite();
   return el("div", { class: "sub" }, el("button", { class: "btn warn", disabled: !w || !targets.length,
     onclick: () => {
@@ -2125,7 +2173,7 @@ function runList(p = run.p) {
 }
 function setRunSort(k, push = false) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(push); render() }
 const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
-const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
+const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : TASK_ORDER.suggested;
 function sortSelect() {
   return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { setRunSort(e.target.value); document.querySelector(".sheetbody .sortby select")?.focus({ preventScroll: true }) } }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
@@ -2356,16 +2404,16 @@ function viewDesk(m) {
     el("p", { class: "small" }, `Tap an answer. It is saved at once (see the line under the title), then Claude posts it on the issue and hands the follow-up to a worker. ${qs.filter(q => !q.answer).length} waiting, ${qs.filter(q => q.answer).length} answered.`));
   const qcard = q => {
     const t = TASKS.find(x => x.id === q.task_id) || { id: q.task_id, url: q.url, kind: "issue", org: q.org };
-    const key = "q-" + q._id;
+    const key = "q-" + q._id, back = backBox(t);
     const pick = o => { if (o === q.answer) return; act(t, "answer", { answer: o, question: q.question, recommendation: q.context || null }, key) };
     return el("article", { class: "card" + (acted.has(q.task_id) ? " acted" : "") },
-      el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, receipt(q.task_id)),
+      el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, back ? null : receipt(q.task_id)),
       el("p", { class: "ask" }, q.question), q.context ? el("p", { class: "note-src" }, q.context) : null,
-      derived(q.task_id).failed ? failedLine(derived(q.task_id).failed) : null,
+      back, derived(q.task_id).failed ? failedLine(derived(q.task_id).failed) : null,
       reviewLines(t.review),
       q.url ? el("div", { class: "links" }, el("a", { href: q.url, target: "_blank", rel: "noopener" }, "Read the issue")) : null,
-      ...noteBox(key, q.task_id, "Note with your answer"),
-      el("div", { style: "display:grid;gap:6px" }, [...(q.options || []), "You decide"].map(o =>
+      ...(back ? [] : noteBox(key, q.task_id, "Note with your answer")),
+      back ? null : el("div", { style: "display:grid;gap:6px" }, [...(q.options || []), "You decide"].map(o =>
         el("button", { class: "btn" + (q.answer === o ? " primary" : o === q.recommended ? " good" : ""), disabled: !w, onclick: () => pick(o) }, (o === q.recommended ? "★ " : "") + o))),
       q.answer ? el("p", { class: "small" }, "Your answer: " + q.answer + ". Tap another to change it.") : null);
   };
@@ -2377,7 +2425,9 @@ function viewRuns(m) {
   for (const r of RUNS) {
     const items = r.ids.map(id => TASKS.find(t => t.id === id)).filter(Boolean);
     const left = items.filter(t => !["done", "skipped"].includes(stOf(t))).length;
-    const started = Object.values(allEvents()).some(e => e.action === "run" && e.run === r.key);
+    const asked = eventsByTask()["run:" + r.key] || [], takenBack = undoneIds(asked);
+    const back = backBox({ id: "run:" + r.key, kind: "run", org: null });
+    const started = Object.values(allEvents()).some(e => e.action === "run" && e.run === r.key && !takenBack.has(e.id));
     let bulk = null;
     if (r.key === "cleanup") {
       const targets = items.filter(t => t.kind === "issue" && !readOnly(t.org) && stOf(t) === "maybe");
@@ -2395,8 +2445,9 @@ function viewRuns(m) {
       el("h2", {}, r.title), r.why ? el("p", { class: "small" }, r.why) : null,
       r.steps?.length ? el("ol", {}, r.steps.map(s => el("li", {}, s))) : null,
       r.prompt ? el("pre", { class: "prompt" }, r.prompt) : null,
+      back,
       r.prompt ? el("div", { class: "sub" },
-        el("button", { class: "btn primary", disabled: !w || started, onclick: () => { if (guard() || started) return; newEvent({ id: "run:" + r.key, kind: "run", org: null }, "run", { prompt: r.prompt, machine: r.machine || RUN_MACHINE, run: r.key, task_ids: r.ids }); evCache = null; toast("Saved. Claude starts this run within a few minutes."); render() } }, started ? "Run requested" : "Have an agent start this run"),
+        back ? null : el("button", { class: "btn primary", disabled: !w || started, onclick: () => { if (guard() || started) return; newEvent({ id: "run:" + r.key, kind: "run", org: null }, "run", { prompt: r.prompt, machine: r.machine || RUN_MACHINE, run: r.key, task_ids: r.ids }); evCache = null; toast("Saved. Claude starts this run within a few minutes."); render() } }, started ? "Run requested" : "Have an agent start this run"),
         el("button", { class: "btn", onclick: () => copy(r.prompt, "Prompt copied") }, "Copy prompt")) : null,
       bulk,
       el("div", { class: "items" }, items.map(t => {
