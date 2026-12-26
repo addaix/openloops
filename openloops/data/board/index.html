@@ -1342,7 +1342,7 @@ function card(t) {
   }
   const ask = closeQuestion(t, st, d);
   if (ask) kids.push(closeBox(t, ask));
-  if (d.failed && !isOn) kids.push(failedLine(d.failed));
+  if (d.failed) kids.push(failedLine(d.failed));
   const fill = ask ? "btn" : "btn primary";   // one filled button a card: the question's own
   const primary = {
     answer: null,
@@ -1677,7 +1677,8 @@ function tapDone(t) {
 /* What the person had written in a tap that failed, so that nothing is lost with it. */
 function failedLine(e) {
   const said = [e.answer ? (e.answer === ACCEPT ? "your yes to the recommendation" : `your answer \u201c${e.answer}\u201d`) : null, e.note ? `your note \u201c${e.note}\u201d` : null].filter(Boolean);
-  return said.length ? el("p", { class: "small failedtap" }, `Not sent on: ${said.join(", ")}.`) : null;
+  const posted = !!server.receipts[e.id]?.result?.comment_url;   // the comment went out, what came after it failed
+  return said.length ? el("p", { class: "small failedtap" }, `${posted ? "Posted on the issue, but nothing more was done" : "Not sent on"}: ${said.join(", ")}.`) : null;
 }
 function closeBox(t, ask) {
   const w = canWrite();
@@ -1738,7 +1739,7 @@ function selAskText(plan, extra) {
     lines.push(`${undo}: ${n === 1 ? "the" : "its"} issue is reopened, with a second comment.`);
   } else if (plan.posts) {
     // with no settings loaded, the page cannot tell the read-only organisations, where Claude says nothing: "may"
-    const comments = plan.posts - plan.manual, may = !CONFIG_OK, asks = plan.targets.filter(t => t.manual_task && !closesOnCheck(t)).length, checked = plan.manual - asks;
+    const comments = plan.posts - plan.manual, may = !CONFIG_OK, asks = plan.targets.filter(t => t.manual_task && !readOnly(t.org) && !closesOnCheck(t)).length, checked = plan.manual - asks;
     if (may) lines.push(unsure);
     if (asks) lines.push(`${plural(asks, "is in a repository", "are in repositories")} others may see: ${asks === 1 ? "its card asks" : "their cards ask"} before the issue is closed.`);
     if (checked) lines.push(`${plural(checked, "is a manual task", "are manual tasks")}: Claude ${may ? "may check" : "checks"} each one and ${may ? "close" : "closes"} its issue on GitHub when the check passes.`);
@@ -2326,6 +2327,7 @@ function viewDesk(m) {
     return el("article", { class: "card" + (acted.has(q.task_id) ? " acted" : "") },
       el("div", { class: "meta" }, el("span", { class: "tier tap" }, "Answer"), el("span", {}, q.task_id), q.impact ? el("span", { class: "flag ok" }, `unblocks ${q.impact}`) : null, receipt(q.task_id)),
       el("p", { class: "ask" }, q.question), q.context ? el("p", { class: "note-src" }, q.context) : null,
+      derived(q.task_id).failed ? failedLine(derived(q.task_id).failed) : null,
       reviewLines(t.review),
       q.url ? el("div", { class: "links" }, el("a", { href: q.url, target: "_blank", rel: "noopener" }, "Read the issue")) : null,
       ...noteBox(key, q.task_id, "Note with your answer"),
@@ -2364,9 +2366,9 @@ function viewRuns(m) {
         el("button", { class: "btn", onclick: () => copy(r.prompt, "Prompt copied") }, "Copy prompt")) : null,
       bulk,
       el("div", { class: "items" }, items.map(t => {
-        const st = stOf(t), ask = closeQuestion(t, st, derived(t.id));
+        const st = stOf(t), d = derived(t.id), ask = closeQuestion(t, st, d);
         return el("div", { class: "item" },
-          el("div", {}, el("a", { href: t.links?.[0]?.url || t.url, target: "_blank", rel: "noopener" }, t.pattern_key || t.id), el("div", { class: "small" }, t.id + (st !== "todo" ? " · " + st : "")), ask ? closeBox(t, ask) : receipt(t.id)),
+          el("div", {}, el("a", { href: t.links?.[0]?.url || t.url, target: "_blank", rel: "noopener" }, t.pattern_key || t.id), el("div", { class: "small" }, t.id + (st !== "todo" ? " · " + st : "")), ask && !d.failed ? null : receipt(t.id), ask ? closeBox(t, ask) : null),
           el("div", { class: "sub", style: "flex:none" },
             ask ? null : el("button", { class: "btn good", disabled: !w, onclick: () => st === "done" ? undo(t) : tapDone(t) }, st === "done" ? "Undo" : "Done"),
             r.key === "cleanup" ? el("button", { class: "btn", disabled: !w, onclick: () => st === "skipped" ? undo(t) : act(t, "skip", { reason: "keep open" }) }, st === "skipped" ? "Kept ✓" : "Keep") : null));

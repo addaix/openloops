@@ -157,6 +157,14 @@ def test_the_question_before_a_done_of_many_says_which_will_ask(phone):  # noqa:
     )
     assert any("others may see: its card asks before" in line for line in lines)
     assert not any("when the check passes" in line for line in lines)
+    # a read-only task is never closed, so it is not among those that ask; the others are named
+    lines = page.evaluate(
+        """() => { READ_ONLY_ORGS = ["ro"]; CLOSE_OWNERS = ["me", "o"];
+        const ro = n => ({...TASKS[0], id: "ro/r#" + n, org: "ro"});
+        return selAskText(selPlan("done", [TASKS[0], ro(1), ro(2)], new Set()), {}).lines; }"""
+    )
+    assert any(line.startswith("1 is a manual task: Claude checks") for line in lines)
+    assert not any("others may see" in line or "-" in line[:2] for line in lines)
 
 
 @pytest.mark.parametrize("action", ["answer", "run", "done_close"])
@@ -177,3 +185,20 @@ def test_a_tap_that_failed_for_good_leaves_what_stood_before(phone, action):  # 
         evCache = null; }}"""
     )
     assert page.evaluate("stOf(TASKS[0])") == "done"
+
+
+def test_a_close_that_failed_after_its_comment_says_so_on_both_views(phone):  # noqa: F811
+    fake = _board(reason=OWNER)
+    e2 = "20261226091000000-d-b"
+    fake.docs["outbox"][e2] = {**fake.docs["outbox"][E1], "id": e2, "action": "done_close", "note": "all set"}  # fmt: skip
+    result = {"error": "403", "comment_url": "https://github.com/o/r/issues/1#c"}
+    fake.docs["receipts"][e2] = {"status": "failed", "at": "2026-12-26T09:15:00Z", "result": result}  # fmt: skip
+    run = {"key": "one", "title": "One run", "tier": "tap", "minutes_each": 2}
+    fake.files["runs.json"] = [{**run, "ids": ["o/r#1"], "items": 1}]
+    page = phone("#tasks", board=fake)
+    card = page.locator(CARD, has_text="Turn it on")
+    assert "Failed: 403" in card.locator(".receipt").inner_text()
+    assert "Posted on the issue" in card.locator(".failedtap").inner_text()
+    assert card.locator(".asked").count() == 1
+    page = phone("#runs", board=fake)
+    assert "Failed: 403" in page.locator(".item .receipt").inner_text()
