@@ -1877,19 +1877,17 @@ ONE_BY_ONE = "the tasks left out, one after another, with a yes for each:"
 
 
 def runbook_lines(refs: Sequence[str]) -> str:
-    """One line that runs each of several issues by itself, one after another; ``""`` for
-    fewer than two. One line, since a question drops the lines typed before it; joined
-    with ``;``, so a no goes on to the next. A Ctrl-C ends the whole line (some
-    older shells go on to the next question).
+    """The one line that runs several issues in turn, each on a yes of its own
+    (:mod:`openloops.runbook_walk`); ``""`` for fewer than two.
 
     >>> runbook_lines(["acme/widget#7", "acme/widget#8"])
-    'cd ~ && ol runbook-issue acme/widget#7; ol runbook-issue acme/widget#8'
+    'cd ~ && ol runbook-issue acme/widget#7 acme/widget#8 --each'
     >>> runbook_lines(["acme/widget#7"])
     ''
     """
     if len(refs) < 2:
         return ""
-    return "cd ~ && " + "; ".join(f"ol runbook-issue {ref}" for ref in refs)
+    return f"cd ~ && ol runbook-issue {' '.join(refs)} --each"
 
 
 #: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the

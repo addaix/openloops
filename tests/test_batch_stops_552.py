@@ -352,13 +352,15 @@ def test_a_report_that_cannot_be_read_is_said(tmp_path, text):
 
 def test_the_tasks_left_out_have_one_line(tmp_path):
     row = _batch(_three(), tmp_path, REFS, reviewer=_reviewer(["me/r#2", "me/r#3"]))
-    line = "cd ~ && ol runbook-issue me/r#2; ol runbook-issue me/r#3"
+    line = "cd ~ && ol runbook-issue me/r#2 me/r#3 --each"
     assert row["alone_line"] == line
     text, page = _shown(row)
     assert line in text and html.escape(line) in page
     with pytest.raises(ValueError) as none_left:
         _batch(_three(), tmp_path, REFS, reviewer=_reviewer(REFS))
-    assert f"{line[: line.index('me/r#2')]}me/r#1; " in str(none_left.value)
+    assert "cd ~ && ol runbook-issue me/r#1 me/r#2 me/r#3 --each" in str(
+        none_left.value
+    )
     one = _batch(_three(), tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))
     assert one["alone_line"] == ""  # its own line is beside the reason
 

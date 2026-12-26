@@ -136,6 +136,7 @@ def merge_plans(
     plans: Sequence[Plan],
     *,
     also: Sequence[str] = (),
+    in_order: bool = False,
     plan_id_: str | None = None,
     made_by: str = "ol runbook-issue (batch)",
     now: datetime | None = None,
@@ -150,6 +151,7 @@ def merge_plans(
     itself. Each issue keeps its own ``close`` step: the batch closes what passes. ``also``
     are commands that belong to no issue: each is an untracked step (``u1``, ``u2`` ...,
     ``issue=""``, never closing anything) after the issues' steps, with its own risk floor.
+    ``in_order`` keeps the plans in the order given.
 
     >>> a = plan_from_issue({'ref': 'o/r#1', 'title': 'A', 'body': '**Verify:** `true`\\n```bash\\nnpm publish\\n```'})
     >>> b = plan_from_issue({'ref': 'o/r#2', 'title': 'B', 'body': '**Verify:** `true`\\n```bash\\ntouch x\\n```'})
@@ -164,12 +166,16 @@ def merge_plans(
     if not plans:
         raise ValueError("a batch needs at least one plan")
     # By hands, then by issue: the same set of issues is the same plan, in any order given.
-    ordered = sorted(
-        plans,
-        key=lambda p: (
-            any(s.interactive for s in p.steps),
-            normal_ref(p.steps[0].issue),
-        ),
+    ordered = (
+        plans
+        if in_order
+        else sorted(
+            plans,
+            key=lambda p: (
+                any(s.interactive for s in p.steps),
+                normal_ref(p.steps[0].issue),
+            ),
+        )
     )
     loose = [untracked_step(f"u{n}", command) for n, command in enumerate(also, 1)]
     steps: list[Step] = []
