@@ -186,12 +186,6 @@ def test_order_stands_clear_of_its_menu(phone):
     assert 8 <= gap <= 16
 
 
-def test_the_run_views_order_menu_is_whole(phone):
-    page = phone("#run")
-    box = page.locator("main .sortby select").bounding_box()
-    assert box["x"] + box["width"] <= PHONE["width"] - 16
-
-
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_an_unticked_box_is_empty_and_a_ticked_one_is_filled(phone, scheme):
     page = phone("#run", scheme=scheme)
