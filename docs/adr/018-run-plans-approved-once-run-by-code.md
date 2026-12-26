@@ -194,3 +194,17 @@ Known limit. A smaller or a larger batch is a new plan with a memory of its own:
 When several tasks are left out, one line runs them one after another (`obligations.runbook_lines`): `ol runbook-issue A#1 B#2 --each` (`runbook_walk`, #561). Each task is planned when its turn comes, as when it is run alone, with its own plan, hash, question and check. The reviewer is asked once, about all of them; what it said of a task is used while its steps and the facts gathered about them (the text of a script it starts, the help of a program, the state of its folder) are as they were judged, and a task that changed since is reviewed by itself. It is told that a task before may not have run. A no, a failure or a refusal goes on to the next task; Ctrl-C stops the walk, which ends with one line per task. Commands given with `--also` belong to no issue and stay outside. Ctrl-C ends `ol` as a signal does, so bash and zsh also drop the rest of a line such as `ol runbook-issue A; ol runbook-issue B`; some older shells (the bash 3.2 of macOS) go on to its next question, where nothing runs without a yes.
 
 Confirmation: `tests/test_batch_stops_552.py`, `tests/test_each_in_turn_561.py`.
+
+## Amendment (2026-12-26): lines that nothing chains are marked
+
+A step is one shell block, and bash goes on to the next line after a line that failed: in `cd ts`, then `npm publish`, a failed `cd` publishes from the wrong folder. The run sees only the status of the last command.
+
+`block_failures.goes_on_after_failure` marks the plainest such blocks: a line that can fail with another after it, and a `cd` with a command after it, also on its own line (`cd ts; npm publish`), with how to write it instead. The mark stands at the step before the yes: at the terminal, on the page, in the plan's rows and in `ol runbook-check`. A batch leaves such a task out, by the rule above and in the same list, and `ol task-lint` reports it (`goes-on`, a warning) to whoever writes the task. One task planned alone runs as it stands, on its own yes.
+
+**Nothing is added to a block.** A `set -e` or an `|| exit` put in by code would make many blocks stop, and would change others: a retry (`a && break` in a loop), a test that is false (`[ -f x ] && b`), a cleanup in a `trap`. Only the author knows which failure is an answer, so what runs is always the text that was shown.
+
+**The mark is a help and does not see everything.** It looks only at a block made of plain command lines. One with a `set`, `||`, `exit`, `trap`, an `if`, a loop, a group, a here-document, a `$(...)` or a `&` in it gets no mark, whatever it does, since a failure there may be an answer. No mark does not say that a block stops at a failure, or is safe: it runs as every block did before this rule, and is still to be read before the yes. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
+
+Not chosen: a reader of the whole shell grammar that marks what it cannot follow. It saw far more, and also marked everyday blocks that do stop, which teaches a reader to pass over the mark (#563).
+
+Confirmation: `tests/test_block_goes_on_551.py`.

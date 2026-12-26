@@ -2951,6 +2951,8 @@ def _step_lines(step):
     lines = [f"  {step['id']}  [{step['level']}{hands}]"]
     if step.get("ran_before"):
         lines.append(f"      {step['ran_before']}")
+    if step.get("goes_on"):
+        lines.append(f"      {step['goes_on']}")
     lines.append(f"      {cue_text(read_step(step))}")
     lines += [f"      $ {part}" for part in visible(step["command"]).split("\n")]
     review = step.get("review") or {}

@@ -2109,8 +2109,10 @@ def runbook_check(
     plan: str, *, store: str | None = None, help_of: Any = None
 ) -> dict[str, Any]:
     """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,
-    and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
+    ``goes_on`` (why its block goes on after a command in it that failed, ``""`` when
+    nothing was found, which does not say that it stops), and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
     rr = _runbook_run_module()
+    from openloops.block_failures import goes_on_text
     from openloops.command_risk import combine, interactive_reasons, risk_floor
     from openloops.runbook import placeholders, plan_hash, validate
 
@@ -2130,6 +2132,7 @@ def runbook_check(
                 "reasons": reasons,
                 "hands": interactive_reasons(step.command),
                 "interactive": step.interactive,
+                "goes_on": goes_on_text(step.command),
             }
         )
     approval = rr.approval_of(p, store=the_store)
@@ -2449,9 +2452,11 @@ def _kept_out_of_batch(
     plan: Any, *, ran: Mapping[str, Mapping[str, str]]
 ) -> list[dict[str, str]]:
     """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
-    no issue): a step the rules or the review refuse, or one that needs a yes of its own
-    (:func:`_held_by_name`). A row says which of the task's steps ran before: *ran* is
+    no issue): a step the rules or the review refuse, one that needs a yes of its own
+    (:func:`_held_by_name`), or one that goes on after a command in it that failed
+    (:mod:`openloops.block_failures`). A row says which of the task's steps ran before: *ran* is
     ``{issue: {id in that issue's own plan: day}}``. ``alone``: it can be run by its REF."""
+    from openloops.block_failures import goes_on_text
     from openloops.command_risk import risk_floor
     from openloops.obligations import runbook_line
     from openloops.runbook import held_steps, validate, visible
@@ -2482,6 +2487,8 @@ def _kept_out_of_batch(
         task = [s for s in plan.steps if (s.issue or s.id) == key]
         why = [own_yes(s) for s in task if s.id in held]
         why += [line for s in task for line in refused.get(s.id, ())]
+        marks = {s.id.rpartition(".")[2]: goes_on_text(s.command) for s in task}
+        why += [f"{i} {mark}" for i, mark in marks.items() if mark]
         if not why:
             continue
         text = _runbook_run_module().ran_before_text
@@ -2574,7 +2581,8 @@ def runbook_issues(
     check). An issue that is refused (closed, waiting, not yours, GitHub unreadable), or
     whose steps the review or the floor refuses, is listed under ``skipped`` with its
     reason and does not stop the others. So is one with a step marked ``discuss``, or that
-    cannot be undone: one yes to a batch never covers such a step, and
+    cannot be undone, or whose block goes on after a command in it that failed: one yes to
+    a batch never covers such a step, and
     :func:`runbook_issue` runs that task on a yes of its own. The steps of the rest are
     merged in one plan, the ones needing the owner's hands last, and the reviewer judges
     all of them in one call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
@@ -2750,6 +2758,7 @@ def _step_rows(
 ) -> list[dict[str, Any]]:
     """The steps of *plan* as every surface shows them. ``ran_before`` (``{id: day}``): the
     ones to mark, see :func:`openloops.runbook_run.ran_before`."""
+    from openloops.block_failures import goes_on_text
     from openloops.stakes import read_step
 
     return [
@@ -2765,6 +2774,7 @@ def _step_rows(
             "ran_before": _runbook_run_module().ran_before_text(ran_before[s.id])
             if s.id in (ran_before or {})
             else "",
+            "goes_on": goes_on_text(s.command),
             "reading": read_step(
                 {"command": s.command, "level": s.level, "review": s.review}
             ),
