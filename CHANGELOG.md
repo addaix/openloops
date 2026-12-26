@@ -10,7 +10,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Changed
 
 - After a failed step, `ol runbook-run --tty` and `ol runbook-issue` go on only at an Enter or a clear yes; any other answer stops the run. When a step still to come cannot be undone, or needed a yes by name, only a typed `go` goes on (#552).
-- A batch (`ol runbook-issue A#1 B#2`, `--from-owed`) leaves out a task with a step marked `discuss`, or that cannot be undone, lists it with the reason, and names the line that runs it alone; batches saved before are held to the same rule. What already ran in the larger batch is left out too, with the day (#552).
+- A batch (`ol runbook-issue A#1 B#2`, `--from-owed`) leaves out a task with a step marked `discuss`, or that cannot be undone, lists it with the reason, and names the line that runs it alone; batches saved before are held to the same rule. A step that succeeded in one batch does not run again in another; planning its issue alone does run it again (#552).
 - `ol` drops what was typed before one of its questions, in `ol do` and `ol runbook-issue` too; `ol runbook-run --tty` with no terminal to answer from stops at a failed step (#552).
 
 ### Added

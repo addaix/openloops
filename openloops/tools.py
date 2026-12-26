@@ -2445,10 +2445,11 @@ def _held_by_name(plan: Any) -> Any:
     )
 
 
-def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
+def _kept_out_of_batch(plan: Any, *, store: Any) -> list[dict[str, str]]:
     """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
     no issue): a step the rules or the review refuse, or one that needs a yes of its own
-    (:func:`_held_by_name`)."""
+    (:func:`_held_by_name`). A row says when a step of the task already ran in a batch, since
+    running the task alone runs it again."""
     from openloops.command_risk import risk_floor
     from openloops.obligations import runbook_line
     from openloops.runbook import held_steps, validate, visible
@@ -2469,6 +2470,9 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
         because = f" ({visible(str(reasons[0]))})" if reasons else ""
         return f"{step.id.rpartition('.')[2]} needs a yes of its own{because}"
 
+    if not (held or refused):
+        return []
+    ran = _runbook_run_module().ran_in_batches(plan, store=store)
     rows = []
     for key in dict.fromkeys(s.issue or s.id for s in plan.steps):
         task = [s for s in plan.steps if (s.issue or s.id) == key]
@@ -2476,6 +2480,11 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
         why += [line for s in task for line in refused.get(s.id, ())]
         if not why:
             continue
+        why += [
+            f"{s.id.rpartition('.')[2]} already ran on {ran[s.id]}, in a batch"
+            for s in task
+            if s.id in ran
+        ]
         if not any(s.id in refused for s in task):
             why.append(
                 f"run it alone: {runbook_line(key)}"
@@ -2491,28 +2500,6 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
                 "why": f"{command}: {row['why']}",
             }
         rows.append(row)
-    return rows
-
-
-def _ran_before(plan: Any, *, out: Sequence[str], store: Any) -> list[dict[str, str]]:
-    """The tasks of *plan*, but those that are *out*, with a step that ran before in a batch
-    of these tasks: one ``skipped`` row each, since the smaller batch would run it again."""
-    from openloops.obligations import runbook_line
-
-    tasks = {(s.issue or s.command): bool(s.issue) for s in plan.steps}
-    ran = _runbook_run_module().ran_in_batches(tasks, store=store)
-    rows = []
-    for task, is_issue in tasks.items():
-        day = ran.get(_runbook_run_module().normal_task(task))
-        if not day or task in out:
-            continue
-        why = f"ran on {day}, all or in part, in a batch of these tasks"
-        if is_issue:
-            why += f"; to run it again: {runbook_line(task)}"
-            rows.append({"issue": task, "why": why})
-        else:
-            why = f"{task}: {why}; to run it again, put it in another batch"
-            rows.append({"issue": "(no issue)", "command": task, "why": why})
     return rows
 
 
@@ -2667,13 +2654,12 @@ def runbook_issues(
         plan = _held_by_name(
             judge(ri.merge_plans([p for _, p in planned], also=commands))
         )
-        kept_out = _kept_out_of_batch(plan)
+        kept_out = _kept_out_of_batch(plan, store=plans)
         if not kept_out:
             break
         # That task is left out, not the batch: what stays is a new plan, its own hash.
         out = [row.get("command") or row["issue"] for row in kept_out]
         rr.hold_in_batches(out, store=plans)
-        kept_out += _ran_before(plan, out=out, store=plans)
         skipped += kept_out
         refs_out = {row["issue"] for row in kept_out}
         commands_out = {row.get("command") for row in kept_out}

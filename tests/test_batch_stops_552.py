@@ -448,29 +448,148 @@ def test_a_batch_saved_without_the_rule_is_neither_approved_nor_run(tmp_path):
     rr.approve(replace(batch, id="me-r-1"), via="terminal", store=store, now=NOW)
 
 
-def test_what_ran_in_the_larger_batch_does_not_run_again_in_the_smaller(tmp_path):
-    gh, store = _three(), rr.runbooks_store(str(tmp_path))
-    kw = {"also": ["touch /no/such/once"]}
-    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]), **kw)
-    plan = rr.load_plan(first["plan"], store=store)
-    rr.approve(plan, via="terminal", store=store)
-    fails = {s.command: (1, "") for s in plan.steps if s.issue != "me/r#1"}
-    fails.pop("touch /no/such/once")
-    rr.run_plan(
+def _go(plan_id, store, *, fails=(), **kw):
+    """Approve the saved plan, each held step by name, and run it: what ran, the report."""
+    plan = rr.load_plan(plan_id, store=store)
+    named = [s.id for s in plan.steps if s.level == "discuss"]
+    rr.approve(plan, via="terminal", discussed=named, store=store)
+    runner = FakeRunner({c: (1, "") for c in fails})
+    report = rr.run_plan(
         plan,
         store=store,
-        runner=FakeRunner(fails),
+        runner=runner,
         run_check=lambda command: PredicateOutcome(1, ""),
         close=_closes()[1],
+        **kw,
     )
-    now = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]), **kw)
-    assert [s["issue"] for s in now["steps"]] == ["me/r#3"]
-    why = {s.get("command") or s["issue"]: s["why"] for s in now["skipped"]}
-    assert "ran on 20" in why["me/r#1"] and "ol runbook-issue me/r#1" in why["me/r#1"]
-    assert "ran on 20" in why["touch /no/such/once"]
-    # the same set again, whole: nothing is left out, the plan itself remembers
-    again = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]), **kw)
-    assert again["skipped"] == [] and again["plan"] == first["plan"]
+    return runner.ran, report
+
+
+def _q(*numbers):
+    return [f"touch /nonexistent/q{n}" for n in numbers]
+
+
+ONCE = "touch /no/such/once"
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_what_ran_in_the_larger_batch_does_not_run_again_in_the_smaller(
+    tmp_path, closed
+):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]), also=[ONCE])["plan"]
+    assert _go(first, store, fails=_q(2))[0] == [*_q(1, 2, 3), ONCE]
+    if closed:
+        gh.issues["me/r#1"]["state"] = "CLOSED"
+    now = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]), also=[ONCE])
+    ran, report = _go(now["plan"], store)
+    assert ran == [] and {r["result"] for r in report["steps"]} == {"done-earlier"}
+    assert "in an earlier run of a batch, on 20" in report["steps"][0]["why"]
+
+
+def test_what_ran_in_a_smaller_batch_does_not_run_again_in_a_larger(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    held = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))["plan"]
+    assert _go(held, store)[0] == _q(1, 3)
+    whole = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    assert _go(whole, store)[0] == _q(2)
+
+
+def test_the_larger_batch_saved_before_runs_only_what_is_left(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    before = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    now = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))["plan"]
+    assert _go(now, store)[0] == _q(1, 3)
+    assert _go(before, store)[0] == _q(2)  # named in the yes, and never ran
+
+
+def test_a_task_that_went_half_way_goes_on_from_there(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    second = "touch /nonexistent/second"
+    gh.issues["me/r#1"] = _issue(
+        QUIET.replace("quiet", "q1") + f"```bash\n{second}\n```\n"
+    )
+    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    assert second in _go(first, store, fails=[second])[0]
+    now = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    assert _go(now, store)[0] == [second]
+
+
+def test_what_failed_or_was_changed_since_runs_in_another_batch(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    _go(first, store, fails=_q(1))
+    gh.issues["me/r#2"] = _issue(QUIET.replace("quiet", "other"))
+    now = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    assert _go(now, store)[0] == [*_q(1), "touch /nonexistent/other"]
+
+
+def test_a_command_with_no_issue_runs_again_beside_other_tasks(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    kw = {"reviewer": _reviewer([]), "also": [ONCE]}
+    assert _go(_batch(gh, tmp_path, REFS[:1], **kw)["plan"], store)[0][-1] == ONCE
+    assert _go(_batch(gh, tmp_path, REFS[1:], **kw)["plan"], store)[0][-1] == ONCE
+    assert ONCE not in _go(_batch(gh, tmp_path, REFS[:2], **kw)["plan"], store)[0]
+
+
+def test_a_dry_run_says_what_another_batch_did(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    _go(_batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"], store)
+    now = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    _, report = _go(now, store, dry_run=True)
+    assert [r["result"] for r in report["steps"]] == ["done-earlier"] * 2
+
+
+def test_a_held_task_that_ran_before_says_so(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    _go(_batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"], store)
+    (left,) = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))["skipped"]
+    assert "s1 already ran on 20" in left["why"]
+
+
+def test_a_batch_report_that_cannot_be_read_stops_the_next_batch(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    store[f"reports/{first}-20260101T000000.json"] = "{"
+    now = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    with pytest.raises(ValueError, match="may say what already ran"):
+        _go(now, store)
+
+
+@pytest.mark.parametrize("spelt", ["me/r#2", "ME/R#2"])
+def test_a_task_is_held_in_halves_and_whatever_its_spelling(tmp_path, spelt):
+    store = _store(tmp_path)
+    ids = {"batch-0123456789-auto": spelt, "batch-0123456789": spelt}
+    for plan_id, issue in ids.items():
+        steps = [
+            Step("s1", issue, "touch a", close=False),
+            Step("s2", "", f" {ONCE} ", close=False),
+            Step("s3", issue, "touch b", level="refuse", close=False),
+            Step("s4", "me/r#1", "touch c", close=False),
+        ]
+        rr.save_plan(Plan(plan_id, MADE, steps=steps), store=store)
+    rr.hold_in_batches(["me/r#2", ONCE], store=store)
+    for plan_id in ids:
+        levels = [s.level for s in rr.load_plan(plan_id, store=store).steps]
+        assert levels == ["discuss", "discuss", "refuse", "show"]
+
+
+def test_a_file_that_holds_another_plan_is_left_alone(tmp_path):
+    store = _store(tmp_path)
+    plan = Plan("me-r-2", MADE, steps=[Step("s1", "me/r#2", "touch a", close=False)])
+    rr.save_plan(plan, store=store)
+    before = store["plans/me-r-2.json"]
+    store["plans/batch-z.json"] = before
+    rr.hold_in_batches(["me/r#2"], store=store)
+    assert store["plans/me-r-2.json"] == store["plans/batch-z.json"] == before
+
+
+def test_the_check_of_a_plan_says_what_the_run_would(tmp_path):
+    store = rr.runbooks_store(str(tmp_path))
+    steps = _steps("touch a", "npm publish", interactive=True)
+    rr.save_plan(Plan("batch-0123456789", MADE, steps=steps), store=store)
+    got = tools.runbook_check("batch-0123456789", store=str(tmp_path))
+    assert "s2: cannot be undone" in str(got)
 
 
 def test_a_saved_batch_that_cannot_be_read_does_not_stop_a_new_one(tmp_path):
