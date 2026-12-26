@@ -11,6 +11,7 @@ import pytest
 
 from openloops import runbook_run as rr
 from openloops.block_failures import goes_on_after_failure, stop_at_failure
+from openloops.obligations import not_runnable
 from openloops.plan_page import plan_page
 from openloops.runbook import Plan, Step, validate
 from test_runbook import MADE, NOW, FakeGh, _closes, _issue, _store
@@ -52,6 +53,9 @@ def test_a_block_that_stops_as_it_is_is_left_as_it_is(block):
         ("set -e", "[ -f x ] && [ -f y ] || { echo no; exit 1; }\nb"),
         ("set -e", "if a && b; then c; fi\nd"),
         ("set -e", "x=$(a)\nb"),
+        ("set -e", "set -x\na\nb"),
+        ("set -e", "set -- --release\na\nb"),
+        ("set -e", "cp a b\nc"),
         ("set -eo pipefail", "a | b\nc"),
         ("set -eo pipefail", "a | b"),
         ("set -eo pipefail", "cd a && b | c && d"),
@@ -98,6 +102,10 @@ def test_an_exit_is_added_where_the_line_would_not_stop_it(block, stops):
         ("[ -f a ] && b\nc", "write it as `if"),
         ("for p in x; do a; done && b", "has a loop"),
         ("export X=$(a)\nb", "whose failure is not seen"),
+        ("export X=$(a)", "whose failure is not seen"),
+        ("readonly X=$(a)", "whose failure is not seen"),
+        ("a=(x y)\nb", "put it in a script file"),
+        ("time a\nb", "put it in a script file"),
         ("x=$(a; b)\nc", "`$(a; b)`"),
         ("x=`a; b`\nc", "`$(a; b)`"),
         ("if a | grep -q x; then b; else c; fi; d | e", "a pipe in a condition"),
@@ -134,7 +142,9 @@ class _Blocks:
         self.r, self.n, self.fail = random.Random(seed), 0, fail
 
     def command(self, asked, depth):
-        kind = self.r.choice("sssssgipl(") if depth else "s"
+        kind = self.r.choice("sssssgipl($") if depth else "s"
+        if kind == "$":
+            return self.substitution(asked, depth - 1)
         if kind == "g":
             return "{ " + self.list(asked, depth - 1) + "; }"
         if kind == "(":
@@ -157,6 +167,10 @@ class _Blocks:
         status = int(self.r.random() < (0.5 if asked else self.fail))
         text = f"say {'q' if asked else 'r'}{self.n} {status}"
         return f"x=$({text})" if self.r.random() < 0.1 else text
+
+    def substitution(self, asked, depth):
+        """``x=$(...)`` with any list in it, where ``set -e`` is off."""
+        return f"x=$( {self.list(asked, depth)} )"
 
     def chain(self, asked, depth):
         size = self.r.choice([1, 1, 2, 3])
@@ -201,6 +215,8 @@ def _planned(seeds, *, fail):
 def test_in_bash_nothing_runs_after_a_failed_command_that_was_relied_on(tmp_path):
     judged = failed = 0
     for block, guarded in _planned(range(1200), fail=0.25):
+        added = re.sub(r"\Aset -e[^\n]*\n", "", guarded)
+        assert re.sub(r" \|\| exit(?=[\s;)]|$)", "", added) == block  # and nothing else
         ran, status = _bash(guarded, tmp_path)
         judged += 1
         pipes = [{a, b} for a, b in re.findall(_PIPE, block)]
@@ -211,6 +227,133 @@ def test_in_bash_nothing_runs_after_a_failed_command_that_was_relied_on(tmp_path
             for name in ran[at[0] + 1 :]:  # only the other end of its own pipe
                 assert {ran[at[0]], name} in pipes, (guarded, ran)
     assert judged > 300 and failed > 100  # it judged something
+
+
+#: ``nodir`` and ``nofile`` do not exist; ``touch M`` stands after what fails.
+PASSED_OVER = [
+    # in a $(...), where nothing can be added
+    "x=$(for i in 1 2; do cd nodir; touch M; done)\ntrue",
+    "x=$({ cd nodir; touch M; })\ntrue",
+    "x=$( (cd nodir; touch M) )\ntrue",
+    "x=$(if true; then cd nodir; touch M; fi)\ntrue",
+    "x=$(true && { cd nodir; touch M; })\ntrue",
+    "x=$(echo a | while read l; do cd nodir; touch M; done)\ntrue",
+    "x=`for i in 1; do cd nodir; touch M; done`\ntrue",
+    'read -r v <<< "$(cd nodir; touch M)"\ntrue',
+    'cat < "$(cd nodir; touch M)"',
+    "[[ -z $(cd nodir; touch M) ]]\ntrue",
+    "cat <<E\n$(cd nodir; touch M)\nE",
+    # what writes a file can fail, whatever its name
+    "echo tok > nodir/f\ntouch M",
+    "printf a >> nodir/f\ntouch M",
+    ": > nodir/f\ntouch M",
+    "{ echo tok > nodir/f; touch M; } && true",
+    # only the last status of an assignment counts, and none before a command
+    'T="$(cat nofile)-$(date +%s)"\ntouch M',
+    "A=$(cat nofile) B=$(date)\ntouch M",
+    "A=$(cat nofile) touch M",
+    "command export X=$(cat nofile)\ntouch M",
+    "builtin export X=$(cat nofile)\ntouch M",
+    "A=1 export X=$(cat nofile)\ntouch M",
+    # `!` turns the stop off in what it stands before
+    "! { cd nodir; touch M; }",
+    # every way to turn it off
+    *(
+        f"set -e\n{off}\ncd nodir\ntouch M"
+        for off in (
+            "set '+e'",
+            "set $o +e",
+            "set +xo errexit",
+            "set +uo errexit",
+            "set +o errexit",
+            "A=1 set +e",
+            "builtin set +e",
+            "command set +e",
+            "\\set +e",
+            "s\\\net +e",
+            "shopt -uo errexit",
+            "shopt -u -o errexit",
+            "eval 'set +e'",
+        )
+    ),
+    # a first `set` that does not turn it on
+    "set -- -e\ncd nodir\ntouch M",
+    "set - -e\ncd nodir\ntouch M",
+    "set -e > nodir/f\ncd nodir\ntouch M",
+    # where a sum, a name or a here-document ends
+    "x=$((cd nodir; touch M); (true))",
+    "n=$((cd nodir; ls) | wc -l)\ncd nodir\ntouch M\n(true && (true))",
+    "x=${ cd nodir; touch M; }",
+    'echo "$\\\n(cd nodir; touch M)"',
+    "cat <<END\nE\\\nND\ncd nodir\ntouch M\nEND\n",
+    "cat <<END\nx\\\nEND\n$(cd nodir; touch M)\nEND",
+]
+
+
+@posix
+@pytest.mark.parametrize("block", PASSED_OVER)
+def test_in_bash_a_failure_that_would_be_passed_over_is_refused_or_stops(
+    block, tmp_path
+):
+    try:
+        guarded = stop_at_failure(block)
+    except ValueError:
+        return
+    subprocess.run(
+        ["/bin/bash", "-c", guarded], cwd=tmp_path, capture_output=True, timeout=20
+    )
+    assert not (tmp_path / "M").exists(), guarded
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "log=$(for d in a; do ls $d && rm -r out/cache; done)\necho done",
+        "log=$(for d in a; do ls $d && mv keep/old gone/old; done)\necho done",
+        "echo ok; v=$({ a && npm publish; b; })\nc",
+    ],
+)
+def test_nothing_is_ever_added_inside_a_substitution(block):
+    with pytest.raises(ValueError, match="in which a failure is not seen"):
+        stop_at_failure(block)
+
+
+@pytest.mark.parametrize(
+    "block, says",
+    [
+        ("mkdir -p d && [ -f d/x ] && touch d/y\nb", "write it as `if"),
+        ("grep -q x f && exit 0\nmake", "write it as `if"),
+        ("a && exit 0\nmake", "write it as `if"),
+        ("A=$(a) b", "a line of its own"),
+        ("A=$(a)$(b)\nc", "a line of its own"),
+        ('a > "$(b)"', "give the value first"),
+        ("eval 'a; b'", "write its commands as they are"),
+        ("x=" + "$(echo " * 300 + ")" * 300, "nests too deep"),
+    ],
+)
+def test_a_refusal_says_what_to_write(block, says):
+    with pytest.raises(ValueError, match=re.escape(says)):
+        stop_at_failure(block)
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        'eval "$(ssh-agent -s)"\nssh-add k',
+        "set +x\na\nb",
+        "set -a; . ./f.env; set +a\nb",
+        "v=$( (cd a && b) )\nc",
+        "echo $((1 + (2 * 3)))\na\nb",
+        "echo no >&2\na\nb",
+        "for f in $(ls d); do a $f; done",
+        "mkdir -p d\ncat > d/f <<EOF\nat $(date)\nEOF\nb",
+        'v="${X:-none}"\na $v',
+        "command -v a > /dev/null || exit 1\na\nb",
+        "source venv/bin/activate\npip install x",
+    ],
+)
+def test_an_ordinary_block_only_gets_the_first_line(block):
+    assert stop_at_failure(block).split("\n", 1)[1] == block
 
 
 @posix
@@ -264,6 +407,20 @@ def test_commands_with_no_issue_stop_too_or_are_left_out(tmp_path):
     assert step["command"].split("\n")[1:] == ["touch a; touch b"]
     (left,) = row["skipped"]
     assert "starts with `!`" in left["why"]
+
+
+def test_a_loose_command_that_is_refused_ends_the_planning(tmp_path):
+    gh = FakeGh({"me/r#2": _issue(QUIET)})
+    row = _batch(gh, tmp_path, ["me/r#2"], also=["sudo ls\ntouch b"])
+    assert [s["issue"] for s in row["steps"]] == ["me/r#2"]
+    (left,) = row["skipped"]
+    assert "sudo ls" in left["why"]
+
+
+def test_a_task_whose_block_is_refused_is_not_handed_out_as_runnable():
+    assert not_runnable(_body("cd a\nnpm publish")) == []
+    (why,) = not_runnable(_body("export T=$(a)\nnpm publish"))
+    assert why.startswith("s1: could go on after a failed command: `export T=$(a)`")
 
 
 def test_a_saved_plan_with_a_step_that_could_go_on_is_refused(tmp_path):

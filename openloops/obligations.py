@@ -139,6 +139,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any
 
+from openloops.block_failures import stop_at_failure
 from openloops.browser_text import Fence, fence_mask, fenced_blocks, folded_mask
 from openloops.base import OPEN
 from openloops.predicate_safety import write_effect
@@ -2038,8 +2039,8 @@ def not_runnable(body: str) -> list[str]:
 
     The reasons are the ones the run plan gives, so whoever hands the task out fixes
     the issue first, not the owner after typing the line: no fenced shell block (inline
-    code only), a placeholder left in a block, a step the risk floor refuses, a Verify
-    that writes (it is every step's check) or has two commands. What
+    code only), a placeholder left in a block, a block that would go on after a failed
+    command whatever is added to it, a step the risk floor refuses, a Verify that writes (it is every step's check) or has two commands. What
     needs I/O (an unknown flag, the issue's state, a comment) is still ``runbook-issue``'s
     to find.
 
@@ -2083,6 +2084,11 @@ def not_runnable(body: str) -> list[str]:
                 f"s{n}: a placeholder {', '.join(hits)} in the command: put the real "
                 "value in the issue"
             )
+        else:
+            try:
+                stop_at_failure(block)
+            except ValueError as why:
+                problems.append(f"s{n}: could go on after a failed command: {why}")
         level, reasons = risk_floor(block)
         if level == "refuse":
             fix = REFUSED_FIX if has_run_line(body) else REFUSED_RAW

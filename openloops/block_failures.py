@@ -13,16 +13,20 @@ shown, hashed and approved with the step. Two things are added, each only where 
 The block is read first (:func:`_read`, a small strict reader of shell lists), and refused,
 with the reason, where a failure would still be passed over:
 
-- ``! a``, ``a &``, ``export X=$(a)`` and ``$(a; b)``: their failure is not seen;
+- ``! a``, ``a &``, ``export X=$(a)``, ``X=$(a) b``, ``X=$(a)$(b)`` and ``$(a; b)``: their
+  failure is not seen;
 - ``a; b`` in a condition or left of ``&&``: ``set -e`` is off there;
-- ``[ a ] && b`` with a command after it: a test that is false is no failure (``if`` says it);
+- ``[ a ] && b`` and ``a && exit`` with a command after them: a test that is false is no
+  failure (``if`` says it);
 - a pipe that must stop the block beside one in a condition: ``pipefail`` could turn the
   condition round (``a | grep -q x`` when ``a`` is cut short), and run the other branch;
-- what the reader does not know (``case``, a function, ``set +e``): in doubt, no.
+- what the reader does not know (``case``, a function, ``set +e``, ``eval 'a; b'``): in
+  doubt, no.
 
 A condition (``if a``, ``a || b``) may fail: that is what it is for. Not read: a script in
 quotes or in a here-document given to another program (``ssh host 'a; b'``, ``bash <<EOF``),
-and a failed ``$(...)`` among a command's arguments. Pure: no I/O.
+a file that is sourced, and a failed ``$(...)`` where it gives a text and no status: among a
+command's arguments, in ``for x in $(...)``, in ``[[ ]]`` or in a here-document. Pure: no I/O.
 
 >>> print(stop_at_failure("cd ts\nnpm publish"))
 set -e  # added: stop at the first failure
@@ -63,7 +67,9 @@ class _Unreadable(ValueError):
 @dataclass(frozen=True)
 class _Token:
     text: str
-    kind: str  # "word", "op" (an operator, ``\n`` too) or "end"
+    kind: (
+        str  # "word", "op" (an operator, ``\n`` too), "text" (a here-document) or "end"
+    )
     start: int
     end: int
 
@@ -78,9 +84,10 @@ def _tokens(text: str) -> list[_Token]:
     """*text* as bash splits it: comments, line continuations and here-document bodies are
     left out, a quoted or substituted stretch belongs to its word."""
     out: list[_Token] = []
-    bodies: list[
-        tuple[str, bool]
-    ] = []  # here-documents whose text starts at the newline
+    # here-documents whose text starts at the newline: end word, dash, quoted
+    bodies: list[tuple[str, bool, bool]] = []
+    if re.search(r"[$(<{`]\\\n", text):
+        raise _Unreadable("a line that breaks off inside a `$(`, `<<` or `{`")
     i, n = 0, len(text)
     while i < n:
         c = text[i]
@@ -91,8 +98,10 @@ def _tokens(text: str) -> list[_Token]:
         elif c == "\n":
             out.append(_Token("\n", "op", i, i + 1))
             i += 1
-            for word, dash in bodies:
-                i = _after_heredoc(text, i, word, dash)
+            for word, dash, quoted in bodies:
+                start, i = i, _after_heredoc(text, i, word, dash=dash, quoted=quoted)
+                if not quoted:
+                    out.append(_Token(text[start:i], "text", start, i))
             bodies = []
         elif c == "#":
             i = _line_end(text, i)
@@ -102,7 +111,8 @@ def _tokens(text: str) -> list[_Token]:
         elif text.startswith("<<", i):
             if not (m := _HEREDOC.match(text, i)):
                 raise _Unreadable("a here-document that cannot be read")
-            bodies.append((re.sub(r"[\\'\"]", "", m["word"]), bool(m["dash"])))
+            word = re.sub(r"[\\'\"]", "", m["word"])
+            bodies.append((word, bool(m["dash"]), word != m["word"]))
             i = m.end()
         elif text.startswith(("<(", ">("), i):
             raise _Unreadable(
@@ -128,13 +138,20 @@ def _line_end(text: str, i: int) -> int:
     return len(text) if end < 0 else end
 
 
-def _after_heredoc(text: str, i: int, word: str, dash: bool) -> int:
+def _after_heredoc(text: str, i: int, word: str, *, dash: bool, quoted: bool) -> int:
+    joined = False  # the line before ends in a `\`, so bash reads the two as one
     while i < len(text):
         end = _line_end(text, i)
         line = text[i:end]
         i = min(end + 1, len(text))
-        if (line.lstrip("\t") if dash else line) == word:
+        if (line.lstrip("\t") if dash else line) == word and not joined:
             return i
+        slashes = len(line) - len(line.rstrip("\\"))
+        if joined and line.strip() and word.endswith(line.strip()):
+            raise _Unreadable("a here-document whose end word is broken over lines")
+        joined = not quoted and slashes % 2 == 1
+        if joined and line.strip("\t\\") and word.startswith(line.strip("\t\\")):
+            raise _Unreadable("a here-document whose end word is broken over lines")
     raise _Unreadable("a here-document with no end")
 
 
@@ -160,15 +177,28 @@ def _piece_end(text: str, i: int) -> int:
     if c == "`":
         return _until(text, "`", i + 1, inner="")
     if text.startswith("$((", i):
-        close = _find(text, "))", i + 3)
-        if re.search(r"[$`'\"\\]\(|`", text[i + 3 : close]):
-            raise _Unreadable("a command inside `$((...))`")
-        return close + 2
+        return _sum_end(text, i + 3)
     if text.startswith("$(", i):
         return _substitution_end(text, i + 2)
     if text.startswith("${", i):
+        if not re.match(r"[\w!#@*?$-]", text[i + 2 : i + 3]):
+            raise _Unreadable("a `${` with no name after it")
         return _until(text, "}", i + 2, inner="$`'\"")
     return i + 1
+
+
+def _sum_end(text: str, i: int) -> int:
+    """Past the ``))`` of a ``$((`` whose sum starts at *i*. ``$((a; b) | (c))`` is a command,
+    and no sum."""
+    depth = 0
+    while i < len(text) and text[i] not in ";`'\"\\\n" and text[i : i + 2] != "$(":
+        if text[i] == ")" and not depth:
+            if text[i : i + 2] == "))":
+                return i + 2
+            break
+        depth += (text[i] == "(") - (text[i] == ")")
+        i += 1
+    raise _Unreadable("a `$((` that is no plain sum")
 
 
 def _find(text: str, what: str, i: int) -> int:
@@ -226,6 +256,7 @@ class _Command:
     start: int
     end: int = 0
     words: list[str] = field(default_factory=list)
+    redirects: list[tuple[str, str]] = field(default_factory=list)  # operator, target
     conditions: list[list[_Chain]] = field(default_factory=list)
     bodies: list[list[_Chain]] = field(default_factory=list)
 
@@ -247,6 +278,7 @@ class _Chain:
     background: bool = False
 
 
+_WRITE_INSTEAD = "leave it out, write it with `if`, or put it in a script file"
 _CLOSERS = {"then", "do", "done", "fi", "elif", "else", "}", "esac"}
 _UNKNOWN = {"case", "function", "select", "coproc", "time"}
 _REDIRECTS = {"<", ">", ">>", "<>", ">|", ">&", "<&", "&>", "&>>"}
@@ -255,7 +287,9 @@ _REDIRECTS = {"<", ">", ">>", "<>", ">|", ">&", "<&", "&>", "&>>"}
 class _Reader:
     def __init__(self, text: str) -> None:
         self.text = text
-        self.tokens = _tokens(text)
+        read = _tokens(text)
+        self.tokens = [t for t in read if t.kind != "text"]
+        self.heredocs = [t.text for t in read if t.kind == "text"]
         self.at = 0
         self.depth = 0
 
@@ -350,15 +384,15 @@ class _Reader:
             while not self.is_word("]]"):
                 if self.token.kind == "end":
                     raise _Unreadable("a `[[` that nothing closes")
-                self.take()
+                found.words.append(self.take().text)
             self.take()
         elif self.is_word(*_UNKNOWN) or self.is_word(*_CLOSERS):
-            raise _Unreadable(f"`{self.token.text}` here")
+            raise _Unreadable(f"`{self.token.text}` here: {_WRITE_INSTEAD}")
         else:
             self.simple(found)
             found.end = self.tokens[self.at - 1].end
             return found
-        while self.redirect():
+        while self.redirect(found):
             pass
         if self.token.kind == "word" and not self.is_word(*_CLOSERS):
             raise _Unreadable(f"{self.token.text!r} after a compound command")
@@ -380,7 +414,7 @@ class _Reader:
     def loop(self, found: _Command) -> None:
         found.kind = "loop"
         if self.take().text == "for":
-            found.words = self.words()
+            found.words = self.words(found)
             if self.is_op(";"):
                 self.take()
             self.newlines()
@@ -391,44 +425,101 @@ class _Reader:
         self.expect("done")
 
     def simple(self, found: _Command) -> None:
-        found.words = self.words()
+        found.words = self.words(found)
         if self.is_op("("):
-            raise _Unreadable("a function, or a `(` where no command starts")
+            raise _Unreadable(
+                "a function, an array or a `(` where no command starts: "
+                + _WRITE_INSTEAD
+            )
         if not found.words and self.tokens[self.at - 1].end <= found.start:
             raise _Unreadable(f"{self.token.text!r} where a command should start")
 
-    def words(self) -> list[str]:
+    def words(self, command: _Command) -> list[str]:
         found: list[str] = []
         while True:
-            if self.redirect():
+            if self.redirect(command):
                 continue
             if self.token.kind != "word":
                 return found
             found.append(self.take().text)
 
-    def redirect(self) -> bool:
+    def redirect(self, command: _Command) -> bool:
         if not self.is_op(*_REDIRECTS):
             return False
-        self.take()
+        operator = self.take().text
         if self.token.kind != "word":
             raise _Unreadable("a redirect to nothing")
-        self.take()
+        command.redirects.append((operator, self.take().text))
         return True
 
 
-def _read(text: str) -> list[_Chain]:
-    """The lists of *text*, or :class:`_Unreadable`."""
+def _read(text: str) -> tuple[list[_Chain], list[str]]:
+    """The lists of *text* and its here-documents that bash expands, or
+    :class:`_Unreadable`."""
     reader = _Reader(text)
     chains = reader.list()
     if reader.token.kind != "end":
         raise _Unreadable(f"{reader.token.text!r} where nothing should follow")
-    return chains
+    return chains, reader.heredocs
 
 
 # --------------------------------------------------------------------------------
 # What a failure does.
 
 _KEEPS_NO_STATUS = {"export", "declare", "typeset", "local", "readonly"}
+_ASSIGNS = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")
+#: The options a block may set, by letter and by name (``set -o``); `+e` is none of them.
+_LETTERS = {
+    "e": "errexit",
+    "u": "nounset",
+    "x": "xtrace",
+    "v": "verbose",
+    "f": "noglob",
+    "a": "allexport",
+}
+_NAMES = {*_LETTERS.values(), "pipefail"}
+_GLOBS = {"nullglob", "globstar", "dotglob", "nocaseglob", "failglob"}
+
+
+def _literal(word: str) -> str:
+    """*word* without its quotes: ``'se't`` runs ``set``."""
+    return re.sub(r"\\\n|[\\'\"]", "", word)
+
+
+def _called(words: list[str]) -> tuple[list[str], list[str]]:
+    """The assignments *words* start with, and the command after them, without a
+    ``command`` or ``builtin`` before its name."""
+    n = 0
+    while n < len(words) and _ASSIGNS.match(words[n]):
+        n += 1
+    rest = [_literal(w) for w in words[n : n + 1]] + words[n + 1 :]
+    while len(rest) > 1 and rest[0] in ("command", "builtin"):
+        if (name := _literal(rest[1])).startswith("-"):
+            break  # `command -v x` asks, and runs nothing
+        rest = [name, *rest[2:]]
+    return words[:n], rest
+
+
+def _options_set(args: list[str]) -> set[str]:
+    """What a ``set`` with *args* turns on. :class:`_Unreadable` where that is not plain, or
+    where it turns the stop off."""
+    on: set[str] = set()
+    rest = list(args)
+    while rest:
+        word = rest.pop(0)
+        if word == "--":
+            break  # what follows are the block's own arguments
+        if match := re.fullmatch(r"-([euxvfa]*)(o?)", word):
+            on |= {_LETTERS[c] for c in match[1]}
+            if match[2]:
+                if not rest or rest[0] not in _NAMES:
+                    raise _Unreadable("a `set -o` that is not known here")
+                on.add(rest.pop(0))
+            elif not match[1]:
+                raise _Unreadable("a `set` that is not plain")
+        elif not re.fullmatch(r"\+[xvuaf]+", word):
+            raise _Unreadable("a `set +e`, or one that may be: it turns the stop off")
+    return on
 
 
 class _Judge:
@@ -442,6 +533,7 @@ class _Judge:
         self.errexit = False
         self.pipes = False  # a pipe whose failure must stop the block
         self.pipes_in_conditions = False
+        self.sets_pipefail = False
 
     def list(
         self, chains: list[_Chain], *, more: bool, unseen: bool, asked: bool
@@ -458,7 +550,11 @@ class _Judge:
 
     def chain(self, chain: _Chain, *, more: bool, unseen: bool, asked: bool) -> None:
         if chain.background:
-            self.say(chain, "runs beside the rest (`&`), so its failure is not seen")
+            self.say(
+                chain,
+                "runs beside the rest (`&`), so its failure is not seen: take the `&` "
+                "out, or start it in a step of its own",
+            )
         # what stands left of the last `||` is asked, not relied on
         joins = chain.joins[:-1] if _ends_in_exit(chain) else chain.joins
         last_or = max((n for n, j in enumerate(joins) if j == "||"), default=-1)
@@ -469,7 +565,8 @@ class _Judge:
                 pipeline, chain, more=more or off, asked=answers, unseen=off or answers
             )
         if more and not unseen and chain.joins and chain.joins[-1] == "&&":
-            if _is_test(chain.pipelines[last_or + 1]):
+            relied = chain.pipelines[last_or + 1 :]
+            if any(map(_is_test, relied[:-1])) or _exits(relied[-1]):
                 self.say(
                     chain,
                     "stops the rest when its test is false: write it as "
@@ -487,8 +584,12 @@ class _Judge:
         unseen: bool,
     ) -> None:
         if pipeline.negated and more and not asked:
-            self.say(chain, "starts with `!`, so its failure is not seen")
-        asked = asked or pipeline.negated
+            self.say(
+                chain,
+                "starts with `!`, so its failure is not seen: write it as "
+                "`if ...; then exit 1; fi`",
+            )
+        asked, unseen = asked or pipeline.negated, unseen or pipeline.negated
         if len(pipeline.commands) > 1:
             self.pipes_in_conditions |= asked
             self.pipes |= not asked
@@ -516,23 +617,62 @@ class _Judge:
     def words(
         self, command: _Command, chain: _Chain, *, more: bool, asked: bool, unseen: bool
     ) -> None:
-        name = command.words[0] if command.words else ""
-        if name == "set" and any(
-            re.match(r"\+\w*e|\+o$", w) for w in command.words[1:]
+        given, called = (
+            _called(command.words) if command.kind == "simple" else ([], command.words)
+        )
+        name = called[0] if called else ""
+        if name == "set" and "pipefail" in _options_set(called[1:]):
+            self.sets_pipefail = True
+        if name == "shopt" and not (
+            called[1:2] in (["-s"], ["-u"]) and _GLOBS.issuperset(called[2:])
         ):
-            raise _Unreadable("`set +e`: it turns the stop off")
-        for word in command.words:
-            for body in _substitutions(word):
-                inner = _read(body)
-                if len(inner) > 1:
-                    self.say(chain, "has a `$(a; b)`: a failed `a` in it is not seen")
-                self.list(inner, more=False, unseen=unseen, asked=asked)
-                if name in _KEEPS_NO_STATUS and (more or not asked):
-                    self.say(
-                        chain,
-                        f"is `{name} X=$(...)`, whose failure is not seen: give the "
-                        "value first (`X=$(...)`), then the name",
-                    )
+            raise _Unreadable("a `shopt` that may turn the stop off")
+        if name == "eval" and not re.fullmatch(
+            r"\"\$\(.*\)\"", " ".join(called[1:]), re.S
+        ):
+            raise _Unreadable("an `eval`: write its commands as they are")
+        inner = [body for word in command.words for body in _substitutions(word)]
+        for body in inner:
+            self.substitution(body, chain, asked=asked)
+        if any(_substitutions(target) for _, target in command.redirects):
+            self.say(
+                chain,
+                "has a `$(...)` after a `<` or `>`, whose failure is not seen: give the "
+                "value first (`X=$(...)`)",
+            )
+        values = sum(len(_substitutions(word)) for word in given)
+        if inner and name in _KEEPS_NO_STATUS and (more or not asked):
+            self.say(
+                chain,
+                f"is `{name} X=$(...)`, whose failure is not seen: give the "
+                "value first (`X=$(...)`), then the name",
+            )
+        elif values and called:
+            self.say(
+                chain,
+                "is `X=$(...) command`, where the failure of `$(...)` is not seen: give "
+                "the value first, on a line of its own",
+            )
+        elif values > 1:
+            self.say(
+                chain,
+                "has more than one `$(...)`, and only the last one's failure is seen: "
+                "give each a line of its own",
+            )
+
+    def substitution(self, body: str, chain: _Chain, *, asked: bool) -> None:
+        """What runs in a ``$(...)``: ``set -e`` is off in it, and nothing is added there."""
+        inner = _Judge(body)
+        chains, heredocs = _read(body)
+        inner.list(chains, more=False, unseen=True, asked=asked)
+        if inner.why or inner.exits or heredocs:
+            self.say(
+                chain,
+                "has a `$(...)` in which a failure is not seen (`$(a; b)`): take it out, "
+                "or join its commands with `&&`",
+            )
+        self.pipes |= inner.pipes
+        self.pipes_in_conditions |= inner.pipes_in_conditions
 
     def say(self, chain: _Chain, what: str) -> None:
         shown = " ".join(self.text[chain.start : chain.end].split())
@@ -542,7 +682,15 @@ class _Judge:
 
 def _is_test(pipeline: _Pipeline) -> bool:
     first = pipeline.commands[0]
-    return first.kind == "test" or first.words[:1] in (["["], ["test"])
+    if first.kind == "test" or first.words[:1] in (["["], ["test"]):
+        return True
+    return first.words[:1] == ["grep"] and any(
+        re.match(r"-\w*q", w) for w in first.words[1:]
+    )
+
+
+def _exits(pipeline: _Pipeline) -> bool:
+    return pipeline.commands[0].words[:1] == ["exit"]
 
 
 def _ends_in_exit(chain: _Chain) -> bool:
@@ -554,18 +702,24 @@ def _ends_in_exit(chain: _Chain) -> bool:
 
 
 def _only_talks(chain: _Chain) -> bool:
-    """A lone ``echo`` (``a || { echo no; exit 1; }``): nothing rests on it."""
+    """A lone ``echo`` (``a || { echo no >&2; exit 1; }``): nothing rests on it. One that
+    writes a file can fail."""
     commands = [c for p in chain.pipelines for c in p.commands]
-    return len(commands) == 1 and commands[0].words[:1] in (["echo"], ["printf"], [":"])
+    return (
+        len(commands) == 1
+        and commands[0].words[:1] in (["echo"], ["printf"], [":"])
+        and set(commands[0].redirects) <= {(">&", "2"), (">&", "1"), (">", "/dev/null")}
+    )
 
 
-def _substitutions(word: str) -> list[str]:
-    """The bodies of the ``$(...)`` and backticks that run when *word* is read."""
+def _substitutions(word: str, *, quotes: bool = True) -> list[str]:
+    """The bodies of the ``$(...)`` and backticks that run when *word* is read. Not
+    *quotes*: a here-document, where a quote is a letter."""
     found: list[str] = []
     i = 0
-    quoted = False  # inside "...", where a ' is a letter
+    quoted = not quotes  # inside "...", where a ' is a letter
     while i < len(word):
-        if word[i] == '"':
+        if word[i] == '"' and quotes:
             quoted = not quoted
             i += 1
         elif word.startswith("$(", i) and not word.startswith("$((", i):
@@ -589,22 +743,24 @@ def _set_already(chains: list[_Chain]) -> tuple[bool, bool]:
     """Whether the block's first command is a ``set`` that turns on (-e, pipefail)."""
     if not chains or chains[0].joins or chains[0].background:
         return False, False
-    (first, *others) = chains[0].pipelines[0].commands
-    words = first.words
-    if others or words[:1] != ["set"] or not all(w[0] in "-p" for w in words[1:]):
+    first, *others = chains[0].pipelines[0].commands
+    if others or first.words[:1] != ["set"] or first.redirects:
         return False, False
-    options = [w for w in words[1:] if w.startswith("-")]
-    return (
-        any("e" in w for w in options),
-        "pipefail" in words and any(w.endswith("o") for w in options),
-    )
+    on = _options_set(first.words[1:])
+    return "errexit" in on, "pipefail" in on
 
 
 def _judge(block: str) -> tuple[_Judge, tuple[bool, bool]]:
-    chains = _read(block)
-    judge = _Judge(block)
-    judge.list(chains, more=False, unseen=False, asked=False)
-    return judge, _set_already(chains)
+    try:
+        chains, heredocs = _read(block)
+        judge = _Judge(block)
+        judge.list(chains, more=False, unseen=False, asked=False)
+        for text in heredocs:
+            for body in _substitutions(text, quotes=False):
+                judge.substitution(body, chains[0], asked=False)
+        return judge, _set_already(chains)
+    except RecursionError:
+        raise _Unreadable("it nests too deep") from None
 
 
 def stop_at_failure(block: str) -> str:
@@ -619,6 +775,10 @@ def stop_at_failure(block: str) -> str:
     """
     judge, already = _judge(block)
     if not judge.why and judge.exits:  # what stands left of an `|| exit` is read again
+        if not judge.exits <= {t.end for t in _tokens(block) if t.kind != "text"}:
+            raise ValueError(
+                "it cannot be made to stop at a failure"
+            )  # pragma: no cover
         for at in sorted(judge.exits, reverse=True):
             block = f"{block[:at]} || exit{block[at:]}"
         judge, already = _judge(block)
@@ -633,7 +793,7 @@ def stop_at_failure(block: str) -> str:
             "failure in the second without changing the first; make them two steps, or "
             "write the first one's output to a file"
         )
-    if pipefail and judge.pipes_in_conditions:
+    if judge.sets_pipefail and judge.pipes_in_conditions:
         raise ValueError(
             "`pipefail` can turn its condition with a pipe round: take it out"
         )
