@@ -69,7 +69,7 @@ from openloops.runbook import (
     steps_by_issue,
     validate,
 )
-from openloops.leave_out import replaced_by, took_effect
+from openloops.leave_out import approved_since
 from openloops.predicate_safety import write_effect
 from openloops.stakes import read_step
 from openloops.vacuous import cannot_fail
@@ -270,8 +270,8 @@ def not_current(
     """Why *plan* is no longer the plan to approve or run ('' when it is).
 
     ``superseded``: it was split into halves saved on their own, or it is a half of a plan
-    that was changed or made again since, or a smaller plan, without some of its tasks, was
-    approved in its place (:mod:`openloops.leave_out`). ``stale``: it is over ``stale_days`` old (its
+    that was changed or made again since, or another batch of its family (one cut from the
+    other, :mod:`openloops.leave_out`) was approved after it was made. ``stale``: it is over ``stale_days`` old (its
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
@@ -296,13 +296,13 @@ def not_current(
     if halves:
         return f"superseded: split into {', '.join(halves)}; approve those"
     try:
-        rest = replaced_by(plan, store=store)
+        other = approved_since(plan, store=store)
     except ValueError as error:
         return f"stale: {error}, and a part of this plan may have run; {remake}"
-    if rest:
+    if other:
         return (
-            f"superseded: {rest} was approved in its place, without some of its tasks; "
-            f"for those, {remake}"
+            f"superseded: {other}, with some of the same tasks, was approved after this "
+            f"plan was made; for what is left, {remake}"
         )
     if parent := _made_again(plan, store):
         return (
@@ -395,7 +395,6 @@ def approve(
         raise ValueError(f"this plan cannot be approved: {why}")
     digest = plan_hash(plan)
     live = approval_of(plan, store=store, now=now)
-    took_effect(plan, store=store)
     if live and sorted(live.get("discussed", ())) == discussed:
         return live  # approving again does not stretch the window
     record = {
@@ -637,7 +636,7 @@ def plans(
     ``approved`` (approved, no run since, or GitHub did not take a report of the last one:
     run it again, no step runs twice), ``ran`` (a report exists since the approval),
     ``superseded`` (split into halves saved on their own, a half of a plan made again, or
-    approved without some of its tasks)
+    approved with more or fewer of its tasks)
     or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves
     saved: make it again), the last two whether or not it was approved, since
     :func:`run_plan` refuses both. ``ran`` and ``superseded``

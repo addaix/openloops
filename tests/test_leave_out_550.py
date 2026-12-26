@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timedelta, timezone
+from itertools import permutations
 from urllib.parse import urlencode
 
 import pytest
@@ -13,7 +16,7 @@ from openloops import plan_page as pp
 from openloops import runbook_run as rr
 from openloops import tools
 from openloops.obligations import PredicateOutcome
-from openloops.runbook import plan_hash
+from openloops.runbook import plan_hash, split
 from test_batch_stops_552 import REFS, _reviewer, _three
 from test_plan_approval import _path, _request
 from test_runbook import FakeRunner, _closes
@@ -97,57 +100,131 @@ def test_leaving_out_approves_nothing_and_is_told_by_the_next_batch(tmp_path, ba
     assert told["me/r#2"] in pp.plan_page(again)
 
 
+def _cut(row, out, store_dir):
+    return tools.runbook_leave_out(
+        row["plan"], out, shown_hash=row["hash"], store=str(store_dir)
+    )
+
+
+def _yes(plan_id, store):
+    """Approve and run *plan_id*: the commands that ran, or why none did."""
+    try:
+        rr.approve(rr.load_plan(plan_id, store=store), via="x", store=store)
+    except ValueError as error:
+        return str(error)
+    return _run(plan_id, store)[1]
+
+
+def _planned_later(plan_id, store):
+    """The same batch, planned again a minute from now."""
+    plan = rr.load_plan(plan_id, store=store)
+    later = datetime.now(timezone.utc) + timedelta(minutes=1)
+    plan.created = later.isoformat(timespec="seconds")
+    rr.save_plan(plan, store=store)
+
+
 def test_what_was_left_out_counts_only_once_the_rest_is_approved(tmp_path, batch):
     row, store = batch
-    whole = rr.load_plan(row["plan"], store=store)
-    first = tools.runbook_leave_out(
-        row["plan"], ["me/r#1"], shown_hash=row["hash"], store=str(tmp_path)
-    )
-    out = tools.runbook_leave_out(
-        first["plan"], ["me/r#2"], shown_hash=first["hash"], store=str(tmp_path)
-    )
-    assert lo.left_before(store) == {} and rr.not_current(whole, store=store) == ""
+    first = _cut(row, ["me/r#1"], tmp_path)
+    out = _cut(first, ["me/r#2"], tmp_path)
+    assert lo.left_before(store) == {}
+    assert {p["plan"] for p in rr.plans(store=store)} == {
+        row["plan"], first["plan"], out["plan"],
+    }  # fmt: skip
     rr.approve(rr.load_plan(out["plan"], store=store), via="x", store=store)
     assert set(lo.left_before(store)) == {"me/r#1", "me/r#2"}
-    # neither batch on the way there is the plan to run any more, with a yes or without
-    for plan_id in (row["plan"], first["plan"]):
-        big = rr.load_plan(plan_id, store=store)
-        assert f"{out['plan']} was approved in its place" in rr.not_current(
-            big, store=store
-        )
-        with pytest.raises(ValueError, match="superseded"):
-            rr.approve(big, via="x", store=store)
-    waiting = {p["plan"] for p in rr.plans(store=store)}
-    assert waiting == {out["plan"]}
+    assert {p["plan"] for p in rr.plans(store=store)} == {out["plan"]}
 
 
-def test_an_approved_batch_is_not_run_once_a_part_of_it_was_approved(tmp_path, batch):
+@pytest.mark.parametrize("order", list(permutations(["whole", "a", "b", "chain"])))
+def test_one_yes_ends_the_choice_between_a_batch_and_its_parts(tmp_path, batch, order):
+    row, store = batch
+    a, b = _cut(row, ["me/r#1"], tmp_path), _cut(row, ["me/r#3"], tmp_path)
+    plans = {"whole": row, "a": a, "b": b, "chain": _cut(a, ["me/r#2"], tmp_path)}
+    first, *others = [plans[name]["plan"] for name in order]
+    assert isinstance(_yes(first, store), list)
+    for plan_id in others:
+        assert "superseded" in _yes(plan_id, store)
+        assert _run(plan_id, store)[1] == []
+    assert [p["plan"] for p in rr.plans(store=store)] == []
+
+
+def test_a_batch_approved_before_a_part_of_it_was_is_not_run(tmp_path, batch):
+    row, store = batch
+    part = _cut(row, ["me/r#2"], tmp_path)
+    for plan_id in (row["plan"], part["plan"]):  # both at once, in two terminals
+        plan = rr.load_plan(plan_id, store=store)
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        yes = {"plan": plan_id, "created": plan.created, "at": at, "discussed": []}
+        store[f"approvals/{plan_hash(plan)}.json"] = json.dumps(yes)
+    for plan_id in (row["plan"], part["plan"]):
+        report, ran = _run(plan_id, store)
+        assert ran == [] and "superseded" in report["refused"]
+
+
+def test_the_halves_of_a_batch_go_with_it(tmp_path, batch):
     row, store = batch
     whole = rr.load_plan(row["plan"], store=store)
-    rr.approve(whole, via="x", store=store)
-    out = tools.runbook_leave_out(
-        row["plan"], ["me/r#2"], shown_hash=row["hash"], store=str(tmp_path)
-    )
-    rr.approve(rr.load_plan(out["plan"], store=store), via="x", store=store)
-    report, ran = _run(row["plan"], store)
-    assert ran == [] and "superseded" in report["refused"]
-    # planned again, it is another version, and may be approved
-    again = _batch(_three(), tmp_path, REFS, reviewer=_reviewer([]), also=LOOSE)
-    plan = rr.load_plan(again["plan"], store=store)
-    plan.created = "2100-01-01T00:00:00+00:00"
-    assert lo.replaced_by(plan, store=store) == ""
+    whole.steps[0].interactive = True
+    digest = rr.save_plan(whole, store=store)
+    part = _cut({**row, "hash": digest}, ["me/r#2"], tmp_path)
+    halves = split(whole)
+    for half in halves:
+        rr.save_plan(half, store=store)
+    assert isinstance(_yes(halves[0].id, store), list)
+    assert halves[0].id in _yes(part["plan"], store)
+    assert "superseded" not in rr.not_current(halves[1], store=store)
+    with pytest.raises(ValueError, match="split into"):
+        _cut({**row, "hash": digest}, ["me/r#3"], tmp_path)
 
 
-def test_a_batch_whose_record_cannot_be_read_is_not_run(tmp_path, batch):
+def test_planned_afresh_a_batch_is_current_again(tmp_path, batch):
     row, store = batch
-    tools.runbook_leave_out(
-        row["plan"], ["me/r#2"], shown_hash=row["hash"], store=str(tmp_path)
-    )
+    part = _cut(row, ["me/r#2"], tmp_path)
+    assert isinstance(_yes(part["plan"], store), list)
+    assert "superseded" in _yes(row["plan"], store)
+    _planned_later(row["plan"], store)
+    whole = rr.load_plan(row["plan"], store=store)
+    assert rr.not_current(whole, store=store) == ""
+    # a batch it has nothing to do with never is concerned
+    assert lo.family("batch-other", store) == {"batch-other"}
+
+
+def test_a_batch_approved_as_a_whole_is_not_cut(tmp_path, batch):
+    row, store = batch
+    rr.approve(rr.load_plan(row["plan"], store=store), via="x", store=store)
+    with pytest.raises(ValueError, match="approved as a whole already"):
+        _cut(row, ["me/r#2"], tmp_path)
+
+
+def test_a_part_whose_record_cannot_be_written_is_not_saved(tmp_path, batch):
+    row, store = batch
+    before = set(store)
+
+    def full(tasks, **kw):
+        raise OSError(28, "No space left on device")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(lo, "record", full)
+        with pytest.raises(OSError):
+            _cut(row, ["me/r#2"], tmp_path)
+    assert set(store) == before
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}", ""])
+def test_a_damaged_record_or_approval_lets_nothing_more_run(tmp_path, batch, text):
+    row, store = batch
+    part = _cut(row, ["me/r#2"], tmp_path)
     (key,) = [k for k in store if k.startswith(lo.KEPT_UNDER)]
-    store[key] = "{"
-    whole = rr.load_plan(row["plan"], store=store)
-    assert rr.not_current(whole, store=store).startswith("stale")
+    store[key] = text
     assert lo.left_before(store) == {}
+    assert isinstance(_yes(part["plan"], store), list)
+    assert "superseded" in _yes(row["plan"], store)  # its name says enough
+    store[f"approvals/{part['hash']}.json"] = text
+    assert "cannot be read" in _yes(row["plan"], store)
+    store[f"approvals/{row['hash']}.json"] = text
+    del store[f"approvals/{part['hash']}.json"]
+    assert "cannot be read" in _yes(part["plan"], store)
 
 
 def test_the_reason_is_one_short_line(tmp_path, batch):
@@ -217,6 +294,7 @@ def test_what_ran_in_the_batch_does_not_run_again_in_what_stays(tmp_path, batch)
         run_check=lambda command: PredicateOutcome(1, ""),
         close=_closes()[1],
     )
+    _planned_later(row["plan"], store)
     out = tools.runbook_leave_out(
         row["plan"], ["me/r#2"], shown_hash=row["hash"], store=str(tmp_path)
     )
@@ -439,6 +517,7 @@ def test_a_page_yes_is_asked_again_when_a_task_that_had_begun_goes_too(
         run_check=lambda command: PredicateOutcome(1, ""),
         close=_closes()[1],
     )
+    _planned_later(row["plan"], store)
     confirm = lambda row, *, what: pp.Answer(True, "page", leave=["i2"])  # noqa: E731
     _, asked, ran = _at_terminal(monkeypatch, tmp_path, row, typed, confirm=confirm)
     assert len(asked) == 1 and len(ran) == runs
@@ -589,21 +668,35 @@ def test_a_reason_alone_leaves_only_a_no_in_real_browsers(batch, browsers):
             assert page.locator("button.decline").is_enabled(), name
 
 
+#: The page asks its server before it sends an answer: here that takes a while.
+SLOW = """() => {
+  const real = window.fetch;
+  window.fetch = async (...a) => {
+    await new Promise((go) => setTimeout(go, 600));
+    return real(...a);
+  };
+}"""
+
+
+def test_a_reason_typed_after_the_press_changes_nothing(batch, browsers):
+    for name, browser in browsers:
+        with pa.ApprovalServer(batch[0]) as srv:
+            page = browser.new_page()
+            page.goto(srv.url)
+            page.evaluate(SLOW)
+            page.locator("button.approve").click()
+            page.locator("input[name=reason]").press_sequentially("wait")
+            assert srv.wait(10), name
+            assert (srv.decision, srv.leave) == ("approve", ()), name
+
+
 def test_what_is_sent_is_what_was_ticked_at_the_press(batch, browsers):
     for name, browser in browsers:
         with pa.ApprovalServer(batch[0]) as srv:
             page = browser.new_page()
             page.goto(srv.url)
             page.locator("input[value=i2]").check()
-            page.evaluate(
-                """() => {
-                  const real = window.fetch;
-                  window.fetch = async (...a) => {
-                    await new Promise((go) => setTimeout(go, 600));
-                    return real(...a);
-                  };
-                }"""
-            )
+            page.evaluate(SLOW)
             page.locator("button.rest").click()
             page.locator("input[value=i3]").click()
             page.locator("input[value=i2]").click()

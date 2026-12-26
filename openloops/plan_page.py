@@ -584,6 +584,7 @@ if (boxes.length) {  // a batch: the ticked tasks are left out, or asked about
     // what is sent is what was ticked when the button was pressed
     box.addEventListener('click', (event) => { if (pressed) event.preventDefault(); });
   }
+  why.addEventListener('beforeinput', (event) => { if (pressed) event.preventDefault(); });
   for (const input of [why, ...boxes]) {  // Return answers nothing: a button does
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') event.preventDefault();
