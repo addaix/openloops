@@ -2840,6 +2840,12 @@ def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False) -> str:
     """
     row = tools.runbook_save(plan_file, allow_unknown_flags=allow_unknown_flags)
     warn = "".join(f"\n  warning: {line}" for line in row.get("syntax", ()))
+    warn += "".join(
+        f"\n  warning: this plan cannot show that it was made from what {ref} says now (a "
+        "command there is newer than the plan, or an earlier plan has the same step): a "
+        "run asks the owner first, and does not start unattended"
+        for ref in row.get("unsure", ())
+    )
     return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
@@ -2869,7 +2875,9 @@ def runbook_approve(
     row = tools.runbook_approve(
         plan, via=via, discussed=_split(discussed), hash_prefix=hash
     )
-    return f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    said = f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    whys = tools.runbook_changed(plan)
+    return "\n".join([said + (", but:" if whys else ""), *(f"  {w}" for w in whys)])
 
 
 def _run_report_text(report):

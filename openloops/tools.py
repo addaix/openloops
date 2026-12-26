@@ -2176,6 +2176,7 @@ def runbook_save(
     """
     import json as _json
 
+    from openloops.issue_now import note
     from openloops.runbook import Plan, placeholders
 
     rr = _runbook_run_module()
@@ -2183,7 +2184,8 @@ def runbook_save(
         p = Plan.from_mapping(_json.load(handle))
     if unfilled := placeholders(p):
         raise ValueError("not saved: " + "; ".join(unfilled))
-    if refused := _foreign_edited(p, history_of=history_of, login=login):
+    read: dict[str, Any] = {}
+    if refused := _foreign_edited(p, history_of=history_of, login=login, read_to=read):
         raise ValueError("not saved: " + "; ".join(refused))
     syntax = _syntax(p, help_of=help_of)
     if syntax and not allow_unknown_flags:
@@ -2195,12 +2197,21 @@ def runbook_save(
     p = rr.with_origin(p, store=kept)
     if why := rr.only_redated(p, store=kept) or rr.plan_not_saved(p, store=kept):
         raise ValueError(f"not saved: {why}")
+    unsure = note(p, read, before=rr.saved_plans(kept))
     out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
+    out |= {"unsure": unsure} if unsure else {}
     return {**out, "syntax": syntax} if syntax else out
 
 
-def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[str]:
-    """For each issue a plan's steps name, why its body is not the person's own text."""
+def _foreign_edited(
+    plan: Any,
+    *,
+    history_of: Any,
+    login: str | None,
+    read_to: MutableMapping[str, Any] | None = None,
+) -> list[str]:
+    """For each issue a plan's steps name, why its body is not the person's own text. The
+    issues as they were read are put in *read_to*."""
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
 
@@ -2221,6 +2232,8 @@ def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[st
         if why := ri.foreign_edit_refusal(ref, history, login):
             out.append(why)
             continue
+        if read_to is not None:
+            read_to[ref] = history
         # A command in a comment that someone else wrote or edited is theirs, not the
         # person's: the plan names this issue, so it is refused here as in `_issue_plan`.
         for comment in ri.comments_since_edit(ref, history=history):
@@ -2299,6 +2312,21 @@ def runbook_approve(
     return rr.approve(p, via=via, discussed=discussed or (), store=the_store)
 
 
+def runbook_changed(
+    plan: str, *, store: str | None = None, issues_now: Any = None
+) -> list[str]:
+    """Why a run of *plan* would stop or ask first: what its issues say otherwise by now
+    (:mod:`openloops.issue_now`). One read; nothing is written."""
+    from openloops.issue_now import compared, read_now
+
+    rr = _runbook_run_module()
+    p = rr.load_plan(plan, store=rr.runbooks_store(store))
+    issues = list(dict.fromkeys(s.issue for s in p.steps if s.issue))
+    read = rr.read_issues(issues_now or read_now, issues)
+    whys = [why for ref in issues if (why := compared(p, ref, read[ref]).why)]
+    return [*whys, f"a fresh plan: {rr.fresh_line(p.steps)}"] if whys else []
+
+
 def runbook_run(
     plan: str,
     *,
@@ -2312,8 +2340,12 @@ def runbook_run(
     store: str | None = None,
     say: Any = None,
     ask: Any = None,
+    issues_now: Any = None,
 ) -> dict[str, Any]:
     """Run an approved plan's steps (see :mod:`openloops.runbook_run`); returns the report.
+
+    A plan with an issue that was changed since does not run (:mod:`openloops.issue_now`);
+    ``issues_now`` replaces the reader.
 
     ``say`` and ``ask`` are the owner's terminal (``ol runbook-run --tty`` passes them):
     each step announced before it runs and its result after, and a yes before going on
@@ -2323,6 +2355,8 @@ def runbook_run(
     read, in his own terminal, is the approval (``via: terminal``); ``discussed`` names
     the steps held for his word that the same act says yes to.
     """
+    from openloops.issue_now import read_now
+
     rr = _runbook_run_module()
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
@@ -2339,6 +2373,7 @@ def runbook_run(
         dry_run=dry_run,
         say=say,
         ask=ask,
+        issues_now=issues_now or read_now,
     )
 
 

@@ -70,6 +70,8 @@ from openloops.runbook import (
     steps_by_issue,
     validate,
 )
+from openloops.issue_now import CHANGED, UNKNOWN, compared, digest_of
+from openloops.obligations import runbook_line
 from openloops.predicate_safety import write_effect
 from openloops.stakes import read_step
 from openloops.vacuous import cannot_fail
@@ -118,6 +120,9 @@ _INTERRUPTED = "[ol runbook: stopped by you (Ctrl-C)]"
 _TERMINAL_FD = 0
 
 Runner = Callable[..., tuple[int | None, str]]
+
+#: Reads issues as they stand: ``{ref: {body, ...}, or None when it could not be read}``.
+IssuesNow = Callable[[list[str]], Mapping[str, Any]]
 
 
 def runbooks_store(root: str | Path | None = None) -> MutableMapping[str, str]:
@@ -326,10 +331,10 @@ def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
 
 
 def _undated(plan: Plan) -> dict[str, Any]:
-    """All of *plan* but its date and its page (where it is shown says nothing of when its
-    issues were read). A half split from a plan made again differs by its ``split_from``:
+    """All of *plan* but its date, its page (where it is shown says nothing of when its
+    issues were read) and what it noted of its issues, which older plans lack. A half split from a plan made again differs by its ``split_from``:
     that plan was held to this rule itself when it was saved."""
-    return {**plan.to_dict(), "created": "", "page": ""}
+    return {**plan.to_dict(), "created": "", "page": "", "taken": {}}
 
 
 def only_redated(
@@ -348,6 +353,12 @@ def only_redated(
         f"is new; make it again: ol runbook-issue {' '.join(_issues_of(plan))} (or, if "
         "you read its issues again, save it under a new id)"
     )
+
+
+def saved_plans(store: Mapping[str, str]) -> list[Plan]:
+    """Every saved plan that can be read."""
+    ids = [k[len("plans/") : -len(".json")] for k in store if k.startswith("plans/")]
+    return [plan for plan_id in ids if (plan := _saved(plan_id, store))]
 
 
 def load_plan(ref: str, *, store: MutableMapping[str, str]) -> Plan:
@@ -1097,8 +1108,17 @@ def run_plan(
     say: Callable[[str], None] | None = None,
     ask: Callable[[str], str] | None = None,
     attended_timeout: float | None = DFLT_ATTENDED_TIMEOUT,
+    issues_now: IssuesNow | None = None,
 ) -> dict[str, Any]:
     """Run *plan*'s approved steps, in order; return the run report (also stored).
+
+    ``issues_now`` reads issues as they stand (:func:`openloops.issue_now.read_now`; the
+    ``ol`` commands pass it, ``None`` compares nothing): all those with a step still to run
+    in one call before the first step, and the issue of a step again just before it. When a
+    command or a Verify line was changed since the plan was made, the whole plan stops:
+    before the first step it is ``refused``, later the rest is ``held``, with the line for a
+    fresh plan. When that cannot be told, ``ask`` is asked, and only a clear yes goes on:
+    with nobody to ask, the plan stops too.
 
     ``say`` (the owner's terminal) is told what each step is before it runs and how it
     ended after; ``ask`` is asked, after a step fails, whether to go on
@@ -1180,18 +1200,38 @@ def run_plan(
     outcome: dict[str, str] = {}
     stopped_at = ""
     total = len(plan.steps)
+    ahead = [
+        s for s in plan.steps if s.id not in earlier and s.id in (selected or {s.id})
+    ]
+    allowed: set[tuple[str, str]] = set()  # what his yes to an unknown text was to
+    if issues_now and not only_checks:
+        try:
+            why = _changed(
+                plan, ahead, issues_now, ask=ask, allowed=allowed, tell_only=dry_run
+            )
+        except KeyboardInterrupt:
+            why, report["interrupted"] = "you stopped it (Ctrl-C)", True
+        if why:
+            report["refused"] = f"plan {plan.id} does not run: {why}"
+            return report
     if say and tty and not (only_checks or dry_run):
         say(
             f"plan {plan.id} ({digest[:12]}): {total} steps. A step that needs your "
             "hands has no time limit. Ctrl-C stops the run; the same line resumes it."
         )
+    edited, told = (
+        "",
+        False,
+    )  # why the plan stopped half way: an issue is another by now
     for position, step in enumerate(plan.steps, 1):
         row: dict[str, Any] = {
             "step": step.id,
             "issue": step.issue,
             "command": step.command,
         }
-        if stopped_at:
+        if edited:
+            row.update(result="held", why=edited)
+        elif stopped_at:
             row.update(result="held", why=f"you stopped the run at {stopped_at}")
         elif step.id in earlier:
             row.update(result="done-earlier", why="succeeded in an earlier run")
@@ -1209,8 +1249,15 @@ def run_plan(
             if say:
                 say(_step_header(step, position=position, total=total, tty=tty))
             try:
+                if issues_now and not only_checks:
+                    left = [s for s in ahead if s.id not in outcome]
+                    edited = _changed(
+                        plan, left, issues_now, ask=ask, allowed=allowed, only=step
+                    )
                 row.update(
-                    run_task(
+                    {"result": "held", "why": edited}
+                    if edited
+                    else run_task(
                         step,
                         runner=runner,
                         run_check=run_check,
@@ -1228,7 +1275,8 @@ def run_plan(
                 report["interrupted"] = True
         outcome[step.id] = row["result"]
         report["steps"].append(row)
-        if say and row["result"] != "held":
+        if say and (row["result"] != "held" or edited and not told):
+            told = bool(edited)  # why the plan stopped is said once
             # a step at the keyboard may end mid-prompt (Ctrl-C, an empty read): the
             # result goes on a line of its own, never after the prompt
             ended_mid_line = (
@@ -1266,6 +1314,71 @@ def run_plan(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+def read_issues(issues_now: IssuesNow, issues: list[str]) -> dict[str, Any]:
+    """What *issues_now* gives for *issues*, ``None`` for one it could not read, whatever
+    the reason: then it is not known whether the issue was changed."""
+    try:
+        read = issues_now(issues) if issues else {}
+        return {
+            ref: row if isinstance(row := read.get(ref), Mapping) else None
+            for ref in issues
+        }
+    except Exception:
+        return dict.fromkeys(issues)
+
+
+def fresh_line(steps: Iterable[Step]) -> str:
+    """The line that plans *steps* again from their issues as they stand."""
+    steps = list(steps)
+    refs = list(dict.fromkeys(s.issue for s in steps if s.issue))
+    more = sum(not s.issue for s in steps)
+    return runbook_line(" ".join(refs)) + (
+        f" (and its {more} command(s) that belong to no issue, with --also)"
+        if more
+        else ""
+    )
+
+
+def _changed(
+    plan: Plan,
+    ahead: list[Step],
+    issues_now: IssuesNow,
+    *,
+    ask: Callable[[str], str] | None,
+    allowed: set[tuple[str, str]],
+    only: Step | None = None,
+    tell_only: bool = False,
+) -> str:
+    """Why *plan* must not go on, or ``""``: an issue of the steps *ahead* (of the step
+    *only*) is no longer what the plan was made from, or that is not known and *ask* gave no
+    clear yes to it. The yes is kept in *allowed*, for that text of that issue; a dry run
+    (``tell_only``) asks nothing. A Ctrl-C is the caller's to note."""
+    refs = list(dict.fromkeys(s.issue for s in ([only] if only else ahead) if s.issue))
+    fresh = f"Make a fresh plan: {fresh_line(ahead)}"
+    while True:
+        read = read_issues(issues_now, refs)
+        found = {ref: compared(plan, ref, read[ref]) for ref in refs}
+        if changed := [f.why for f in found.values() if f.state == CHANGED]:
+            return f"{'; '.join(changed)}. {fresh}"
+        open_ = {
+            (ref, digest_of(now) if (now := read[ref]) else ""): f.why
+            for ref, f in found.items()
+            if f.state == UNKNOWN
+        }
+        whys = [why for key, why in open_.items() if key not in allowed]
+        if not whys or tell_only:
+            return ""
+        said = ask and _answer(
+            ask,
+            "".join(f"   {why}.\n" for why in whys)
+            + f"   {fresh}\n   Type yes to run this plan as it stands · anything else, "
+            "Enter too, stops it > ",
+        )
+        if (said or "").strip().lower() not in ("y", "yes"):
+            return f"{'; '.join(whys)}. {fresh}"
+        allowed |= set(open_)  # and read again: the question may have waited for long
 
 
 #: The results of a step that the steps after it may build on.

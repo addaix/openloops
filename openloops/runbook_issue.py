@@ -41,6 +41,7 @@ from typing import Any
 from openloops.base import record_lines
 from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text, scripts_in
 from openloops.command_risk import combine, interactive_reasons, risk_floor
+from openloops.issue_now import digest_of
 from openloops.obligations import (
     HAND_STEP,
     TWO_COMMANDS,
@@ -200,6 +201,7 @@ def merge_plans(
         title=f"batch of {len(plans)} manual tasks: "
         + ", ".join(p.steps[0].issue for p in ordered)
         + (f" and {len(also)} more command(s)" if also else ""),
+        taken={issue: digest for p in ordered for issue, digest in p.taken.items()},
     )
 
 
@@ -359,7 +361,7 @@ _COMMENTS_QUERY = (
     "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n)"
     "{body createdAt lastEditedAt author{login}"
     " userContentEdits(last:100){totalCount nodes{editor{login}}}"
-    " comments(last:100){nodes{createdAt body author{login}"
+    " comments(last:100){nodes{createdAt lastEditedAt body author{login}"
     " userContentEdits(last:20){totalCount nodes{editor{login}}}}}}}}"
 )
 
@@ -589,6 +591,7 @@ def plan_from_issue(
         steps=steps,
         made_by=made_by,
         title=f"{ref}: {issue.get('title') or ''}".strip(": "),
+        taken={last.issue: digest_of({"body": issue.get("body")})},
     )
 
 
