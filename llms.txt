@@ -35,6 +35,7 @@
 - [openloops.icebox](_autosummary/openloops.icebox.html.md): The icebox (ADR-027): an issue put off on purpose, kept open, out of every list until
 - [openloops.inline_code](_autosummary/openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.isolation](_autosummary/openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
+- [openloops.issue_now](_autosummary/openloops.issue_now.html.md): Has an issue changed since a saved plan was made from it? (#569, ADR-018)
 - [openloops.job](_autosummary/openloops.job.html.md): The periodic job: launchd runs ol sync, writes, and exits. No daemon.
 - [openloops.leave_out](_autosummary/openloops.leave_out.html.md): Leave whole tasks out of a batch and approve the rest (#550).
 - [openloops.links](_autosummary/openloops.links.html.md): Addresses for a reminder: what a loop’s words mention, as links a phone can open.
@@ -84,7 +85,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 17:32 UTC from commit 236c63e on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 18:09 UTC from commit e652fda on branch main, for openloo...
 
 ## Optional
 

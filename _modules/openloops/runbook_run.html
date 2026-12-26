@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
+    <script src="../../_static/documentation_options.js?v=40903c7f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.322" />
+  <meta name="docsearch:version" content="0.1.323" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -783,7 +783,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">steps_by_issue</span><span class="p">,</span>
     <span class="n">validate</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.issue_now</span><span class="w"> </span><span class="kn">import</span> <span class="n">CHANGED</span><span class="p">,</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">Found</span><span class="p">,</span> <span class="n">compared</span><span class="p">,</span> <span class="n">digest_of</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.leave_out</span><span class="w"> </span><span class="kn">import</span> <span class="n">approved_since</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_line</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_step</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
@@ -833,6 +835,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_TERMINAL_FD</span> <span class="o">=</span> <span class="mi">0</span>
 
 <span class="n">Runner</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+
+<span class="c1">#: Reads issues as they stand: ``{ref: {body, ...}, or None when it could not be read}``.</span>
+<span class="n">IssuesNow</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
 
 
 <div class="viewcode-block" id="runbooks_store">
@@ -1057,10 +1062,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_undated</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""All of *plan* but its date and its page (where it is shown says nothing of when its</span>
-<span class="sd">    issues were read). A half split from a plan made again differs by its ``split_from``:</span>
+<span class="w">    </span><span class="sd">"""All of *plan* but its date, its page (where it is shown says nothing of when its</span>
+<span class="sd">    issues were read) and what it noted of its issues, which older plans lack. A half split from a plan made again differs by its ``split_from``:</span>
 <span class="sd">    that plan was held to this rule itself when it was saved."""</span>
-    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"created"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"created"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"taken"</span><span class="p">:</span> <span class="p">{}}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">only_redated</span><span class="p">(</span>
@@ -1448,6 +1453,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unattended"</span><span class="p">,</span> <span class="s2">"terminal"</span><span class="p">)</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"only"</span><span class="p">)</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unfinished"</span><span class="p">)</span>
             <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">approval</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span>
         <span class="p">]</span>
         <span class="n">ran</span> <span class="o">=</span> <span class="n">full_runs</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_github_failed</span><span class="p">(</span><span class="n">reports</span><span class="p">)</span>
@@ -1885,8 +1891,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">say</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">ask</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">attended_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DFLT_ATTENDED_TIMEOUT</span><span class="p">,</span>
+    <span class="n">issues_now</span><span class="p">:</span> <span class="n">IssuesNow</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Run *plan*'s approved steps, in order; return the run report (also stored).</span>
+
+<span class="sd">    ``issues_now`` reads issues as they stand (:func:`openloops.issue_now.read_now`; the</span>
+<span class="sd">    ``ol`` commands pass it, ``None`` compares nothing): all those with a step still to run</span>
+<span class="sd">    in one call before the first step, and the issue of a step again just before it. When a</span>
+<span class="sd">    command or a Verify line was changed since the plan was made, the whole plan stops:</span>
+<span class="sd">    before the first step it is ``refused``, later the rest is ``held``, with the line for a</span>
+<span class="sd">    fresh plan. When that cannot be told, ``ask`` is asked, and only a clear yes goes on:</span>
+<span class="sd">    with nobody to ask, the plan stops too.</span>
 
 <span class="sd">    ``say`` (the owner's terminal) is told what each step is before it runs and how it</span>
 <span class="sd">    ended after; ``ask`` is asked, after a step fails, whether to go on</span>
@@ -1963,18 +1978,41 @@ window.runMermaid = runMermaid;</script>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">stopped_at</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+    <span class="n">allowed</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># what his yes to an unknown text was to</span>
+    <span class="k">if</span> <span class="n">issues_now</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">only_checks</span><span class="p">:</span>
+        <span class="n">to_do</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">s</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">still_to_do</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">selected</span>
+        <span class="p">]</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_changed</span><span class="p">(</span>
+            <span class="n">plan</span><span class="p">,</span> <span class="n">to_do</span><span class="p">,</span> <span class="n">issues_now</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span> <span class="n">allowed</span><span class="o">=</span><span class="n">allowed</span><span class="p">,</span> <span class="n">tell_only</span><span class="o">=</span><span class="n">dry_run</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">STOPPED</span><span class="p">:</span>
+            <span class="n">report</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">UNKNOWN</span> <span class="ow">and</span> <span class="n">dry_run</span><span class="p">:</span>
+            <span class="n">report</span><span class="p">[</span><span class="s2">"asks"</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">why</span>
+        <span class="k">elif</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span><span class="p">:</span>
+            <span class="n">report</span><span class="p">[</span><span class="s2">"refused"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> does not run: </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">return</span> <span class="n">report</span>
     <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="n">tty</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">only_checks</span> <span class="ow">or</span> <span class="n">dry_run</span><span class="p">):</span>
         <span class="n">say</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">digest</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> steps. A step that needs your "</span>
             <span class="s2">"hands has no time limit. Ctrl-C stops the run; the same line resumes it."</span>
         <span class="p">)</span>
+    <span class="n">edited</span><span class="p">,</span> <span class="n">told</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">""</span><span class="p">,</span>
+        <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>  <span class="c1"># why the plan stopped half way: an issue is another by now</span>
     <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
         <span class="n">row</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"step"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
             <span class="s2">"issue"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">issue</span><span class="p">,</span>
             <span class="s2">"command"</span><span class="p">:</span> <span class="n">step</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
         <span class="p">}</span>
-        <span class="k">if</span> <span class="n">stopped_at</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">edited</span><span class="p">:</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"held"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">edited</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">stopped_at</span><span class="p">:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"held"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"you stopped the run at </span><span class="si">{</span><span class="n">stopped_at</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">step</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">earlier</span><span class="p">:</span>
             <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">=</span><span class="s2">"done-earlier"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s2">"succeeded in an earlier run"</span><span class="p">)</span>
@@ -1991,9 +2029,21 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">say</span><span class="p">:</span>
                 <span class="n">say</span><span class="p">(</span><span class="n">_step_header</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">position</span><span class="o">=</span><span class="n">position</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">,</span> <span class="n">tty</span><span class="o">=</span><span class="n">tty</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">issues_now</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">only_checks</span><span class="p">:</span>
+                <span class="n">left</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">to_do</span> <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">id</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SUCCEEDED</span><span class="p">]</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="n">_changed</span><span class="p">(</span>
+                    <span class="n">plan</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">issues_now</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="n">ask</span><span class="p">,</span> <span class="n">allowed</span><span class="o">=</span><span class="n">allowed</span><span class="p">,</span> <span class="n">only</span><span class="o">=</span><span class="n">step</span>
+                <span class="p">)</span>
+                <span class="n">edited</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">why</span>
+                <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">STOPPED</span><span class="p">:</span>
+                    <span class="n">report</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="n">STOPPED</span><span class="p">,</span> <span class="n">UNKNOWN</span><span class="p">):</span>
+                    <span class="n">report</span><span class="p">[</span><span class="s2">"unfinished"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># the same line can take it up again</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-                    <span class="n">run_task</span><span class="p">(</span>
+                    <span class="p">{</span><span class="s2">"result"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">edited</span><span class="p">}</span>
+                    <span class="k">if</span> <span class="n">edited</span>
+                    <span class="k">else</span> <span class="n">run_task</span><span class="p">(</span>
                         <span class="n">step</span><span class="p">,</span>
                         <span class="n">runner</span><span class="o">=</span><span class="n">runner</span><span class="p">,</span>
                         <span class="n">run_check</span><span class="o">=</span><span class="n">run_check</span><span class="p">,</span>
@@ -2011,7 +2061,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">report</span><span class="p">[</span><span class="s2">"interrupted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">outcome</span><span class="p">[</span><span class="n">step</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span>
         <span class="n">report</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"held"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">say</span> <span class="ow">and</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"held"</span> <span class="ow">or</span> <span class="n">edited</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">told</span><span class="p">):</span>
+            <span class="n">told</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">edited</span><span class="p">)</span>  <span class="c1"># why the plan stopped is said once</span>
             <span class="c1"># a step at the keyboard may end mid-prompt (Ctrl-C, an empty read): the</span>
             <span class="c1"># result goes on a line of its own, never after the prompt</span>
             <span class="n">ended_mid_line</span> <span class="o">=</span> <span class="p">(</span>
@@ -2050,6 +2101,98 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">report</span></div>
 
+
+
+<span class="c1">#: What :func:`_changed` says when Ctrl-C ended its question or its reading.</span>
+<span class="n">STOPPED</span> <span class="o">=</span> <span class="s2">"stopped"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_issues</span><span class="p">(</span><span class="n">issues_now</span><span class="p">:</span> <span class="n">IssuesNow</span><span class="p">,</span> <span class="n">issues</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What *issues_now* gives for *issues*, ``None`` for one it could not read, or not make</span>
+<span class="sd">    sense of, whatever the reason: then it is not known whether the issue was changed."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">sound</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">digest_of</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">read</span> <span class="o">=</span> <span class="n">issues_now</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span> <span class="k">if</span> <span class="n">issues</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">{</span><span class="n">ref</span><span class="p">:</span> <span class="n">read</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">}</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">ref</span><span class="p">:</span> <span class="n">row</span> <span class="k">if</span> <span class="n">sound</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">still_to_do</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The steps of *plan* that did not succeed in an earlier run of it."""</span>
+    <span class="n">done</span> <span class="o">=</span> <span class="n">done_steps</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">done</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fresh_line</span><span class="p">(</span><span class="n">steps</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Step</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The line that plans *steps* again from their issues as they stand."""</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">))</span>
+    <span class="n">more</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="ow">not</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">runbook_line</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refs</span><span class="p">))</span> <span class="o">+</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">" (and its </span><span class="si">{</span><span class="n">more</span><span class="si">}</span><span class="s2"> command(s) that belong to no issue, with --also)"</span>
+        <span class="k">if</span> <span class="n">more</span>
+        <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_changed</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span>
+    <span class="n">to_do</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Step</span><span class="p">],</span>
+    <span class="n">issues_now</span><span class="p">:</span> <span class="n">IssuesNow</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">ask</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">allowed</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+    <span class="n">only</span><span class="p">:</span> <span class="n">Step</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">tell_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Found</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *plan* must not go on: an issue of the steps *to_do* (of the step *only*) is</span>
+<span class="sd">    no longer what the plan was made from (:data:`CHANGED`), or that is not known and *ask*</span>
+<span class="sd">    gave no clear yes to it (:data:`UNKNOWN`), or a Ctrl-C came (:data:`STOPPED`). The yes is</span>
+<span class="sd">    kept in *allowed*, for that text of that issue; a dry run (``tell_only``) asks nothing."""</span>
+    <span class="n">refs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">([</span><span class="n">only</span><span class="p">]</span> <span class="k">if</span> <span class="n">only</span> <span class="k">else</span> <span class="n">to_do</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">))</span>
+    <span class="n">fresh</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"make a fresh plan: </span><span class="si">{</span><span class="n">fresh_line</span><span class="p">(</span><span class="n">to_do</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">read</span> <span class="o">=</span> <span class="n">read_issues</span><span class="p">(</span><span class="n">issues_now</span><span class="p">,</span> <span class="n">refs</span><span class="p">)</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">ref</span><span class="p">:</span> <span class="n">compared</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">read</span><span class="p">[</span><span class="n">ref</span><span class="p">])</span> <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">refs</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">changed</span> <span class="o">:=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">why</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">CHANGED</span><span class="p">]:</span>
+                <span class="k">return</span> <span class="n">Found</span><span class="p">(</span><span class="n">CHANGED</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">changed</span><span class="p">)</span><span class="si">}</span><span class="s2">. To go on, </span><span class="si">{</span><span class="n">fresh</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">open_</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">digest_of</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">whole</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">now</span> <span class="o">:=</span> <span class="n">read</span><span class="p">[</span><span class="n">ref</span><span class="p">])</span> <span class="k">else</span> <span class="s2">""</span><span class="p">):</span> <span class="n">f</span><span class="o">.</span><span class="n">why</span>
+                <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="n">UNKNOWN</span>
+            <span class="p">}</span>
+            <span class="n">whys</span> <span class="o">=</span> <span class="p">[</span><span class="n">why</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">open_</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">whys</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">Found</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="n">later</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">digest</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">digest</span> <span class="ow">in</span> <span class="n">open_</span><span class="p">)</span>
+            <span class="n">ways</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'run it again when they can be read, or '</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">later</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}{</span><span class="n">fresh</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+            <span class="n">told</span> <span class="o">=</span> <span class="n">Found</span><span class="p">(</span><span class="n">UNKNOWN</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">whys</span><span class="p">)</span><span class="si">}</span><span class="s2">. To go on, </span><span class="si">{</span><span class="n">ways</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">tell_only</span> <span class="ow">or</span> <span class="n">ask</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">told</span>
+            <span class="n">said</span> <span class="o">=</span> <span class="n">_answer</span><span class="p">(</span>
+                <span class="n">ask</span><span class="p">,</span>
+                <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="s2">"</span> <span class="k">for</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">whys</span><span class="p">)</span>
+                <span class="o">+</span> <span class="sa">f</span><span class="s2">"   To be safe, </span><span class="si">{</span><span class="n">ways</span><span class="si">}</span><span class="se">\n</span><span class="s2">   Type yes to run this plan as it stands · "</span>
+                <span class="s2">"anything else, Enter too, stops it &gt; "</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">told</span>
+            <span class="n">allowed</span> <span class="o">|=</span> <span class="nb">set</span><span class="p">(</span>
+                <span class="n">open_</span>
+            <span class="p">)</span>  <span class="c1"># and read again: the question may have waited for long</span>
+    <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Found</span><span class="p">(</span><span class="n">STOPPED</span><span class="p">,</span> <span class="s2">"you stopped it (Ctrl-C)"</span><span class="p">)</span>
 
 
 <span class="c1">#: The results of a step that the steps after it may build on.</span>

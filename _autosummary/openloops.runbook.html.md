@@ -43,7 +43,7 @@ no network, no model.
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`Plan`](#openloops.runbook.Plan)(id, created[, steps, discuss, skipped, ...]) | A run plan: the steps that will run, and everything kept out of them. |
 
-### *class* openloops.runbook.Plan(id, created, steps=list(), discuss=list(), skipped=list(), made_by='', title='', page='', split_from='', schema=1)
+### *class* openloops.runbook.Plan(id, created, steps=list(), discuss=list(), skipped=list(), made_by='', title='', page='', split_from='', taken=dict(), schema=1)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -53,7 +53,9 @@ A run plan: the steps that will run, and everything kept out of them.
 (`{issue, why, recommendation, command}`); `skipped` holds what needs nothing
 (`{issue, why}`: already done, closed, no command). `page` is where the owner reads
 it (a link). `split_from` is, in a half [`split()`](#openloops.runbook.split) made, the version of the plan
-it was made from (`version_of()`). Only `steps` is hashed: the approval binds to what runs.
+it was made from (`version_of()`). `taken` is what the plan read
+in each issue (`{issue: digest}`, [`openloops.issue_now`](openloops.issue_now.html.md#module-openloops.issue_now)), so that a run can tell
+when one was changed since. Only `steps` is hashed: the approval binds to what runs.
 
 #### *classmethod* from_mapping(record)
 

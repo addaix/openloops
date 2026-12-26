@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
+    <script src="../../_static/documentation_options.js?v=40903c7f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.322" />
+  <meta name="docsearch:version" content="0.1.323" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -837,7 +837,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing</span>
 <span class="sd">    (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads</span>
 <span class="sd">    it (a link). ``split_from`` is, in a half :func:`split` made, the version of the plan</span>
-<span class="sd">    it was made from (:func:`version_of`). Only ``steps`` is hashed: the approval binds to what runs.</span>
+<span class="sd">    it was made from (:func:`version_of`). ``taken`` is what the plan read</span>
+<span class="sd">    in each issue (``{issue: digest}``, :mod:`openloops.issue_now`), so that a run can tell</span>
+<span class="sd">    when one was changed since. Only ``steps`` is hashed: the approval binds to what runs.</span>
 <span class="sd">    """</span>
 
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
@@ -849,6 +851,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">page</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">split_from</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">taken</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">schema</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">SCHEMA</span>
 
 <div class="viewcode-block" id="Plan.from_mapping">
@@ -866,6 +869,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">values</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"split_from"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">values</span><span class="p">[</span><span class="s2">"split_from"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="n">taken</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"taken"</span><span class="p">)</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"taken"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">digest</span> <span class="ow">in</span> <span class="n">taken</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">taken</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">():</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="s2">"taken"</span><span class="p">][</span><span class="n">normal_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">digest</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># no issue of a step: such a plan cannot tell, and says so</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">values</span><span class="p">)</span></div>
 
 
@@ -1383,6 +1393,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">title</span>
             <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
             <span class="n">split_from</span><span class="o">=</span><span class="n">version_of</span><span class="p">(</span><span class="n">plan</span><span class="p">),</span>
+            <span class="n">taken</span><span class="o">=</span><span class="p">{</span>
+                <span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">taken</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">taken</span>
+            <span class="p">},</span>
             <span class="o">**</span><span class="n">extra</span><span class="p">,</span>
         <span class="p">)</span>
 

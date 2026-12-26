@@ -1,0 +1,23 @@
+openloops.issue\_now
+====================
+
+.. automodule:: openloops.issue_now
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      digest_of
+      late
+      compared
+      reading
+      unread
+      read_now
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Found
+   

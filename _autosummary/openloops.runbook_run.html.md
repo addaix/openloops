@@ -194,9 +194,17 @@ The mark of a step that ran before.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function plan_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None)
+### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function plan_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None, issues_now=None)
 
 Run *plan*’s approved steps, in order; return the run report (also stored).
+
+`issues_now` reads issues as they stand ([`openloops.issue_now.read_now()`](openloops.issue_now.html.md#openloops.issue_now.read_now); the
+`ol` commands pass it, `None` compares nothing): all those with a step still to run
+in one call before the first step, and the issue of a step again just before it. When a
+command or a Verify line was changed since the plan was made, the whole plan stops:
+before the first step it is `refused`, later the rest is `held`, with the line for a
+fresh plan. When that cannot be told, `ask` is asked, and only a clear yes goes on:
+with nobody to ask, the plan stops too.
 
 `say` (the owner’s terminal) is told what each step is before it runs and how it
 ended after; `ask` is asked, after a step fails, whether to go on
