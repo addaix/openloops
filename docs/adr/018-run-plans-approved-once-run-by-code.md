@@ -203,8 +203,8 @@ A step is one shell block, and bash goes on to the next line after a line that f
 
 **Nothing is added to a block.** A `set -e` or an `|| exit` put in by code would make many blocks stop, and would change others: a retry (`a && break` in a loop), a test that is false (`[ -f x ] && b`), a cleanup in a `trap`. Only the author knows which failure is an answer, so what runs is always the text that was shown.
 
-**In doubt a block is marked.** A mark too many costs one more yes. A block that goes on and is not marked runs as every block did before this rule.
+**The mark is a help and does not see everything.** In doubt a block is marked: a mark too many costs one more yes. No mark does not say that a block stops at a failure: such a block runs as every block did before this rule, and is still to be read before the yes.
 
-Known limit. Not read: a file that is sourced or run, the text of a `trap`, a script in another language, a command whose name a variable holds, and what a program itself does after a failure. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
+Known limit. Not looked at: a file that is sourced or run, what a `trap` does as a cleanup, a script in another language, a text that a program not known to the reader runs as a script, a command whose name a variable holds, and what a program itself does after a failure. `a || echo failed`, with a command after it, counts as asked. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
 
-Confirmation: `tests/test_block_goes_on_551.py`, where bash runs random blocks and nothing runs after a failed command in one with no mark.
+Confirmation: `tests/test_block_goes_on_551.py`, where bash runs random blocks and is the judge of the marks.

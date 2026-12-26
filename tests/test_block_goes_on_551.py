@@ -7,6 +7,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -54,6 +55,20 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="bash only")
         "set -e\nsource venv/bin/activate\npip install x",
         "set -e\nmkdir -p d\ncat > d/f <<EOF\nat $HOME\nEOF\nb",
         "set -e\necho a#b ${#v} $((16#ff)) $((1 + (2 * 3)))\na\nb",
+        "set -eo pipefail\n{ a; b; } 2>&1 | tee log",
+        "set -e\nfor f in x; do a $f; done 2>&1\nb",
+        "set -e\nif a; then b; fi 2>/dev/null\nc",
+        "(a && b) 2>&1",
+        "X=$(a) 2>/dev/null",
+        "set -Eeuo pipefail\nshopt -s inherit_errexit\na\nb",
+        "set -e\ntrap 'echo failed >&2; exit 1' ERR\na\nb",
+        "ssh h 'cat >> .ssh/authorized_keys' < k.pub",
+        "ssh -p 22 -o A=b h psql db < dump.sql",
+        "gh issue comment 1 -F - <<'EOF'\nrun: bash; or sh\nEOF",
+        "for p in a b; do b $p || exit 1; done && echo done",
+        "a || exit",
+        "docker exec -i c psql -c 'select 1; select 2'",
+        "brew install bash && a",
     ],
 )
 def test_a_block_that_stops_is_not_marked(block):
@@ -69,9 +84,9 @@ def test_a_block_that_stops_is_not_marked(block):
         ("for p in a b; do b $p; done", "goes on to its next round"),
         ("a | b", "make `set -eo pipefail` the first line"),
         ("set -e\na | b\nc", "make `set -eo pipefail` the first line"),
-        ("set -e\na && b\nc", "end it with `|| exit 1`"),
-        ("set -e\n[ -f a ] && b\nc", "write a test as `if"),
-        ("set -e\nfor i in 1 2; do a && break; done", "end it with `|| exit 1`"),
+        ("set -e\na && b\nc", "end any other with `|| exit 1`"),
+        ("set -e\n[ -f a ] && b\nc", "write a test or a retry as `if"),
+        ("set -e\nfor i in 1 2; do a && break; done", "write a test or a retry as `if"),
         ("{ a; b; } && c", "join its commands with `&&`"),
         ("if a; b; then c; fi", "join its commands with `&&`"),
         ("! a\nb", "starts with `!`"),
@@ -79,6 +94,15 @@ def test_a_block_that_stops_is_not_marked(block):
         ("set -e\n(cd a && b)\nc", "older bash"),
         ("set -e\n[[ -f a ]]\nb", "older bash"),
         ("export X=$(a)", "whose failure is not seen"),
+        ("a | head -1", "write that part's output to a file first"),
+        ("cd a || { echo no; exit; }\nb", "as if all went well: write `exit 1`"),
+        ("cd a || { echo no; exit; }", "as if all went well: write `exit 1`"),
+        ("cd a || exit 1 > d/f\nb", "has a command after it"),
+        ("ssh h cd a ';' b", "in several parts"),
+        ("ssh h 'bash -s' < f", "reads from its input"),
+        ("tmux new-session -d 'cd a; b'", "runs a script that goes on"),
+        ("set -e\ntrap 'exit 0' EXIT\na\nb", "hide a failure"),
+        ("a\n" * 20_000, "too long"),
         ("A=$(a) b", "a line of its own"),
         ("A=$(a)$(b)", "a line of its own"),
         ('a > "$(b)"', "give the value first"),
@@ -94,7 +118,7 @@ def test_a_block_that_stops_is_not_marked(block):
         ("case $x in a) b;; esac", "`case`"),
         ("f() { a; }\nf", "a function"),
         ("diff <(a) <(b)", "process substitution"),
-        ("eval 'a; b'", "write its commands as they are"),
+        ("eval 'a; b'", "whose text is not read"),
         ("echo 'open\na", "nothing closes"),
         ("a )", "nothing should follow"),
         ("x=" + "$(echo " * 300 + ")" * 300, "nests too deep"),
@@ -316,6 +340,21 @@ PASSED_OVER = [
     "echo 'cd nodir; touch M' | bash",
     "bash <<'EOF'\ncd nodir\ntouch M\nEOF",
     "bash -s <<< 'cd nodir; touch M'",
+    "echo 'cd nodir; touch M' | bash 2>&1",
+    "echo 'cd nodir; touch M' | env A=1 bash",
+    "set -eo pipefail\ncat <<'EOF' | env bash -s\ncd nodir\ntouch M\nEOF",
+    "bash -c $'cd nodir\\ntouch M'",
+    "bash -c -- 'cd nodir; touch M'",
+    "bash -c -x 'cd nodir; touch M'",
+    # the message of a failure that is a value
+    'set -e\nX=$(printf %s "$(cat nofile)")\ntouch M',
+    "X=$(echo $(cat nofile)) && touch M",
+    'set -e\n: "${X:=$(cat nofile)}"\ntouch M',
+    'set -e\nprintf -v X %s "$(cat nofile)"\ntouch M',
+    # an exit that does not say that it failed, or that cannot run
+    "bash -c 'cd nodir || { echo no; exit; }' && touch M",
+    "cd nodir || exit 1 > nodir/f\ntouch M",
+    "cd nodir || { echo no; exit 1; } >> nodir/log\ntouch M",
     # a trap that turns the stop off
     "set -e\ntrap 'set +e' ERR\ncd nodir\ntouch M",
     # joined, or ended, in a way that the stop passes over
@@ -342,6 +381,49 @@ def test_in_bash_a_block_that_goes_on_is_marked(block, tmp_path):
     )
     if (tmp_path / "M").exists():
         assert goes_on_after_failure(block)
+
+
+@posix
+@pytest.mark.parametrize(
+    "block, instead",
+    [
+        ("cd nodir\ntouch M", "cd nodir && touch M"),
+        ("cd nodir\ntouch M", "set -e\ncd nodir\ntouch M"),
+        ("ls nofile | cat\ntouch M", "set -eo pipefail\nls nofile | cat\ntouch M"),
+        ("ls nofile | head -1\ntouch M", "ls nofile > f && head -1 f && touch M"),
+        ("cd nodir && true\ntouch M", "cd nodir && true || exit 1\ntouch M"),
+        ("export X=$(cat nofile)\ntouch M", "X=$(cat nofile) && export X && touch M"),
+        ('ls "$(cat nofile)"; touch M', 'X=$(cat nofile) && ls "$X" && touch M'),
+        ("(cd nodir; touch M)", "(cd nodir && touch M)"),
+        (
+            "for i in 1; do cd nodir; touch M; done && true",
+            "for i in 1; do cd nodir && touch M || exit 1; done && true",
+        ),
+    ],
+)
+def test_in_bash_a_block_written_as_the_mark_says_stops_and_has_no_mark(
+    block, instead, tmp_path
+):
+    assert goes_on_after_failure(block) and not goes_on_after_failure(instead)
+    done = subprocess.run(
+        ["/bin/bash", "-c", instead], cwd=tmp_path, capture_output=True, timeout=20
+    )
+    assert done.returncode and not (tmp_path / "M").exists()
+
+
+@pytest.mark.parametrize("text", ["a | b && ", "a\\\n", "x=$(", "'a' ", "{ "])
+def test_a_long_block_is_judged_at_once(text):
+    start = time.monotonic()
+    goes_on_after_failure(text * (19_000 // len(text)) + "'x'")
+    assert time.monotonic() - start < 5
+
+
+def test_no_text_says_that_a_block_with_no_mark_is_safe(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(QUIET)})
+    row = _plan(gh, tmp_path, _reviewer(["show"]))
+    assert row["steps"][0]["goes_on"] == ""
+    shown = plan_page(row) + cli._issue_plan_text(row)
+    assert "failed command" not in shown
 
 
 # --- in a plan -------------------------------------------------------------------------

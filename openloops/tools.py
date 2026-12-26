@@ -2109,8 +2109,8 @@ def runbook_check(
     plan: str, *, store: str | None = None, help_of: Any = None
 ) -> dict[str, Any]:
     """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,
-    ``goes_on`` (why its block goes on after a command in it that failed, ``""`` when it
-    stops), and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
+    ``goes_on`` (why its block goes on after a command in it that failed, ``""`` when
+    nothing was found, which does not say that it stops), and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
     rr = _runbook_run_module()
     from openloops.block_failures import goes_on_text
     from openloops.command_risk import combine, interactive_reasons, risk_floor
