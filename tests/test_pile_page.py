@@ -403,6 +403,21 @@ def test_several_items_go_at_once_with_one_undo(served):
     assert sorted(u["undoes"] for u in undos) == sorted(e["id"] for e in deletes)
 
 
+def test_several_items_dropped_share_one_batch_and_one_reason(served):
+    page = ready(served())
+    place(page).locator(".pl-select").tap()
+    place(page).locator("#pile-7 .pl-head").tap()
+    place(page).locator("#pile-15 .pl-head").tap()
+    bar = place(page).locator(".pl-selbar")
+    bar.get_by_role("button", name="Drop…").tap()
+    bar.get_by_role("button", name="Not needed").tap()
+    expect(place(page).locator(".pl-card:not(.new)")).to_have_count(1)
+    one, two = served.board.written
+    assert {one["action"], two["action"]} == {"pile_drop"}
+    assert one["batch"] and one["batch"] == two["batch"]
+    assert one["reason"] == two["reason"] == "Not needed"
+
+
 def test_a_way_back_to_the_page_it_came_from(served):
     page = ready(served("?back=/home/%23inbox&from=Home"))
     back = page.locator("#back")
