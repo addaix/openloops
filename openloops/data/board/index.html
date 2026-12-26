@@ -570,7 +570,7 @@ const TIER_LABEL = { tap: "Tap", browser: "Browser", session: "Session", physica
 const openedDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null };
 const SHOWS = [{ k: "todo", label: "To do" }, { k: "maybe", label: "Maybe done" }, { k: "snoozed", label: "Snoozed" }, { k: "done", label: "Done" }, { k: "skipped", label: "Skipped" }];
 /* Deployment settings come from board.json, written by `ol board build` next to this page. */
-let SESSION = "the board session", READ_ONLY_ORGS = [], CLOSE_OWNERS = null, RUN_MACHINE = null, CONFIG_OK = false, MOVED_TO = null;
+let SESSION = "the board session", READ_ONLY_ORGS = [], RUN_MACHINE = null, CONFIG_OK = false, MOVED_TO = null;
 /* Fails closed: until board.json has loaded, every org counts as read-only, so no close button can appear for an org that should never be written to. */
 const readOnly = org => !CONFIG_OK || READ_ONLY_ORGS.includes(String(org || "").toLowerCase());
 /* The card's snooze picker: [label, () => the Date it lasts until]. "Tomorrow morning" is 08:00 on this phone's clock. */
@@ -1658,6 +1658,7 @@ function canAskAgent(t, st, d) { return !!t.prompt && !d.ran }
 /* The question before a task in a repository others may see is closed on the person's word: asked once, before the first Done where the
    board knows (board.json close_owners), else after the receiver refused it. Null when there is nothing to ask. */
 const askClose = new Set(), notNow = new Set();   // asked before a Done; answered "Not now" after a refusal
+let CLOSE_OWNERS = null;   // the owners a Done may close by its check (board.json's close_owners, lower case); null: not known
 const ownerOf = t => String(t.id).split("/")[0].toLowerCase();
 const closesOnCheck = t => !CLOSE_OWNERS || CLOSE_OWNERS.includes(ownerOf(t));
 function closeQuestion(t, st, d) {
