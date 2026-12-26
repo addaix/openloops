@@ -49,7 +49,7 @@ from openloops.obligations import (
     names_two_commands,
     parse_verify,
 )
-from openloops.runbook import Plan, Step, normal_ref, parse_ref
+from openloops.runbook import BATCH, Plan, Step, normal_ref, parse_ref
 from openloops.stakes import no_undo
 
 __all__ = [
@@ -110,7 +110,7 @@ def batch_id(refs: Sequence[str], also: Sequence[str] = ()) -> str:
     True
     """
     key = "\n".join(sorted(normal_ref(r) for r in refs) + ["", *sorted(also)])
-    return "batch-" + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
+    return BATCH + hashlib.sha1(key.encode()).hexdigest()[:10]  # noqa: S324 - a name
 
 
 def untracked_step(step_id: str, command: str) -> Step:

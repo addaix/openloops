@@ -61,9 +61,11 @@ from openloops.obligations import (
     shell_predicate,
 )
 from openloops.runbook import (
+    BATCH,
     HALF_SUFFIXES,
     Plan,
     Step,
+    normal_ref,
     plan_hash,
     split,
     steps_by_issue,
@@ -86,6 +88,10 @@ __all__ = [
     "run_plan",
     "goes_on",
     "no_way_back",
+    "problems_of",
+    "hold_in_batches",
+    "ran_in_batches",
+    "normal_task",
     "flush_stdin",
     "shell_runner",
     "approve_line",
@@ -359,6 +365,73 @@ def load_plan(ref: str, *, store: MutableMapping[str, str]) -> Plan:
         ) from None
 
 
+def problems_of(plan: Plan, *, discussed: Iterable[str] = ()) -> list[str]:
+    """What stops *plan* from being approved or run: what :func:`validate` says, and, in a
+    batch, each step with :func:`no_way_back` that the yes does not name."""
+    named = set(discussed)
+    problems = validate(plan, discussed=named)
+    told = {p.split(":", 1)[0] for p in problems}
+    if plan.id.startswith(BATCH):
+        problems += [
+            f"{s.id}: cannot be undone, and the yes to a batch does not name it: plan "
+            "the batch again"
+            for s in plan.steps
+            if s.id not in named | told and no_way_back(s)
+        ]
+    return problems
+
+
+def _task_of(step: Step) -> str:
+    """What *step* belongs to: its issue, or its own command when it has none."""
+    return normal_ref(step.issue) if step.issue else step.command
+
+
+def _saved_batches(store: Mapping[str, str]) -> list[Plan]:
+    """The batches saved in *store*, their halves too; one that cannot be read cannot run."""
+    names = sorted(k for k in store if re.fullmatch(rf"plans/{BATCH}[\w.-]+\.json", k))
+    saved = (_saved(k[len("plans/") : -len(".json")], store) for k in names)
+    return [plan for plan in saved if plan]
+
+
+def hold_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) -> None:
+    """Mark every step of *tasks* (issues, or commands with none) ``discuss`` in each batch
+    saved before, so that an approval which does not name them runs that batch no more."""
+    held = {normal_task(t) for t in tasks}
+    for plan in _saved_batches(store):
+        steps = [
+            replace(s, level="discuss")
+            if s.level != "refuse" and _task_of(s) in held
+            else s
+            for s in plan.steps
+        ]
+        if steps != plan.steps:
+            save_plan(replace(plan, steps=steps), store=store)
+
+
+def ran_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) -> dict:
+    """``{task: day}`` for those of *tasks* with a step that succeeded in a batch of no
+    other tasks. A smaller batch is a new plan, and knows nothing of what ran before."""
+    wanted = {normal_task(t) for t in tasks}
+    ran: dict[str, str] = {}
+    for plan in _saved_batches(store):
+        task_of = {s.id: _task_of(s) for s in plan.steps}
+        if not wanted.issuperset(task_of.values()):
+            continue
+        for report in _reports(store, plan, digest=plan_hash(plan)):
+            for row in report["steps"]:
+                if row.get("result") == "ok" and row.get("step") in task_of:
+                    ran[task_of[row["step"]]] = str(report.get("started") or "")[:10]
+    return ran
+
+
+def normal_task(task: str) -> str:
+    """*task* as :func:`_task_of` gives it: an issue's reference in its one spelling."""
+    try:
+        return normal_ref(task)
+    except ValueError:
+        return task
+
+
 def approve(
     plan: Plan,
     *,
@@ -374,7 +447,7 @@ def approve(
     the owner said yes to by name. A plan that does not validate is not approvable.
     """
     discussed = sorted(set(discussed))
-    if problems := validate(plan, discussed=discussed):
+    if problems := problems_of(plan, discussed=discussed):
         raise ValueError("this plan cannot be approved:\n  " + "\n  ".join(problems))
     if why := not_current(plan, store=store, now=now):
         raise ValueError(f"this plan cannot be approved: {why}")
@@ -1074,7 +1147,7 @@ def run_plan(
                 f"approve it first (`ol runbook-approve {plan.id}`)"
             )
             return report
-        if problems := validate(plan, discussed=approval.get("discussed", ())):
+        if problems := problems_of(plan, discussed=approval.get("discussed", ())):
             report["refused"] = "the plan no longer validates: " + "; ".join(problems)
             return report
         report["approval"] = approval

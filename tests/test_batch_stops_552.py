@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 
 import pytest
 
 from openloops import runbook_run as rr
 from openloops import tools
+from openloops.obligations import PredicateOutcome
 from openloops.runbook import Plan, Step
 
 from terminal import Terminal
@@ -383,3 +385,145 @@ def test_a_reviewer_that_judges_a_step_twice_is_not_believed():
     twice = '[{"id": "s1", "level": "discuss"}, {"id": "s1", "level": "show"}]'
     with pytest.raises(ValueError, match="judged a step twice"):
         parse_review(twice, ids=["s1"])
+
+
+# --- plans saved and run before ----------------------------------------------------------
+
+
+def _run_saved(plan_id, store):
+    runner = FakeRunner({})
+    report = rr.run_plan(
+        rr.load_plan(plan_id, store=store),
+        store=store,
+        runner=runner,
+        run_check=lambda command: PredicateOutcome(1, ""),
+        close=_closes()[1],
+    )
+    return report["refused"], runner.ran
+
+
+def _closed(gh):
+    gh.issues["me/r#3"]["state"] = "CLOSED"
+    return REFS
+
+
+@pytest.mark.parametrize(
+    "then, kw",
+    [
+        (_closed, {}),  # one task fewer than in the batch approved before
+        (lambda gh: REFS[:2], {}),
+        (lambda gh: REFS, {"also": ["touch /no/such/loose"]}),
+        (lambda gh: REFS[1:2], {}),  # nothing is left to plan
+    ],
+)
+def test_no_batch_approved_before_runs_a_step_that_is_held_now(tmp_path, then, kw):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    before = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    rr.approve(rr.load_plan(before, store=store), via="terminal", store=store)
+    refs = then(gh)
+    try:
+        _batch(gh, tmp_path, refs, reviewer=_reviewer(["me/r#2"]), **kw)
+    except ValueError as exc:
+        assert "nothing to run" in str(exc)
+    refused, ran = _run_saved(before, store)
+    assert "yes by name" in refused and ran == []
+
+
+def test_a_batch_saved_without_the_rule_is_neither_approved_nor_run(tmp_path):
+    store = _store(tmp_path)
+    steps = _steps("touch a", "npm publish", interactive=True)
+    batch = Plan("batch-0123456789", MADE, steps=steps)
+    with pytest.raises(ValueError, match="s2: cannot be undone"):
+        rr.approve(batch, via="terminal", store=store, now=NOW)
+    rr.approve(
+        replace(batch, steps=steps), via="x", discussed=["s2"], store=store, now=NOW
+    )
+    # an approval from before the rule names nothing
+    key = next(k for k in store if k.startswith("approvals/"))
+    store[key] = store[key].replace('"s2"', "")
+    runner = FakeRunner({})
+    report = rr.run_plan(batch, store=store, runner=runner, close=_closes()[1], now=NOW)
+    assert "s2: cannot be undone" in report["refused"] and runner.ran == []
+    # one task alone, planned with its one yes, is not a batch
+    rr.approve(replace(batch, id="me-r-1"), via="terminal", store=store, now=NOW)
+
+
+def test_what_ran_in_the_larger_batch_does_not_run_again_in_the_smaller(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    kw = {"also": ["touch /no/such/once"]}
+    first = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]), **kw)
+    plan = rr.load_plan(first["plan"], store=store)
+    rr.approve(plan, via="terminal", store=store)
+    fails = {s.command: (1, "") for s in plan.steps if s.issue != "me/r#1"}
+    fails.pop("touch /no/such/once")
+    rr.run_plan(
+        plan,
+        store=store,
+        runner=FakeRunner(fails),
+        run_check=lambda command: PredicateOutcome(1, ""),
+        close=_closes()[1],
+    )
+    now = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]), **kw)
+    assert [s["issue"] for s in now["steps"]] == ["me/r#3"]
+    why = {s.get("command") or s["issue"]: s["why"] for s in now["skipped"]}
+    assert "ran on 20" in why["me/r#1"] and "ol runbook-issue me/r#1" in why["me/r#1"]
+    assert "ran on 20" in why["touch /no/such/once"]
+    # the same set again, whole: nothing is left out, the plan itself remembers
+    again = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]), **kw)
+    assert again["skipped"] == [] and again["plan"] == first["plan"]
+
+
+def test_a_saved_batch_that_cannot_be_read_does_not_stop_a_new_one(tmp_path):
+    first = _batch(_three(), tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    (tmp_path / "plans" / f"{first}.json").write_bytes(b"\xff\xfe\x00")
+    row = _batch(_three(), tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))
+    assert len(row["skipped"]) == 1
+
+
+@pytest.mark.parametrize("reasons", ["it is public", {"a": 1}, 3, None, []])
+def test_the_reviewers_reasons_in_another_shape_lose_no_batch(tmp_path, reasons):
+    def review(plan, facts):
+        return [
+            {
+                "id": s.id,
+                "level": "discuss" if s.issue == "me/r#2" else "show",
+                "undo": "x",
+                "reasons": reasons,
+            }
+            for s in plan.steps
+        ]
+
+    (left,) = _batch(_three(), tmp_path, REFS, reviewer=review)["skipped"]
+    assert "needs a yes of its own" in left["why"]
+    assert ("it is public" in left["why"]) == isinstance(reasons, str)
+
+
+def test_the_rules_reason_is_given_when_the_reviewer_holds_the_step_too(tmp_path):
+    gh = _three()
+    gh.issues["me/r#2"] = _issue(QUIET.replace("touch /", "rm -rf /"))
+    (left,) = _batch(gh, tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))["skipped"]
+    assert "deletes files" in left["why"]
+
+
+def test_two_names_of_one_issue_are_one_task(tmp_path):
+    gh = _three()
+    url = "https://github.com/me/r/issues/1"  # it answers from its new repository
+    gh.issues["me/old#1"] = {**gh.issues["me/r#1"], "url": url}
+    row = _batch(gh, tmp_path, ["me/r#1", "me/old#1"])
+    assert [s["issue"] for s in row["steps"]] == ["me/r#1"] and row["skipped"] == []
+
+
+def test_a_yes_typed_before_the_question_is_dropped(monkeypatch):
+    from openloops import __main__ as cli
+
+    order = []
+    monkeypatch.setattr(rr, "flush_stdin", lambda: order.append("flush"))
+    monkeypatch.setattr("builtins.input", lambda *a: order.append("ask") or "no")
+    cli._terminal_yes({"plan": "p", "hash": "0" * 64}, what="it")
+    assert order == ["flush", "ask"]
+
+
+def test_when_all_are_left_out_each_reason_has_its_line(tmp_path):
+    with pytest.raises(ValueError) as none_left:
+        _batch(_three(), tmp_path, REFS, reviewer=_reviewer(REFS))
+    assert len(str(none_left.value).splitlines()) == 3

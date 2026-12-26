@@ -211,6 +211,10 @@ def normal_ref(ref: str) -> str:
 _STEP_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,63}")
 
 
+#: How the id of a batch starts: one plan of several tasks, on one yes.
+BATCH = "batch-"
+
+
 def held_steps(
     plan: Plan, *, check: Callable[[str], tuple[str, list[str]]] = risk_floor
 ) -> list[dict[str, str]]:

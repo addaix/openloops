@@ -2136,7 +2136,7 @@ def runbook_check(
     return {
         "plan": p.id,
         "hash": plan_hash(p),
-        "problems": validate(p, discussed=(approval or {}).get("discussed", ())),
+        "problems": rr.problems_of(p, discussed=(approval or {}).get("discussed", ())),
         "approved": bool(approval),
         "syntax": _syntax(p, help_of=help_of),
         "placeholders": placeholders(p),
@@ -2463,7 +2463,9 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
         review = step.review or {}
         if level != "discuss" and review.get("level") == "discuss":
             # the reviewer held it, not the rules
-            reasons = review.get("reasons") or reasons
+            said = review.get("reasons")
+            said = [said] if isinstance(said, str) else said
+            reasons = said if said and isinstance(said, list) else reasons
         because = f" ({visible(str(reasons[0]))})" if reasons else ""
         return f"{step.id.rpartition('.')[2]} needs a yes of its own{because}"
 
@@ -2489,6 +2491,28 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
                 "why": f"{command}: {row['why']}",
             }
         rows.append(row)
+    return rows
+
+
+def _ran_before(plan: Any, *, out: Sequence[str], store: Any) -> list[dict[str, str]]:
+    """The tasks of *plan*, but those that are *out*, with a step that ran before in a batch
+    of these tasks: one ``skipped`` row each, since the smaller batch would run it again."""
+    from openloops.obligations import runbook_line
+
+    tasks = {(s.issue or s.command): bool(s.issue) for s in plan.steps}
+    ran = _runbook_run_module().ran_in_batches(tasks, store=store)
+    rows = []
+    for task, is_issue in tasks.items():
+        day = ran.get(_runbook_run_module().normal_task(task))
+        if not day or task in out:
+            continue
+        why = f"ran on {day}, all or in part, in a batch of these tasks"
+        if is_issue:
+            why += f"; to run it again: {runbook_line(task)}"
+            rows.append({"issue": task, "why": why})
+        else:
+            why = f"{task}: {why}; to run it again, put it in another batch"
+            rows.append({"issue": "(no issue)", "command": task, "why": why})
     return rows
 
 
@@ -2646,10 +2670,10 @@ def runbook_issues(
         kept_out = _kept_out_of_batch(plan)
         if not kept_out:
             break
-        if f"plans/{plan.id}.json" in plans:
-            # planned whole before: its approval ends, and it asks for each yes by name
-            rr.save_plan(plan, store=plans)
         # That task is left out, not the batch: what stays is a new plan, its own hash.
+        out = [row.get("command") or row["issue"] for row in kept_out]
+        rr.hold_in_batches(out, store=plans)
+        kept_out += _ran_before(plan, out=out, store=plans)
         skipped += kept_out
         refs_out = {row["issue"] for row in kept_out}
         commands_out = {row.get("command") for row in kept_out}
