@@ -238,7 +238,7 @@ List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --la
 
 ### 4. What goes in the body
 
-Four fields are required, and a fifth is optional (`**Session:**`). Put them at the top, unfolded, in this order, and end the body with the marker line.
+Four fields are required; `**Part of:**` and `**Session:**` are optional. Put them at the top, unfolded, in this order, and end the body with the marker line.
 
 ```markdown
 **Ask:** <one line, imperative, the action the human takes>
@@ -248,6 +248,8 @@ Four fields are required, and a fifth is optional (`**Session:**`). Put them at 
 **Evidence:** <a plain URL, or a commit sha>
 
 **Blocks:** <one line: what stops until this is done. "Nothing" is a valid answer.>
+
+**Part of:** <owner/repo#N, only when that task does this one with others in one sitting: a batch then leaves this one out>
 
 **Browser prompt:** <ONLY when a step is a click or form in a web console: the block `ol browser-prompt` writes (references/console-asks.md: the goal, the deepest https:// URL, the exact values, never a secret, and the stop rules). If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
 

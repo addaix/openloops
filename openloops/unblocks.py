@@ -33,9 +33,10 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from openloops.blockers import GhUnavailable, _gh, _repo_of_blocker, gh_blocked_by
+from openloops.obligations import _without_quoted_code
 from openloops.runbook import normal_ref, parse_ref
 
-__all__ = ["unblocks", "blocks_line_refs", "gh_blocking", "gh_issue"]
+__all__ = ["unblocks", "blocks_line_refs", "sitting_of", "gh_blocking", "gh_issue"]
 
 _PER_PAGE = 100
 
@@ -44,6 +45,10 @@ _ANY_REF = re.compile(
     r"(?:https://github\.com/)?(?P<repo>[\w.-]+/[\w.-]+)?(?:#|/issues/)(?P<n>\d+)"
 )
 _BLOCKS = re.compile(r"^\*\*Blocks:\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE)
+_PART_OF = re.compile(
+    r"^\*\*(?:Now )?part of(?: one sitting)?:\*\*[ \t]*(?P<rest>.*)$",
+    re.MULTILINE | re.IGNORECASE,
+)
 
 
 def blocks_line_refs(body: str, *, repo: str) -> list[str]:
@@ -55,8 +60,28 @@ def blocks_line_refs(body: str, *, repo: str) -> list[str]:
     []
     """
     found = _BLOCKS.search(body or "")
+    return _refs_in(found["rest"] if found else "", repo=repo)
+
+
+def sitting_of(body: str, *, repo: str) -> str:
+    """The issue that does this task with others in one sitting, as ``owner/repo#N``: the
+    first one its ``**Part of:**`` line names (``**Now part of one sitting:**`` too), or
+    ``""``. A line in a code block is an example.
+
+    >>> sitting_of("**Part of:** acme/x#3", repo="acme/w")
+    'acme/x#3'
+    >>> sitting_of("**Now part of one sitting:** #9 does it with the others.", repo="acme/w")
+    'acme/w#9'
+    >>> sitting_of("It is part of acme/x#3.", repo="acme/w")
+    ''
+    """
+    found = _PART_OF.search(_without_quoted_code(body or ""))
+    return next(iter(_refs_in(found["rest"] if found else "", repo=repo)), "")
+
+
+def _refs_in(text: str, *, repo: str) -> list[str]:
     refs: list[str] = []
-    for hit in _ANY_REF.finditer(found["rest"] if found else ""):
+    for hit in _ANY_REF.finditer(text):
         ref = f"{hit['repo'] or repo}#{hit['n']}"
         if ref not in refs:
             refs.append(ref)

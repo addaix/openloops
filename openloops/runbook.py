@@ -25,12 +25,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+from openloops.shell_words import commands_in
 from openloops.command_risk import LEVELS, combine, interactive_reasons, risk_floor
 from openloops.obligations import command_blocks, is_runnable
 from openloops.predicate_safety import write_effect
@@ -462,12 +464,60 @@ def _outside_single_quotes(text: str) -> str:
     return "".join(out)
 
 
-def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
+#: A run of X where a value goes (``AuthKey_XXXXXXXXXX``), and an upper-case word that
+#: names the value to put there (``HER_USERNAME``).
+_X_RUN = re.compile(r"[\w-]*X{4,}[\w-]*")
+_NAMES_A_VALUE = re.compile(
+    r"(?<![\w$\\{])[A-Z][A-Z0-9_]*_"
+    r"(?:USERNAME|USER|LOGIN|HANDLE|ID|EMAIL|NAME|HOST|DOMAIN|URL|ADDRESS|NUMBER)(?![\w=])"
+)
+#: Before such a word: what takes the name of a variable or a secret, not its value.
+_TAKES_NAMES = frozenset(
+    "secret variable export unset read printenv declare local grep rg env -e --env "
+    "--build-arg --name --secret --var".split()
+)
+
+
+def _words_to_fill_in(command: str, environ: Mapping[str, str]) -> set[str]:
+    """The words of *command* that stand for a value nobody gave. A name set in *environ*,
+    or used as a variable in the command, is a name; so is one given to what takes names.
+
+    >>> sorted(_words_to_fill_in("cp ~/AuthKey_XXXXXXXXXX.p8 k; gh api users/HER_USERNAME", {}))
+    ['AuthKey_XXXXXXXXXX', 'HER_USERNAME']
+    >>> _words_to_fill_in("gh secret set KEY_ID; d=$(mktemp /tmp/a.XXXXXX); A_URL=x b", {})
+    set()
+    """
+    try:
+        commands = commands_in(command)
+    except ValueError:
+        return set()  # its other readers say why
+    found: set[str] = set()
+    for words in commands:
+        for n, word in enumerate(words):
+            if re.search(r"[\s`]|\$\(", word):
+                continue  # a text or a script in quotes
+            if words[0] != "mktemp":
+                found.update(m.group(0) for m in _X_RUN.finditer(word))
+            if not _TAKES_NAMES.intersection(words[:n]):
+                found.update(m.group(0) for m in _NAMES_A_VALUE.finditer(word))
+    return {
+        w
+        for w in found
+        if w not in environ
+        and not re.search(rf"\${{?{re.escape(w)}\b|\b{re.escape(w)}=", command)
+    }
+
+
+def placeholder_hits(
+    text: str, *, command: bool = True, environ: Mapping[str, str] | None = None
+) -> list[str]:
     """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
     sorted, each once. In a ``command``, single-quoted text is literal and not searched.
     A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
     placeholders; a heredoc's body is searched (a config it writes can hold one), and
     so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
+    In a ``command``, a run of X and an upper-case word that names a value
+    (``HER_USERNAME``) are placeholders too, unless *environ* (``os.environ``) has it.
 
     >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
     ['<the token>']
@@ -501,6 +551,7 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
             m.group(0).replace(_APOSTROPHE_KEPT, "'")
             for m in _PLACEHOLDER.finditer(searched)
         }
+        | _words_to_fill_in(text, os.environ if environ is None else environ)
     )
 
 
