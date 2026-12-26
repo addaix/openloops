@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d1060249"></script>
+    <script src="../../_static/documentation_options.js?v=757e8650"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.306" />
+  <meta name="docsearch:version" content="0.1.307" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1055,10 +1055,21 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The same roots after Claude Code's directory-name encoding, which turns ``/``, ``_``</span>
 <span class="c1">#: and ``.`` into ``-``. Reversible by eye, and every bit as identifying.</span>
+<span class="c1">#:</span>
+<span class="c1">#: One spelling is a command's long option and not a path: two dashes that start a word,</span>
+<span class="c1">#: the anonymous root's name (or that name and ``-dir``), and the word's end (no letter,</span>
+<span class="c1">#: digit, ``_``, ``-``, slash or ``.word`` after it). It is left alone, so that a filed</span>
+<span class="c1">#: command still runs. Anything else after two dashes, or after more, is a path still.</span>
+<span class="c1">#: So a removed line of a diff that is only the bare home reads as the option, and stays.</span>
+<span class="n">_OPTION_MAY_START</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\s</span><span class="se">\"</span><span class="s2">'`(\[{|,;="</span>
+<span class="n">_NOT_AN_OPTION</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?:(?&lt;!-)|(?&lt;=[^</span><span class="si">{</span><span class="n">_OPTION_MAY_START</span><span class="si">}</span><span class="s2">]-)"</span>
+    <span class="sa">rf</span><span class="s2">"|(?!-</span><span class="si">{</span><span class="n">_ANON</span><span class="si">}</span><span class="s2">(?:-dir)?(?![\w\-/</span><span class="se">\\</span><span class="s2">]|\.\w)))"</span>
+<span class="p">)</span>
 <span class="n">_ENCODED_PATH_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"(?&lt;![\w])(?:"</span>
     <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"-</span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">-[A-Za-z0-9]+"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_NAMED</span><span class="p">)</span>
-    <span class="o">+</span> <span class="sa">rf</span><span class="s2">"|-</span><span class="si">{</span><span class="n">_ANON</span><span class="si">}</span><span class="s2">(?![\w]))"</span>
+    <span class="o">+</span> <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_NOT_AN_OPTION</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">_ANON</span><span class="si">}</span><span class="s2">(?![\w]))"</span>
 <span class="p">)</span>
 
 <span class="c1">#: What a home that is not this machine's is rewritten to. Keeps the tail, drops the who.</span>
@@ -1111,6 +1122,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    dash-encoded form ``-`` is the *separator*, so the same rule would stop the alias</span>
 <span class="sd">    matching at all — an encoded home is always followed by more of the path.</span>
 
+<span class="sd">    Where this machine's own home is the anonymous root, its encoded form also spells a</span>
+<span class="sd">    command's long option, which is left alone here as in :data:`_ENCODED_PATH_RE`.</span>
+
 <span class="sd">    &gt;&gt;&gt; bool(_anchored("/a/bob").search("/a/bobby"))</span>
 <span class="sd">    False</span>
 <span class="sd">    &gt;&gt;&gt; bool(_anchored("-a-bob").search("-a-bob-proj"))</span>
@@ -1119,7 +1133,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    False</span>
 <span class="sd">    """</span>
     <span class="n">trailing</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?![\w.\-])"</span> <span class="k">if</span> <span class="p">(</span><span class="s2">"/"</span> <span class="ow">in</span> <span class="n">src</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">src</span><span class="p">)</span> <span class="k">else</span> <span class="sa">r</span><span class="s2">"(?![\w.])"</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">src</span><span class="p">)</span> <span class="o">+</span> <span class="n">trailing</span><span class="p">)</span>
+    <span class="n">leading</span> <span class="o">=</span> <span class="n">_NOT_AN_OPTION</span> <span class="k">if</span> <span class="n">src</span> <span class="o">==</span> <span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">_ANON</span><span class="si">}</span><span class="s2">"</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">leading</span> <span class="o">+</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">src</span><span class="p">)</span> <span class="o">+</span> <span class="n">trailing</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="apply_aliases">
