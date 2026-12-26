@@ -312,3 +312,54 @@ def test_each_label_of_the_selections_row_fits_its_button(phone, width):
     row = "[...document.querySelectorAll('.selacts')].map(r => r.scrollWidth - r.clientWidth)"
     assert page.evaluate(row) == [0]
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+# -- three layout faults (#541) --
+
+
+@pytest.mark.parametrize("sort", ["suggested", "checked"])
+@pytest.mark.parametrize("width", [360, 390])
+def test_the_run_views_order_menu_is_whole(phone, width, sort):
+    page = phone("#run", size={"width": width, "height": 844})
+    page.evaluate("s => setRunSort(s)", sort)
+    page.wait_for_timeout(100)
+    box = page.locator(".sumline .sortby select").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width - 16
+    assert box["height"] >= 44
+
+
+@pytest.mark.parametrize("selecting", [False, True])
+def test_the_filter_panel_stays_beside_a_list_that_matches_nothing(phone, selecting):
+    page = phone(size={"width": 1280, "height": 800}, touch=False)
+    page.evaluate("on => { tsel.on = on; render() }", selecting)
+    before = page.locator(".fpanel").bounding_box()
+    page.evaluate("setTasksQuery('nothing has these words')")
+    page.wait_for_selector("main .empty")
+    panel, empty = (page.locator(s).bounding_box() for s in (".fpanel", ".empty"))
+    assert [panel["x"], panel["width"]] == [before["x"], before["width"]]
+    assert empty["x"] >= panel["x"] + panel["width"]
+    assert page.locator(".empty").count() == 1
+    page.locator(".empty button").first.click()  # and it can be widened again
+    page.wait_for_selector(".lrow")
+
+
+def test_an_empty_list_has_no_panel_where_there_is_no_room(phone):
+    page = phone(size={"width": 1000, "height": 800}, touch=False)
+    page.evaluate("setTasksQuery('nothing has these words')")
+    page.wait_for_selector("main .empty")
+    assert page.locator(".fpanel").count() == 0
+
+
+@pytest.mark.parametrize("width", [320, 359, 360, 390])
+def test_what_the_search_field_says_fits_it(phone, width):
+    page = phone(size={"width": width, "height": 640})
+    room = """() => { const q = document.getElementById('q'), c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(q);
+        c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        return q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - c.measureText(q.placeholder).width }"""
+    assert page.evaluate(room) >= 0
+    said = page.locator("#q").get_attribute("placeholder")
+    assert said == ("Search 40 tasks" if width > 320 else "Search")
+    page.evaluate(
+        "TASKS.push(...Array.from({ length: 999 }, (_, n) => ({ ...TASKS[0], id: `o/r#${n + 100}` }))); render()"
+    )
+    assert page.evaluate(room) >= 0

@@ -191,6 +191,7 @@ main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .sumline .pill { min-height: 44px }
+.sumline .sortby select { max-width: 42vw; text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -281,6 +282,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
   .ld { grid-template-columns: 260px minmax(280px, 2fr) 3fr }
   .fpanel { display: grid; gap: 10px; align-content: start; position: sticky; top: calc(var(--bar-h, 120px) + 8px); max-height: calc(100vh - var(--bar-h, 120px) - 24px); overflow: auto; padding-right: 4px }
   .fpanel h2 { font-size: var(--fs-3) }
+  .ld.none { grid-template-columns: 260px 1fr }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 /* the Tasks selection mode (#355): a row is a checkbox at every width */
@@ -1142,20 +1144,26 @@ const famLabel = (k, x) => taskFam(k)?.values.find(y => y.value === x)?.label ||
 const applied = () => Object.entries(TV.f).filter(([k, x]) => x.length && taskFam(k));
 
 /* --- the bar: search field and the Filter-and-sort button, shown in the Tasks view only --- */
+/* The first of these that fits the field: a count cut in the middle reads as another count. */
+const ink = document.createElement("canvas").getContext("2d");
+function searchHint(q, ...hints) {
+  const s = getComputedStyle(q); ink.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+  q.placeholder = hints.find(h => ink.measureText(h).width <= q.clientWidth) || hints.at(-1);
+}
 function tasksBar(on, pile = false) {
   $("#find").hidden = !(on || pile); $("#fbtn").hidden = !on || WIDEST.matches; $("#tally").hidden = on || pile;
   const q = $("#q");
   if (pile) {  // the same field searches the pile's items (#339)
     if (document.activeElement !== q && q.value !== PQ) q.value = PQ;
-    q.placeholder = `Search ${PILE.length} in the pile`; q.setAttribute("aria-label", "Search the pile");
+    searchHint(q, `Search ${PILE.length} in the pile`, "Search the pile", "Search"); q.setAttribute("aria-label", "Search the pile");
     return;
   }
   if (!on) return;
   q.setAttribute("aria-label", "Search tasks");
   if (document.activeElement !== q && q.value !== TV.q) q.value = TV.q;
-  q.placeholder = `Search ${TASKS.length} tasks`;
   const n = applied().length + (TV.s !== "suggested" ? 1 : 0);
   $("#fbadge").hidden = !n; $("#fbadge").textContent = n;
+  searchHint(q, `Search ${TASKS.length} tasks`, "Search tasks", "Search");
   $("#fbtn").setAttribute("aria-label", n ? `Filter and sort: ${n} applied` : "Filter and sort");
 }
 const onPile = () => (location.hash || "").startsWith("#pile");
@@ -1609,7 +1617,9 @@ function viewTasks(m) {
     if (moreTask) drawMore();
     return;
   }
-  m.replaceChildren(...[...head, ...(list.length ? cards : [tasksEmpty(view)]), more,
+  const body = list.length ? cards : [tasksEmpty(view)];
+  // the filter panel stays where it was when nothing matches: it is what widens the list again
+  m.replaceChildren(...[...head, ...(WIDEST.matches ? [el("div", { class: "ld none" }, tasksSheet({ panel: true }), ...body)] : body), more,
     boardFooter()].filter(Boolean));  // a null child would print "null"
   selRefocus(m);
   if (moreTask) drawMore();
