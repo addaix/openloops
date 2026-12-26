@@ -153,9 +153,16 @@ def _moves(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _since(row: Mapping[str, Any], *, handed: bool) -> datetime:
     """When the ask last moved: the message that moved it, else the day it was noted.
-    *handed*: a round gave the move to someone by hand, in the last entry."""
-    entries = (row.get("history") or [])[-1:] if handed else _moves(row)
-    for entry in reversed(entries):
+
+    *handed*: someone was given the move by hand since. The ledger does not say in which
+    entry, so it is taken to be the first that can be, and a later re-check changes nothing.
+    """
+    history, moves = row.get("history") or [], _moves(row)
+    if handed:
+        last = max((n for n, e in enumerate(history) if e in moves), default=0)
+        later = [e for e in history[last + 1 :] if e.get("note") != "confirmed"]
+        moves += later[:1]
+    for entry in reversed(moves):
         noted = _nm._iso(entry.get("recorded"))
         if at := _time(entry.get("anchor")) or _time(noted):
             return at
@@ -216,7 +223,7 @@ def _binding(
     found = []
     if phase == "requested" and holder != asker:
         found.append((row.get("respond_by"), True))
-    if holder != customer:
+    if phase != "delivered" and holder != customer:
         found.append((row.get("complete_by"), False))
     dates = [(_date(value, now), answer) for value, answer in found]
     return sorted(_Due(*date, answer) for date, answer in dates if date)
@@ -224,7 +231,8 @@ def _binding(
 
 def _same(row: Mapping[str, Any]) -> tuple[str, ...]:
     """What two copies of one ask, on two records, have in common."""
-    return tuple(str(row.get(k)) for k in ("kind", "from", "to", "ref", "at", "ask"))
+    who = (_party(row.get("from")), _party(row.get("to")))
+    return who + tuple(str(row.get(k)) for k in ("kind", "ref", "at", "ask"))
 
 
 # -- the rows -------------------------------------------------------------------------
@@ -270,12 +278,12 @@ def _holder(row: Mapping[str, Any]) -> str:
         # its state is kept there; a proposal that was rejected is over here
         if (view.get("register") or {}).get("error"):
             raise ValueError("its register does not answer")
-        holder = view.get("move")
+        holder = view["move"]
     elif row["state"] == "open":
         holder = row["next"]  # a round may have handed the move over
     else:
         return ""
-    return _party(holder).replace("nobody", "")
+    return "" if _party(holder) == "nobody" else _party(holder)
 
 
 def _found(
@@ -291,7 +299,9 @@ def _found(
     mine = holder == ME
     if not holder or (not mine and ME not in (asker, asked)):
         return None
-    if phase == "delivered" and not mine:
+    # whose move the phase makes it: another holder was given it by hand
+    handed = holder != _party((row.get("view") or {}).get("move") or holder)
+    if phase == "delivered" and not mine and not handed:
         return None  # the person did their part
     other = asked if holder == asker else asker
     dates = _binding(row, holder, phase, now)
@@ -301,8 +311,8 @@ def _found(
 
     proposed = bool(row.get("proposed"))
     near = [d for d in dates if d.at - now <= horizon]
-    if near:  # a broken date that a message stated says more than a guessed one
-        due = min(near, key=lambda d: not (d.stated and d.at < now))
+    if near:  # the soonest that a message stated says more than a guessed one
+        due = min(near, key=lambda d: not d.stated)
         late, sure = due.at < now, due.stated and not proposed
         tier = "escalated" if late and sure else "decide"
         levels = ("high", "medium") if mine else ("medium", "low")
@@ -312,8 +322,7 @@ def _found(
         at = due.at if late else due.at - horizon
     else:
         kept = bool(row.get("register"))
-        moved = _party((row.get("view") or {}).get("move") or holder)
-        since = _since(row, handed=not kept and moved != holder).astimezone(now.tzinfo)
+        since = _since(row, handed=handed).astimezone(now.tzinfo)
         if since - now > timedelta(days=1):
             raise ValueError("asked in the future")
         for due in dates:  # still to come: it stands for the wait
@@ -333,6 +342,8 @@ def _found(
             why = (
                 f"asked {_nm._ago(days)}, and the move is {'yours' if mine else holder}"
             )
+        elif handed:
+            why = f"the move was given to {'you' if mine else holder} {_nm._ago(days)}"
         else:
             why = _waited(phase, days, mine, holder, other)
     if proposed:

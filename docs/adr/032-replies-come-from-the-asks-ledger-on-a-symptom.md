@@ -22,9 +22,9 @@ The ledger belongs to acquaint. Its command lists one record's asks at a time (`
 | `asked` | a request or question of the person's, someone else holds the move, and a date binds them |
 | `awaited` | any other ask with the person on one side, whose move is someone else's |
 
-   Silent always: an ask between two other people, and what the person delivered and the other has not confirmed.
+   Silent always: an ask between two other people, and what the person delivered and the other has not confirmed. What was delivered and sent back is an ask with no date again.
 3. **A date counts only against the one it binds, while they hold the move**: `respond_by` whoever is to answer, until they do; `complete_by` whoever is to do the work, until it is delivered. The symptom is that the date is past, or within 24 hours. A bare date is the whole of that day, here.
-4. **Without such a date, the symptom is the wait** since the last message that moved the ask (not since a re-check). A `complete_by` does not stand in for an answer: until someone says yes, the wait counts too. A date still to come that nobody confirmed (inferred, or an agent's proposal) holds the wait back for 30 days at most. The wait is 3 business days (Saturday and Sunday do not count) until five replies are on record; then it is the 80th percentile of that party's past delays, held between
+4. **Without such a date, the symptom is the wait** since the last message that moved the ask (not since a re-check), or since a round gave the move to someone by hand. A `complete_by` does not stand in for an answer: until someone says yes, the wait counts too. A date still to come that nobody confirmed (inferred, or an agent's proposal) holds the wait back for 30 days at most. The wait is 3 business days (Saturday and Sunday do not count) until five replies are on record; then it is the 80th percentile of that party's past delays, held between
    - 3 and 10 business days for someone else;
    - 1 and 3 business days for the person: their own pace only shortens it.
 5. **What a false alarm costs against a miss.** A miss is a broken promise nobody notices; a false alarm costs a glance, but many of them cost the trust in the whole list. So nothing with a symptom is dropped, and what is unsure is placed low:
@@ -46,6 +46,7 @@ The ledger belongs to acquaint. Its command lists one record's asks at a time (`
 - `ol needs-me` starts one short command per record with asks (about a quarter of a second each). A listing of the whole store in acquaint would make it one, and only `replies.read_ledgers` would change. How many rows acquaint left out is read from its summary line; a summary that reads otherwise is said, not taken as none.
 - `sync status` also fails, and is said to, when the records folder is a git repository that acquaint did not set up. A command that only says where the records are would end that.
 - A register named both in acquaint and under `loops.sources` (ADR-031) has its asks listed by both: name it in one place.
+- The ledger does not say when a move was given by hand. The first entry since the ask last moved is taken, and a move given and then given back does not show: the wait then counts from before.
 - Public holidays count as business days.
 - `ol done` and `ol snooze` do not know these rows: an ask is settled, or put off, in the ledger.
 - Not built here: the follow-up clock (one `waiting` loop per ask, with its longer steps and its delivery through notices), and the weekly section with every open loop.

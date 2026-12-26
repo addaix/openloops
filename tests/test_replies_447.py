@@ -570,3 +570,83 @@ def test_none_of_the_three_is_put_on_the_board(tmp_path):
     data = N.needs_me(sources={"x": lambda now: rows}, now=NOW)
     assert data["total"] == 3
     assert "secret" not in N.write_board(tmp_path, data).read_text()
+
+
+def _handed(holder, *, ago=28, then=(), **kw):
+    """An ask whose move a round gave to *holder* by hand, looked at again *then*."""
+    checks = [{"state": "open", "anchor": _at(days=-n)} for n in (ago, *then)]
+    row = _ask(**{**OLD, **kw})
+    move = {
+        "requested": row["to"],
+        "promised": row["from"] if row["kind"] == "promise" else row["to"],
+        "delivered": row["to"] if row["kind"] == "promise" else row["from"],
+    }[row["phase"]]
+    history = [
+        OPENED,
+        *([] if row["phase"] == "requested" else [_moved(row["phase"], {"days": -29})]),
+    ]
+    return {
+        **row,
+        "next": holder,
+        "view": {"phase": row["phase"], "move": move},
+        "history": [*history, *checks],
+    }
+
+
+def test_looking_again_does_not_restart_the_wait_of_a_move_given_by_hand():
+    for row in (_handed("bob", then=[1], **MINE), _handed("me", then=[1])):
+        assert (
+            "28 days ago" in _one(row)[1]["why"] or "4 weeks ago" in _one(row)[1]["why"]
+        )
+    confirmed = _handed("bob", ago=1, **MINE)
+    confirmed["history"][-1]["note"] = "confirmed"  # given to bob when it was opened
+    assert _one(confirmed)[1]["at"] < _at(days=-20)
+
+
+def test_what_was_delivered_and_sent_back_waits_with_no_date():
+    late = {"phase": "delivered", "complete_by": _due(days=-10)}
+    source, row = _one(_handed("ada", **late))
+    assert (source, row["tier"]) == ("awaited", "fired")
+    source, row = _one(_handed("me", **late, **MINE))
+    assert (source, row["tier"]) == ("owed", "decide")
+    assert _report(_handed("ada", ago=1, **late))["awaited"] == []
+
+
+@pytest.mark.parametrize(
+    "row, to",
+    [
+        (_handed("me", kind="promise", phase="promised", **MINE), "you"),
+        (_handed("me", phase="promised"), "you"),
+        (_handed("bob", phase="promised"), "bob"),
+        (_handed("me", phase="delivered", **MINE), "you"),
+    ],
+)
+def test_a_move_given_by_hand_puts_no_words_in_a_mouth(row, to):
+    assert _one(row)[1]["why"] == f"the move was given to {to} 4 weeks ago"
+
+
+def test_a_guess_does_not_hide_a_stated_date_that_is_near():
+    guess, stated = _due("inferred", days=-3), _due(hours=5)
+    _, row = _one(_ask(**MINE, respond_by=guess, complete_by=stated))
+    assert row["severity"] == "high" and "within 5 h" in row["why"]
+
+
+def test_two_spellings_of_a_name_are_one_ask():
+    row = _ask(**MINE, **OLD)
+    rows = [(ADA, row), ("projects/engine", {**row, "from": "Ada"})]
+    assert len(R.replies_report(rows, NOW)["owed"]) == 1
+
+
+def test_one_message_that_asks_two_people_is_two_asks():
+    row = _ask(**OLD, ref="slack:group")
+    rows = [(ADA, row), ("people/bob", {**row, "to": "bob", "next": "bob"})]
+    assert len(R.replies_report(rows, NOW)["awaited"]) == 2
+
+
+def test_a_name_that_holds_nobody_is_a_name():
+    assert "from nobody-jones" in _one(_ask(**OLD, next="nobody-jones"))[1]["why"]
+
+
+def test_a_register_row_without_its_move_is_unread():
+    made = R.replies_report([(ADA, _ask(**OLD, register="reg:1"))], NOW)
+    assert made["bad"] == 1
