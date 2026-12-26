@@ -9,7 +9,8 @@ review packet (:func:`review_packet`), so the two never disagree.
 A row is a flat, JSON-ready dict:
 
 ``id`` (stable: ``source:ref``), ``source``, ``kind`` (``loop``, ``decision``, ``task``,
-``ask``, ``question``, ``capture``, ``waiting``, ``answer``, ``draft``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
+``ask``, ``question``, ``capture``, ``waiting``, ``answer``, ``draft``,
+``reply``), ``tier`` (one of :data:`TIERS`), ``severity`` (one of
 :data:`SEVERITIES`), ``title``, ``why`` (one line: why it is here now), ``url`` (or
 ``None``), ``ref`` (an issue ``owner/repo#N``, a loop id, a pile number), ``at`` (since
 when it has needed you, ISO), and ``act`` (the one command or tap that answers it, or
@@ -88,7 +89,7 @@ DFLT_STALE_TASK = timedelta(days=14)
 DFLT_STALE_CAPTURE = timedelta(days=3)
 
 #: The sources whose rows never leave the machine, whoever asks for the list.
-LOCAL_ONLY = frozenset({"drafts"})
+LOCAL_ONLY = frozenset({"drafts", "owed", "asked", "awaited"})
 
 Row = dict[str, Any]
 Source = Callable[[datetime], Iterable[Mapping[str, Any]]]
@@ -673,9 +674,10 @@ def default_sources(
 ) -> dict[str, Source]:
     """The sources :func:`needs_me` reads by default: reminders (the loops store), tasks
     (the board's ``tasks.json``, else the open manual tasks), the pile (the board's
-    ``pile.json``, else the pile repository), and sessions' asks (``tools.asks``, when
-    this openloops has it), and correspond's unsent drafts that need the person
-    (:mod:`openloops.drafts`). Each reads files already on disk where it can.
+    ``pile.json``, else the pile repository), sessions' asks (``tools.asks``, when
+    this openloops has it), correspond's unsent drafts that need the person
+    (:mod:`openloops.drafts`), and the replies owed, asked for and awaited in acquaint's
+    ledger (:mod:`openloops.replies`). Each reads files already on disk where it can.
 
     ``board_only``: for what is published (the board, the weekly page), the pile is read
     only from ``pile.json``, so a pile kept off the board stays off it, and an outside
@@ -687,7 +689,10 @@ def default_sources(
     work = board_work(work_dir)
     more = {}
     if not board_only:  # LOCAL_ONLY: words to other people
+        from openloops.replies import reply_sources
+
         more["drafts"] = _drafts_source()
+        more.update(reply_sources())
     if is_set(published_only=board_only):
         more["outside"] = _outside_source(outside, published_only=board_only)
     return {

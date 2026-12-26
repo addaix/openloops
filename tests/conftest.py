@@ -32,6 +32,8 @@ def isolated_dirs(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENLOOPS_CLOSE_OWNERS", raising=False)
     # Nor the developer's own drafts, where correspond is installed.
     monkeypatch.setenv("CORRESPOND_DATA_DIR", str(tmp_path / "correspond"))
+    # Nor their ledger of asks, where acquaint is installed.
+    monkeypatch.setenv("ACQUAINT_DATA_DIR", str(tmp_path / "acquaint"))
     return tmp_path
 
 
