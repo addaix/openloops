@@ -74,9 +74,10 @@ first answer (`"approve"` or `"decline"`), `via` says who gave it
 (`"page"`, `"terminal"` or `"timeout"`), [`answer()`](#openloops.plan_approval.ApprovalServer.answer) records one from
 elsewhere (the first wins), [`wait()`](#openloops.plan_approval.ApprovalServer.wait) waits for it.
 
-#### answer(decision, `*`, via)
+#### answer(decision, `*`, via, leave=(), reason='')
 
 Record *decision* if the question is still open; True if it was the first.
+*leave*: the tasks (their keys) that are left out of what is approved.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -112,7 +113,9 @@ asked again, anything else declines; what was typed before the question is dropp
 the command that opens a new page, for the page to give once it has expired. Returns `(approved, via)`, *via* being
 `"page"`, `"terminal"` or `"timeout"`: a `confirm=` strategy of
 `ol runbook-issue`. Raises `OSError` when no server can listen (the caller asks in
-the terminal instead).
+the terminal instead). Its `leave` names the tasks of a batch that are left out:
+approved on the page, the yes is to the rest; typed here (`leave out 12 34`), it is
+no yes yet.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

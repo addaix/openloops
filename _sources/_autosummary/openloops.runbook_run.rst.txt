@@ -18,6 +18,7 @@ openloops.runbook\_run
       run_task
       run_plan
       goes_on
+      done_steps
       history
       ran_before
       ran_before_text

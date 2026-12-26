@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d310320c"></script>
+    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.321" />
+  <meta name="docsearch:version" content="0.1.322" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3407,6 +3407,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">closer</span> <span class="k">as</span> <span class="n">_closer</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">runbook_issue</span> <span class="k">as</span> <span class="n">ri</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.leave_out</span><span class="w"> </span><span class="kn">import</span> <span class="n">left_before</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">ONE_BY_ONE</span><span class="p">,</span> <span class="n">parse_verify</span><span class="p">,</span> <span class="n">runbook_lines</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span><span class="p">,</span> <span class="n">parse_ref</span>
 
@@ -3518,6 +3519,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="n">done</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows_out</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"already_done"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">r</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]}</span>
     <span class="n">rows_out</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">by_issue</span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"issue"</span><span class="p">]][</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">left_before</span><span class="p">(</span><span class="n">plans</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows_out</span><span class="p">:</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">"left_before"</span><span class="p">]</span> <span class="o">=</span> <span class="n">before</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"issue"</span><span class="p">],</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
         <span class="s2">"hash"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
@@ -3539,6 +3543,51 @@ window.runMermaid = runMermaid;</script>
             <span class="p">},</span>
         <span class="p">),</span>
         <span class="s2">"run_line"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"cd ~ &amp;&amp; ol runbook-run </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> --tty --approve </span><span class="si">{</span><span class="n">digest</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">runbook_leave_out</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">tasks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">shown_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Leave whole *tasks* out of a saved batch: save what stays as a plan of its own, keep a</span>
+<span class="sd">    record, approve nothing. Once one of the two is approved, wherever, the other is</span>
+<span class="sd">    superseded; so a batch that was itself approved, or is not current, is not cut.</span>
+<span class="sd">    *shown_hash* is the full hash of the batch that was read; one</span>
+<span class="sd">    that changed since is refused. A task with a step that already succeeded in a run of the</span>
+<span class="sd">    batch goes too: the smaller plan is a new one, and would run it again.</span>
+
+<span class="sd">    Returns ``{plan, hash, ids, left_out, ran}``: ``ids`` maps the step ids of the batch to</span>
+<span class="sd">    those of the smaller plan, ``ran`` lists the tasks that went because they had begun.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">leave_out</span> <span class="k">as</span> <span class="n">lo</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">plan_hash</span>
+
+    <span class="n">rr</span> <span class="o">=</span> <span class="n">_runbook_run_module</span><span class="p">()</span>
+    <span class="n">plans</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">runbooks_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">load_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">plan_hash</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">!=</span> <span class="n">shown_hash</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="si">}</span><span class="s2"> changed after it was shown: plan it again"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">why</span> <span class="o">:=</span> <span class="n">rr</span><span class="o">.</span><span class="n">not_current</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rr</span><span class="o">.</span><span class="n">approval_of</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"plan </span><span class="si">{</span><span class="n">plan</span><span class="si">}</span><span class="s2"> was approved as a whole already: plan it again"</span><span class="p">)</span>
+    <span class="n">done</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">done_steps</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">)</span>
+    <span class="n">begun</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="o">.</span><span class="n">issue</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">command</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">batch</span><span class="o">.</span><span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">done</span><span class="p">}</span>
+    <span class="n">ran</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">begun</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">tasks</span><span class="p">))</span>
+    <span class="n">smaller</span><span class="p">,</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">lo</span><span class="o">.</span><span class="n">without</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">tasks</span><span class="p">,</span> <span class="o">*</span><span class="n">ran</span><span class="p">])</span>
+    <span class="n">lo</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">shown</span><span class="o">=</span><span class="n">batch</span><span class="p">,</span> <span class="n">rest</span><span class="o">=</span><span class="n">smaller</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">)</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">rr</span><span class="o">.</span><span class="n">save_plan</span><span class="p">(</span><span class="n">smaller</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">plans</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"plan"</span><span class="p">:</span> <span class="n">smaller</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="s2">"hash"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
+        <span class="s2">"ids"</span><span class="p">:</span> <span class="n">ids</span><span class="p">,</span>
+        <span class="s2">"left_out"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">tasks</span><span class="p">),</span>
+        <span class="s2">"ran"</span><span class="p">:</span> <span class="n">ran</span><span class="p">,</span>
     <span class="p">}</span>
 
 

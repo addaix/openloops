@@ -1,0 +1,21 @@
+openloops.leave\_out
+====================
+
+.. automodule:: openloops.leave_out
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      without
+      smaller_row
+      tasks_of
+      named_tasks
+      parse_leave_out
+      record
+      family
+      approved_since
+      left_before
+      task_prompt
+   

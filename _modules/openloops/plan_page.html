@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d310320c"></script>
+    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.321" />
+  <meta name="docsearch:version" content="0.1.322" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -759,6 +759,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.leave_out</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_REASON</span><span class="p">,</span> <span class="n">PROMPT_HEAD</span><span class="p">,</span> <span class="n">task_prompt</span><span class="p">,</span> <span class="n">tasks_of</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">ONE_BY_ONE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">visible</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stake_cues</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -866,8 +867,44 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">form.answer .cue-grave~.buttons button.approve{background:transparent;color:var(--fg);</span>
 <span class="s2">border:2px solid var(--fg)}</span>
 <span class="s2">form.answer .cue-grave~.buttons button.decline{background:var(--fg);color:var(--bg)}</span>
+<span class="s2">.task-head{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 8px}</span>
+<span class="s2">.task-head h2{margin:0;flex:1 1 260px;overflow-wrap:anywhere}</span>
+<span class="s2">label.pick{display:inline-flex;gap:10px;align-items:center;min-height:44px;padding:0 14px;</span>
+<span class="s2">border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:.95rem}</span>
+<span class="s2">label.pick input{width:20px;height:20px;margin:0;accent-color:var(--fg)}</span>
+<span class="s2">label.pick:has(input:checked){border-color:var(--fg);font-weight:600}</span>
+<span class="s2">details.prompt{margin:8px 0;font-size:.95rem}</span>
+<span class="s2">details.prompt summary{cursor:pointer;color:var(--muted-fg);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}</span>
+<span class="s2">details.prompt pre{-webkit-user-select:all;user-select:all}</span>
+<span class="s2">form.answer .some{flex:1 1 100%;display:flex;gap:10px;align-items:end;flex-wrap:wrap}</span>
+<span class="s2">form.answer .some label{flex:1 1 240px;font-size:.95rem}</span>
+<span class="s2">form.answer .some input{font:1rem var(--sans);min-height:44px;padding:0 12px;width:100%;display:block;</span>
+<span class="s2">margin-top:6px;background:var(--card);color:var(--fg);border:1px solid var(--border);</span>
+<span class="s2">border-radius:var(--radius);box-sizing:border-box}</span>
+<span class="s2">form.answer .some button{background:var(--card);color:var(--fg)}</span>
+<span class="s2">form.answer button.rest{border:2px solid var(--fg)}</span>
+<span class="s2">form.answer button:disabled{opacity:.45;cursor:default}</span>
 <span class="s2">button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}</span>
 <span class="s2">"""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Answer</span><span class="p">(</span><span class="nb">tuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""``(approved, surface)``, the answer to a plan, and what it leaves out of a batch:</span>
+<span class="sd">    ``leave`` (the tasks, as they were named) and ``reason``. Approved with something left</span>
+<span class="sd">    out is a yes to the rest alone.</span>
+
+<span class="sd">    &gt;&gt;&gt; approved, surface = Answer(True, "page", leave=["i2"])</span>
+<span class="sd">    &gt;&gt;&gt; approved, surface, Answer(True, "page") == (True, "page")</span>
+<span class="sd">    (True, 'page', True)</span>
+<span class="sd">    """</span>
+
+    <span class="n">leave</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">approved</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">surface</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">leave</span><span class="o">=</span><span class="p">(),</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="n">made</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="p">(</span><span class="n">approved</span><span class="p">,</span> <span class="n">surface</span><span class="p">))</span>
+        <span class="n">made</span><span class="o">.</span><span class="n">leave</span><span class="p">,</span> <span class="n">made</span><span class="o">.</span><span class="n">reason</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">leave</span><span class="p">),</span> <span class="n">reason</span>
+        <span class="k">return</span> <span class="n">made</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_e</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -983,8 +1020,31 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_pick</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="c1"># dead until the page's script is there: in some browsers Return on a box sends the form</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'&lt;label class="pick"&gt;&lt;input type="checkbox" name="out" value="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="si">}</span><span class="s1">" '</span>
+        <span class="s1">'form="answer" autocomplete="off" disabled&gt;Leave out&lt;/label&gt;'</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_prompt</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The prompt to hand an agent about *task*, to copy by hand; a tap selects it all."""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s1">'&lt;details class="prompt"&gt;&lt;summary&gt;Not sure? A prompt to ask an agent about it'</span>
+        <span class="sa">f</span><span class="s1">'&lt;/summary&gt;&lt;pre&gt;&lt;span class="head"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">PROMPT_HEAD</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/span&gt;</span><span class="se">\n\n</span><span class="s1">'</span>
+        <span class="sa">f</span><span class="s1">'&lt;span class="task"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">task_prompt</span><span class="p">(</span><span class="n">task</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/span&gt;&lt;/pre&gt;&lt;/details&gt;'</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_can_leave_out</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">tasks_of</span><span class="p">(</span><span class="n">row</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">1</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">live</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()}</span>
+    <span class="n">tasks</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]:</span> <span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tasks_of</span><span class="p">(</span><span class="n">row</span><span class="p">)}</span>
+    <span class="n">pick</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">_pick</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]))</span> <span class="k">if</span> <span class="n">live</span> <span class="ow">and</span> <span class="n">_can_leave_out</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">else</span> <span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="s2">""</span>
     <span class="n">issues</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">_top</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span><span class="si">}</span><span class="s2"> issue(s) in one plan"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"batch"</span><span class="p">),</span>
@@ -997,17 +1057,24 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"already_done"</span><span class="p">)</span>
             <span class="k">else</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closes"</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'keep_open'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="n">tasks</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="s2">"issue"</span><span class="p">]]</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"&lt;h2&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'issue'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'title'</span><span class="p">))</span><span class="si">}{</span><span class="n">_e</span><span class="p">(</span><span class="n">state</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/h2&gt;"</span>
+            <span class="sa">f</span><span class="s1">'&lt;div class="task-head"&gt;&lt;h2&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issue"</span><span class="p">))</span><span class="si">}</span><span class="s1">: '</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'title'</span><span class="p">))</span><span class="si">}{</span><span class="n">_e</span><span class="p">(</span><span class="n">state</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/h2&gt;</span><span class="si">{</span><span class="n">pick</span><span class="p">(</span><span class="n">task</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/div&gt;"</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"left_before"</span><span class="p">):</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s1">'&lt;p class="note plain"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"left_before"</span><span class="p">])</span><span class="si">}</span><span class="s1">&lt;/p&gt;'</span><span class="p">)</span>
         <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span>
             <span class="n">_step</span><span class="p">(</span><span class="n">by_id</span><span class="p">[</span><span class="n">sid</span><span class="p">])</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
         <span class="p">]</span>  <span class="c1"># never hide one</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_check</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"check"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_prompt</span><span class="p">(</span><span class="n">task</span><span class="p">))</span>
     <span class="n">loose</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issue"</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">loose</span><span class="p">:</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"&lt;h2&gt;No issue (runs, reports, closes nothing)&lt;/h2&gt;"</span><span class="p">)</span>
-        <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="n">_step</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">loose</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">loose</span><span class="p">:</span>
+            <span class="n">task</span> <span class="o">=</span> <span class="n">tasks</span><span class="p">[</span><span class="n">step</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]]</span>
+            <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="n">_step</span><span class="p">(</span><span class="n">step</span><span class="p">),</span> <span class="n">pick</span><span class="p">(</span><span class="n">task</span><span class="p">),</span> <span class="n">_prompt</span><span class="p">(</span><span class="n">task</span><span class="p">)]</span>
     <span class="n">skipped</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skipped"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
     <span class="k">if</span> <span class="n">skipped</span><span class="p">:</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"&lt;h2&gt;Skipped&lt;/h2&gt;&lt;ul&gt;"</span><span class="p">)</span>
@@ -1064,6 +1131,24 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_some</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The answer for a part of a batch: the ticked tasks are left out, the rest approved.</span>
+<span class="sd">    Its controls are dead until the page's script has taken hold of them."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_can_leave_out</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="c1"># Return in the reason must press no answer: the first submit button is a dead one</span>
+        <span class="s1">'&lt;button type="submit" disabled hidden&gt;&lt;/button&gt;'</span>
+        <span class="s1">'&lt;div class="some"&gt;&lt;label&gt;Why leave out the ticked tasks (optional)'</span>
+        <span class="sa">f</span><span class="s1">'&lt;input name="reason" maxlength="</span><span class="si">{</span><span class="n">MAX_REASON</span><span class="si">}</span><span class="s1">" autocomplete="off" disabled&gt;&lt;/label&gt;'</span>
+        <span class="s1">'&lt;button class="copy" type="button" hidden&gt;Copy a prompt&lt;/button&gt;'</span>
+        <span class="s1">'&lt;button class="rest" type="submit" name="decision" value="rest" disabled&gt;'</span>
+        <span class="s2">"Leave out the ticked, approve the rest&lt;/button&gt;"</span>
+        <span class="s1">'&lt;p class="noscript"&gt;These controls need the page</span><span class="se">\'</span><span class="s1">s script, which did not run: '</span>
+        <span class="s2">"to leave tasks out, type leave out 12 34 (issue numbers) in the terminal.&lt;/p&gt;&lt;/div&gt;"</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_answer_form</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Approve and Decline, posted to *action* with the plan's full hash (#254). What is</span>
 <span class="sd">    at stake is said again here, beside the buttons, where the answer is given."""</span>
@@ -1071,17 +1156,18 @@ window.runMermaid = runMermaid;</script>
     <span class="n">cue</span> <span class="o">=</span> <span class="n">cue_banner</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">says</span><span class="o">=</span><span class="n">_changes</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
     <span class="n">short</span> <span class="o">=</span> <span class="n">_e</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="n">HASH_SHOWN</span><span class="p">])</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s1">'&lt;form class="answer" method="post" action="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">action</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;'</span>
+        <span class="sa">f</span><span class="s1">'&lt;form class="answer" id="answer" method="post" action="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">action</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="sa">f</span><span class="s1">'&lt;input type="hidden" name="hash" value="</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">))</span><span class="si">}</span><span class="s1">"&gt;'</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cue</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">plan</span><span class="p">[</span><span class="s1">'look'</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="s1">'calm'</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span>
         <span class="sa">f</span><span class="s1">'&lt;span class="ask"&gt;Run plan &lt;b&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/b&gt; at hash &lt;b&gt;</span><span class="si">{</span><span class="n">short</span><span class="si">}</span><span class="s1">&lt;/b&gt;: '</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">_counts</span><span class="p">(</span><span class="n">row</span><span class="p">))</span><span class="si">}</span><span class="s2">?&lt;/span&gt;"</span>
-        <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">_gesture</span><span class="p">(</span><span class="n">gesture_phrase</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;span class="buttons"&gt;'</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_gesture</span><span class="p">(</span><span class="n">gesture_phrase</span><span class="p">(</span><span class="n">plan</span><span class="p">))</span><span class="si">}{</span><span class="n">_some</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="s1">'&lt;span class="buttons"&gt;'</span>
         <span class="s1">'&lt;button class="decline" type="submit" name="decision" value="decline" '</span>
         <span class="s2">"formnovalidate&gt;"</span>
         <span class="s2">"Decline&lt;/button&gt;"</span>
         <span class="s1">'&lt;button class="approve" type="submit" name="decision" value="approve"&gt;'</span>
-        <span class="s2">"Approve&lt;/button&gt;&lt;/span&gt;&lt;/form&gt;"</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Approve all'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">_can_leave_out</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'Approve'</span><span class="si">}</span><span class="s2">&lt;/button&gt;&lt;/span&gt;&lt;/form&gt;"</span>
     <span class="p">)</span>
 
 
@@ -1176,6 +1262,57 @@ window.runMermaid = runMermaid;</script>
 <span class="s2">window.addEventListener('pageshow', (event) =&gt; {</span>
 <span class="s2">  if (event.persisted) { busy = false; look(); }</span>
 <span class="s2">});</span>
+<span class="s2">const boxes = [...document.querySelectorAll('input[name=out]')];</span>
+<span class="s2">if (boxes.length) {  // a batch: the ticked tasks are left out, or asked about</span>
+<span class="s2">  const rest = form.querySelector('.rest'), all = form.querySelector('.approve');</span>
+<span class="s2">  const copy = form.querySelector('.copy'), says = rest.textContent;</span>
+<span class="s2">  const why = form.querySelector('input[name=reason]');</span>
+<span class="s2">  const ticked = () =&gt; boxes.filter((box) =&gt; box.checked);</span>
+<span class="s2">  const count = () =&gt; {</span>
+<span class="s2">    const n = ticked().length, left = boxes.length - n;</span>
+<span class="s2">    const reason = why.value.trim() !== '';</span>
+<span class="s2">    rest.disabled = !n || !left;</span>
+<span class="s2">    all.disabled = n &gt; 0 || reason;</span>
+<span class="s2">    copy.disabled = !n;</span>
+<span class="s2">    copy.textContent = n &gt; 1 ? `Copy a prompt about $</span><span class="si">{n}</span><span class="s2">` : 'Copy a prompt';</span>
+<span class="s2">    rest.textContent = n &amp;&amp; left ? `Leave out $</span><span class="si">{n}</span><span class="s2">, approve the other $</span><span class="si">{left}</span><span class="s2">`</span>
+<span class="s2">      : reason &amp;&amp; !n ? 'Tick the tasks to leave out' : says;</span>
+<span class="s2">  };</span>
+<span class="s2">  copy.hidden = false;</span>
+<span class="s2">  copy.addEventListener('click', async () =&gt; {</span>
+<span class="s2">    const prompts = ticked().map((box) =&gt; {</span>
+<span class="s2">      let at = box.closest('.task-head') || box.closest('.pick');</span>
+<span class="s2">      while (!at.matches('details.prompt')) at = at.nextElementSibling;</span>
+<span class="s2">      return at;</span>
+<span class="s2">    });</span>
+<span class="s2">    const parts = prompts.map((at) =&gt; at.querySelector('.task').textContent);</span>
+<span class="s2">    const text = [prompts[0].querySelector('.head').textContent, ...parts].join('</span><span class="se">\\</span><span class="s2">n</span><span class="se">\\</span><span class="s2">n');</span>
+<span class="s2">    try {</span>
+<span class="s2">      await navigator.clipboard.writeText(text);</span>
+<span class="s2">      copy.textContent = 'Copied';</span>
+<span class="s2">      setTimeout(count, 2000);</span>
+<span class="s2">    } catch {  // no clipboard here: the text itself, to select</span>
+<span class="s2">      for (const at of prompts) at.open = true;</span>
+<span class="s2">      prompts[0].scrollIntoView();</span>
+<span class="s2">    }</span>
+<span class="s2">  });</span>
+<span class="s2">  for (const box of boxes) {</span>
+<span class="s2">    box.addEventListener('change', count);</span>
+<span class="s2">    // what is sent is what was ticked when the button was pressed</span>
+<span class="s2">    box.addEventListener('click', (event) =&gt; { if (pressed) event.preventDefault(); });</span>
+<span class="s2">  }</span>
+<span class="s2">  why.addEventListener('beforeinput', (event) =&gt; { if (pressed) event.preventDefault(); });</span>
+<span class="s2">  for (const input of [why, ...boxes]) {  // Return answers nothing: a button does</span>
+<span class="s2">    input.addEventListener('keydown', (event) =&gt; {</span>
+<span class="s2">      if (event.key === 'Enter') event.preventDefault();</span>
+<span class="s2">    });</span>
+<span class="s2">    input.disabled = false;</span>
+<span class="s2">  }</span>
+<span class="s2">  form.querySelector('.noscript').hidden = true;</span>
+<span class="s2">  why.addEventListener('input', count);</span>
+<span class="s2">  window.addEventListener('pageshow', count);</span>
+<span class="s2">  count();</span>
+<span class="s2">}</span>
 <span class="s2">})();"""</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"@OPEN@"</span><span class="p">,</span> <span class="n">STATE_OPEN</span><span class="p">)</span>
 
 
@@ -1194,7 +1331,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the page has expired when its server is gone (as long as the tab stays loaded)."""</span>
     <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Plan </span><span class="si">{</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'plan'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">look</span> <span class="o">=</span> <span class="n">read_plan</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())[</span><span class="s2">"look"</span><span class="p">]</span>
-    <span class="n">body</span> <span class="o">=</span> <span class="n">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="k">else</span> <span class="n">_single</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_batch</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">live</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">answer_action</span><span class="p">))</span> <span class="k">if</span> <span class="n">batch</span> <span class="k">else</span> <span class="n">_single</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
     <span class="n">csp</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">_CSP</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"form-action 'none'"</span><span class="p">,</span> <span class="s2">"form-action 'self'"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">answer_action</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d310320c"></script>
+    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.321" />
+  <meta name="docsearch:version" content="0.1.322" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -772,17 +772,19 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPStatus</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">http.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseHTTPRequestHandler</span><span class="p">,</span> <span class="n">ThreadingHTTPServer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_qs</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.leave_out</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_REASON</span><span class="p">,</span> <span class="n">parse_leave_out</span><span class="p">,</span> <span class="n">tasks_of</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.plan_page</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DFLT_PAGES_DIR</span><span class="p">,</span>
     <span class="n">HASH_SHOWN</span><span class="p">,</span>
     <span class="n">STATE_OPEN</span><span class="p">,</span>
+    <span class="n">Answer</span><span class="p">,</span>
     <span class="n">_e</span><span class="p">,</span>
     <span class="n">approve_phrase</span><span class="p">,</span>
     <span class="n">ended_page</span><span class="p">,</span>
@@ -801,8 +803,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">TOKEN_BYTES</span> <span class="o">=</span> <span class="mi">32</span>
 <span class="c1">#: How long the question waits for an answer before it declines (seconds).</span>
 <span class="n">DFLT_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">600</span>
-<span class="c1">#: The largest answer body accepted (the form sends well under 200 bytes).</span>
-<span class="n">MAX_BODY</span> <span class="o">=</span> <span class="mi">2048</span>
+<span class="c1">#: The largest answer body accepted (the form sends a few</span>
+<span class="c1">#: bytes per ticked task, and a short reason).</span>
+<span class="n">MAX_BODY</span> <span class="o">=</span> <span class="mi">16384</span>
 <span class="c1">#: How much of a refused request's body is read and dropped, and for how long (seconds):</span>
 <span class="c1">#: closing on what is unread resets the connection, and Windows then loses the answer.</span>
 <span class="n">MAX_DROPPED</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span>
@@ -823,9 +826,32 @@ window.runMermaid = runMermaid;</script>
 <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_answered_page</span><span class="p">(</span><span class="n">decision</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">via</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="c1">#: The form's answer that approves a batch without its ticked tasks.</span>
+<span class="n">REST</span> <span class="o">=</span> <span class="s2">"rest"</span>
+<span class="n">TICK_SOME</span> <span class="o">=</span> <span class="s2">"Tick the tasks to leave out: at least one, and not all of them."</span>
+<span class="n">TICKED</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"Some tasks are ticked to be left out, or a reason to leave some out is written. "</span>
+    <span class="s2">"Approve them all with none ticked and no reason, or press “Leave out the ticked, "</span>
+    <span class="s2">"approve the rest”."</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_again_page</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What an answer that says two things gets: nothing was decided, go back."""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s1">'&lt;!DOCTYPE html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;'</span>
+        <span class="s1">'&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;'</span>
+        <span class="s2">"&lt;title&gt;Not answered yet&lt;/title&gt;&lt;style&gt;body{font:16px/1.5 system-ui,sans-serif;"</span>
+        <span class="s2">"margin:0 auto;max-width:36em;padding:24px}@media (prefers-color-scheme:dark)"</span>
+        <span class="s2">"{body{background:#0e0e10;color:#ededf0}}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;main&gt;"</span>
+        <span class="sa">f</span><span class="s2">"&lt;h1&gt;Not answered yet&lt;/h1&gt;&lt;p&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">why</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/p&gt;&lt;p&gt;Nothing was approved. Go back to "</span>
+        <span class="s2">"the plan and answer again.&lt;/p&gt;&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_answered_page</span><span class="p">(</span><span class="n">decision</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">via</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">left</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">said</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="p">(</span><span class="s2">"approve"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">):</span> <span class="s2">"Approved"</span><span class="p">,</span>
+        <span class="p">(</span><span class="s2">"approve"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">):</span> <span class="sa">f</span><span class="s2">"Approved, </span><span class="si">{</span><span class="n">left</span><span class="si">}</span><span class="s2"> left out"</span> <span class="k">if</span> <span class="n">left</span> <span class="k">else</span> <span class="s2">"Approved"</span><span class="p">,</span>
         <span class="p">(</span><span class="s2">"decline"</span><span class="p">,</span> <span class="s2">"page"</span><span class="p">):</span> <span class="s2">"Declined"</span><span class="p">,</span>
     <span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">decision</span><span class="p">,</span> <span class="n">via</span><span class="p">),</span> <span class="s2">"Already answered"</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
@@ -873,6 +899,10 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_answered</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">decision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">via</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">leave</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reason</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="n">tasks</span> <span class="o">=</span> <span class="n">tasks_of</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tasks</span><span class="p">}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_httpd</span> <span class="o">=</span> <span class="n">_QuietServer</span><span class="p">((</span><span class="n">host</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handler</span><span class="p">())</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_httpd</span><span class="o">.</span><span class="n">server_address</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"/p/</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_token</span><span class="si">}</span><span class="s2">"</span>
@@ -902,14 +932,18 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ApprovalServer.answer">
 <a class="viewcode-back" href="../../_autosummary/openloops.plan_approval.html#openloops.plan_approval.ApprovalServer.answer">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">decision</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">via</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Record *decision* if the question is still open; True if it was the first."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">decision</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">via</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">leave</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Record *decision* if the question is still open; True if it was the first.</span>
+<span class="sd">        *leave*: the tasks (their keys) that are left out of what is approved."""</span>
         <span class="k">if</span> <span class="n">decision</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DECISIONS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"decision must be one of </span><span class="si">{</span><span class="n">DECISIONS</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">decision</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">decision</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_closed</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">False</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">decision</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">via</span> <span class="o">=</span> <span class="n">decision</span><span class="p">,</span> <span class="n">via</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">leave</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reason</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">leave</span><span class="p">),</span> <span class="n">reason</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_answered</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
         <span class="k">return</span> <span class="kc">True</span></div>
 
@@ -982,7 +1016,10 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"frame-ancestors 'none'"</span>
                 <span class="p">)</span>
                 <span class="n">page</span> <span class="o">=</span> <span class="n">_answered_page</span><span class="p">(</span>
-                    <span class="n">server</span><span class="o">.</span><span class="n">decision</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">server</span><span class="o">.</span><span class="n">via</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span>
+                    <span class="n">server</span><span class="o">.</span><span class="n">decision</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="n">server</span><span class="o">.</span><span class="n">via</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">,</span>
+                    <span class="n">left</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">leave</span><span class="p">),</span>
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">csp</span><span class="o">=</span><span class="n">csp</span><span class="p">)</span>
 
@@ -1031,18 +1068,32 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">sent_hash</span> <span class="o">=</span> <span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hash"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])</span>
                 <span class="k">if</span> <span class="p">(</span>
                     <span class="nb">len</span><span class="p">(</span><span class="n">decision</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span>
-                    <span class="ow">or</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DECISIONS</span>
+                    <span class="ow">or</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">DECISIONS</span><span class="p">,</span> <span class="n">REST</span><span class="p">)</span>
                     <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">sent_hash</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span>
                     <span class="ow">or</span> <span class="ow">not</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span>
                         <span class="n">sent_hash</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">server</span><span class="o">.</span><span class="n">_hash</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
                     <span class="p">)</span>
                 <span class="p">):</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">)</span>
+                <span class="n">some</span> <span class="o">=</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">REST</span>
+                <span class="n">out</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"out"</span><span class="p">,</span> <span class="p">[])))</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">server</span><span class="o">.</span><span class="n">_keys</span><span class="o">.</span><span class="n">issuperset</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">some</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">_keys</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">,</span> <span class="n">_again_page</span><span class="p">(</span><span class="n">TICK_SOME</span><span class="p">))</span>
+                <span class="n">reason</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="n">MAX_REASON</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"approve"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="n">reason</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">,</span> <span class="n">_again_page</span><span class="p">(</span><span class="n">TICKED</span><span class="p">))</span>
                 <span class="n">typed</span> <span class="o">=</span> <span class="n">normal_phrase</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"typed"</span><span class="p">,</span> <span class="p">[</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">])</span>
                 <span class="n">phrase</span> <span class="o">=</span> <span class="n">approve_phrase</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">row</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"approve"</span> <span class="ow">and</span> <span class="n">phrase</span> <span class="ow">and</span> <span class="n">typed</span> <span class="o">!=</span> <span class="n">phrase</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"decline"</span> <span class="ow">and</span> <span class="n">phrase</span> <span class="ow">and</span> <span class="n">typed</span> <span class="o">!=</span> <span class="n">phrase</span><span class="p">:</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">BAD_REQUEST</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">server</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">via</span><span class="o">=</span><span class="s2">"page"</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">server</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span>
+                    <span class="s2">"approve"</span> <span class="k">if</span> <span class="n">some</span> <span class="k">else</span> <span class="n">decision</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                    <span class="n">via</span><span class="o">=</span><span class="s2">"page"</span><span class="p">,</span>
+                    <span class="n">leave</span><span class="o">=</span><span class="n">out</span> <span class="k">if</span> <span class="n">some</span> <span class="k">else</span> <span class="p">(),</span>
+                    <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="k">if</span> <span class="n">some</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="p">):</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_answered</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">CONFLICT</span><span class="p">)</span>
                 <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_answered</span><span class="p">(</span><span class="n">HTTPStatus</span><span class="o">.</span><span class="n">OK</span><span class="p">)</span>
 
@@ -1148,7 +1199,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the command that opens a new page, for the page to give once it has expired. Returns ``(approved, via)``, *via* being</span>
 <span class="sd">    ``"page"``, ``"terminal"`` or ``"timeout"``: a ``confirm=`` strategy of</span>
 <span class="sd">    ``ol runbook-issue``. Raises ``OSError`` when no server can listen (the caller asks in</span>
-<span class="sd">    the terminal instead)."""</span>
+<span class="sd">    the terminal instead). Its ``leave`` names the tasks of a batch that are left out:</span>
+<span class="sd">    approved on the page, the yes is to the rest; typed here (``leave out 12 34``), it is</span>
+<span class="sd">    no yes yet."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.plan_page</span><span class="w"> </span><span class="kn">import</span> <span class="n">_open</span>
 
     <span class="n">short</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">])[:</span><span class="n">HASH_SHOWN</span><span class="p">]</span>
@@ -1181,7 +1234,13 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">server</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="s2">"decline"</span><span class="p">,</span> <span class="n">via</span><span class="o">=</span><span class="s2">"timeout"</span><span class="p">)</span>
                     <span class="k">break</span>
                 <span class="k">if</span> <span class="n">read_ready</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">poll</span><span class="p">,</span> <span class="n">left</span><span class="p">)):</span>
-                    <span class="n">typed</span> <span class="o">=</span> <span class="n">_typed_answer</span><span class="p">(</span><span class="n">read_line</span><span class="p">())</span>
+                    <span class="n">line</span> <span class="o">=</span> <span class="n">read_line</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="s2">"issues"</span> <span class="ow">in</span> <span class="n">row</span> <span class="ow">and</span> <span class="p">(</span><span class="n">asked</span> <span class="o">:=</span> <span class="n">parse_leave_out</span><span class="p">(</span><span class="n">line</span><span class="p">)):</span>
+                        <span class="n">server</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span>
+                            <span class="s2">"decline"</span><span class="p">,</span> <span class="n">via</span><span class="o">=</span><span class="s2">"terminal"</span><span class="p">,</span> <span class="n">leave</span><span class="o">=</span><span class="n">asked</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">reason</span><span class="o">=</span><span class="n">asked</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+                        <span class="p">)</span>
+                        <span class="k">break</span>
+                    <span class="n">typed</span> <span class="o">=</span> <span class="n">_typed_answer</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">typed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="n">drop_typed_ahead</span><span class="p">()</span>  <span class="c1"># the rest of what came with that Enter</span>
                         <span class="n">say</span><span class="p">(</span><span class="s2">"Type yes or no, or answer on the page."</span><span class="p">)</span>
@@ -1195,12 +1254,13 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">via</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"page"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">):</span>
         <span class="n">flush</span><span class="p">()</span>
         <span class="n">said</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'approved'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">decision</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s1">'approve'</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'declined'</span><span class="si">}</span><span class="s2"> on the page"</span>
+            <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">leave</span><span class="p">)</span><span class="si">}</span><span class="s2"> left out, the rest "</span> <span class="k">if</span> <span class="n">server</span><span class="o">.</span><span class="n">leave</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'approved'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">decision</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s1">'approve'</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'declined'</span><span class="si">}</span><span class="s2"> on the page"</span>
             <span class="k">if</span> <span class="n">via</span> <span class="o">==</span> <span class="s2">"page"</span>
             <span class="k">else</span> <span class="sa">f</span><span class="s2">"no answer in </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span><span class="si">}</span><span class="s2"> s: declined"</span>
         <span class="p">)</span>
         <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2"> (anything typed here meanwhile was discarded)"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">decision</span> <span class="o">==</span> <span class="s2">"approve"</span><span class="p">,</span> <span class="n">via</span></div>
+    <span class="k">return</span> <span class="n">Answer</span><span class="p">(</span><span class="n">decision</span> <span class="o">==</span> <span class="s2">"approve"</span><span class="p">,</span> <span class="n">via</span><span class="p">,</span> <span class="n">leave</span><span class="o">=</span><span class="n">server</span><span class="o">.</span><span class="n">leave</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="n">server</span><span class="o">.</span><span class="n">reason</span><span class="p">)</span></div>
 
 </pre></div>
 

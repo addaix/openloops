@@ -43,6 +43,7 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                                                                                                |
 | [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                                                                                         |
 | [`goes_on`](#openloops.runbook_run.goes_on)(answer, \*[, typed_go])                   | Whether *answer*, given after a step failed, lets the run go on: an Enter alone or a clear yes, and only the word `go` where `typed_go` (a step still to come cannot be undone).                                                                                                                    |
+| [`done_steps`](#openloops.runbook_run.done_steps)(plan, \*, store)                       | The ids of the steps that succeeded in a run of this very plan, at this hash: its next run skips them.                                                                                                                                                                                              |
 | [`history`](#openloops.runbook_run.history)(store)                                    | Every run report in *store*, and what to say when some cannot be read (`""` when all can): then whether a step ran before is not known.                                                                                                                                                             |
 | [`ran_before`](#openloops.runbook_run.ran_before)(plan, reports)                         | `{step id: day}`: the steps of *plan* whose command already succeeded for the same issue in another run, and the last day it did.                                                                                                                                                                   |
 | [`ran_before_text`](#openloops.runbook_run.ran_before_text)(day)                              | The mark of a step that ran before.                                                                                                                                                                                                                                                                 |
@@ -89,6 +90,14 @@ yes to (`--discussed`): a plan with such a step is never offered without them.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### openloops.runbook_run.done_steps(plan, `*`, store)
+
+The ids of the steps that succeeded in a run of this very plan, at this hash: its next
+run skips them. `ValueError` when a report of it cannot be read.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### openloops.runbook_run.flush_stdin()
 
@@ -152,7 +161,8 @@ created, issues, approve, why}` (`issues`: every issue it covers; `approve`:
 `state` is `waiting` (no live approval for its current hash: it needs the owner),
 `approved` (approved, no run since, or GitHub did not take a report of the last one:
 run it again, no step runs twice), `ran` (a report exists since the approval),
-`superseded` (split into halves saved on their own, or a half of a plan made again)
+`superseded` (split into halves saved on their own, a half of a plan made again, or
+approved with more or fewer of its tasks)
 or `stale` (over `stale_days` old, its date unreadable, or only one of its halves
 saved: make it again), the last two whether or not it was approved, since
 [`run_plan()`](#openloops.runbook_run.run_plan) refuses both. `ran` and `superseded`

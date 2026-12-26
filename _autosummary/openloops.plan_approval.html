@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d310320c"></script>
+    <script src="../_static/documentation_options.js?v=e4e8b866"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.321" />
+  <meta name="docsearch:version" content="0.1.322" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.leave_out.html">openloops.leave_out</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.links.html">openloops.links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loop_events.html">openloops.loop_events</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
@@ -545,8 +546,9 @@ elsewhere (the first wins), <a class="reference internal" href="#openloops.plan_
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="openloops.plan_approval.ApprovalServer.answer">
-<span class="sig-name descname"><span class="pre">answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decision</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">via</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/plan_approval.html#ApprovalServer.answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.plan_approval.ApprovalServer.answer" title="Link to this definition">#</a></dt>
-<dd><p>Record <em>decision</em> if the question is still open; True if it was the first.</p>
+<span class="sig-name descname"><span class="pre">answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decision</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">via</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">leave</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/plan_approval.html#ApprovalServer.answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.plan_approval.ApprovalServer.answer" title="Link to this definition">#</a></dt>
+<dd><p>Record <em>decision</em> if the question is still open; True if it was the first.
+<em>leave</em>: the tasks (their keys) that are left out of what is approved.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -600,7 +602,9 @@ asked again, anything else declines; what was typed before the question is dropp
 the command that opens a new page, for the page to give once it has expired. Returns <code class="docutils literal notranslate"><span class="pre">(approved,</span> <span class="pre">via)</span></code>, <em>via</em> being
 <code class="docutils literal notranslate"><span class="pre">&quot;page&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;terminal&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;timeout&quot;</span></code>: a <code class="docutils literal notranslate"><span class="pre">confirm=</span></code> strategy of
 <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">runbook-issue</span></code>. Raises <code class="docutils literal notranslate"><span class="pre">OSError</span></code> when no server can listen (the caller asks in
-the terminal instead).</p>
+the terminal instead). Its <code class="docutils literal notranslate"><span class="pre">leave</span></code> names the tasks of a batch that are left out:
+approved on the page, the yes is to the rest; typed here (<code class="docutils literal notranslate"><span class="pre">leave</span> <span class="pre">out</span> <span class="pre">12</span> <span class="pre">34</span></code>), it is
+no yes yet.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>

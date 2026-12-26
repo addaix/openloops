@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d310320c"></script>
+    <script src="../../_static/documentation_options.js?v=e4e8b866"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.321" />
+  <meta name="docsearch:version" content="0.1.322" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -751,7 +751,6 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -784,6 +783,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">steps_by_issue</span><span class="p">,</span>
     <span class="n">validate</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.leave_out</span><span class="w"> </span><span class="kn">import</span> <span class="n">approved_since</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stakes</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_step</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
@@ -800,6 +800,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"run_task"</span><span class="p">,</span>
     <span class="s2">"run_plan"</span><span class="p">,</span>
     <span class="s2">"goes_on"</span><span class="p">,</span>
+    <span class="s2">"done_steps"</span><span class="p">,</span>
     <span class="s2">"history"</span><span class="p">,</span>
     <span class="s2">"ran_before"</span><span class="p">,</span>
     <span class="s2">"ran_before_text"</span><span class="p">,</span>
@@ -986,7 +987,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Why *plan* is no longer the plan to approve or run ('' when it is).</span>
 
 <span class="sd">    ``superseded``: it was split into halves saved on their own, or it is a half of a plan</span>
-<span class="sd">    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its</span>
+<span class="sd">    that was changed or made again since, or another batch of its family (one cut from the</span>
+<span class="sd">    other, :mod:`openloops.leave_out`) was approved after it was made. ``stale``: it is over ``stale_days`` old (its</span>
 <span class="sd">    issues may have changed since), its date cannot be read or is in the future (an</span>
 <span class="sd">    approval binds to what the issues said when the plan was made, #403), or only one of</span>
 <span class="sd">    its halves is saved (both it and that half would run the same steps, and the other</span>
@@ -1010,6 +1012,15 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">halves</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"superseded: split into </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">halves</span><span class="p">)</span><span class="si">}</span><span class="s2">; approve those"</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">approved_since</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"stale: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">, and a part of this plan may have run; </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">other</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"superseded: </span><span class="si">{</span><span class="n">other</span><span class="si">}</span><span class="s2">, with some of the same tasks, was approved after this "</span>
+            <span class="sa">f</span><span class="s2">"plan was made; for what is left, </span><span class="si">{</span><span class="n">remake</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">parent</span> <span class="o">:=</span> <span class="n">_made_again</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">store</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">"superseded: </span><span class="si">{</span><span class="n">parent</span><span class="si">}</span><span class="s2"> was made again since this half was split from it; "</span>
@@ -1284,6 +1295,24 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">rows</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_succeeded</span><span class="p">(</span><span class="n">reports</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">r</span><span class="p">[</span><span class="s2">"step"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">report</span> <span class="ow">in</span> <span class="n">reports</span>
+        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">,</span> <span class="p">())</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">)</span>
+    <span class="p">}</span>
+
+
+<div class="viewcode-block" id="done_steps">
+<a class="viewcode-back" href="../../_autosummary/openloops.runbook_run.html#openloops.runbook_run.done_steps">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">done_steps</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Plan</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ids of the steps that succeeded in a run of this very plan, at this hash: its next</span>
+<span class="sd">    run skips them. ``ValueError`` when a report of it cannot be read."""</span>
+    <span class="k">return</span> <span class="n">_succeeded</span><span class="p">(</span><span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">plan_hash</span><span class="p">(</span><span class="n">plan</span><span class="p">)))</span></div>
+
+
+
 <span class="c1">#: What a report ends as when GitHub did not take it, or not all of it (the comment can be</span>
 <span class="c1">#: posted and the close fail): the next run makes it again.</span>
 <span class="n">_NOT_TAKEN</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"refused"</span><span class="p">})</span>
@@ -1349,7 +1378,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),</span>
 <span class="sd">    ``approved`` (approved, no run since, or GitHub did not take a report of the last one:</span>
 <span class="sd">    run it again, no step runs twice), ``ran`` (a report exists since the approval),</span>
-<span class="sd">    ``superseded`` (split into halves saved on their own, or a half of a plan made again)</span>
+<span class="sd">    ``superseded`` (split into halves saved on their own, a half of a plan made again, or</span>
+<span class="sd">    approved with more or fewer of its tasks)</span>
 <span class="sd">    or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves</span>
 <span class="sd">    saved: make it again), the last two whether or not it was approved, since</span>
 <span class="sd">    :func:`run_plan` refuses both. ``ran`` and ``superseded``</span>
@@ -1929,12 +1959,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">only_checks</span> <span class="ow">or</span> <span class="n">dry_run</span><span class="p">):</span>
         <span class="n">old_reports</span> <span class="o">=</span> <span class="n">_reports</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">digest</span><span class="p">)</span>
         <span class="n">said</span> <span class="o">=</span> <span class="n">_last_said</span><span class="p">(</span><span class="n">old_reports</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">old</span> <span class="ow">in</span> <span class="n">old_reports</span><span class="p">:</span>
-            <span class="n">earlier</span> <span class="o">|=</span> <span class="p">{</span>
-                <span class="n">r</span><span class="p">[</span><span class="s2">"step"</span><span class="p">]</span>
-                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">old</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">,</span> <span class="p">())</span>
-                <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"done-earlier"</span><span class="p">)</span>
-            <span class="p">}</span>
+        <span class="n">earlier</span> <span class="o">=</span> <span class="n">_succeeded</span><span class="p">(</span><span class="n">old_reports</span><span class="p">)</span>
     <span class="n">outcome</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">stopped_at</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
