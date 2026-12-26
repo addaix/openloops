@@ -189,6 +189,25 @@ def test_the_rules_reason_is_given_when_the_reviewer_holds_the_step_too(tmp_path
     assert "deletes files" in left["why"]
 
 
+def test_a_batch_says_before_the_yes_what_it_does_not_remember(tmp_path):
+    from openloops.__main__ import _batch_plan_text
+    from openloops.plan_page import plan_page
+
+    row = _batch(_three(), tmp_path, REFS, reviewer=_reviewer(["me/r#2"]))
+    for shown in (_batch_plan_text(row), plan_page(row)):
+        at = shown.index("already ran in another batch runs again here")
+        assert at < shown.index("touch /nonexistent/q1")
+
+
+def test_a_problem_that_belongs_to_no_step_stops_the_batch(tmp_path, monkeypatch):
+    from openloops import runbook
+
+    monkeypatch.setattr(runbook, "validate", lambda plan, **kw: ["the plan is odd"])
+    with pytest.raises(ValueError, match="cannot be run as a plan: the plan is odd"):
+        _batch(_three(), tmp_path, REFS)
+    assert _saved(tmp_path) == []
+
+
 def test_two_names_of_one_issue_are_one_task(tmp_path):
     gh = _three()
     url = "https://github.com/me/r/issues/1"  # it answers from its new repository

@@ -2987,6 +2987,8 @@ def _batch_plan_text(row):
         f"batch {row['plan']} at hash {row['hash'][:12]}: "
         f"{len(row['issues'])} issue(s){_unreviewed(row)}"
     ]
+    if row.get("note"):
+        lines.append(row["note"])
     by_id = {s["id"]: s for s in row["steps"]}
     for item in row["issues"]:
         state = (

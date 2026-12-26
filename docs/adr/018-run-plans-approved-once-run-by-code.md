@@ -189,6 +189,6 @@ Confirmation: `tests/test_after_a_failed_step_552.py`.
 
 Unchanged: one issue planned alone runs its `discuss` steps on the one yes to that task, and a plan an agent wrote names each such step in `--discussed`. A batch saved before this rule is not changed by it.
 
-Known limit. A smaller or a larger batch is a new plan with a memory of its own: a command that succeeded in one batch, of an issue that is still open, is in the next batch's plan again.
+Known limit. A smaller or a larger batch is a new plan with a memory of its own: a command that succeeded in one batch, of an issue that is still open, runs again in the next one, on the yes to that plan. The same line can give another batch when the review holds a task in one run of it and not in the next. A task left out and then run alone runs all its steps, those that succeeded in an earlier batch too. The plan says so on the page and at the terminal, before the yes (#560).
 
 Confirmation: `tests/test_batch_stops_552.py`.

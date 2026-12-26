@@ -262,6 +262,7 @@ def _batch(row: Mapping[str, Any]) -> str:
     issues: Sequence[Mapping[str, Any]] = row.get("issues") or ()
     parts = [
         _top(row, title=f"{len(issues)} issue(s) in one plan", ref="batch"),
+        f'<p class="note plain">{_e(row["note"])}</p>' if row.get("note") else "",
         _discuss(row),
     ]
     for item in issues:

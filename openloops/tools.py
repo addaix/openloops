@@ -2445,6 +2445,13 @@ def _held_by_name(plan: Any) -> Any:
     )
 
 
+#: Said on every batch, before the yes: its memory is its own (#560).
+_RUNS_AGAIN = (
+    "A step that already ran in another batch runs again here while its issue is open, "
+    "and so do the steps of a skipped task when you run it alone."
+)
+
+
 def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
     """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
     no issue): a step the rules or the review refuse, or one that needs a yes of its own
@@ -2457,6 +2464,11 @@ def _kept_out_of_batch(plan: Any) -> list[dict[str, str]]:
     refused: dict[str, list[str]] = {}
     for problem in validate(plan, discussed=held):
         refused.setdefault(problem.split(":", 1)[0], []).append(problem)
+    if of_no_step := refused.keys() - {s.id for s in plan.steps}:
+        raise ValueError(
+            "this batch cannot be run as a plan: "
+            + "; ".join(p for key in sorted(of_no_step) for p in refused[key])
+        )
 
     def own_yes(step: Any) -> str:
         level, reasons = risk_floor(step.command)
@@ -2693,6 +2705,7 @@ def runbook_issues(
         "skipped": skipped,
         "truncated": truncated,
         "discuss": [],
+        "note": _RUNS_AGAIN,
         "steps": _step_rows(plan),
         "run_line": f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}",
     }
