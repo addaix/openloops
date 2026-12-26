@@ -80,6 +80,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.323] - 2026-12-26
+
+- Leave whole tasks out of a batch and approve the rest ([#566](https://github.com/addaix/openloops/pull/566))
+
 ## [0.1.322] - 2026-12-26
 
 - Mark a step that goes on after a failed cd, git pull, npm ci or make ([#568](https://github.com/addaix/openloops/pull/568))
