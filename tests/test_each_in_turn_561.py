@@ -13,7 +13,7 @@ from openloops import plan_approval, tools
 from openloops import plan_page as page_module
 from openloops import runbook_run as rr
 from openloops.obligations import runbook_lines
-from openloops.runbook_walk import walk
+from openloops.runbook_walk import how_it_ended, walk
 from test_runbook import FakeGh, _closes, _issue
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="bash only")
@@ -26,7 +26,7 @@ class Walk:
 
     def __init__(self, monkeypatch, tmp_path, answers, *, at_terminal=True):
         self.dir, self.answers = tmp_path, iter(answers)
-        self.questions, self.reviewed, self.plans = [], [], []
+        self.questions, self.reviewed, self.plans, self.facts = [], [], [], []
         self.gh = FakeGh({ref: _issue(self.body(ref)) for ref in REFS})
         self.waits = {}
         store = rr.runbooks_store(str(tmp_path))
@@ -70,6 +70,7 @@ class Walk:
 
     def review(self, plan, facts):
         self.reviewed.append([s.issue for s in plan.steps])
+        self.facts.append(facts)
         return [{"id": s.id, "level": "show", "undo": "rebuild"} for s in plan.steps]
 
     def answer(self, prompt):
@@ -232,11 +233,150 @@ def test_the_line_for_the_tasks_a_batch_left_out_is_a_walk():
     )
 
 
-def test_what_an_error_says_shows_no_hidden_character():
+def _walk_of(plan, run):
     said = []
+    walk(["o/r#1"], plan=plan, run=run, say=said.append)
+    return said
 
-    def one(ref, count):
-        raise ValueError("bad \x1b[2J\nname")
 
-    walk(["o/r#1"], one=one, say=said.append)
+def _raises(error):
+    def fail(*args):
+        raise error
+
+    return fail
+
+
+def test_what_an_error_says_shows_no_hidden_character():
+    said = _walk_of(_raises(ValueError("bad \x1b[2J\nname")), None)
     assert "\x1b" not in "".join(said) and said[-1].count("\n") == 1
+
+
+def test_an_error_after_the_plan_is_not_said_to_have_run_nothing():
+    full = OSError(28, "No space left on device")
+    assert "not run: [Errno 28] No space left" in _walk_of(_raises(full), None)[-1]
+    last = _walk_of(lambda *a: {}, _raises(full))[-1]
+    assert "may have run: [Errno 28] No space left" in last and "not run" not in last
+
+
+# --- the review is used only for what was judged ----------------------------------------
+
+
+def test_a_script_that_changed_since_the_review_is_judged_again(monkeypatch, tmp_path):
+    script = tmp_path / "job.sh"
+    script.write_text("ls\n")
+
+    def rewrite(w):
+        script.write_text("ls; mv a b\n")
+        return "no"
+
+    w = Walk(monkeypatch, tmp_path, [rewrite, "no", "no"])
+    for ref in REFS[1:]:
+        w.gh.issues[ref]["body"] = w.body(ref, f"bash {script.as_posix()}")
+    w.gh.issues[REFS[2]]["body"] = w.body(REFS[2], "bash /no/such/job.sh")
+    cli.runbook_issue(*REFS, each=True)
+    assert w.reviewed == [REFS, [REFS[1]]]
+    assert "mv a b" in str(w.facts[1])
+
+
+def test_a_step_taken_out_since_the_review_has_the_task_judged_again(
+    monkeypatch, tmp_path
+):
+    def edit(w):
+        w.gh.issues[REFS[1]]["body"] = w.body(REFS[1])
+        return "no"
+
+    w = Walk(monkeypatch, tmp_path, [edit, "no"])
+    w.gh.issues[REFS[1]]["body"] += "\n```bash\nls\n```\n"
+    cli.runbook_issue(*REFS[:2], each=True)
+    assert w.reviewed == [[REFS[0], REFS[1], REFS[1]], [REFS[1]]]
+
+
+def test_the_reviewer_sees_the_order_they_are_asked_in_and_that_each_stands_alone(
+    monkeypatch, tmp_path
+):
+    w = Walk(monkeypatch, tmp_path, ["no", "no", "no"])
+    cli.runbook_issue(*REFS[::-1], each=True)
+    assert w.reviewed == [REFS[::-1]]
+    ((first, *_),) = [list(w.facts[0].values())]
+    assert first[0].startswith("task 1 of 3, run on a yes of its own")
+    assert all("may not have run" in rows[0] for rows in w.facts[0].values())
+
+
+def test_a_verdict_is_of_its_own_issue(monkeypatch, tmp_path):
+    """The same command in two issues, judged differently."""
+
+    def review(plan, facts):
+        return [
+            {"id": s.id, "undo": "rebuild", "level": "discuss"}
+            if s.issue == REFS[1]
+            else {"id": s.id, "undo": "rebuild", "level": "show"}
+            for s in plan.steps
+        ]
+
+    w = Walk(monkeypatch, tmp_path, ["no", "no"])
+    w.review = review
+    same = w.body(REFS[0])
+    w.gh.issues[REFS[1]]["body"] = same
+    monkeypatch.setattr(
+        tools,
+        "reviewer_for_each",
+        functools.partial(tools.reviewer_for_each, reviewer=review),
+    )
+    cli.runbook_issue(*REFS[:2], each=True)
+    assert [p["steps"][0]["level"] for p in w.plans] == ["show", "discuss"]
+
+
+# --- what is said at the end ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "results, row, says",
+    [
+        (["ok", "ok"], {"action": "closed"}, "done, and its issue is closed"),
+        (["already-done"], {"action": "closed"}, "done, and its issue is closed"),
+        (["ok"], {"action": "attempted"}, "failed: its check does not pass"),
+        (["ok"], {"action": "error", "reason": "no gh"}, "it ran; its issue is still"),
+        (["done-earlier"], None, "it ran before, and nothing ran now"),
+        (
+            ["already-done"],
+            {"action": "open", "reason": "no"},
+            "nothing ran; its issue",
+        ),
+        (["ok", "skipped"], None, "failed: s2 skipped"),
+        (["ok", "held"], None, "failed: s2 held"),
+        (["needs-terminal"], None, "failed: s1 needs-terminal"),
+    ],
+)
+def test_done_is_said_of_a_closed_issue_alone(results, row, says):
+    steps = [{"step": f"s{n}", "result": r} for n, r in enumerate(results, 1)]
+    said = how_it_ended({"steps": steps, "issues": [row] if row else []})
+    assert said.startswith(says) and ("done, " in said) == ("closed" in says)
+
+
+@pytest.mark.parametrize("already_done", [False, True])
+def test_ctrl_c_in_a_step_or_in_the_closing_check_stops_the_walk(
+    monkeypatch, tmp_path, capsys, already_done
+):
+    w = Walk(monkeypatch, tmp_path, ["yes", "yes"])
+    stopped = {"plan": "p", "hash": "h", "mode": "terminal", "interrupted": True}
+    monkeypatch.setattr(
+        tools, "runbook_run", lambda *a, **kw: {**stopped, "steps": [], "issues": []}
+    )
+    if already_done:
+        w.made(REFS[0]).touch()
+        monkeypatch.setattr(rr, "plan_check", lambda c: rr.PredicateOutcome(0, ""))
+    with pytest.raises(KeyboardInterrupt):
+        cli.runbook_issue(*REFS, each=True)
+    assert len(w.questions) == (0 if already_done else 1) and len(w.plans) == 1
+    assert "me/r#1: stopped here" in capsys.readouterr().out
+
+
+def test_two_names_of_one_issue_are_asked_once(monkeypatch, tmp_path, capsys):
+    w = Walk(monkeypatch, tmp_path, ["no", "no"])
+    one = tools.runbook_issue
+    monkeypatch.setattr(
+        tools, "runbook_issue", lambda ref, **kw: {**one(ref, **kw), "issue": REFS[0]}
+    )
+    cli.runbook_issue(*REFS[:2], each=True)
+    assert len(w.questions) == 1
+    assert "me/r#2: not run: the same issue as me/r#1" in capsys.readouterr().out

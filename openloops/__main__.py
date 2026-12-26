@@ -3071,8 +3071,9 @@ def _ask_and_run(row, *, what, via, confirm=None):
         return f"to run it at your terminal:\n  {row['run_line']}", "not run"
     approved, surface = (confirm or _terminal_yes)(row, what=what)
     if not approved:
+        ended = "declined (no answer)" if surface == "timeout" else "declined"
         again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
-        return f"not run. Later:\n  {row['run_line']}{again}", "declined"
+        return f"not run. Later:\n  {row['run_line']}{again}", ended
     report = tools.runbook_run(
         row["plan"],
         tty=True,
@@ -3265,6 +3266,9 @@ def _one_issue(row, *, no_review, page, page_timeout, what="it"):
     if row["already_done"]:
         print("its check already passes: closing it, nothing runs")
         report = tools.runbook_run(row["plan"], only_checks=True)
+        if report.get("interrupted"):
+            print(_run_report_text(report))
+            raise KeyboardInterrupt
         return _run_report_text(report), how_it_ended(report)
     return _ask_and_run(
         row, what=what, via=f"ol runbook-issue {row['issue']}", confirm=confirm
@@ -3283,10 +3287,18 @@ def _each_issue(refs, *, no_review, page, page_timeout):
         raise ValueError("--each asks a yes for each task: run it at your terminal")
     kw = {} if no_review else {"reviewer": tools.reviewer_for_each(refs)}
 
-    def one(ref, count):
+    asked = set()
+
+    def plan(ref, count):
         row = tools.runbook_issue(ref, review=not no_review, **kw)
+        if row["issue"] in asked:  # a renamed repository: one task, two names
+            raise ValueError(f"the same issue as {row['issue']}, asked before")
+        asked.add(row["issue"])
+        return {**row, "count": count}
+
+    def run(row, count):
         text, ended = _one_issue(
-            {**row, "count": count},
+            row,
             no_review=no_review,
             page=page,
             page_timeout=page_timeout,
@@ -3295,7 +3307,7 @@ def _each_issue(refs, *, no_review, page, page_timeout):
         print(text)
         return ended
 
-    walk(refs, one=one, say=print)
+    walk(refs, plan=plan, run=run, say=print)
     return ""
 
 
