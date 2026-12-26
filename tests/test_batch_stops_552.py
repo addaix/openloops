@@ -9,7 +9,7 @@ import pytest
 from openloops import runbook_run as rr
 from openloops import tools
 from openloops.obligations import PredicateOutcome
-from openloops.runbook import Plan, Step
+from openloops.runbook import Plan, Step, split
 
 from test_runbook import MADE, NOW, FakeGh, FakeRunner, _closes, _issue, _store
 from test_runbook_issue import QUIET, _batch
@@ -317,6 +317,59 @@ def test_a_task_that_went_half_way_goes_on_from_there(tmp_path):
     assert second in _go(first, store, fails=[second])[0]
     now = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
     assert _go(now, store)[0] == [second]
+
+
+def _twice(gh):
+    """me/r#1: a command, another, the first again, and one more that waits on it."""
+    commands = [*_q(1), "touch /nonexistent/mid", *_q(1), "touch /nonexistent/last"]
+    blocks = "".join(f"```bash\n{c}\n```\n" for c in commands)
+    gh.issues["me/r#1"] = _issue(f"**Verify:** `test -f /nonexistent/v`\n\n{blocks}")
+    return commands
+
+
+def _results(report, issue="me/r#1"):
+    return [r["result"] for r in report["steps"] if r["issue"] == issue]
+
+
+@pytest.mark.parametrize(
+    "other", [False, True]
+)  # the same batch again, or a smaller one
+def test_a_command_that_stands_twice_in_a_task_runs_twice(tmp_path, other):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    first, mid, again, last = _twice(gh)
+    plan = _batch(gh, tmp_path, REFS, reviewer=_reviewer([]))["plan"]
+    ran, report = _go(plan, store, fails=[mid])
+    assert ran[:2] == [first, mid]
+    assert _results(report) == ["ok", "failed", "skipped", "skipped"]
+    if other:
+        plan = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    ran, report = _go(plan, store)
+    assert ran == [mid, again, last]
+    assert _results(report) == ["done-earlier", "ok", "ok", "ok"]
+    # and what ran in one batch still does not run again in the next
+    ran, report = _go(
+        _batch(gh, tmp_path, [REFS[0], REFS[2]], reviewer=_reviewer([]))["plan"], store
+    )
+    assert ran == [] and _results(report) == ["done-earlier"] * 4
+
+
+def test_a_command_that_stands_twice_runs_in_both_halves(tmp_path):
+    gh, store = _three(), rr.runbooks_store(str(tmp_path))
+    hands = "read -r x; touch /nonexistent/h"
+    gh.issues["me/r#1"] = _issue(
+        "**Verify:** `test -f /nonexistent/v`\n\n"
+        + "".join(f"```bash\n{c}\n```\n" for c in (*_q(1), hands, *_q(1)))
+    )
+    whole = _batch(gh, tmp_path, REFS[:2], reviewer=_reviewer([]))["plan"]
+    halves = split(rr.load_plan(whole, store=store))
+    for half in halves:
+        rr.save_plan(half, store=store)
+    ran = [_go(half.id, store, tty=True)[0] for half in halves]
+    assert [c for half in ran for c in half if c not in _q(2)] == [
+        *_q(1),
+        hands,
+        *_q(1),
+    ]
 
 
 def test_what_failed_or_was_changed_since_runs_in_another_batch(tmp_path):

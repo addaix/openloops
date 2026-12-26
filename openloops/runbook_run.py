@@ -419,22 +419,28 @@ def hold_in_batches(tasks: Iterable[str], *, store: MutableMapping[str, str]) ->
 
 def ran_in_batches(plan: Plan, *, store: MutableMapping[str, str]) -> dict[str, str]:
     """``{step id: day}`` for the steps of the batch *plan* that succeeded in any batch: the
-    same command for the same issue, whatever else that batch held. A command with no issue
-    counts when the two batches share one. ``{}`` for a plan that is not a batch."""
+    same command at the same place in the same issue, whatever else that batch held. A
+    command with no issue counts when the two batches share one. ``{}`` for a plan that is
+    not a batch."""
+
+    def key(step_id: str, issue: str, command: str) -> tuple[str, str, str]:
+        # the batch numbers its tasks (``i2.s3``); one task may hold a command twice
+        place = step_id.rpartition(".")[2] if issue else ""
+        return _same_task(issue or command), place, command.strip()
+
     if not plan.id.startswith(BATCH):
         return {}
     issues = {_task_of(s) for s in plan.steps if s.issue}
-    ran: dict[tuple[str, str], str] = {}
+    ran: dict[tuple[str, str, str], str] = {}
     for report in _read_reports(store, re.compile(rf"^reports/{BATCH}")):
         rows = [r for r in report["steps"] if isinstance(r.get("command"), str)]
         shared = issues & {_same_task(r["issue"]) for r in rows if r.get("issue")}
         for row in rows:
             if row.get("result") == "ok" and (row.get("issue") or shared):
-                task = _same_task(row.get("issue") or row["command"])
-                day = str(report.get("started") or "")[:10]
-                ran[task, row["command"].strip()] = day
-    keys = {s.id: (_task_of(s), s.command.strip()) for s in plan.steps}
-    return {step: ran[key] for step, key in keys.items() if key in ran}
+                done = key(str(row.get("step")), row.get("issue") or "", row["command"])
+                ran[done] = str(report.get("started") or "")[:10]
+    keys = {s.id: key(s.id, s.issue, s.command) for s in plan.steps}
+    return {step: ran[k] for step, k in keys.items() if k in ran}
 
 
 def approve(
