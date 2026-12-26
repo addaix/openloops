@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f9abf5d6"></script>
+    <script src="../../_static/documentation_options.js?v=5dd371cf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.318" />
+  <meta name="docsearch:version" content="0.1.319" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -759,6 +759,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">ONE_BY_ONE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">visible</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.stake_cues</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">cue_banner</span><span class="p">,</span>
@@ -896,7 +897,12 @@ window.runMermaid = runMermaid;</script>
         <span class="sa">f</span><span class="s1">'&lt;span class="sid"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/span&gt;</span><span class="si">{</span><span class="n">_look</span><span class="p">(</span><span class="n">read</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span>
         <span class="sa">f</span><span class="s1">'&lt;span class="level </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">level</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">level</span><span class="p">)</span><span class="si">}</span><span class="s1">: </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">LEVEL_WORDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">level</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">))</span><span class="si">}</span><span class="s1">&lt;/span&gt;'</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hands</span><span class="si">}</span><span class="s2">&lt;/div&gt;</span><span class="si">{</span><span class="n">cue_chips</span><span class="p">(</span><span class="n">read</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-        <span class="sa">f</span><span class="s2">"&lt;pre&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'command'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/pre&gt;"</span>
+        <span class="o">+</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s1">'&lt;p class="note plain"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">step</span><span class="p">[</span><span class="s2">"ran_before"</span><span class="p">])</span><span class="si">}</span><span class="s1">&lt;/p&gt;'</span>
+            <span class="k">if</span> <span class="n">step</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ran_before"</span><span class="p">)</span>
+            <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
+        <span class="o">+</span> <span class="sa">f</span><span class="s2">"&lt;pre&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'command'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/pre&gt;"</span>
         <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;dl&gt;</span><span class="si">{</span><span class="n">fields</span><span class="si">}</span><span class="s2">&lt;/dl&gt;"</span> <span class="k">if</span> <span class="n">fields</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="o">+</span> <span class="p">(</span>
             <span class="s2">"&lt;ul&gt;"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;li&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/li&gt;"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reasons</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"&lt;/ul&gt;"</span>
@@ -948,6 +954,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span><span class="si">}</span><span class="s2"> step(s)"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">counts</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">counts</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_note</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s1">'&lt;p class="note plain"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"note"</span><span class="p">])</span><span class="si">}</span><span class="s1">&lt;/p&gt;'</span> <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_single</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">steps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"steps"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
     <span class="n">done</span> <span class="o">=</span> <span class="p">(</span>
@@ -964,6 +974,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">_top</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issue"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="o">+</span> <span class="n">done</span>
+        <span class="o">+</span> <span class="n">_note</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
         <span class="o">+</span> <span class="n">_discuss</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
         <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_step</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">)</span>
         <span class="o">+</span> <span class="n">_check</span><span class="p">(</span><span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"check"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">steps</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
@@ -976,6 +987,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">issues</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issues"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">_top</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span><span class="si">}</span><span class="s2"> issue(s) in one plan"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"batch"</span><span class="p">),</span>
+        <span class="n">_note</span><span class="p">(</span><span class="n">row</span><span class="p">),</span>
         <span class="n">_discuss</span><span class="p">(</span><span class="n">row</span><span class="p">),</span>
     <span class="p">]</span>
     <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">:</span>
@@ -1000,6 +1012,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"&lt;h2&gt;Skipped&lt;/h2&gt;&lt;ul&gt;"</span><span class="p">)</span>
         <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"&lt;li&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'issue'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'why'</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/li&gt;"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">skipped</span><span class="p">]</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"&lt;/ul&gt;"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alone_line"</span><span class="p">):</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'&lt;p class="note plain"&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">ONE_BY_ONE</span><span class="p">)</span><span class="si">}</span><span class="s1">&lt;/p&gt;'</span>
+                <span class="sa">f</span><span class="s2">"&lt;pre&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'alone_line'</span><span class="p">])</span><span class="si">}</span><span class="s2">&lt;/pre&gt;"</span>
+            <span class="p">)</span>
     <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"truncated"</span><span class="p">):</span>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="s1">'&lt;p class="note plain"&gt;The list of manual tasks was cut short: run it again for the rest.&lt;/p&gt;'</span>

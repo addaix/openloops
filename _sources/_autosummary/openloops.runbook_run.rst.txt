@@ -18,6 +18,9 @@ openloops.runbook\_run
       run_task
       run_plan
       goes_on
+      history
+      ran_before
+      ran_before_text
       no_way_back
       flush_stdin
       shell_runner

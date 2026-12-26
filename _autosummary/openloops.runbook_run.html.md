@@ -43,7 +43,10 @@ command is run; `ol do` (ADR-015 §2) is meant to call it too.
 | [`run_task`](#openloops.runbook_run.run_task)(step, \*[, runner, run_check, tty, ...]) | One task step end to end, short of reporting: check first, then run.                                                                                                                                                                                                                                |
 | [`run_plan`](#openloops.runbook_run.run_plan)(plan, \*, store[, runner, ...])          | Run *plan*'s approved steps, in order; return the run report (also stored).                                                                                                                                                                                                                         |
 | [`goes_on`](#openloops.runbook_run.goes_on)(answer, \*[, typed_go])                   | Whether *answer*, given after a step failed, lets the run go on: an Enter alone or a clear yes, and only the word `go` where `typed_go` (a step still to come cannot be undone).                                                                                                                    |
-| [`no_way_back`](#openloops.runbook_run.no_way_back)(step)                                 | Whether *step* cannot be undone, or needs the owner's yes by name: the question after a failed step then asks for a typed `go`.                                                                                                                                                                     |
+| [`history`](#openloops.runbook_run.history)(store)                                    | Every run report in *store*, and what to say when some cannot be read (`""` when all can): then whether a step ran before is not known.                                                                                                                                                             |
+| [`ran_before`](#openloops.runbook_run.ran_before)(plan, reports)                         | `{step id: day}`: the steps of *plan* whose command already succeeded for the same issue in another run, and the last day it did.                                                                                                                                                                   |
+| [`ran_before_text`](#openloops.runbook_run.ran_before_text)(day)                              | The mark of a step that ran before.                                                                                                                                                                                                                                                                 |
+| [`no_way_back`](#openloops.runbook_run.no_way_back)(step)                                 | Whether *step* cannot be undone, or needs the owner's yes by name: the one answer for the question after a failed step, and for what a batch may not hold.                                                                                                                                          |
 | [`flush_stdin`](#openloops.runbook_run.flush_stdin)()                                     | Drop what was typed but not yet read: it answers no question asked after it, and a half-typed `yes` does not reach a step.                                                                                                                                                                          |
 | [`shell_runner`](#openloops.runbook_run.shell_runner)(command, \*, cwd, timeout, tty, ...) | Run *command* with `bash`; return `(exit status, output)`.                                                                                                                                                                                                                                          |
 | [`approve_line`](#openloops.runbook_run.approve_line)(plan_id, hash12, \*[, discussed])    | The one command that approves a plan's current text and runs it at the terminal.                                                                                                                                                                                                                    |
@@ -111,6 +114,14 @@ undone). Anything else, no answer included, stops the run.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+### openloops.runbook_run.history(store)
+
+Every run report in *store*, and what to say when some cannot be read (`""` when all
+can): then whether a step ran before is not known.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### openloops.runbook_run.load_plan(ref, `*`, store)
 
 A plan by id, or by the path of a plan file.
@@ -120,8 +131,8 @@ A plan by id, or by the path of a plan file.
 
 ### openloops.runbook_run.no_way_back(step)
 
-Whether *step* cannot be undone, or needs the owner’s yes by name: the
-question after a failed step then asks for a typed `go`.
+Whether *step* cannot be undone, or needs the owner’s yes by name: the one answer
+for the question after a failed step, and for what a batch may not hold.
 
 ```pycon
 >>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
@@ -151,6 +162,27 @@ hides no other: it is added to `unreadable` as `{plan, why}`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.runbook_run.ran_before(plan, reports)
+
+`{step id: day}`: the steps of *plan* whose command already succeeded for the same
+issue in another run, and the last day it did. To be shown: it skips nothing. Not the
+steps this very plan did, which its next run skips.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.runbook_run.ran_before_text(day)
+
+The mark of a step that ran before.
+
+```pycon
+>>> ran_before_text("2026-12-01"), ran_before_text("")
+('ran before, on 2026-12-01', 'ran before, on a day its report does not say')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### openloops.runbook_run.run_plan(plan, \*, store, runner=<function shell_runner>, run_check=<function plan_check>, close=None, log_dir=None, tty=False, only_checks=False, only=None, dry_run=False, now=None, say=None, ask=None, attended_timeout=None)
 
