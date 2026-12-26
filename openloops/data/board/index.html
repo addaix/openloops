@@ -143,8 +143,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .segb { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--fg); font: 600 var(--fs-2) var(--f-body); cursor: pointer }
 .segb[aria-pressed="true"] { background: var(--fg); color: var(--bg) }
 .segb .n, .pick .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 6px }
-.sumline { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; scrollbar-width: none }
-.sumline > * { flex: none }
+.sumline { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.sumline .linkbtn { margin-left: auto; font-size: var(--fs-2) }
 .pill { border: 1px solid var(--line); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 6px 10px; font: 600 var(--fs-1) var(--f-body); min-height: 36px; cursor: pointer }
 .conn { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .sheet { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center }
@@ -173,8 +173,6 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 main.has-selbar { padding-bottom: 96px }
 .pickrow { display: flex; align-items: center; gap: 8px }
 pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
-.sumline .pill { min-height: 44px }
-.sumline .sortby select { max-width: min(42vw, 100vw - 208px); text-overflow: ellipsis }  /* as wide as its longest choice, it ran off a phone */
 .sheetfoot .btn { min-height: 44px }
 .pickrow .pick { flex: 1; min-width: 0 }
 .idtext { font: 600 var(--fs-1) var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -197,6 +195,9 @@ pre.cmd { cursor: pointer } pre.cmd.full { max-height: none }
 .summary .count { margin: 0; font: 600 var(--fs-2) var(--f-body); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px }
 .summary .count .linkbtn { min-height: 32px; font-size: var(--fs-1) }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+/* a filter with many values wraps inside its pill: nothing runs off the side */
+.pills > * { max-width: 100% }
+.pills .pill { min-width: 0; white-space: normal; text-align: left }
 .pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px }
 .pill .ico { width: 14px; height: 14px }
 .boardtotal { text-align: center; padding: 8px 4px }
@@ -1204,7 +1205,7 @@ function tasksSummary(view) {
       `${fam.label}: ${vals.map(x => famLabel(k, x)).join(" or ")}`, ico("x"));
     pills.push(pills.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
-  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": "Back to the suggested order", onclick: () => setTasksSort("suggested") },
+  if (TV.s !== "suggested") pills.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${TASK_SORTS.find(x => x.k === TV.s).label}, back to the suggested order`, onclick: () => setTasksSort("suggested") },
     "Sort: " + TASK_SORTS.find(x => x.k === TV.s).label, ico("x")));
   const elsewhere = Object.entries(view.otherStatus).filter(() => TV.q).map(([s, n]) =>
     el("button", { class: "linkbtn", onclick: () => setTasksStatus(s) }, `${n} in ${SHOW_SHORT[s] || s}`));
@@ -2061,11 +2062,11 @@ const inPresence = (t, p = run.p) => p === "both" || facetVals(t, "presence").in
 function runList(p = run.p) {
   return runBase().filter(t => inPresence(t, p) && passes(t)).sort(sortOrder());
 }
-function setRunSort(k) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(false); render() }
+function setRunSort(k, push = false) { if (!SORTS.some(x => x.k === k)) return; run.sort = k; if (location.hash.startsWith("#run")) runToUrl(push); render() }
 const byChecked = (a, b) => (a.checked_at ? Date.parse(a.checked_at) : 0) - (b.checked_at ? Date.parse(b.checked_at) : 0) || score(a) - score(b);
 const sortOrder = () => run.sort === "checked" ? byChecked : run.sort === "oldest" ? byAge(1) : run.sort === "newest" ? byAge(-1) : (a, b) => score(a) - score(b);
 function sortSelect() {
-  return el("label", { class: "sortby" }, el("select", { "aria-label": "Order", onchange: e => setRunSort(e.target.value) }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
+  return el("label", { class: "sortby" }, "Order ", el("select", { onchange: e => { setRunSort(e.target.value); document.querySelector(".sheetbody .sortby select")?.focus({ preventScroll: true }) } }, SORTS.map(x => el("option", { value: x.k, selected: run.sort === x.k ? "" : null }, x.label))));
 }
 
 /* --- the address --- */
@@ -2097,24 +2098,29 @@ function presenceSplit() {
     ...PRESENCE.map(x => el("button", { class: "segb", "aria-pressed": String(run.p === x.k), onclick: () => setRunPresence(x.k) }, x.label, el("span", { class: "n" }, n(x.k)))));
 }
 
-/* --- the summary pills: what is applied, each removable, connectives in words --- */
+/* --- the summary: one line of controls, then what is applied as removable pills, connectives in words (#544) --- */
+/* Families whose values say it alone: their pill leaves the family's name out, so that the two filters that are on from the
+   start share a row of a phone. The name stays in the sheet and in what a screen reader says. A family not here keeps it. */
+const SAID_ALONE = ["ready", "risk", "where", "org", "time"];
 function summaryLine() {
   const parts = [];
   for (const [k, vals] of Object.entries(runFilters())) {
     if (!vals.length) continue;
     const fam = famOf(k); if (!fam) continue;
-    const pill = el("button", { class: "pill", "aria-label": `Remove the ${fam.label} filter`, onclick: () => setRunFilter(k, []) },
-      `${fam.label}: ${vals.map(v => valLabel(k, v)).join(" or ")}`, el("span", { "aria-hidden": "true" }, " ✕"));
+    const said = vals.map(v => valLabel(k, v)).join(" or "), full = `${fam.label}: ${said}`;
+    const pill = el("button", { class: "pill", "aria-label": `Remove the filter ${full}`, onclick: () => setRunFilter(k, []) },
+      SAID_ALONE.includes(k) && vals.length > 1 ? said : full, ico("x"));
     parts.push(parts.length ? el("span", { class: "glue" }, el("span", { class: "conn" }, "and"), pill) : pill);
   }
+  if (run.sort !== "suggested") parts.push(el("button", { class: "pill sortpill", "aria-label": `Remove Sort: ${SORTS.find(x => x.k === run.sort).label}, back to the suggested order`, onclick: () => setRunSort("suggested", true) },
+    "Sort: " + SORTS.find(x => x.k === run.sort).label, ico("x")));
   const active = Object.values(runFilters()).filter(v => v.length).length;
   const list = runList();
-  return el("div", { class: "sumline" },
-    el("button", { class: "btn", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
+  return el("div", { class: "summary" }, el("div", { class: "sumline" },
+    el("button", { class: "btn", "aria-label": active ? `Filters and sort: ${active} applied` : "Filters and sort", "aria-expanded": String(run.sheet), id: "run-filters", onclick: openRunSheet }, `Filters ▾${active ? ` (${active})` : ""}`),
     el("span", { class: "small", role: "status", "aria-live": "polite" }, `${list.length} task${list.length === 1 ? "" : "s"}`),
-    sortSelect(),
-    list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null,
-    ...parts);
+    list.length ? el("button", { class: "linkbtn", title: "Leaves out tasks already in a run-plan request", onclick: () => selectTasks(list.map(t => t.id).filter(id => !inLiveRequest(id))) }, "Select all") : null),
+    parts.length ? el("div", { class: "pills" }, ...parts) : null);
 }
 
 /* --- the filter sheet: one section per family, checkboxes with conjunctive counts --- */
@@ -2139,12 +2145,13 @@ function filterSheet() {
   };
   const result = runList().length;
   const close = closeRunSheet;
-  return sheetOf("Filters", "Filters", close,
+  return sheetOf("Filter and sort the commands", "Filter and sort", close,
+      sortSelect(),
       el("p", { class: "small" }, "Within a group, a task can match any ticked value; across groups, it must match every group."),
       ...shown.map(section),
       el("button", { class: "btn", onclick: () => { run.more = !run.more; render() } }, run.more ? "Fewer groups" : "More groups (changes, org, time)"),
       el("div", { class: "sub sheetfoot" },
-        el("button", { class: "btn", onclick: () => { run.f = runDefaults(); runToUrl(false); render() } }, "Reset"),
+        el("button", { class: "btn", onclick: () => { run.f = runDefaults(); run.sort = "suggested"; runToUrl(false); render() } }, "Reset"),
         el("button", { class: "btn primary", onclick: close }, `Show ${result} task${result === 1 ? "" : "s"}`)));
 }
 
@@ -2216,10 +2223,11 @@ const runOpener = () => run.sheet ? "run-filters" : run.review ? "run-send" : nu
 function focusOn(id) { if (id && focusLost()) document.getElementById(id)?.focus({ preventScroll: true }) }
 function reviewRunPlan() { if (run.review) return; run.review = true; sheetStep(); render() }
 function closeRunReview(after) { if (!run.review) return; run.review = false; render(); focusOn("run-send"); stepBack("run-send", after) }
-function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); sheetStep(); render() }
+const runShown = () => JSON.stringify([runFilters(), run.sort]);  // what the filter sheet can change
+function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = runShown(); sheetStep(); render() }
 function closeRunSheet() {
   if (!run.sheet) return;  // a press on the ✕ that Back or Escape came before
-  const changed = run.sheetFrom !== JSON.stringify(runFilters());
+  const changed = run.sheetFrom !== runShown();
   run.sheet = false;
   if (changed) { runToUrl(false); committedUrl = location.hash }  // the sheet's step is the new list's
   render(); focusOn("run-filters");

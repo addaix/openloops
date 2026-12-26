@@ -323,8 +323,9 @@ def test_the_run_views_order_menu_is_whole(phone, width, sort):
     page = phone("#run", size={"width": width, "height": 844})
     page.evaluate(MANY % 88)
     page.evaluate("s => setRunSort(s)", sort)
-    page.wait_for_timeout(100)
-    box = page.locator(".sumline .sortby select").bounding_box()
+    page.evaluate("openRunSheet()")
+    page.wait_for_timeout(SETTLE_MS)
+    box = page.locator(".sheetbody .sortby select").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= width - 16
     assert box["height"] >= 44
 

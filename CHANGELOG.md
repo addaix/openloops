@@ -59,6 +59,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Changed
 
+- The phone board's Run view: "Select all" and the filters that are on are in sight on a phone, the filters on a row of their own in short words; the order is in the filter sheet, with a "Sort: …" pill when it is not the suggested one (#544). In the Tasks view too, a filter with many values wraps instead of running off the side.
 - The README no longer says the obligation half is withheld pending a measurement. That
   measurement was cancelled; the smallest useful version shipped instead, and it names
   its own kill criterion in `openloops/obligations.py`.
@@ -66,6 +67,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.315] - 2026-12-26
+
+- Run view on a phone: every filter and "Select all" in sight, the order in the sheet ([#545](https://github.com/addaix/openloops/pull/545))
 
 ## [0.1.314] - 2026-12-26
 
