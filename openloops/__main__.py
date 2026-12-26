@@ -2974,8 +2974,9 @@ def _unreviewed(row):
 
 
 def _issue_plan_text(row):
+    count = f"{row['count']}: " if row.get("count") else ""
     lines = [
-        f"{row['issue']}: {visible(row['title'])}",
+        f"{count}{row['issue']}: {visible(row['title'])}",
         f"  plan {row['plan']} at hash {row['hash'][:12]}{_unreviewed(row)}",
     ]
     if row.get("note"):
@@ -3053,18 +3054,25 @@ def _terminal_yes(row, *, what):
 
 
 def _approve_and_run(row, *, what, via, confirm=None):
+    """:func:`_ask_and_run`, what it prints alone."""
+    return _ask_and_run(row, what=what, via=via, confirm=confirm)[0]
+
+
+def _ask_and_run(row, *, what, via, confirm=None):
     """Ask the owner's yes to a planned *row*, run it at his terminal, report it.
 
     *confirm* (``confirm(row, what=...) -> (approved, surface)``) is where the yes comes
     from: the terminal by default, or #254's page. The approval records the surface
     (``page: ol runbook-issue ...``) and binds to the plan's full hash: a plan changed since
-    it was shown is refused."""
+    it was shown is refused. Returns what to print, and how it ended in a few words."""
+    from openloops.runbook_walk import how_it_ended
+
     if not _at_terminal():
-        return f"to run it at your terminal:\n  {row['run_line']}"
+        return f"to run it at your terminal:\n  {row['run_line']}", "not run"
     approved, surface = (confirm or _terminal_yes)(row, what=what)
     if not approved:
         again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
-        return f"not run. Later:\n  {row['run_line']}{again}"
+        return f"not run. Later:\n  {row['run_line']}{again}", "declined"
     report = tools.runbook_run(
         row["plan"],
         tty=True,
@@ -3077,7 +3085,9 @@ def _approve_and_run(row, *, what, via, confirm=None):
     if report.get("interrupted"):
         print(_run_report_text(report))
         raise KeyboardInterrupt  # ends `ol runbook-issue A; ol runbook-issue B` too
-    return _run_report_text(report)
+    return _run_report_text(report), how_it_ended(
+        report, keep_open=row.get("keep_open") or ""
+    )
 
 
 def _shell_word(ref):
@@ -3147,6 +3157,7 @@ def runbook_issue(
     org: str = None,
     no_review: bool = False,
     also: list[str] = None,
+    each: bool = False,
     page: bool = False,
     page_timeout: int = None,
     json_out: bool = False,
@@ -3161,6 +3172,10 @@ def runbook_issue(
     each ended on its own check. Left out, and listed with the reason: a refused one, and
     one with a step that needs a yes of its own (the rules or the reviewer mark it
     `discuss`, or it cannot be undone). Run that one alone, by its REF.
+
+    --each takes the REFs one after another instead: each its own plan, question and check,
+    after one review call for all. A no goes on to the next, Ctrl-C stops, and the end is
+    one line per task.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent
@@ -3177,6 +3192,14 @@ def runbook_issue(
     or on Windows it writes the page as a private file that can run nothing and prints its
     path (with --json-out: the row's "page"), and the yes is typed here.
     """
+    if each:
+        if from_owed or org or also or json_out:
+            raise ValueError(
+                "--each takes REFs alone: no --from-owed, --org, --also or --json-out"
+            )
+        return _each_issue(
+            refs, no_review=no_review, page=page, page_timeout=page_timeout
+        )
     batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
         row = tools.runbook_issues(
@@ -3190,41 +3213,90 @@ def runbook_issue(
 
             row = {**row, "page": str(write_plan_page(row))}
         return json.dumps(row, indent=1)
-    print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    if not batch:
+        return _one_issue(
+            row, no_review=no_review, page=page, page_timeout=page_timeout
+        )[0]
+    print(_batch_plan_text(row))
     confirm = None
     if page:
-        from openloops.plan_approval import DFLT_TIMEOUT_S
-
         again = _page_again_line(
-            refs if batch else [row["issue"]],
+            refs,
             from_owed=from_owed,
             org=org,
             no_review=no_review,
             also=also,
             page_timeout=page_timeout,
         )
-        row = {**row, "page_line": again}
-        confirm = _live_page_confirm(
-            row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
-        )
-        if confirm is None:
-            print(_plan_page_line(row))
-    if batch:
-        return _approve_and_run(
-            row,
-            what="the batch",
-            via=f"ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
-            confirm=confirm,
-        )
-    if row["already_done"]:
-        print("its check already passes: closing it, nothing runs")
-        return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
+        row, confirm = _with_page(row, again=again, page_timeout=page_timeout)
     return _approve_and_run(
         row,
-        what="it",
-        via=f"ol runbook-issue {row['issue']}",
+        what="the batch",
+        via=f"ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
         confirm=confirm,
     )
+
+
+def _with_page(row, *, again, page_timeout):
+    """*row* with the command for a new page, and the page's yes; ``None`` where only the
+    static page is shown and the yes is typed here."""
+    from openloops.plan_approval import DFLT_TIMEOUT_S
+
+    row = {**row, "page_line": again}
+    confirm = _live_page_confirm(
+        row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
+    )
+    if confirm is None:
+        print(_plan_page_line(row))
+    return row, confirm
+
+
+def _one_issue(row, *, no_review, page, page_timeout, what="it"):
+    """Show the plan of one issue, ask, run it: what to print, and how it ended."""
+    from openloops.runbook_walk import how_it_ended
+
+    print(_issue_plan_text(row))
+    confirm = None
+    if page:
+        again = _page_again_line(
+            [row["issue"]], no_review=no_review, page_timeout=page_timeout
+        )
+        row, confirm = _with_page(row, again=again, page_timeout=page_timeout)
+    if row["already_done"]:
+        print("its check already passes: closing it, nothing runs")
+        report = tools.runbook_run(row["plan"], only_checks=True)
+        return _run_report_text(report), how_it_ended(report)
+    return _ask_and_run(
+        row, what=what, via=f"ol runbook-issue {row['issue']}", confirm=confirm
+    )
+
+
+def _each_issue(refs, *, no_review, page, page_timeout):
+    """``ol runbook-issue A B --each``: the tasks in turn (:mod:`openloops.runbook_walk`)."""
+    from openloops.runbook import normal_ref
+    from openloops.runbook_walk import walk
+
+    refs = list(dict.fromkeys(map(normal_ref, refs)))
+    if not refs:
+        raise ValueError("no issues to run: give owner/repo#N, one or several")
+    if not _at_terminal():
+        raise ValueError("--each asks a yes for each task: run it at your terminal")
+    kw = {} if no_review else {"reviewer": tools.reviewer_for_each(refs)}
+
+    def one(ref, count):
+        row = tools.runbook_issue(ref, review=not no_review, **kw)
+        text, ended = _one_issue(
+            {**row, "count": count},
+            no_review=no_review,
+            page=page,
+            page_timeout=page_timeout,
+            what=f"{row['issue']} ({count})",
+        )
+        print(text)
+        return ended
+
+    walk(refs, one=one, say=print)
+    return ""
 
 
 def close_issue(
