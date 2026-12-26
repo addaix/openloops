@@ -609,6 +609,8 @@ function handed(evs, receipts) {
   const u = undoneIds(evs); let ev = null;
   for (const e of evs) {   // only the newest tap that settles the task counts, as in openloops.handover
     if (u.has(e.id)) continue;
+    const got = receipts[e.id], left = got?.result?.task;
+    if ((got?.status === "failed" && !got.result?.transient) || (left && left !== "closed")) continue;   // it settled nothing
     if (e.action === "answer" || e.action === "run") ev = e;
     else if (["done", "done_close", "skip"].includes(e.action)) ev = null;
   }
@@ -785,10 +787,9 @@ function derived(taskId) {
     const v = doneVerdict(evs, server.receipts);
     if (leftOpen(v)) st = { status: "todo", verdict: v };
   }
-  if (st.status === "done" && (st.answered || st.ran)) {   // handed over and nobody took it: back to To do
-    const h = handed(evs, server.receipts);
-    if (cameBack(h) && h.ev.id === st.ev.id) st = { status: "todo", back: h, ev: st.ev };
-  }
+  // handed over and nobody took it: back to To do, also after a Done its check left open and after a snooze that ended
+  const h = handed(evs, server.receipts), over = st.status === "snoozed" && !(new Date(st.until || 0) > new Date());
+  if (cameBack(h) && (st.status === "todo" || over || (st.status === "done" && h.ev.id === st.ev.id))) st = { status: "todo", back: h, ev: h.ev, ...(st.verdict ? { verdict: st.verdict } : {}) };
   return checkAsked ? { ...st, checkAsked } : st;
 }
 function stOf(t) {
@@ -933,7 +934,7 @@ function receipt(taskId) {
   const hand = r?.result?.handover ? handedLabel({ status: st, worker: r.result.handover.worker || "the agent" }) : null;
   const label = st === "stuck" ? "Refused by the store" : st === "local" ? "Saving…"
     : st === "waiting" ? (dead ? `Saved · not picked up: Claude last checked ${rs.seen}` : "Saved · waiting for Claude (checks every 5 min)")
-    : (verdict || hand || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
+    : (verdict || hand || (st === "cancelled" && r?.result?.replaced ? "Replaced by a later tap" : null) || RECEIPT[st] || st) + (st === "dispatched" && r?.result?.worker ? ": " + r.result.worker : "") + (st === "failed" && r?.result?.error ? ": " + r.result.error : "")
     + (r?.at && st !== "waiting" ? " · " + new Date(r.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "");
   const href = r?.result?.comment_url;
   const bad = st === "failed" || st === "stuck" || st === "declined" || st === "unanswered" || dead || ["attempted", "no-check", "refused"].includes(r?.result?.task);
@@ -1351,7 +1352,7 @@ function card(t) {
   if (kind === "accept" && !isOn && !d.back) kids.push(el("p", { class: "rec" }, "Recommended: " + rec));
   if (kind === "run") kids.push(el("pre", { class: "prompt cmd one", title: "Checks it is still needed, has the command reviewed, asks your yes, runs it at your terminal, then checks and closes the issue" }, t.run));
   if (kind === "prompt") kids.push(el("pre", { class: "prompt three" }, t.prompt));
-  if (noteOpen.has(key) || draftOf(key).trim()) {
+  if (!d.back && (noteOpen.has(key) || draftOf(key).trim())) {
     const [ta, status] = noteBox(key, t.id, "Note for " + t.id);
     const label = () => ta.value.trim() ? "Clear note" : "Close";
     const clear = el("button", { class: "btn", onclick: e => {

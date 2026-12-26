@@ -88,6 +88,7 @@ def test_a_run_that_came_back_can_be_given_to_a_new_agent(phone):  # noqa: F811
     tap = {"task_id": "run:k", "action": "run", "run": "k", "answer": None}
     fake = _handed("declined", why="no checkout here", tap=tap, runs=[run])
     page = phone("#runs", board=fake)
+    assert page.get_by_role("button", name="Run requested").count() == 0
     page.get_by_role("button", name="Give it to a new agent").tap()
     page.wait_for_timeout(500)
     assert fake.events[-1]["of"] == E1 and fake.events[-1]["task_id"] == "run:k"
@@ -131,3 +132,57 @@ def test_work_that_came_back_comes_first_and_its_row_says_so(phone):  # noqa: F8
     row.click()
     filled = page.locator("article.card .btn.primary")
     assert filled.all_inner_texts() == ["Give it to a new agent"]
+
+
+@pytest.mark.parametrize("later", ["attempted", "snooze"])
+def test_work_that_came_back_is_not_hidden_by_what_changed_nothing(phone, later):  # noqa: F811
+    """A Done its check left open, or a snooze that ended."""
+    fake = _handed("declined", why="no")
+    fake.files["tasks.json"][0]["manual_task"] = True
+    e2 = "20261226091000000-d-b"
+    tap = {**TAP, "id": e2, "action": "done"}
+    if later == "snooze":
+        tap |= {"action": "snooze", "until": "2026-01-01T00:00:00Z"}
+    else:
+        result = {"status": "posted", "at": TAP["createdAt"], "result": {"task": later}}
+        fake.docs["receipts"][e2] = result
+    fake.docs["outbox"][e2] = tap
+    page = phone("#tasks", board=fake)
+    assert "Not done: desk-r declined" in page.locator(".back").inner_text()
+
+
+def test_the_decide_view_asks_one_thing_too(phone):  # noqa: F811
+    fake = _handed("declined", why="no")
+    asked = {"task_id": "o/r#1", "question": "Ship it?", "options": ["Apply it", "Leave it"]}  # fmt: skip
+    fake.docs["questions"]["o"] = {"items": {"q1": asked}}
+    page = phone("#desk", board=fake)
+    card = page.locator("article.card", has_text="Ship it?")
+    card.locator(".back").wait_for()
+    assert card.get_by_role("button", name="Leave it", exact=True).count() == 0
+    assert card.locator("textarea").count() == 0 and card.locator(".receipt").count() == 0  # fmt: skip
+
+
+def test_a_recommendation_is_not_offered_again_and_no_note_box_opens(phone):  # noqa: F811
+    plain = {
+        "recommendation": "Apply it"
+    }  # no options: the card offers "Do what's recommended"
+    fake = _handed("declined", why="no")
+    fake.files["tasks.json"][0]["decision"] = plain
+    page = phone("#tasks", board=fake)
+    page.evaluate("noteOpen.add(docId('o/r#1')); render()")
+    card = page.locator("article.card", has_text="Task 1")
+    assert card.get_by_role("button", name="Do what").count() == 0
+    assert card.locator("textarea").count() == 0
+    assert card.locator(".btn.primary").all_inner_texts() == ["Give it to a new agent"]
+
+
+def test_a_tap_taken_back_is_not_handed_over_any_more(phone):  # noqa: F811
+    run = {"key": "k", "tier": "tap", "title": "A run", "prompt": "Do it", "ids": ["o/r#2"], "minutes_each": 2}  # fmt: skip
+    tap = {"task_id": "run:k", "action": "run", "run": "k", "answer": None}
+    fake = _handed("declined", why="no", tap=tap, runs=[run])
+    e2 = "20261226091000000-d-b"
+    fake.docs["outbox"][e2] = {**TAP, "id": e2, "task_id": "run:k", "action": "undo", "undoes": E1}  # fmt: skip
+    page = phone("#runs", board=fake)
+    assert page.locator(".back").count() == 0
+    [again] = page.locator(".card.run .btn.primary").all()
+    assert again.is_enabled()  # it can be asked for anew

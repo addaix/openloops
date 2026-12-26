@@ -54,6 +54,7 @@ __all__ = [
     "ask_again",
     "brief",
     "check_event_id",
+    "same_name",
     "choose_worker",
     "describe_event",
     "entry",
@@ -127,6 +128,15 @@ def handovers_dir() -> Path:
     from openloops.store import data_dir
 
     return data_dir() / "handovers"
+
+
+def same_name(a: Any, b: Any) -> bool:
+    """Do these name one session, as a record writes names (on one line, cut short)?
+
+    >>> same_name('fix  it', 'fix it')
+    True
+    """
+    return _line(a) == _line(b)
 
 
 def entry(what: str, *, at: str | None = None, **fields: Any) -> dict[str, Any]:
@@ -216,13 +226,25 @@ def _undone(outbox: Mapping[str, Mapping[str, Any]]) -> set[str]:
     return {str(e.get("undoes")) for e in outbox.values() if e.get("action") == "undo"}
 
 
-def _standing(outbox: Mapping[str, Mapping[str, Any]]) -> set[str]:
+def _came_to_nothing(receipt: Mapping[str, Any]) -> bool:
+    """Did this tap settle nothing: it failed for good, or its check left the task open?"""
+    result = receipt.get("result") or {}
+    failed = receipt.get("status") == "failed" and not result.get("transient")
+    return failed or result.get("task") not in (None, "", "closed")
+
+
+def _standing(
+    outbox: Mapping[str, Mapping[str, Any]], receipts: Mapping[str, Mapping[str, Any]]
+) -> set[str]:
     """The hand-overs that still say what the person wants: per task (or run), the newest
     tap that settles it and was not taken back, when that is one of :data:`HANDED`. An
-    answer changed since, or a task marked done since, is not carried out any more."""
+    answer changed since, or a task marked done since, is not carried out any more; a
+    Done whose check left the task open changes nothing."""
     undone, last = _undone(outbox), {}
     for event, tap in outbox.items():
         if event in undone or tap.get("action") not in (*HANDED, *_SETTLES):
+            continue
+        if _came_to_nothing(receipts.get(event) or {}):
             continue
         key = (str(tap.get("createdAt") or ""), event)
         last[tap.get("task_id")] = max(last.get(tap.get("task_id"), ("", "")), key)
@@ -242,7 +264,8 @@ def handover_receipts(
     already says it was handed over, moves; an unchanged receipt is left out. When the
     receipt names another session than the record's last ask, the record is not the one
     that counts (it is behind, or this is another machine's hand-over) and is left alone.
-    A tap taken back while it waited for a new session is ``cancelled``. Pure: the caller
+    A tap taken back, or replaced by a later one, while it waited for a new session is
+    ``cancelled``, and waits again if it stands once more (the later tap undone). Pure: the caller
     reads and writes the store.
 
     >>> ev = {'e1': {'action': 'answer'}}
@@ -253,17 +276,21 @@ def handover_receipts(
     >>> new['status'], new['result']['handover']['why']
     ('declined', 'out of scope')
     """
-    standing = _standing(outbox)
+    standing = _standing(outbox, receipts)
     out: dict[str, dict[str, Any]] = {}
     for event, old in receipts.items():
         tap, result = outbox.get(event) or {}, dict(old.get("result") or {})
         status, again = old.get("status"), (result.get("handover") or {}).get("again")
-        if tap.get("action") not in HANDED or event in standing:
+        if tap.get("action") not in HANDED or not again:
             continue
-        if status == "queued" and again:
-            result["reason"] = "taken back, or answered otherwise since"
-            result.pop("handover", None)
+        if status == "queued" and event not in standing:
+            result["reason"] = "taken back, or replaced by a later tap"
+            result["replaced"] = event not in _undone(outbox)
             out[event] = {**old, "status": "cancelled", "result": result}
+        elif status == "cancelled" and event in standing:
+            result["reason"] = "it stands again; a new session is next"
+            result.pop("replaced", None)
+            out[event] = {**old, "status": "queued", "result": result}
     for event, entries in records.items():
         old = receipts.get(event) or {}
         status, result = old.get("status"), dict(old.get("result") or {})
@@ -273,11 +300,18 @@ def handover_receipts(
         late_yes = status == "queued" and new["status"] in ("accepted", "done")
         if status not in _MOVES and not late_yes:
             continue
-        asked = [e.get("worker") for e in entries if e.get("what") == "asked"]
-        named = result.get("worker")
-        if named and asked and named != asked[-1]:
+        asked = [e for e in entries if e.get("what") == "asked"]
+        last = asked[-1] if asked else {}
+        named = _line(result.get("worker"))
+        before = _when((result.get("handover") or {}).get("asked"))
+        mine = _when(last.get("at"))
+        if (named and last and named != last.get("worker")) or (
+            before and mine and mine < before
+        ):  # another hand-over than the one the receipt speaks of
             continue
         handover = {k: v for k, v in new.items() if k != "status"}
+        if last:
+            handover["asked"] = last.get("at")
         if status == new["status"] and result.get("handover", handover) == handover:
             continue
         result["handover"] = handover
@@ -308,7 +342,7 @@ def ask_again(
     >>> own['status'], target['status'], target['result']['handover']['again']
     ('recorded', 'queued', True)
     """
-    undone, standing = _undone(outbox), _standing(outbox)
+    undone, standing = _undone(outbox), _standing(outbox, receipts)
     out: dict[str, tuple[dict[str, Any], dict[str, Any] | None]] = {}
     moved: set[str] = set()
     for event, tap in sorted(outbox.items()):

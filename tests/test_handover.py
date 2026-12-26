@@ -169,6 +169,8 @@ def test_the_commands_ask_answer_and_pick_a_new_session(isolated_dirs, monkeypat
         ("asked", None),
         ("declined", "cannot tell whose word"),
     ]
+    # after a decline a new session, though another idle one is there
+    monkeypatch.setattr(ho, "live_sessions", lambda: [_row("a"), _row("b")])
     chosen = json.loads(cli.handover_worker("o/r", "e1"))
     assert (chosen["do"], chosen["worker"]) == ("spawn", "desk-r")
     assert chosen["first"] == "ol handover-asked desk-r e1 --fresh"
@@ -225,6 +227,9 @@ def test_a_late_session_is_told_the_work_is_anothers(isolated_dirs):
         with pytest.raises(SystemExit, match="is with b now, not with a: do nothing"):
             cli.handover_say("e1", said[0], by="a", why=said[1])
     assert [e["what"] for e in ho.read("e1")] == ["asked", "asked"]
+    cli.handover_asked("fix  it", "e2")
+    cli.handover_say("e2", "accepted", by="fix  it")  # as the brief spells it
+    assert ho.read("e2")[-1]["what"] == "accepted"
 
 
 def test_an_answer_changed_since_is_never_carried_on():
@@ -253,7 +258,47 @@ def test_an_answer_changed_since_is_never_carried_on():
     undo = {"action": "undo", "undoes": "e1", "task_id": TAP["task_id"]}
     for later in (newer, undo):
         new = move({"e1": first, "e2": later}, waiting)["e1"]
-        assert new["status"] == "cancelled" and "handover" not in new["result"]
+        assert new["status"] == "cancelled"
+        assert new["result"]["replaced"] is (later is newer)
+        assert move({"e1": first, "e2": later}, {"e1": new}) == {}
+        # the later tap undone, the first one stands again and waits again
+        assert move({"e1": first}, {"e1": new})["e1"]["status"] == "queued"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        {"status": "posted", "result": {"task": "attempted"}},
+        {"status": "recorded", "result": {"task": "refused"}},
+        {"status": "failed", "result": {"error": "gone"}},
+    ],
+)
+def test_a_done_that_left_the_task_open_drops_no_answer(result):
+    entries = [_asked("w", "10:30", fresh=True), _said("declined", "w", "10:31", "no")]
+    done = {"action": "done", "task_id": TAP["task_id"], "createdAt": "2026-12-26T10:40:00Z"}  # fmt: skip
+    first = {**TAP, "createdAt": "2026-12-26T10:00:00Z"}
+    receipts = {"e1": {"status": "dispatched", "result": {"worker": "w"}}}
+    move = lambda rc: ho.handover_receipts({"e1": first, "e2": done}, rc, {"e1": entries}, now=NOW)  # noqa: E731  # fmt: skip
+    assert move({**receipts, "e2": result})["e1"]["status"] == "declined"
+    assert "e1" not in move(receipts)
+    closed = {"status": "posted", "result": {"task": "closed"}}
+    assert "e1" not in move({**receipts, "e2": closed})
+
+
+def test_two_taps_on_one_button_ask_one_new_session():
+    again = {"action": "again", "task_id": TAP["task_id"], "of": "e1"}
+    back = {"e1": {"status": "declined", "result": {}}}
+    new = ho.ask_again({"e1": TAP, "e2": again, "e3": again}, back)
+    assert new["e2"][1]["result"]["handover"]["since"] == "e2" and new["e3"][1] is None
+
+
+def test_an_older_ask_of_another_machine_changes_nothing():
+    """Two machines name their session alike: the newer ask is the one that counts."""
+    here = [_asked("w", "10:00", fresh=True), _said("declined", "w", "10:01", "no")]
+    seen = {"worker": "w", "handover": {"worker": "w", "asked": "2026-12-26T10:30:00Z"}}
+    for status in ("accepted", "unanswered"):
+        receipts = {"e1": {"status": status, "result": seen}}
+        assert ho.handover_receipts({"e1": TAP}, receipts, {"e1": here}, now=NOW) == {}
 
 
 def test_an_ask_again_that_was_taken_back_moves_nothing():
@@ -281,6 +326,7 @@ def test_a_session_of_another_owners_repository_is_not_ours():
     rows = [_row("desk-r", repo="someone/r")]
     assert ho.choose_worker("o/r", rows)["do"] == "spawn"
     assert ho.choose_worker("O/R", [_row("a")])["worker"] == "a"  # case says nothing
+    assert ho.choose_worker("o/r", [_row("a", repo="O/R")])["worker"] == "a"
     assert ho.choose_worker("o/r", [{**_row("desk-r"), "repo_url": None}])["do"] == "send"  # fmt: skip
     assert ho.choose_worker("o/r", [_row("a")], fresh=True)["do"] == "spawn"
 
@@ -378,3 +424,21 @@ def test_one_ask_again_starts_one_session_not_one_a_tick(board):  # noqa: F811
         FakeBoard.collections = {"outbox": {"e1": TAP}, "receipts": {"e1": asked}}
         keys.add(receiver_tick.check(board).keys)
     assert len(keys) == 1
+
+
+def test_work_for_a_new_session_does_not_wait_for_the_next_retry(board):  # noqa: F811
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+    waits = {"status": "queued", "at": now, "result": {}}
+    FakeBoard.collections = {"outbox": {"e1": TAP}, "receipts": {"e1": waits}}
+    assert receiver_tick.check(board) == []
+    waits["result"] = {"handover": {"again": True, "since": "x"}}
+    assert receiver_tick.check(board) == ["1 queued receipt(s) due a retry"]
+
+
+def test_a_later_yes_takes_the_old_reason_away():
+    entries = [_asked("w", "10:30"), _said("accepted", "w", "10:31")]
+    old = {"status": "unanswered", "result": {"worker": "w", "reason": "no answer"}}
+    new = ho.handover_receipts({"e1": TAP}, {"e1": old}, {"e1": entries}, now=NOW)["e1"]
+    assert new["status"] == "accepted" and "reason" not in new["result"]

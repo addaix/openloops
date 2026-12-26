@@ -3521,7 +3521,7 @@ def handover_say(event: str, said: str, *, why: str = "", by: str = "") -> str:
         asked = [e["worker"] for e in ho.read(event) if e.get("worker")]
         if not asked and not by:
             raise ValueError(f"nobody was asked to do {event} on this machine")
-        if asked and by and by != asked[-1]:
+        if asked and by and not ho.same_name(by, asked[-1]):
             raise ValueError(
                 f"{event} is with {asked[-1]} now, not with {by}: do nothing for it"
             )
