@@ -840,6 +840,17 @@ def _locked(func):
     return wrapper
 
 
+def _close_owners() -> tuple[str, ...]:
+    """The owners in the closer's settings on this machine; ``()`` when none are set or
+    they cannot be read (the page then asks after a "Done", not before)."""
+    from openloops.closer import close_settings
+
+    try:
+        return close_settings().owners
+    except ValueError:
+        return ()
+
+
 def _build(
     records: Sequence[Mapping[str, Any]],
     out: str | Path,
@@ -860,6 +871,7 @@ def _build(
         title=config.get("title") or _board.DFLT_TITLE,
         session=config.get("session"),
         read_only_orgs=config.get("read_only_orgs") or (),
+        close_owners=_close_owners(),
         machine=config.get("machine"),
         store=store.get("kind", "artifact"),
         api=store.get("api"),
