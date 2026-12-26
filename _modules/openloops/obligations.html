@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=391ca18b"></script>
+    <script src="../../_static/documentation_options.js?v=da38c6d9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.309" />
+  <meta name="docsearch:version" content="0.1.310" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1549,23 +1549,32 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: An aside in brackets, unless it goes on with the check: "(and `b`)".</span>
 <span class="n">_ASIDE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\((?!\s*(?:and|then)\b)[^()]*\)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
 <span class="c1">#: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".</span>
+<span class="c1">#: It begins a sentence, or stands after a ";" or on a new line with a capital: in the</span>
+<span class="c1">#: middle of one, "if it fails" says what the first command prints, and what follows goes</span>
+<span class="c1">#: on with the check.</span>
+<span class="n">_NEW_SENTENCE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:[.;]|\n(?=[\s*_]*(?-i:[A-Z])))[\s*_]*"</span>
 <span class="n">_ADVICE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"</span>
+    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_NEW_SENTENCE</span><span class="si">}</span><span class="s2">(?:(?:and|but|or)\s+)?"</span>
     <span class="sa">r</span><span class="s2">"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"</span>
     <span class="sa">r</span><span class="s2">"to (?:fix|see why|undo))\b[^.;\n]*$"</span>
-    <span class="c1"># "`a`. When it is red, `b`": said this short only, in a sentence of its own, since</span>
-    <span class="c1"># "when it is done" and "prints `1` when it is red, and `b`" go on with the check</span>
-    <span class="sa">r</span><span class="s2">"|(?P&lt;short&gt;[.;\n])[\s*_]*(?:(?:if|when) (?:it|that|this) "</span>
+    <span class="c1"># "`a`. When it is red, `b`": said this short only, since "when it is done" goes on</span>
+    <span class="c1"># with the check</span>
+    <span class="sa">rf</span><span class="s2">"|(?P&lt;short&gt;</span><span class="si">{</span><span class="n">_NEW_SENTENCE</span><span class="si">}</span><span class="s2">)(?:(?:if|when) (?:it|that|this) "</span>
     <span class="sa">r</span><span class="s2">"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$"</span><span class="p">,</span>
     <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="c1">#: ... unless what comes after an "and" is the check again: "prints `1` if it fails, and</span>
-<span class="c1">#: `b`", "If it fails, rerun it, and then check that `b`". "and run `b`" is still advice.</span>
+<span class="c1">#: ... unless what comes after an "and" is the check again: "If it fails, rerun it, and</span>
+<span class="c1">#: then check that `b`". "and run `b`" is still advice. "If it fails, log in and `b`" may be</span>
+<span class="c1">#: either, and is read as two: that costs a check by hand, the other mistake a task closed</span>
+<span class="c1">#: on half of its check.</span>
 <span class="n">_BACK_TO_THE_CHECK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"\band(?:\s+(?:then|also|next|check|that))*[\s:*_]*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
 <span class="p">)</span>
-<span class="c1">#: ... or the short one goes on: "When it fails, `b` must list it".</span>
-<span class="n">_MUST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*(?:must|should|has to|needs to)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="c1">#: ... or it goes on with a demand: "If it fails, `b` must list it". "should" is one after</span>
+<span class="c1">#: the short form only: "If it fails, `b` should tell you why" is advice.</span>
+<span class="n">_MUST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"[\s*_\0]*(?:must|has to|needs to|(?P&lt;should&gt;should))\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+<span class="p">)</span>
 <span class="c1">#: Backticks in a row, no code span of a check: reading many of them would be slow.</span>
 <span class="n">_LONG_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`{9,}"</span><span class="p">)</span>
 
@@ -1618,13 +1627,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">code</span> <span class="ow">and</span> <span class="n">first</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">advice</span> <span class="o">=</span> <span class="n">_ADVICE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">)</span>
-        <span class="n">goes_on</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">_MUST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
-            <span class="k">if</span> <span class="n">advice</span> <span class="ow">and</span> <span class="n">advice</span><span class="p">[</span><span class="s2">"short"</span><span class="p">]</span>
-            <span class="k">else</span> <span class="n">_BACK_TO_THE_CHECK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="n">advice</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">goes_on</span><span class="p">:</span>
-            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">advice</span><span class="p">:</span>
+            <span class="n">must</span> <span class="o">=</span> <span class="n">_MUST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+            <span class="n">demand</span> <span class="o">=</span> <span class="n">must</span> <span class="ow">and</span> <span class="p">(</span><span class="n">advice</span><span class="p">[</span><span class="s2">"short"</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">must</span><span class="p">[</span><span class="s2">"should"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">demand</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_BACK_TO_THE_CHECK</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">):</span>
+                <span class="k">continue</span>
         <span class="k">if</span> <span class="n">near</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_JOINS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">near</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">joined</span> <span class="o">=</span> <span class="n">near</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t\n</span><span class="s2">*_"</span><span class="p">)</span>
