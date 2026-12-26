@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b5c9d20d"></script>
+    <script src="../../_static/documentation_options.js?v=11b15614"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.316" />
+  <meta name="docsearch:version" content="0.1.317" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -744,6 +744,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -791,6 +792,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s1">'"'</span> <span class="o">+</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span> <span class="o">+</span> <span class="s1">'"'</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_without_pile_page</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The board's settings, saying that this server has no Pile page; ``None`` when the</span>
+<span class="sd">    file is not a JSON object (it is then handed out as it is)."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">config</span><span class="p">,</span> <span class="s2">"pile_page"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="mk_app">
 <a class="viewcode-back" href="../../_autosummary/openloops.board_server.html#openloops.board_server.mk_app">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">mk_app</span><span class="p">(</span>
@@ -812,7 +823,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    ``pile_page`` serves the Pile app (:mod:`openloops.pile_page`) at ``GET /pile/``:</span>
 <span class="sd">    the owner's captures over this board's ``pile.json`` and store, on its own address.</span>
-<span class="sd">    A server that has no pile (a desk) passes ``False``.</span>
+<span class="sd">    A server that has no pile (a desk) passes ``False``: the ``board.json`` it hands out</span>
+<span class="sd">    then says ``"pile_page": false``, so that the board shows no link to a page that is</span>
+<span class="sd">    not there.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span><span class="p">,</span> <span class="n">HTTPException</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">Response</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileResponse</span><span class="p">,</span> <span class="n">JSONResponse</span><span class="p">,</span> <span class="n">RedirectResponse</span>
@@ -923,6 +936,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">path</span> <span class="o">=</span> <span class="n">board</span> <span class="o">/</span> <span class="n">name</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">served</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
             <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"no such file"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"board.json"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">pile_page</span><span class="p">:</span>
+            <span class="n">told</span> <span class="o">=</span> <span class="n">_without_pile_page</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">told</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">told</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">NO_STORE</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">FileResponse</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">NO_STORE</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">pile_page</span><span class="p">:</span>

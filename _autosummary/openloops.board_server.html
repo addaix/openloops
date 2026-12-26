@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b5c9d20d"></script>
+    <script src="../_static/documentation_options.js?v=11b15614"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.316" />
+  <meta name="docsearch:version" content="0.1.317" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -524,7 +524,9 @@ published files (a desk serving <code class="docutils literal notranslate"><span
 is always one of them, since <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/board/</span></code> serves it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">pile_page</span></code> serves the Pile app (<a class="reference internal" href="openloops.pile_page.html#module-openloops.pile_page" title="openloops.pile_page"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.pile_page</span></code></a>) at <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/pile/</span></code>:
 the owner’s captures over this board’s <code class="docutils literal notranslate"><span class="pre">pile.json</span></code> and store, on its own address.
-A server that has no pile (a desk) passes <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
+A server that has no pile (a desk) passes <code class="docutils literal notranslate"><span class="pre">False</span></code>: the <code class="docutils literal notranslate"><span class="pre">board.json</span></code> it hands out
+then says <code class="docutils literal notranslate"><span class="pre">&quot;pile_page&quot;:</span> <span class="pre">false</span></code>, so that the board shows no link to a page that is
+not there.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">FastAPI</span></code></span></p>

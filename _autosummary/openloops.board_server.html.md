@@ -56,7 +56,9 @@ is always one of them, since `GET /board/` serves it.
 
 `pile_page` serves the Pile app ([`openloops.pile_page`](openloops.pile_page.html.md#module-openloops.pile_page)) at `GET /pile/`:
 the owner’s captures over this board’s `pile.json` and store, on its own address.
-A server that has no pile (a desk) passes `False`.
+A server that has no pile (a desk) passes `False`: the `board.json` it hands out
+then says `"pile_page": false`, so that the board shows no link to a page that is
+not there.
 
 * **Return type:**
   `FastAPI`
