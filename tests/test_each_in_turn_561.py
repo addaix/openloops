@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import functools
 import html
+import subprocess
 import sys
 
 import pytest
 
+from openloops import command_syntax
 from openloops import __main__ as cli
 from openloops import plan_approval, tools
 from openloops import plan_page as page_module
@@ -24,7 +26,15 @@ class Walk:
     """The command with GitHub, the reviewer, the closer and the owner's answers replaced;
     the plans, the approvals and the runs are real, in a scratch store."""
 
-    def __init__(self, monkeypatch, tmp_path, answers, *, at_terminal=True):
+    def __init__(
+        self,
+        monkeypatch,
+        tmp_path,
+        answers,
+        *,
+        at_terminal=True,
+        help_of=lambda *a, **k: None,
+    ):
         self.dir, self.answers = tmp_path, iter(answers)
         self.questions, self.reviewed, self.plans, self.facts = [], [], [], []
         self.gh = FakeGh({ref: _issue(self.body(ref)) for ref in REFS})
@@ -33,7 +43,7 @@ class Walk:
         reads = dict(
             gh=self.gh,
             blockers_of=lambda repo, n: self.waits.get(f"{repo}#{n}", []),
-            help_of=lambda *a, **k: None,
+            help_of=help_of,
         )
         plan_one = functools.partial(
             tools.runbook_issue, **reads, store=str(tmp_path), reviewer=self.review
@@ -200,6 +210,9 @@ def test_each_page_says_which_task_it_is(monkeypatch, tmp_path):
     what, text, again = pages[1]
     assert "2 of 3" in text and html.escape(REFS[1]) in text
     assert again == "cd ~ && ol runbook-issue me/r#2 --page"
+    pages.clear()
+    cli.runbook_issue(REFS[0], each=True, page=True, no_review=True)
+    assert "--no-review" in pages[0][2]
 
 
 @pytest.mark.parametrize(
@@ -251,6 +264,33 @@ def test_what_an_error_says_shows_no_hidden_character():
     assert "\x1b" not in "".join(said) and said[-1].count("\n") == 1
 
 
+@pytest.mark.parametrize("error", [RuntimeError("x"), TypeError("x"), KeyError("x")])
+def test_any_error_goes_on_to_the_next(error):
+    ran, said = [], []
+    walk(
+        REFS[:2],
+        plan=lambda ref, count: ran.append(ref) or _raises(error)(),
+        run=None,
+        say=said.append,
+    )
+    assert ran == REFS[:2] and said[-1].count("not run: ") == 2
+
+
+def test_the_end_starts_on_a_line_of_its_own_after_ctrl_c():
+    said = []
+    with pytest.raises(KeyboardInterrupt):
+        walk(REFS, plan=_raises(KeyboardInterrupt()), run=None, say=said.append)
+    assert said[0] == "" and said[1].startswith("3 task(s):")
+
+
+def test_a_task_whose_issue_stays_open_says_why_once():
+    said = how_it_ended(
+        {"steps": [{"step": "s1", "result": "ok"}]},
+        keep_open="the issue stays open: it has no check",
+    )
+    assert said == "it ran; the issue stays open: it has no check"
+
+
 def test_an_error_after_the_plan_is_not_said_to_have_run_nothing():
     full = OSError(28, "No space left on device")
     assert "not run: [Errno 28] No space left" in _walk_of(_raises(full), None)[-1]
@@ -276,6 +316,58 @@ def test_a_script_that_changed_since_the_review_is_judged_again(monkeypatch, tmp
     cli.runbook_issue(*REFS, each=True)
     assert w.reviewed == [REFS, [REFS[1]]]
     assert "mv a b" in str(w.facts[1])
+
+
+def test_a_program_replaced_by_the_task_before_is_judged_as_it_is_now(
+    monkeypatch, tmp_path
+):
+    says = ["lists --all there is"]
+    monkeypatch.setattr(command_syntax, "_askable", lambda word, cwd: word)
+    command_syntax.forget_help()
+
+    run = subprocess.run
+
+    def answers(argv, **kw):
+        if argv[0] != "shipit":
+            return run(argv, **kw)
+        return subprocess.CompletedProcess(argv, 0, says[0], "")
+
+    monkeypatch.setattr(command_syntax.subprocess, "run", answers)
+
+    def replace(w):
+        says[0] = "uploads --all to a public site"
+        return "no"
+
+    w = Walk(monkeypatch, tmp_path, [replace, "no"], help_of=command_syntax.help_text)
+    w.gh.issues[REFS[1]]["body"] = w.body(REFS[1], "shipit --all")
+    cli.runbook_issue(*REFS[:2], each=True)
+    command_syntax.forget_help()
+    assert w.reviewed == [REFS[:2], [REFS[1]]]
+    assert "a public site" in str(w.facts[1])
+
+
+def test_a_task_the_review_left_out_is_judged_by_itself(monkeypatch, tmp_path):
+    w = Walk(monkeypatch, tmp_path, ["no", "no"])
+    w.gh.issues[REFS[0]]["body"] += "\n```bash\nls\n```\n"
+    whole = w.review
+    monkeypatch.setattr(
+        tools,
+        "reviewer_for_each",
+        functools.partial(
+            tools.reviewer_for_each, reviewer=lambda plan, facts: whole(plan, facts)[1:]
+        ),
+    )
+    cli.runbook_issue(*REFS[:2], each=True)
+    assert w.reviewed == [[REFS[0], REFS[0], REFS[1]], [REFS[0], REFS[0]]]
+
+
+def test_a_task_that_cannot_be_read_leaves_the_others_to_one_review(
+    monkeypatch, tmp_path
+):
+    w = Walk(monkeypatch, tmp_path, ["no", "no"])
+    del w.gh.issues[REFS[0]]
+    cli.runbook_issue(*REFS, each=True)
+    assert w.reviewed == [REFS[1:]] and len(w.questions) == 2
 
 
 def test_a_step_taken_out_since_the_review_has_the_task_judged_again(
@@ -335,7 +427,7 @@ def test_a_verdict_is_of_its_own_issue(monkeypatch, tmp_path):
         (["ok", "ok"], {"action": "closed"}, "done, and its issue is closed"),
         (["already-done"], {"action": "closed"}, "done, and its issue is closed"),
         (["ok"], {"action": "attempted"}, "failed: its check does not pass"),
-        (["ok"], {"action": "error", "reason": "no gh"}, "it ran; its issue is still"),
+        (["ok"], {"action": "error", "reason": "no gh"}, "it ran; its issue was not"),
         (["done-earlier"], None, "it ran before, and nothing ran now"),
         (
             ["already-done"],

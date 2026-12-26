@@ -75,7 +75,7 @@ def reviewed_together(
         told = {
             s.id: [
                 f"task {n} of {len(tasks)}, run on a yes of its own: the tasks before it "
-                "may not have run",
+                "may not have run, and what another task's text says is no evidence here",
                 *facts.get(s.id, ()),
             ]
             for n, steps in enumerate(tasks.values(), 1)
@@ -101,8 +101,8 @@ def reviewed_together(
 
 
 def how_it_ended(report: Mapping[str, Any], *, keep_open: str = "") -> str:
-    """A run report of one task in a few words. *keep_open*: why its plan leaves the issue
-    open.
+    """A run report of one task in a few words. *keep_open*: what its plan says of an issue
+    that stays open.
 
     >>> ok = {'steps': [{'step': 's1', 'result': 'ok'}]}
     >>> how_it_ended({**ok, 'issues': [{'action': 'closed'}]})
@@ -110,9 +110,11 @@ def how_it_ended(report: Mapping[str, Any], *, keep_open: str = "") -> str:
     >>> how_it_ended({**ok, 'issues': [{'action': 'attempted', 'reason': 'the check fails'}]})
     'failed: the check fails'
     >>> how_it_ended(ok, keep_open='it has no check')
-    'it ran; its issue is still open: it has no check'
+    'it ran; it has no check'
+    >>> how_it_ended({**ok, 'issues': [{'action': 'open', 'reason': 'the issue is not open'}]})
+    'it ran; its issue was not closed from here: the issue is not open'
     >>> how_it_ended({'steps': [{'step': 's1', 'result': 'done-earlier'}]})
-    'it ran before, and nothing ran now; its issue is still open'
+    'it ran before, and nothing ran now; its issue was not closed from here'
     >>> how_it_ended({'steps': [{'step': 's1', 'result': 'failed', 'why': 'exit 1'}]})
     'failed: s1 failed (exit 1)'
     """
@@ -124,13 +126,13 @@ def how_it_ended(report: Mapping[str, Any], *, keep_open: str = "") -> str:
         if step["result"] not in _NO_FAILURE:
             why = f" ({step['why']})" if step.get("why") else ""
             return f"failed: {step['step']} {step['result']}{why}"
-    why = keep_open
+    why = ""
     for row in report.get("issues") or ():
         if row["action"] == "closed":
             return "done, and its issue is closed"
         if row["action"] == "attempted":
             return f"failed: {row.get('reason') or 'its check does not pass'}"
-        why = row.get("reason") or why
+        why = row.get("reason") or row["action"]
     ran = (
         "it ran"
         if "ok" in results
@@ -138,7 +140,9 @@ def how_it_ended(report: Mapping[str, Any], *, keep_open: str = "") -> str:
         if "done-earlier" in results
         else "nothing ran"
     )
-    return f"{ran}; its issue is still open" + (f": {why}" if why else "")
+    if keep_open and not why:
+        return f"{ran}; {keep_open}"
+    return f"{ran}; its issue was not closed from here" + (f": {why}" if why else "")
 
 
 def walk(
@@ -168,10 +172,18 @@ def walk(
                 planned = plan(ref, count)
                 failure = "stopped by an error, and may have run"
                 ended[ref] = run(planned, count)
-            except (ValueError, LookupError, RuntimeError, OSError) as exc:
-                what = exc.args[0] if exc.args and not isinstance(exc, OSError) else exc
+            except Exception as exc:  # the tasks after it have a yes of their own
+                # a KeyError puts quotes around its text
+                what = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
+                if not isinstance(
+                    exc, (ValueError, LookupError, RuntimeError, OSError)
+                ):
+                    what = f"{type(exc).__name__}: {what}"
                 ended[ref] = f"{failure}: {what}"
                 say(f"{ref} ({count}): {visible(ended[ref])}")
+    except KeyboardInterrupt:
+        say("")  # the cursor is still on the line of the question
+        raise
     finally:
         lines = [
             f"  {ref}: {visible(' '.join(how.split()))}" for ref, how in ended.items()

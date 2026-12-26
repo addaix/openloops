@@ -3277,6 +3277,7 @@ def _one_issue(row, *, no_review, page, page_timeout, what="it"):
 
 def _each_issue(refs, *, no_review, page, page_timeout):
     """``ol runbook-issue A B --each``: the tasks in turn (:mod:`openloops.runbook_walk`)."""
+    from openloops.command_syntax import forget_help
     from openloops.runbook import normal_ref
     from openloops.runbook_walk import walk
 
@@ -3290,6 +3291,7 @@ def _each_issue(refs, *, no_review, page, page_timeout):
     asked = set()
 
     def plan(ref, count):
+        forget_help()  # the task before may have installed the program of this one
         row = tools.runbook_issue(ref, review=not no_review, **kw)
         if row["issue"] in asked:  # a renamed repository: one task, two names
             raise ValueError(f"the same issue as {row['issue']}, asked before")
