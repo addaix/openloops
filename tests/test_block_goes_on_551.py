@@ -33,6 +33,9 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="bash only")
         ("cd a && git pull\n./deploy", "cd a && git pull"),
         ("npm ci && \\\n  npm run build\nnpm publish", "npm ci && \\ npm run build"),
         ("> log\ncd a\nmake", "cd a"),
+        ("make build\n./run", "make build"),
+        ("uv build -q\nuv publish", "uv build -q"),
+        ("cd r\ngit stash\ngit pull\ngit stash pop", "cd r"),
         ("cd " + "a" * 80 + "\nmake", "cd " + "a" * 56 + "…"),
     ],
 )
@@ -74,6 +77,23 @@ def test_a_line_the_next_one_rests_on_is_marked(block, line):
         "launchctl unload x.plist\nlaunchctl load x.plist",
         "cp a b\ncp c d",
         "make clean\nmake",
+        "make stop\nmake start",
+        "make help\nmake",
+        "git checkout -- a.lock\ngit pull && make",
+        "make -n\nmake",
+        "git stash\ngit pull\ngit stash pop",
+        "git merge --abort\ngit pull && make",
+        "docker compose up -d\npytest\ndocker compose down",
+        "npm test\nnpm run lint",
+        "uv run pytest\nuv run ruff check .",
+        "cd ../..\nmake",
+        "cd ${HOME}\nmake",
+        "cd\nmake",
+        "git pull\ncd sub\nls",
+        "> make\n./deploy",
+        "cd ts && git pull; ./deploy",
+        "yes | make install\n./deploy",
+        "make | tail\n./deploy",
         "cd a && docker rm web\ndocker run web",
         "make | tail -3\nnpm publish",
         "ssh -T git@github.com",
@@ -86,6 +106,7 @@ def test_a_line_the_next_one_rests_on_is_marked(block, line):
         "cat > f <<'EOF'\ncd a\nmake\nEOF",
         "cd a\nX=$(b)\nmake",
         "cd a\nb `c`\nmake",
+        'cd a\nb "$(c)"\nmake',
         "a &\ncd b\nmake",
         "(cd a; b)\nmake",
         "f() { cd a; }\nmake",
@@ -99,7 +120,7 @@ def test_another_block_gets_no_mark(block):
 
 
 @posix
-@pytest.mark.parametrize("line", ["cd nodir", "make nothing", "cd ./no && make a"])
+@pytest.mark.parametrize("line", ["cd nodir", "make install", "cd ./no && make"])
 def test_in_bash_the_marked_line_goes_on_and_both_ways_to_write_it_stop(line, tmp_path):
     def runs_on(text):
         subprocess.run(["/bin/bash", "-c", text], cwd=tmp_path, capture_output=True)
@@ -115,7 +136,7 @@ def test_in_bash_the_marked_line_goes_on_and_both_ways_to_write_it_stop(line, tm
 
 @pytest.mark.parametrize(
     "text",
-    ["a\n", "ls\n", ":\n", "cd a\nls\n", "a && ", "'", '"\\', "a\\\n", "\\", "#", "a;", "<", " ", ">a "],
+    ["a\n", "ls\n", ":\n", "cd a\nls\n", "a && ", "'", '"\\', "a\\\n", "\\", "#", "a;", "<", " ", ">a ", "cd ../", "cd " + "." * 50 + "x\n"],
 )  # fmt: skip
 def test_a_long_block_is_judged_at_once(text):
     start = time.monotonic()
@@ -211,5 +232,7 @@ def test_the_lint_says_it_with_how_to_write_it():
     found = {f.code: f for f in check_task(line + _body(GOES_ON), ref="me/r#1")}
     assert found["goes-on"].level == "warning" and MARK in found["goes-on"].message
     assert "write `|| exit 1` at its end" in found["goes-on"].message
+    bare = {f.code for f in check_task(_body(GOES_ON), ref="me/r#1")}
+    assert "goes-on" not in bare  # with no Run it line, that line comes first
     stops = check_task(line + _body(GOES_ON.replace("\n", " && ")), ref="me/r#1")
     assert "goes-on" not in {f.code for f in stops}

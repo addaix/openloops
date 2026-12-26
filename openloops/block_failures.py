@@ -48,24 +48,23 @@ _NOT_PLAIN = frozenset(
     "set shopt trap exit exec eval return break continue if then else elif fi for while "
     "until do done case esac select function coproc time { } ! [[".split()
 )
-#: What the next line rests on, by its first words. Short on purpose: not here is a command
-#: that may fail and be right (``docker rm x``, ``git commit`` with nothing to commit), that
-#: only shows something, or that is often one of several with nothing to do with each other.
-_RELIED_ON = tuple(
-    line.split()
-    for line in (
-        "git pull", "git checkout", "git switch", "git merge", "git rebase", "npm ci",
-        "npm test", "npm run build", "npm run test", "uv sync", "uv build", "make", "pytest",
-        "uv run pytest",
-    )
-)  # fmt: skip
+#: What the next line rests on: a line is one of these, options aside. Short on purpose: not
+#: here is a command that may fail and be right (``docker rm x``, ``make stop``, ``git commit``
+#: with nothing to commit), whose failure is an answer (a test, a check), that only shows
+#: something, or that is often one of several with nothing to do with each other.
+_RELIED_ON = re.compile(
+    r"git (pull|checkout|switch)\b.*|npm (ci|run build)|uv (sync|build)"
+    r"|make( all| build| install)?"
+)
 #: Folders that are always there.
-_THERE = frozenset(["~", "~/", "$HOME", "..", ".", "-", "/", "/tmp"])
+_THERE = re.compile(r"~/?|\$HOME/?|\$\{HOME\}/?|(\.\.?/)*\.\.?/?|-|/|/tmp/?")
 #: A command after a failure that these start does no harm: it says, waits or shows.
 _QUIET = frozenset(
-    "echo printf : true clear sleep wait read export unset pwd date open ls cat".split()
+    "echo printf : true clear sleep wait read export unset pwd date open ls cat cd".split()
 )
-_LOOKS = frozenset("status log diff show view list --version --help".split())
+_LOOKS = frozenset(
+    "status log diff show view list help --version --help --dry-run -h -n -v -V".split()
+)
 _ASSIGNS = re.compile(r"[A-Za-z_]\w*\+?=")
 
 
@@ -82,8 +81,6 @@ def _commands(block: str) -> list[tuple[list[str], str, int, int]] | None:
         if not (m := _TOKEN.match(block, at)):
             return None
         if m["word"]:
-            if stops:
-                return None
             start, end = start if words else at, m.end()
             if not is_file:
                 words.append(m["word"])
@@ -112,10 +109,10 @@ def _matters(words: list[str]) -> bool:
 
 def _is_relied_on(words: list[str]) -> bool:
     if words[:1] == ["cd"]:
-        return len(words) == 2 and words[1].strip("'\"") not in _THERE
-    return "clean" not in words and any(
-        words[: len(first)] == first for first in _RELIED_ON
-    )
+        return len(words) == 2 and not _THERE.fullmatch(words[1].strip("'\""))
+    plain = " ".join(w for w in words if not w.startswith("-"))
+    only = "--" in words  # `git checkout -- FILE` puts a file back
+    return bool(_RELIED_ON.fullmatch(plain)) and _LOOKS.isdisjoint(words) and not only
 
 
 def goes_on_after_failure(block: str) -> str:
@@ -131,6 +128,8 @@ def goes_on_after_failure(block: str) -> str:
     """
     commands = _commands(block) or []
     last = max((n for n, c in enumerate(commands) if _matters(c[0])), default=-1)
+    # what was put away comes back whether the pull worked or not
+    unstash = any(c[0][:2] == ["git", "stash"] for c in commands)
     first = 0  # of the line, or of the part of it up to a `;`
     for n, (_, after, _, end) in enumerate(commands[: max(last, 0)]):
         if after in ("&&", "|"):
@@ -138,7 +137,7 @@ def goes_on_after_failure(block: str) -> str:
         line, first = commands[first : n + 1], n + 1
         alone_cd = len(line) == 1 and line[0][0][:1] == ["cd"]
         if (after == "\n" or (after == ";" and alone_cd)) and all(
-            c[1] != "|" and _is_relied_on(c[0]) for c in line
+            _is_relied_on(c[0]) and not (unstash and c[0][0] == "git") for c in line
         ):
             said = " ".join(block[line[0][2] : end].split())
             said = said if len(said) <= 60 else said[:59] + "…"
