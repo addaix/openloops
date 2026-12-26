@@ -191,6 +191,6 @@ Confirmation: `tests/test_after_a_failed_step_552.py`.
 - Rejected: `set -e` alone (it misses the cases above); `pipefail` always (`if a | grep -q x` can take the other branch when `a` is cut short, and run what should not); refusing every block of several lines (most of them only need the first line).
 - What now stops and went on before: a check in the middle that ends non-zero on purpose (write it in an `if`, or `|| true`), a pipe whose first command fails or is cut short by `head`, and a cleanup after `;` (write it as a `trap ... EXIT`).
 
-Known limits. Not read: a script given to another program in quotes or in a here-document (`ssh host 'a; b'`, `bash <<EOF`), a file that is sourced, and a `$(...)` that fails where it gives a text and no status (among a command's arguments, in `for x in $(...)`, in `[[ ]]`, in a here-document). `ol do` runs its command as before.
+Known limits. Not read: a script given to another program in quotes or in a here-document (`ssh host 'a; b'`, `bash <<EOF`), a file that is sourced, the text an `eval "$(...)"` runs, a command whose name a variable holds, and a `$(...)` that fails where it gives a text and no status (among a command's arguments, in `for x in $(...)`, in `[[ ]]`, in a here-document). `ol do` runs its command as before.
 
-Confirmation: `tests/test_block_failures_551.py`, whose random blocks are judged by the real bash.
+Confirmation: `tests/test_block_failures_551.py`, whose random blocks are judged by the real bash, by what runs and by how it reads the block before and after.

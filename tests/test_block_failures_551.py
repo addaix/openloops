@@ -128,10 +128,12 @@ def test_a_block_that_no_such_line_would_stop_is_refused_with_the_reason(block, 
 
 # --- bash is the judge -----------------------------------------------------------------
 
-_LOG = 'say() { echo "$1" >> "$LOG"; return "$2"; }\n'
+_LOG = """say() { echo "$1" >> "$LOG"; return "$2"; }
+take() { local l=; read -r l; [ "$l" = in ] || echo lost >> "$LOG"; say "$1" "$2"; }
+"""
 
 
-_PIPE = r"say (\w+) \d\)? \| (?:x=\$\()?say (\w+)"
+_PIPE = r"(?:say|take) (\w+) \d(?: <<E\d+)?\)? \| (?:x=\$\()?(?:say|take) (\w+)"
 
 
 class _Blocks:
@@ -166,7 +168,9 @@ class _Blocks:
         self.n += 1
         status = int(self.r.random() < (0.5 if asked else self.fail))
         text = f"say {'q' if asked else 'r'}{self.n} {status}"
-        return f"x=$({text})" if self.r.random() < 0.1 else text
+        if self.r.random() < 0.1:
+            return f"x=$({text})"
+        return f"take{text[3:]} <<E{self.n}" if self.r.random() < 0.15 else text
 
     def substitution(self, asked, depth):
         """``x=$(...)`` with any list in it, where ``set -e`` is off."""
@@ -182,6 +186,13 @@ class _Blocks:
         ]
         return out + "".join(f" {j} {p}" for j, p in zip(joins, parts[1:]))
 
+    def block(self):
+        """A list, with the text of each here-document after the line that opens it."""
+        out = []
+        for line in self.list(False, 2).split("\n"):
+            out += [line, *(f"in\n{end}" for end in re.findall(r"<<(E\d+)", line))]
+        return "\n".join(out)
+
     def list(self, asked, depth):
         return self.r.choice(["; ", "\n"]).join(
             self.chain(asked, depth) for _ in range(self.r.choice([1, 1, 2, 3]))
@@ -194,17 +205,19 @@ def _bash(block, tmp_path):
     done = subprocess.run(
         ["/bin/bash", "-c", _LOG + block],
         env={"LOG": str(log), "PATH": "/usr/bin:/bin"},
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         timeout=20,
     )
-    assert "syntax error" not in done.stderr, block
-    return log.read_text().split(), done.returncode
+    ran = log.read_text().split()
+    assert "syntax error" not in done.stderr and "lost" not in ran, block
+    return ran, done.returncode
 
 
 def _planned(seeds, *, fail):
     for seed in seeds:
-        block = _Blocks(seed, fail=fail).list(False, 2)
+        block = _Blocks(seed, fail=fail).block()
         try:
             yield block, stop_at_failure(block)
         except ValueError:
@@ -220,7 +233,11 @@ def test_in_bash_nothing_runs_after_a_failed_command_that_was_relied_on(tmp_path
         ran, status = _bash(guarded, tmp_path)
         judged += 1
         pipes = [{a, b} for a, b in re.findall(_PIPE, block)]
-        at = [n for n, r in enumerate(ran) if f"say {r} 1" in block and r[0] == "r"]
+        at = [
+            n
+            for n, r in enumerate(ran)
+            if re.search(rf"\b(say|take) {r} 1", block) and r[0] == "r"
+        ]
         if at:
             failed += 1
             assert status != 0, guarded
@@ -274,6 +291,13 @@ PASSED_OVER = [
             "shopt -uo errexit",
             "shopt -u -o errexit",
             "eval 'set +e'",
+            "command -p set +e",
+            "command -- set +e",
+            "builtin -- set +e",
+            "$'set' +e",
+            '$"set" +e',
+            "{set,+e}",
+            "$'eval' 'set +e'",
         )
     ),
     # a first `set` that does not turn it on
@@ -287,6 +311,18 @@ PASSED_OVER = [
     'echo "$\\\n(cd nodir; touch M)"',
     "cat <<END\nE\\\nND\ncd nodir\ntouch M\nEND\n",
     "cat <<END\nx\\\nEND\n$(cd nodir; touch M)\nEND",
+    "cat <<EOF+x\nEOF\ncd nodir\ntouch M\nEOF+x\nexport X=$(cat nofile)\ntouch M",
+    # where a comment starts, and a word ends
+    'echo "$( (true)#)" ; : "\ncd nodir; touch M )"',
+    "[[ x =~ (#|x) ]] || false; cd nodir; touch M; : ]]\n: ]]",
+    "!\\\n true\ntouch M",
+    "coproc\\\n false\ntouch M",
+    'X="${x:-"\'$(cat nofile)$(true)\'"}"\ntouch M',
+    # an eval of more than one $(...), and names that are not plain
+    'eval "$(echo true); cd nodir; touch M; $(echo true)"',
+    'eval "$(echo true)" "; cd nodir; touch M; $(echo true)"',
+    "command -p export X=$(cat nofile)\ntouch M",
+    "{export,X=$(cat nofile)}\ntouch M",
 ]
 
 
@@ -316,6 +352,33 @@ def test_in_bash_a_failure_that_would_be_passed_over_is_refused_or_stops(
 def test_nothing_is_ever_added_inside_a_substitution(block):
     with pytest.raises(ValueError, match="in which a failure is not seen"):
         stop_at_failure(block)
+
+
+@posix
+@pytest.mark.parametrize(
+    "block, writes",
+    [
+        ("mkdir -p d && cat > d/f <<EOF\nin\nEOF\nwc -c < d/f", "in\n"),
+        ("mkdir -p d && cat > d/f <<-'EOF'\n\tin\n\tEOF\nwc -c < d/f", "in\n"),
+        ("mkdir -p d && cat > d/f \\\n  <<EOF\nin\nEOF\ntrue", "in\n"),
+        ("mkdir -p d && (cat > d/f) <<EOF\nin\nEOF\ntrue", "in\n"),
+        ("mkdir -p d && cat <<A - <<EOF > d/f\nno\nA\nin\nEOF\ntrue", "in\n"),
+        ("for i in 1; do mkdir -p d && cat > d/f <<EOF\nin\nEOF\ndone\ntrue", "in\n"),
+        ("mkdir -p d && cat > d/f <<< in\ntrue", "in\n"),
+    ],
+)
+def test_a_here_document_stays_with_its_command(block, writes, tmp_path):
+    guarded = stop_at_failure(block)
+    assert "|| exit" in guarded
+    subprocess.run(
+        ["/bin/bash", "-c", guarded],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=20,
+        check=True,
+    )
+    assert (tmp_path / "d/f").read_text() == writes
 
 
 @pytest.mark.parametrize(
@@ -348,6 +411,10 @@ def test_a_refusal_says_what_to_write(block, says):
         "for f in $(ls d); do a $f; done",
         "mkdir -p d\ncat > d/f <<EOF\nat $(date)\nEOF\nb",
         'v="${X:-none}"\na $v',
+        "eval $(a -s)\nb",
+        "x=$(cat <<< a)\nb",
+        "x=$( (a)# why\n)\nb",
+        "echo a#b ${#v} $((16#ff))\na\nb",
         "command -v a > /dev/null || exit 1\na\nb",
         "source venv/bin/activate\npip install x",
     ],
@@ -363,6 +430,32 @@ def test_in_bash_the_line_changes_nothing_when_nothing_relied_on_fails(tmp_path)
         assert sorted(_bash(block, tmp_path)[0]) == sorted(_bash(guarded, tmp_path)[0])
         seen += guarded != block
     assert seen > 100
+
+
+def _bash_reads(block):
+    """The block as bash prints what it read (it runs nothing), without the added exits;
+    and how many redirects an ``exit`` holds."""
+    done = subprocess.run(
+        ["/bin/bash", "-c", f"f() {{\n{block}\n}}\ndeclare -f f"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert not done.stderr, (block, done.stderr)
+    words = re.sub(r"\|\||\bexit\b|;", " ", done.stdout).split()
+    return words, len(re.findall(r"\bexit\s*[<>]", done.stdout))
+
+
+@posix
+def test_bash_reads_the_same_commands_with_the_same_redirects():
+    seen = here_documents = 0
+    for block, guarded in _planned(range(9000, 10200), fail=0):
+        if "|| exit" in guarded:
+            first = re.match(r"set -e.*\n|", guarded)[0]
+            assert _bash_reads(guarded) == _bash_reads(first + block), guarded
+            seen += 1
+            here_documents += bool(re.search(r"<<E\d+ \|\| exit", guarded))
+    assert seen > 50 and here_documents > 5
 
 
 # --- in a plan -------------------------------------------------------------------------

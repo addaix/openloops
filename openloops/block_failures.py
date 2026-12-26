@@ -25,7 +25,8 @@ with the reason, where a failure would still be passed over:
 
 A condition (``if a``, ``a || b``) may fail: that is what it is for. Not read: a script in
 quotes or in a here-document given to another program (``ssh host 'a; b'``, ``bash <<EOF``),
-a file that is sourced, and a failed ``$(...)`` where it gives a text and no status: among a
+a file that is sourced, the text an ``eval "$(...)"`` runs, a command whose name a variable
+holds, and a failed ``$(...)`` where it gives a text and no status: among a
 command's arguments, in ``for x in $(...)``, in ``[[ ]]`` or in a here-document. Pure: no I/O.
 
 >>> print(stop_at_failure("cd ts\nnpm publish"))
@@ -75,6 +76,8 @@ class _Token:
 
 
 _OPERATORS = ("&&", "||", "|&", ";;", "&>>", "&>", ">&", "<&", ">>", "<>", ">|", ";", "&", "|", "(", ")", "<", ">")  # fmt: skip
+#: What ends a word (``""``: the end of the text).
+_WORD_ENDS = ("", *" \t\n;&|()<>")
 _HEREDOC = re.compile(
     r"<<(?P<dash>-?)[ \t]*(?P<word>(?:[\w.-]|\\.|'[^'\n]*'|\"[^\"\n]*\")+)"
 )
@@ -111,6 +114,10 @@ def _tokens(text: str) -> list[_Token]:
         elif text.startswith("<<", i):
             if not (m := _HEREDOC.match(text, i)):
                 raise _Unreadable("a here-document that cannot be read")
+            if text[m.end() : m.end() + 1] not in _WORD_ENDS:
+                raise _Unreadable("a here-document whose end word is not plain")
+            out.append(_Token("<<", "op", i, m.start("word")))
+            out.append(_Token(m["word"], "word", m.start("word"), m.end()))
             word = re.sub(r"[\\'\"]", "", m["word"])
             bodies.append((word, bool(m["dash"]), word != m["word"]))
             i = m.end()
@@ -125,6 +132,8 @@ def _tokens(text: str) -> list[_Token]:
             i += len(op)
         else:
             end = _word_end(text, i)
+            if re.fullmatch(r"[^'\"]*\\\n[^'\"]*", text[i:end]):
+                raise _Unreadable("a word broken over two lines")
             out.append(_Token(text[i:end], "word", i, end))
             i = end
     if bodies:
@@ -228,21 +237,26 @@ def _dollar_end(text: str, i: int) -> int:
 def _substitution_end(text: str, i: int) -> int:
     """Past the ``)`` that closes the ``$(`` whose body starts at *i*."""
     depth = 0
+    starts = True  # a word may start here, so a `#` is a comment
     while i < len(text):
         c = text[i]
         if c == ")" and not depth:
             return i + 1
-        if c in "()":
-            depth += 1 if c == "(" else -1
-            i += 1
-        elif c == "#" and text[i - 1] in " \t\n;&|(":
+        if c == "#" and starts:
             i = _line_end(text, i)
-        elif text.startswith("<<", i) and not text.startswith("<<<", i):
+        elif text.startswith("\\\n", i):
+            i += 2
+        elif text.startswith("<<<", i):
+            i, starts = i + 3, True
+        elif text.startswith("<<", i):
             raise _Unreadable("a here-document inside `$(...)`")
-        elif re.compile(r"(?<![\w./-])case\s").match(text, i):
+        elif starts and re.compile(r"case\s").match(text, i):
             raise _Unreadable("a `case` inside `$(...)`")
+        elif c in _WORD_ENDS:
+            depth += (c == "(") - (c == ")")
+            i, starts = i + 1, True
         else:
-            i = _piece_end(text, i)
+            i, starts = _piece_end(text, i), False
     raise _Unreadable("a `$(` that nothing closes")
 
 
@@ -281,7 +295,7 @@ class _Chain:
 _WRITE_INSTEAD = "leave it out, write it with `if`, or put it in a script file"
 _CLOSERS = {"then", "do", "done", "fi", "elif", "else", "}", "esac"}
 _UNKNOWN = {"case", "function", "select", "coproc", "time"}
-_REDIRECTS = {"<", ">", ">>", "<>", ">|", ">&", "<&", "&>", "&>>"}
+_REDIRECTS = {"<<", "<", ">", ">>", "<>", ">|", ">&", "<&", "&>", "&>>"}
 
 
 class _Reader:
@@ -381,11 +395,17 @@ class _Reader:
             self.loop(found)
         elif self.is_word("[["):
             found.kind = "test"
+            first = self.at
             while not self.is_word("]]"):
                 if self.token.kind == "end":
                     raise _Unreadable("a `[[` that nothing closes")
                 found.words.append(self.take().text)
             self.take()
+            inside = self.tokens[first : self.at]
+            if any(
+                "#" in self.text[a.end : b.start] for a, b in zip(inside, inside[1:])
+            ):
+                raise _Unreadable("a `#` inside `[[ ... ]]`")
         elif self.is_word(*_UNKNOWN) or self.is_word(*_CLOSERS):
             raise _Unreadable(f"`{self.token.text}` here: {_WRITE_INSTEAD}")
         else:
@@ -492,11 +512,21 @@ def _called(words: list[str]) -> tuple[list[str], list[str]]:
     n = 0
     while n < len(words) and _ASSIGNS.match(words[n]):
         n += 1
-    rest = [_literal(w) for w in words[n : n + 1]] + words[n + 1 :]
-    while len(rest) > 1 and rest[0] in ("command", "builtin"):
-        if (name := _literal(rest[1])).startswith("-"):
-            break  # `command -v x` asks, and runs nothing
-        rest = [name, *rest[2:]]
+    rest = words[n:]
+    while rest:
+        if re.search(r"\$['\"]|(?<!\$)\{", rest[0]):
+            raise _Unreadable("a command whose name is not plain")
+        rest = [_literal(rest[0]), *rest[1:]]
+        if rest[0] not in ("command", "builtin") or len(rest) == 1:
+            break
+        after = rest[1:]
+        while after and re.match(r"-", _literal(after[0])):
+            option = _literal(after.pop(0))
+            if re.fullmatch(r"-p?[vV]+p?", option):
+                return words[:n], rest  # `command -v x` asks, and runs nothing
+            if option not in ("-p", "--"):
+                raise _Unreadable(f"a `{rest[0]} {option}`")
+        rest = after
     return words[:n], rest
 
 
@@ -545,7 +575,10 @@ class _Judge:
             matters = follows and not _only_talks(chain)
             self.errexit |= matters
             if matters and unseen:
-                self.say(chain, "is in a condition, where nothing stops at a failure")
+                self.say(
+                    chain,
+                    "is in a condition or a `( ... )`, where nothing stops at a failure: join its commands with `&&`",
+                )
             self.chain(chain, more=more or follows, unseen=unseen, asked=asked)
 
     def chain(self, chain: _Chain, *, more: bool, unseen: bool, asked: bool) -> None:
@@ -627,9 +660,7 @@ class _Judge:
             called[1:2] in (["-s"], ["-u"]) and _GLOBS.issuperset(called[2:])
         ):
             raise _Unreadable("a `shopt` that may turn the stop off")
-        if name == "eval" and not re.fullmatch(
-            r"\"\$\(.*\)\"", " ".join(called[1:]), re.S
-        ):
+        if name == "eval" and not _is_one_substitution(called[1:]):
             raise _Unreadable("an `eval`: write its commands as they are")
         inner = [body for word in command.words for body in _substitutions(word)]
         for body in inner:
@@ -680,6 +711,16 @@ class _Judge:
         self.why.append(f"`{shown}` {what}")
 
 
+def _is_one_substitution(args: list[str]) -> bool:
+    """``eval "$(ssh-agent -s)"``: one argument, one ``$(...)`` from end to end."""
+    if len(args) != 1:
+        return False
+    word = args[0]
+    if word[:1] == '"' and word[-1:] == '"':
+        word = word[1:-1]
+    return word.startswith("$(") and _substitution_end(word, 2) == len(word)
+
+
 def _is_test(pipeline: _Pipeline) -> bool:
     first = pipeline.commands[0]
     if first.kind == "test" or first.words[:1] in (["["], ["test"]):
@@ -722,6 +763,13 @@ def _substitutions(word: str, *, quotes: bool = True) -> list[str]:
         if word[i] == '"' and quotes:
             quoted = not quoted
             i += 1
+        elif word.startswith("${", i):
+            end = _piece_end(word, i)
+            within = word[i + 2 : end - 1]
+            if re.search(r"\$\(|`", within) and re.search(r"['\"\\]", within):
+                raise _Unreadable("a `${...}` with quotes and a `$(...)` in it")
+            found += _substitutions(within, quotes=False)
+            i = end
         elif word.startswith("$(", i) and not word.startswith("$((", i):
             end = _substitution_end(word, i + 2)
             found.append(word[i + 2 : end - 1])
