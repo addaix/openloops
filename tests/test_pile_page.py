@@ -784,18 +784,44 @@ def test_a_copy_that_fails_says_so_on_the_card(served):
 # -- an address of an item that is gone, a finger, and rules no test held (#536) --
 
 
-def test_an_address_of_an_item_that_is_gone_says_so(served):
+def test_an_address_of_an_item_not_in_the_list_says_so(served):
     page = ready(served("#77"))
     lost = place(page).locator(".pl-lost")
-    expect(lost).to_contain_text("#77 is not on the pile.")
+    expect(lost).to_contain_text("#77 is not in this list, written at ")
+    assert "held back" not in lost.inner_text()
     href = lost.get_by_role("link", name="See it on GitHub").get_attribute("href")
     assert href == "https://github.com/someone/inbox/issues/77"
     assert lost.get_by_role("link").bounding_box()["height"] >= TARGET
     place(page).locator("#pile-7 .pl-head").tap()
     assert lost.count() == 0  # an item opened since answers the question
+    assert page.evaluate("location.hash") == "#7"  # and the address follows it
     page.evaluate("location.hash = '#12'")
     expect(place(page).locator("#pile-12.open")).to_be_visible()
     assert lost.count() == 0
+
+
+def test_the_line_claims_no_more_than_the_page_knows(served):
+    served.board.pile["held"] = 1
+    page = ready(served("#77"))
+    expect(place(page).locator(".pl-lost")).to_contain_text("may be held back")
+    served.board.pile = {"items": [], "held": 0, "repo": None}  # the pile turned off
+    page = served("#77")
+    expect(place(page)).to_contain_text("does not list the pile")
+    assert place(page).locator(".pl-lost").count() == 0
+
+
+def test_an_item_that_arrives_later_is_brought_into_view(served):
+    page = ready(served("#77"))
+    expect(place(page).locator(".pl-lost")).to_be_visible()
+    more = [{**_items()[0], "number": 100 + i} for i in range(20)]
+    late = {**_items()[0], "number": 77}
+    served.board.pile = {**served.board.pile, "items": [*more, late]}
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    card = place(page).locator("#pile-77.open")
+    expect(card).to_be_in_viewport()
+    # an address followed from down there brings its line into view
+    page.evaluate("location.hash = '#5'")
+    expect(place(page).locator(".pl-lost")).to_be_in_viewport()
 
 
 def test_an_address_of_an_item_removed_today_points_at_its_undo(served):
@@ -803,7 +829,19 @@ def test_an_address_of_an_item_removed_today_points_at_its_undo(served):
     place(page).locator("#pile-7 .pl-head").tap()
     place(page).get_by_role("button", name="Delete").tap()
     page.evaluate("location.hash = '#7'")
-    expect(place(page).locator(".pl-lost")).to_contain_text("see “Removed today”")
+    lost = place(page).locator(".pl-lost")
+    expect(lost).to_contain_text("see “Removed today”")
+    place(page).get_by_role("button", name="Select", exact=True).tap()
+    assert lost.count() == 0  # what it points at is not shown while selecting
+
+
+def test_a_delete_of_the_item_the_address_named_is_not_news(served):
+    page = ready(served("#12"))
+    place(page).get_by_role("button", name="Select", exact=True).tap()
+    place(page).locator("#pile-12 .pl-head").tap()
+    place(page).get_by_role("button", name="Delete").tap()
+    expect(place(page).locator("#pile-12")).to_have_count(0)
+    assert place(page).locator(".pl-lost").count() == 0
 
 
 def test_a_list_that_moves_under_a_finger_waits_for_the_tap(served):
@@ -822,9 +860,13 @@ def test_a_list_that_moves_under_a_finger_waits_for_the_tap(served):
     assert place(page).locator("#pile-7").count() == 1  # not redrawn under the finger
     touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(place(page).locator("#pile-7")).to_have_count(0)
+    got = page.evaluate("copied.concat([])") or [page.evaluate("navigator.clipboard.readText()")]  # fmt: skip
+    assert got == [
+        "Pile item 12: buy string for the kite"
+    ]  # the tap was the second one's
     # a finger that leaves without a tap holds nothing up for long
-    page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'touch'}))")  # fmt: skip
-    page.evaluate("dispatchEvent(new PointerEvent('pointerup', {pointerType: 'touch'}))")  # fmt: skip
+    page.evaluate("dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'pen', isPrimary: true}))")  # fmt: skip
+    page.evaluate("dispatchEvent(new PointerEvent('pointerup', {pointerType: 'pen', isPrimary: true}))")  # fmt: skip
     served.board.pile = {**served.board.pile, "items": _items()}
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(place(page).locator("#pile-7")).to_have_count(1)

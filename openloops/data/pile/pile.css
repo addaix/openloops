@@ -108,5 +108,5 @@ body:not(.has-back) .pl-selbar{top:0}
 .pl-route{margin-top:1rem}
 .pl-route a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.pl-head .turn,.pl-removed>summary .turn{transition:none}.btn[data-pressed]{transform:none}}
-.pl-lost{margin:0;padding:.5rem .65rem;border-left:3px solid var(--ink-soft);background:var(--card, transparent);display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center}
+.pl-lost{margin:.4rem 0 0;padding:.5rem .65rem;border-left:3px solid var(--ink-soft);background:var(--sunk);display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center}
 .pl-lost a{min-height:44px;display:inline-flex;align-items:center}

@@ -49,7 +49,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
-- The Pile page: an address of an item that is no longer there says so, with its issue on GitHub, and a list that changes while a finger is down waits for the tap. The board reads its count again when it is shown again, and shows no link where the server has no Pile page (`mk_app(pile_page=False)`). `ol board-refresh` says when the pile is on for an Artifact board, which has no page for it (#536).
+- The Pile page: an address of an item that is not in the list says so, with its issue on GitHub, and a list that changes while a finger is down waits for the tap. The board reads its count again when it is shown again, and shows no link where the server has no Pile page (`mk_app(pile_page=False)`). `ol board-refresh` says when the pile is on for an Artifact board, which has no page for it, and a pile turned off no longer reads as an empty one in `ol needs-me` (#536).
 - The phone board: the Run view's order menu fits a phone, the filter panel of a wide window stays when nothing matches, and the search field's words are never cut (#541).
 - A Verify field whose second command follows an "if it fails" in mid-sentence, or that must hold after one, is read as two commands, so a task no longer closes on half of its check (#525, #539).
 - The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).

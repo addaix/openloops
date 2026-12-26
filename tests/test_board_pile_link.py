@@ -169,9 +169,13 @@ def test_the_count_is_read_again_when_the_board_is_shown_again(phone):
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     sync_api.expect(link).to_have_text("Pile · 3")
     del board.files["pile.json"]  # a read that fails changes nothing
-    page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")  # fmt: skip
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     page.wait_for_timeout(300)
     assert link.text_content() == "Pile · 3"
+    assert link.get_attribute("hidden") is None
+    board.files["pile.json"] = PILE  # Back brings the page from the browser's memory
+    page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")  # fmt: skip
+    sync_api.expect(link).to_have_text("Pile · 2")
 
 
 def test_no_link_where_the_server_has_no_pile_page(phone):

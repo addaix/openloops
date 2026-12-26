@@ -552,7 +552,9 @@ def _pile_source(work: Path, *, board_only: bool = False) -> Source:
         path = work / "board" / "pile.json"
         if path.exists():
             data = _read_json(path)
-            return pile_rows(data.get("items") or [], now, repo=data.get("repo"))
+            # turned off, the file stays and says nothing (no repo): that is not an empty pile
+            if data.get("repo") or data.get("items"):
+                return pile_rows(data.get("items") or [], now, repo=data.get("repo"))
         if board_only:  # the pile is out of the board's scope (ADR-022): not read
             raise SourceMissing("not on the board (ol board-refresh WORK --pile on)")
         from openloops import pile as _pile

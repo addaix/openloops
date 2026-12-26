@@ -228,8 +228,8 @@ def test_an_artifact_board_is_told_to_republish_when_the_pile_changes(tmp_path):
 def test_an_artifact_board_is_told_that_nobody_reads_its_pile(tmp_path):
     out = _refresh(tmp_path, pile=True, pile_items=_pile(_item(1, "a")))
     again = _refresh(tmp_path, pile_items=_pile(_item(1, "a"), _item(2, "b")))
-    assert "no Pile page" in again["reason"] and "--pile off" in again["reason"]
-    assert "Pile page" not in _refresh(tmp_path, pile=False).get("reason", "")
+    assert "no Pile page" in again["pile_note"] and "--pile off" in out["pile_note"]
+    assert "pile_note" not in _refresh(tmp_path, pile=False)
     assert out["needs_republish"]
 
 
