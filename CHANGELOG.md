@@ -47,6 +47,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
+- The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).
 - On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
 
 ### Changed

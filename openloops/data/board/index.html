@@ -49,7 +49,12 @@ nav.views a[aria-current="page"] { background: var(--accent); color: var(--accen
 .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
 .chip .n { font: 400 var(--fs-1) var(--f-mono); opacity: .75; margin-left: 4px }
 .pick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 400 var(--fs-2) var(--f-body); cursor: pointer }
-.pick input { width: 22px; height: 22px; accent-color: var(--accent) }
+/* the selection's own box (.selrow .box): the browser's is a grey fill in the dark theme, ticked at a glance */
+.pick input { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 3px 4px; border: 2px solid var(--muted); border-radius: 5px; background: transparent }
+.pick input:checked { border-color: var(--accent); background: var(--accent) }
+.pick input:checked::before { content: ""; width: 11px; height: 6px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg) }
+.pick input:disabled { opacity: .5 }
+@media (forced-colors: active) { .pick input { appearance: auto; -webkit-appearance: auto } }
 pre.cmd { max-height: 9em; overflow: auto }
 .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px }
 main { display: grid; gap: 12px; padding-top: 14px }
@@ -123,7 +128,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .runline .btn { padding: 4px 14px }
 .receipt.ready { background: var(--done-ink); color: var(--surface) }
 .receipt.busy { background: transparent; color: var(--muted); border: 1px solid var(--line) }
-.sortby select { font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
+.sortby { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.sortby select { min-width: 0; font: inherit; font-size: var(--fs-3); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg) }
 .draft { font: 400 var(--fs-1) var(--f-mono); color: var(--muted) }
 .pile-found { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2) }
 .pile-found .linkbtn { font-size: var(--fs-2) }
@@ -163,7 +169,7 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 /* sheetgrab's grabber sits in the panel's own top padding: no row of its own */
 .sheetbody:focus { outline: none }
 .sheetbody, .moredlg { --sheetgrab-opacity: .55 }
-.sheetbody > [data-sheet-grabber] { top: -16px !important; margin: -16px 0 -10px !important }
+.sheetbody > [data-sheet-grabber] { z-index: 2 !important; top: -16px !important; margin: -16px 0 -10px !important }
 .moredlg > [data-sheet-grabber] { margin-bottom: -10px !important }
 .fam { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 4px; margin: 0; display: grid; gap: 2px }
 .fam legend { font: 700 var(--fs-2) var(--f-display); padding: 0 8px 0 0 }
@@ -172,6 +178,8 @@ summary { cursor: pointer; padding: 8px 0; min-height: 40px }
 .glue { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
 .linkbtn { border: 0; background: none; color: var(--accent); font: 600 var(--fs-1) var(--f-body); text-decoration: underline; min-height: 44px; padding: 0 4px; cursor: pointer }
 .sheethead { display: flex; justify-content: space-between; align-items: center }
+/* a long sheet keeps its title and its way out; the shadow covers the panel's padding above, under the grabber */
+.sheetbody > .sheethead { position: sticky; top: 10px; z-index: 1; background: var(--bg); box-shadow: 0 -26px 0 var(--bg) }
 .sheetfoot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); background: var(--bg); padding-block: 10px; margin-bottom: -6px }
 .xbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: var(--fs-2); cursor: pointer }
 .selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px max(12px, calc((100vw - 640px) / 2)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .08) }
@@ -283,6 +291,7 @@ pre.prompt.three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orie
 .selpanel .linkbtn { min-height: 44px; padding-inline: 10px; font: 600 var(--fs-2) var(--f-body) }
 .selacts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px }
 .selacts .btn { min-height: 56px; min-width: 44px; padding: 4px 2px; gap: 2px; flex-direction: column; font: 700 var(--fs-1) var(--f-body); line-height: 1.15 }
+@media (max-width: 359px) { .selacts:not(.step) { gap: 4px; grid-template-columns: 1fr 1fr 1.25fr 1fr 1fr } }  /* "Snooze…" is the long one */
 .selacts.step { grid-template-columns: repeat(3, 1fr) }
 .selacts.step .btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: var(--fs-2) }
 .seldock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--surface); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) }
@@ -705,6 +714,7 @@ function flush() {
     const body = pending[path];
     inflight.add(path);
     db.doc(path).set(body).then(() => {
+      if (path.startsWith("outbox/")) landed[body.id] = body;
       if (pending[path] === body) { delete pending[path]; confirmed.add(path); savePending() }
       backoff = 0;
     }).catch(e => {
@@ -727,8 +737,11 @@ function newEvent(t, kind, extra = {}) {
 }
 
 /* ---------- derived state ---------- */
+/* Events the store has taken and its listing does not show yet: without them a task just answered reads "To do" again
+   until the next reading. */
+const landed = {};
 function allEvents() {
-  const m = { ...server.outbox };
+  const m = { ...landed, ...server.outbox };
   for (const [p, e] of Object.entries(pending)) if (p.startsWith("outbox/")) m[e.id] = { ...e, _local: true };
   for (const [p, s] of Object.entries(stuck)) if (p.startsWith("outbox/")) m[s.body.id] = { ...s.body, _stuck: s.code };
   return m;
@@ -2170,24 +2183,36 @@ function planLabel(pl) {
   if (!pl.auto.length) return `Plan ${pl.ids.length} (all with you)`;
   return `Plan ${pl.ids.length}: ${pl.auto.length} without you, ${pl.terminal.length} with you`;
 }
-function reviewRunPlan() { run.review = true; render() }
-function closeRunReview() { run.review = false; render(); if (focusLost()) document.getElementById("run-send")?.focus({ preventScroll: true }) }
-function openRunSheet() { run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); render() }
+/* A sheet of this view is a step of the history, so Back closes it and stays here; closing it another way takes that step
+   back. The popstate that follows redraws, then runs `after`; where none comes (a page this one is embedded in took the
+   step), a timer does. */
+let afterStep = null;
+function sheetStep() { history.pushState(null, "", location.href); committedUrl = location.hash }
+function stepBack(after) {
+  afterStep = after; history.back();
+  setTimeout(() => { if (afterStep === after) { afterStep = null; after() } }, BACK_MS);
+}
+const runOpener = () => run.sheet ? "run-filters" : run.review ? "run-send" : null;
+function focusOn(id) { if (id && focusLost()) document.getElementById(id)?.focus({ preventScroll: true }) }
+function reviewRunPlan() { if (run.review) return; run.review = true; sheetStep(); render() }
+function closeRunReview(after = () => {}) { run.review = false; render(); focusOn("run-send"); stepBack(() => { focusOn("run-send"); after() }) }
+function openRunSheet() { if (run.sheet) return; run.sheet = true; run.sheetFrom = JSON.stringify(runFilters()); sheetStep(); render() }
 function closeRunSheet() {
   const changed = run.sheetFrom !== JSON.stringify(runFilters());
-  run.sheet = false; runToUrl(true); render();
-  if (focusLost()) document.getElementById("run-filters")?.focus({ preventScroll: true });
-  if (changed) scrollTo(0, 0);  // another list: from its top
+  run.sheet = false;
+  if (changed) { runToUrl(false); committedUrl = location.hash }  // the sheet's step is the new list's
+  render(); focusOn("run-filters");
+  if (changed) scrollTo(0, 0); else stepBack(() => focusOn("run-filters"));  // another list: from its top
 }
 function reviewSheet() {
   const pl = planOf([...picked]);
   const byId = Object.fromEntries(TASKS.map(t => [t.id, t]));
   const line = id => el("li", {}, el("span", { class: "small" }, id), el("div", {}, byId[id]?.ask || byId[id]?.title || ""));
-  const close = closeRunReview;
+  const close = () => closeRunReview();
   const send = () => {
     if (guard()) return;
     const ev = makeRunPlan(pl.ids, { split: true, edges: pl.edges, auto: pl.auto, terminal: pl.terminal });
-    if (ev) { run.review = false; run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); render() }
+    if (ev) { run.dropped.clear(); toast("Request saved: its status is under \u201cYour run-plan requests\u201d"); closeRunReview(() => setTimeout(() => document.getElementById("requests")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)) }
   };
   return sheetOf("Review the plan", pl.terminal.length && pl.auto.length ? "Send 2 plans" : "Send the plan", close,
       pl.auto.length ? el("section", {}, el("p", { class: "small" }, "Runs without you: approve it when it arrives"), el("ul", {}, pl.auto.map(line))) : null,
@@ -2594,7 +2619,7 @@ $("#selask").addEventListener("close", () => {
   tsel.focus = k || "count"; selRefocus($("#main"));  // the control, what replaced it, or the count line
 });
 const sheetFocusBack = had => { if (had && focusLost()) $("#fbtn")?.focus({ preventScroll: true }) };
-addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had) });
+addEventListener("popstate", () => { const had = tq.sheet || tq.sheetClosing, opener = runOpener(), after = afterStep; afterStep = null; tq.sheetClosing = false; committedUrl = location.hash; run.sheet = false; run.review = false; tq.sheet = false; closeMore(); shutDialog($("#selask")); render(); sheetFocusBack(had); focusOn(opener); after?.() });
 addEventListener("keydown", e => { if (e.key === "Escape" && (run.sheet || run.review)) { run.sheet ? closeRunSheet() : closeRunReview() } else if (e.key === "Escape" && tq.sheet) closeTasksSheet();
   else if (e.key === "Escape" && tsel.on && !e.defaultPrevented && !document.querySelector("dialog[open]") && !e.target?.closest?.(".undo-toast-region")) { selEnd(); tsel.focus = "select"; render() } });
 addEventListener("hashchange", () => { committedUrl = location.hash; setNav(false); needsRender = false; acted.clear(); document.activeElement?.blur?.(); render() });
@@ -2784,7 +2809,7 @@ async function boot() {
   if (!db) return;
   // Events are immutable, so writing before a server-confirmed snapshot cannot clobber anything; this only guards against a viewer that never confirms.
   setTimeout(() => { if (!server.loaded && db) { server.loaded = true; render(); flush() } }, 8000);
-  subscribe("outbox", docs => server.outbox = byId(docs));
+  subscribe("outbox", docs => { server.outbox = byId(docs); for (const id of Object.keys(landed)) if (id in server.outbox) delete landed[id] });
   subscribe("receipts", docs => server.receipts = byId(docs));
   subscribe("drafts", docs => { server.drafts = byId(docs); for (const [k, v] of Object.entries(server.drafts)) if (drafts[k] && v.at > drafts[k].at) { drafts[k] = { text: v.text, at: v.at }; save("drafts3", drafts) } });
   subscribe("meta", docs => { const m = byId(docs); server.receiver = m.receiver || null; server.metaSeen = true; server.schema = m.schema?.version || null });
