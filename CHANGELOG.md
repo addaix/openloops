@@ -49,6 +49,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Fixed
 
+- The phone board: Done on a task in a repository the closer may not write to no longer shows an internal sentence. The card asks "Others may see this repository. Close the issue?", before anything is sent where the board knows it, and a second tap closes the issue. The usual other refusals are said in plain words, and a close, an answer or a run that failed for good leaves the task as it was, with what was written in it (#546).
 - The phone board: a card whose note was sent says that the note goes on the issue and that no agent acts on it, with "Have an agent do it" beside it. An agent asked from there, from More or from a selection is pointed at the note on the issue (#546).
 - The phone board: the Run view's order menu fits a phone, the filter panel of a wide window stays when nothing matches, and the search field's words are never cut (#541).
 - A Verify field whose second command follows an "if it fails" in mid-sentence, or that must hold after one, is read as two commands, so a task no longer closes on half of its check (#525, #539).

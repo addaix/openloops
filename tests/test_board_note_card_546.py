@@ -73,14 +73,13 @@ def test_nothing_is_said_where_it_would_not_be_true(phone, board, view):  # noqa
     assert page.locator(".alone").count() == 0
 
 
-def test_a_run_since_or_a_run_plan_ends_the_line(phone):  # noqa: F811
-    """An undone Done after a run: back in To do, and an agent was told already."""
+def test_a_run_that_failed_ends_nothing_and_a_run_plan_does(phone):  # noqa: F811
+    """No agent was told of the note by a run that failed for good."""
     fake = _board(later={"action": "run"})
     fake.docs["receipts"]["20261226091000000-d-b"] = {"status": "failed", "result": {}}
     page = phone("#tasks", board=fake)
-    assert page.evaluate("notesAlone(TASKS[0])") == []
+    assert page.locator(".alone").count() == 1
     page = phone("#tasks", board=_board())
-    assert len(page.evaluate("notesAlone(TASKS[0])")) == 1
     page.evaluate("requestOf = () => ({ live: true })")
     assert page.evaluate("noteLine(TASKS[0], false)") is None
     assert page.evaluate("agentArgs(TASKS[0]).note_of") == [E1]  # still told of it
