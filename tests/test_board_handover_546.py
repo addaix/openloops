@@ -1,0 +1,94 @@
+"""The card of a tap handed to a session (#546): who took it, or that nobody did."""
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+
+from board_browser import FakeBoard, a_task  # noqa: E402
+from test_board_leftovers import browser, phone  # noqa: E402, F401
+
+DECISION = {
+    "question": "Ship it?",
+    "options": ["Apply it", "Leave it"],
+    "recommendation": "Apply it",
+}
+E1 = "20261226090000000-d-a"  # the page reads events in the order of their ids
+TAP = {
+    "id": E1,
+    "schema": 3,
+    "task_id": "o/r#1",
+    "action": "answer",
+    "answer": "Apply it",
+    "createdAt": "2026-12-26T09:00:00.000Z",
+}
+
+
+def _handed(status, *, why="", tap=None, runs=()):
+    """A board with one answered decision whose receipt has this status."""
+    fake = FakeBoard([a_task(1, decision=DECISION), a_task(2)])
+    fake.files["runs.json"] = list(runs)
+    fake.docs["outbox"][E1] = {**TAP, **(tap or {})}
+    fake.docs["receipts"][E1] = {
+        "status": status,
+        "at": "2026-12-26T09:05:00Z",
+        "result": {"worker": "desk-r", "handover": {"worker": "desk-r", "why": why}},
+    }
+    return fake
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_declined_answer_is_back_in_to_do_with_its_reason(phone, width):  # noqa: F811
+    fake = _handed("declined", why="cannot tell <b>whose</b> word it is")
+    page = phone("#tasks", board=fake, size={"width": width, "height": 700})
+    card = page.locator("article.card", has_text="Task 1")
+    box = card.locator(".back")
+    assert "Not done: desk-r declined" in box.inner_text()
+    assert "cannot tell <b>whose</b> word it is" in box.inner_text()
+    assert "Your answer: Apply it" in box.inner_text()
+    assert card.locator(".receipt").count() == 0  # said once
+    assert card.locator(".opts").count() == 0  # one question at a time
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    box.get_by_role("button", name="Give it to a new agent").tap()
+    page.wait_for_timeout(500)
+    [_, again] = fake.events
+    assert (again["action"], again["of"], again["task_id"]) == ("again", E1, "o/r#1")
+    # asked again: not to do any more, and no second button for the same thing
+    assert page.locator(".back").count() == 0
+    assert page.evaluate("stOf(TASKS[0])") == "done"
+
+
+def test_an_answer_taken_back_can_be_given_anew(phone):  # noqa: F811
+    fake = _handed("unanswered")
+    page = phone("#tasks", board=fake)
+    box = page.locator(".back")
+    assert "Not done: no answer from desk-r" in box.inner_text()
+    box.get_by_role("button", name="Take my answer back").tap()
+    page.locator(".opts").wait_for()
+    page.wait_for_timeout(300)
+    assert fake.events[-1]["action"] == "undo" and fake.events[-1]["undoes"] == E1
+    assert page.locator(".back").count() == 0
+
+
+@pytest.mark.parametrize(
+    "status, said",
+    [
+        ("accepted", "Taken by desk-r"),
+        ("done", "desk-r says it is done"),
+        ("dispatched", "Sent to a worker: desk-r"),
+    ],
+)
+def test_what_somebody_took_stays_answered_and_says_who(phone, status, said):  # noqa: F811
+    page = phone("#tasks", board=_handed(status))
+    assert page.evaluate("stOf(TASKS[0])") == "done"
+    assert said in page.evaluate("receipt('o/r#1').textContent")
+
+
+def test_a_run_that_came_back_can_be_given_to_a_new_agent(phone):  # noqa: F811
+    run = {"key": "k", "tier": "tap", "title": "A run", "prompt": "Do it", "ids": ["o/r#2"], "minutes_each": 2}  # fmt: skip
+    tap = {"task_id": "run:k", "action": "run", "run": "k", "answer": None}
+    fake = _handed("declined", why="no checkout here", tap=tap, runs=[run])
+    page = phone("#runs", board=fake)
+    page.get_by_role("button", name="Give it to a new agent").tap()
+    page.wait_for_timeout(500)
+    assert fake.events[-1]["of"] == E1 and fake.events[-1]["task_id"] == "run:k"
+    assert page.locator(".back").count() == 0

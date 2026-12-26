@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- The phone board says what became of an answer handed to a session: taken, done, declined with the reason, or no answer after an hour. A session that declines is followed by a new one; work that came back is in To do again, with "Give it to a new agent". A session whose ledger says done is never chosen, and a worker can see the tap itself with `ol board-event`, which only reads. New commands: `ol handover-worker`, `ol handover-asked`, `ol handover-say`, `ol board-event` (#546).
 - The phone board's sheets hold the page behind them still and close on a swipe down (#466), through the vendored `sheetgrab`; a press beside the selection's question cancels it.
 - The phone board's Pile tab is a link to the Pile page, with its count; the board no longer lists the captures itself (#463).
 - The phone board's selection has a More menu: Have an agent do it and Done & close issues over the picks, each asked first with its count, and, with one task picked, that task's own actions (#373).

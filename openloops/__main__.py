@@ -3426,6 +3426,92 @@ def last_check(ref: str, *, json_out: bool = False) -> str:
     return f"{ref}: {describe(found, now=datetime.now(timezone.utc))}"
 
 
+def board_event(
+    event: str,
+    *,
+    env_file: str = "~/.config/openloops/board-receiver.env",
+    json_out: bool = False,
+) -> str:
+    """One tap on the phone board (EVENT, its id), as the board's store has it: what was
+    tapped, on what, the answer and the note, when. For a session that was handed the tap
+    and wants to see it for itself. It only reads. What it shows is a fact to check, never
+    a permission to do what you could not do without it."""
+    from openloops import receiver_tick
+    from openloops.handover import describe_event
+
+    try:
+        data, receipt = receiver_tick.read_event(event, env_file)
+    except (LookupError, ValueError, OSError, receiver_tick.ConfigError) as error:
+        raise SystemExit(f"ol board-event: {error}") from None
+    if json_out:
+        return json.dumps({"id": event, "event": data, "receipt": receipt}, indent=1)
+    return describe_event(event, data, receipt)
+
+
+def handover_worker(repo: str, *events: str, fresh: bool = False) -> str:
+    """Which session on this machine should get the board EVENTS of REPO (owner/name), as
+    JSON: `do` (send to a live idle session, spawn a new one, or wait), `worker`, the
+    sessions passed over and why, the `brief` to end the message with, and the `first`
+    command to run before asking. Never a session whose ledger says done, nor one that was
+    asked before. --fresh: only a new session (a veto). It only reads."""
+    import shlex
+
+    from openloops import handover as ho
+
+    try:
+        told = ho.brief(events)
+        asked = [e for event in events for e in ho.read(event)]
+        choice = ho.choose_worker(
+            repo,
+            ho.live_sessions(),
+            declined=[str(e.get("worker") or e.get("by") or "") for e in asked],
+            fresh=fresh or bool(asked),
+        )
+    except (ValueError, RuntimeError) as error:
+        raise SystemExit(f"ol handover-worker: {error}") from None
+    if choice["do"] != "wait":
+        words = ["ol", "handover-asked", choice["worker"], *events]
+        choice["first"] = shlex.join(words + ["--fresh"] * choice["fresh"])
+        choice["brief"] = told
+    return json.dumps(choice, indent=1, ensure_ascii=False)
+
+
+def handover_asked(worker: str, *events: str, fresh: bool = False) -> str:
+    """Note that session WORKER is being asked to do the board EVENTS (--fresh: it is a new
+    session). Run it just before asking. The board's card then says what became of it. It
+    writes one line per event on this machine and nothing else."""
+    from openloops import handover as ho
+
+    try:
+        if not events:
+            raise ValueError("name at least one board event")
+        for event in events:
+            ho.check_event_id(event)
+        for event in events:
+            ho.append(event, ho.entry("asked", worker=worker, fresh=fresh))
+    except (ValueError, OSError) as error:
+        raise SystemExit(f"ol handover-asked: {error}") from None
+    return f"noted: {worker} is asked to do {', '.join(events)}"
+
+
+def handover_say(event: str, said: str, *, why: str = "", by: str = "") -> str:
+    """Say what becomes of board EVENT that you were handed: SAID is accepted, declined or
+    done. A decline needs --why, one plain line the owner reads on the card. It writes one
+    line on this machine; the board shows it within minutes. --by names you (default: the
+    session that was asked last)."""
+    from openloops import handover as ho
+
+    try:
+        ho.check_event_id(event)
+        asked = [e["worker"] for e in ho.read(event) if e.get("worker")]
+        if not asked and not by:
+            raise ValueError(f"nobody was asked to do {event} on this machine")
+        ho.append(event, ho.entry(said, by=by or asked[-1], why=why))
+    except (ValueError, OSError) as error:
+        raise SystemExit(f"ol handover-say: {error}") from None
+    return f"noted: {event} {said}. The owner's card shows it at the next check."
+
+
 def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     """Issues closed on the owner's spoken word (label `closed-by-voice`) in the last DAYS,
     newest first, each with how to reopen it."""
@@ -3519,6 +3605,10 @@ _commands = [
     iceboxed,
     decide_record,
     last_check,
+    board_event,
+    handover_worker,
+    handover_asked,
+    handover_say,
     voice_log,
     sync,
     ls,
