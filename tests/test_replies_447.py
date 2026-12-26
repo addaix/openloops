@@ -599,9 +599,7 @@ def _handed(holder, *, ago=28, then=(), **kw):
 
 def test_looking_again_does_not_restart_the_wait_of_a_move_given_by_hand():
     for row in (_handed("bob", then=[1], **MINE), _handed("me", then=[1])):
-        assert (
-            "28 days ago" in _one(row)[1]["why"] or "4 weeks ago" in _one(row)[1]["why"]
-        )
+        assert _one(row)[1]["at"] < _at(days=-20)
     confirmed = _handed("bob", ago=1, **MINE)
     confirmed["history"][-1]["note"] = "confirmed"  # given to bob when it was opened
     assert _one(confirmed)[1]["at"] < _at(days=-20)
@@ -626,7 +624,45 @@ def test_what_was_delivered_and_sent_back_waits_with_no_date():
     ],
 )
 def test_a_move_given_by_hand_puts_no_words_in_a_mouth(row, to):
-    assert _one(row)[1]["why"] == f"the move was given to {to} 4 weeks ago"
+    whose = "yours" if to == "you" else to
+    said = f"the move is {whose}, given by hand, and the ask has waited for 29 days"
+    assert _one(row)[1]["why"] == said
+
+
+def test_when_a_move_was_given_by_hand_is_not_guessed():
+    """Looked at again 20 days ago, given by hand yesterday: the ledger does not say which."""
+    row = _handed("me", ago=20, then=[1])
+    said = "the move is yours, given by hand, and the ask has waited for 30 days"
+    assert _one(row)[1]["why"] == said
+
+
+def test_what_is_to_be_delivered_names_the_one_it_is_for():
+    promise = {"kind": "promise", "phase": "promised", "complete_by": _due(days=-3)}
+    row = _handed("me", sender="ada", to="bob", **promise)
+    assert _one(row)[1]["why"] == "you were to deliver it to bob 3 days ago"
+    asked = {"phase": "promised", "complete_by": _due(days=-3)}
+    row = _ask(**MINE, **OLD, next="me", **asked)
+    assert _one(row)[1]["why"] == "you were to deliver it to ada 3 days ago"
+
+
+def test_a_history_that_begins_later_has_no_opening():
+    """A row written by hand, with no history, then promised yesterday."""
+    promised = [_moved("promised", {"days": -1})]
+    row = _ask(**OLD, phase="promised", history=promised)
+    assert _report(row)["awaited"] == []
+    old = [_moved("promised", {"days": -10})]
+    row = _ask(**OLD, phase="promised", history=old)
+    said = "ada promised it, and nothing was said for 10 days: follow up"
+    assert _one(row)[1]["why"] == said
+    # one that was a promise from the start has its opening at the time it was made
+    row = _ask(
+        **OLD,
+        kind="promise",
+        phase="promised",
+        next="me",
+        history=[_moved("promised", {"days": -30})],
+    )
+    assert _one(row)[1]["why"].endswith("nothing was said for 30 days")
 
 
 def test_a_guess_does_not_hide_a_stated_date_that_is_near():

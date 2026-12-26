@@ -139,13 +139,22 @@ def _phase(row: Mapping[str, Any]) -> str:
     return phase or ("promised" if row.get("kind") == "promise" else "requested")
 
 
+def _opening(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The entry the ask was noted with: the first, when it is of the ask's own time. A row
+    written by hand may have none, and its first entry is then a later one."""
+    first = next(iter(row.get("history") or []), None)
+    return first if first and first.get("anchor") == row["at"] else None
+
+
 def _moves(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The entries of the history that moved the ask on: not its opening, nor a re-check
     or a confirmation, which leave it where it was."""
-    moved, state, phase = [], "open", None
-    for n, entry in enumerate(row.get("history") or []):
+    opening = _opening(row)
+    moved, state = [], "open"
+    phase = "promised" if row.get("kind") == "promise" else "requested"
+    for entry in row.get("history") or []:
         new = entry.get("phase") or phase
-        if n and (entry.get("state") != state or new != phase):
+        if entry is not opening and (entry.get("state") != state or new != phase):
             moved.append(entry)
         state, phase = entry.get("state"), new
     return moved
@@ -159,7 +168,8 @@ def _since(row: Mapping[str, Any], *, handed: bool) -> datetime:
     """
     history, moves = row.get("history") or [], _moves(row)
     if handed:
-        last = max((n for n, e in enumerate(history) if e in moves), default=0)
+        start = 0 if _opening(row) else -1
+        last = max((n for n, e in enumerate(history) if e in moves), default=start)
         later = [e for e in history[last + 1 :] if e.get("note") != "confirmed"]
         moves += later[:1]
     for entry in reversed(moves):
@@ -242,10 +252,14 @@ def _for(days: int) -> str:
     return f"for {days} day{'' if days == 1 else 's'}" if days else "for hours"
 
 
-def _dated(due: _Due, now: datetime, mine: bool, holder: str, other: str) -> str:
+def _dated(
+    due: _Due, now: datetime, mine: bool, holder: str, other: str, customer: str
+) -> str:
+    """*customer* is the one the work is for: not always the *other* of the two, when a
+    round gave the move to someone else."""
     what = "answer" if due.answer else "deliver"
     if mine:
-        what += f" {other}" if due.answer else f" it to {other}"
+        what += f" {other}" if due.answer else f" it to {customer}"
     who = ("you were" if due.at < now else "you are") if mine else f"{holder} "
     if not mine:
         who += "was" if due.at < now else "is"
@@ -317,7 +331,8 @@ def _found(
         tier = "escalated" if late and sure else "decide"
         levels = ("high", "medium") if mine else ("medium", "low")
         severity = levels[0] if sure else levels[1]
-        why = _dated(due, now, mine, holder, other)
+        customer = asker if row["kind"] in _ASKED else asked
+        why = _dated(due, now, mine, holder, other, customer)
         why += "" if due.stated else " (the date is inferred)"
         at = due.at if late else due.at - horizon
     else:
@@ -342,8 +357,9 @@ def _found(
             why = (
                 f"asked {_nm._ago(days)}, and the move is {'yours' if mine else holder}"
             )
-        elif handed:
-            why = f"the move was given to {'you' if mine else holder} {_nm._ago(days)}"
+        elif handed:  # when, the ledger does not say
+            waited = _for((now - _since(row, handed=False)).days)
+            why = f"the move is {'yours' if mine else holder}, given by hand, and the ask has waited {waited}"
         else:
             why = _waited(phase, days, mine, holder, other)
     if proposed:

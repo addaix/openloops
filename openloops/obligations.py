@@ -821,7 +821,12 @@ _ADVICE = re.compile(
     r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
     re.IGNORECASE,
 )
-#: ... unless the short one goes on: "When it fails, `b` must list it".
+#: ... unless what comes after an "and" is the check again: "prints `1` if it fails, and
+#: `b`", "If it fails, rerun it, and then check that `b`". "and run `b`" is still advice.
+_BACK_TO_THE_CHECK = re.compile(
+    r"\band(?:\s+(?:then|also|next|check|that))*[\s:*_]*$", re.IGNORECASE
+)
+#: ... or the short one goes on: "When it fails, `b` must list it".
 _MUST = re.compile(r"\s*(?:must|should|has to|needs to)\b", re.IGNORECASE)
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
 _LONG_RUN = re.compile(r"`{9,}")
@@ -875,7 +880,12 @@ def second_command(verify_text: str) -> str:
         if not (code and first):
             continue
         advice = _ADVICE.search(near)
-        if advice and not (advice["short"] and _MUST.match(shown, span.end())):
+        goes_on = (
+            _MUST.match(shown, span.end())
+            if advice and advice["short"]
+            else _BACK_TO_THE_CHECK.search(near)
+        )
+        if advice and not goes_on:
             continue
         if near.strip() and not _JOINS.search(near):
             continue
