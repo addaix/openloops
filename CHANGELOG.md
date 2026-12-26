@@ -75,6 +75,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.320] - 2026-12-26
+
+- One yes to a batch covers no step that needs a yes of its own ([#555](https://github.com/addaix/openloops/pull/555))
+
 ## [0.1.319] - 2026-12-26
 
 - After a failed step only a clear yes goes on ([#558](https://github.com/addaix/openloops/pull/558))
