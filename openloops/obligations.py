@@ -811,23 +811,32 @@ _JOIN_REACH = 80
 #: An aside in brackets, unless it goes on with the check: "(and `b`)".
 _ASIDE = re.compile(r"\((?!\s*(?:and|then)\b)[^()]*\)", re.IGNORECASE)
 #: What to do when the check fails is no part of it: "`a`. If not, run `gh run view 3`".
+#: It begins a sentence, or stands after a ";" or on a new line with a capital: in the
+#: middle of one, "if it fails" says what the first command prints, and what follows goes
+#: on with the check.
+_NEW_SENTENCE = r"(?:[.;]|\n(?=[\s*_]*(?-i:[A-Z])))[\s*_]*"
 _ADVICE = re.compile(
-    r"(?:^|[.;\n])[\s*_]*(?:(?:and|but|or)\s+)?"
+    rf"{_NEW_SENTENCE}(?:(?:and|but|or)\s+)?"
     r"(?:if not|if (?:it|that|this) (?:fails|does not|doesn't|is not|isn't)|otherwise|"
     r"to (?:fix|see why|undo))\b[^.;\n]*$"
-    # "`a`. When it is red, `b`": said this short only, in a sentence of its own, since
-    # "when it is done" and "prints `1` when it is red, and `b`" go on with the check
-    r"|(?P<short>[.;\n])[\s*_]*(?:(?:if|when) (?:it|that|this) "
+    # "`a`. When it is red, `b`": said this short only, since "when it is done" goes on
+    # with the check
+    rf"|(?P<short>{_NEW_SENTENCE})(?:(?:if|when) (?:it|that|this) "
     r"(?:fails|(?:is|turns) (?:red|failing|broken))|to see more)\s*,\s*(?:run\s*)?$",
     re.IGNORECASE,
 )
-#: ... unless what comes after an "and" is the check again: "prints `1` if it fails, and
-#: `b`", "If it fails, rerun it, and then check that `b`". "and run `b`" is still advice.
+#: ... unless what comes after an "and" is the check again: "If it fails, rerun it, and
+#: then check that `b`". "and run `b`" is still advice. "If it fails, log in and `b`" may be
+#: either, and is read as two: that costs a check by hand, the other mistake a task closed
+#: on half of its check.
 _BACK_TO_THE_CHECK = re.compile(
     r"\band(?:\s+(?:then|also|next|check|that))*[\s:*_]*$", re.IGNORECASE
 )
-#: ... or the short one goes on: "When it fails, `b` must list it".
-_MUST = re.compile(r"\s*(?:must|should|has to|needs to)\b", re.IGNORECASE)
+#: ... or it goes on with a demand: "If it fails, `b` must list it". "should" is one after
+#: the short form only: "If it fails, `b` should tell you why" is advice.
+_MUST = re.compile(
+    r"[\s*_\0]*(?:must|has to|needs to|(?P<should>should))\b", re.IGNORECASE
+)
 #: Backticks in a row, no code span of a check: reading many of them would be slow.
 _LONG_RUN = re.compile(r"`{9,}")
 
@@ -880,13 +889,11 @@ def second_command(verify_text: str) -> str:
         if not (code and first):
             continue
         advice = _ADVICE.search(near)
-        goes_on = (
-            _MUST.match(shown, span.end())
-            if advice and advice["short"]
-            else _BACK_TO_THE_CHECK.search(near)
-        )
-        if advice and not goes_on:
-            continue
+        if advice:
+            must = _MUST.match(shown, span.end())
+            demand = must and (advice["short"] or not must["should"])
+            if not demand and not _BACK_TO_THE_CHECK.search(near):
+                continue
         if near.strip() and not _JOINS.search(near):
             continue
         joined = near.strip(" \t\n*_")

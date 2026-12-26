@@ -48,8 +48,8 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Fixed
 
 - The phone board: the Run view's order menu fits a phone, the filter panel of a wide window stays when nothing matches, and the search field's words are never cut (#541).
+- A Verify field whose second command follows an "if it fails" in mid-sentence, or that must hold after one, is read as two commands, so a task no longer closes on half of its check (#525, #539).
 - The phone board: Back closes the Run view's sheets and stays there, a task just answered no longer reads "To do" for a moment, a long sheet keeps its title and ✕, and unticked boxes are empty in the dark theme (#535).
-- A Verify field whose second command follows "if it fails" and an "and" is read as two commands, so a task no longer closes on half of its check (#525).
 - `ol needs-me` names the draft records correspond could not read (#526), and says no more than the ledger knows about whose move an ask is, whom the work is for and how long it has waited (#528).
 - The path scrubber leaves a command's `--root` and `--root-dir` options alone, so a filed command still runs; an encoded home path with anything after it is rewritten as before (#482).
 - On macOS, a command of the settings file that runs out of time after its first process ended no longer leaves what it started running (#532).
@@ -63,6 +63,14 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.311] - 2026-12-26
+
+- Verify: "if it fails" in mid-sentence no longer hides a second command ([#542](https://github.com/addaix/openloops/pull/542))
+
+## [0.1.310] - 2026-12-26
+
+- The phone board's six small leftovers: Back, just answered, long sheets, tick boxes ([#540](https://github.com/addaix/openloops/pull/540))
 
 ## [0.1.309] - 2026-12-26
 
