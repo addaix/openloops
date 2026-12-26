@@ -157,3 +157,29 @@ def test_an_empty_pile_that_is_on_keeps_its_link(phone):
     link = page.locator("#v-pile")
     assert link.inner_text() == "Pile"
     assert link.get_attribute("href").startswith("../pile/?back=")
+
+
+def test_the_count_is_read_again_when_the_board_is_shown_again(phone):
+    board = FakeBoard([a_task(1)], pile=PILE)
+    page = _open(phone, board=board)
+    link = page.locator("#v-pile")
+    sync_api.expect(link).to_have_text("Pile · 2")
+    more = {**PILE, "items": [*PILE["items"], _capture(11, "Paint the door")]}
+    board.files["pile.json"] = more
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    sync_api.expect(link).to_have_text("Pile · 3")
+    del board.files["pile.json"]  # a read that fails changes nothing
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(300)
+    assert link.text_content() == "Pile · 3"
+    assert link.get_attribute("hidden") is None
+    board.files["pile.json"] = PILE  # Back brings the page from the browser's memory
+    page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")  # fmt: skip
+    sync_api.expect(link).to_have_text("Pile · 2")
+
+
+def test_no_link_where_the_server_has_no_pile_page(phone):
+    board = FakeBoard([a_task(1)], pile=PILE)
+    board.files["board.json"]["pile_page"] = False
+    page = _open(phone, board=board)
+    assert page.locator("#v-pile").get_attribute("hidden") is not None

@@ -1110,6 +1110,8 @@ def board_refresh(
         if str(result["pile"]).startswith("error"):
             print(line.strip(), file=sys.stderr)
         head += "\n" + line
+    if result.get("pile_note"):
+        head += f"\n  {result['pile_note']}"
     if result["published"]:
         head += "\n  published"
     if result["needs_republish"]:
