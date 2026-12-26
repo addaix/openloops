@@ -2292,7 +2292,7 @@ function pileStatus(e, receipts) {
 const PILE_SAID = { local: "on this phone", waiting: "waiting for the Mac", working: "the Mac is on it", failed: "failed", already: "already done", cancelled: "cancelled" };
 /* The view's state, pure: the pending captures, the rows (pile.json's items with this board's edits laid over them, drops
    and deletes taken out) and the removed ones (with the event to undo). `evs` are this board's events, any order.
-   `oldestFirst`: the rows as `ol pile` lists them, oldest first (this tab lists the newest first). */
+   `oldestFirst`: the rows as `ol pile` lists them, oldest first (without it, the newest first). */
 function pileRows(items, now = Date.now(), evs = [], receipts = {}, { oldestFirst = false } = {}) {
   const sorted = [...evs].filter(e => String(e.task_id || "").startsWith("pile:")).sort((a, b) => a.id < b.id ? -1 : 1);
   // An Undo the receiver refused undoes nothing: its target stays removed, and the refusal shows on it.
@@ -2371,6 +2371,15 @@ function pileUrl(n = "") {
   const back = location.pathname + (location.hash.startsWith("#pile") ? "" : location.hash);
   return PILE_PAGE + "?back=" + encodeURIComponent(back) + "&from=Board" + (/^\d+$/.test(n) ? "#" + n : "");
 }
+function pileAsked() { return new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "" }
+/* Opened at an old address of the tab, from elsewhere: the board takes its own place in the history first, so the Pile
+   page's way back comes here and not to the page before. Once loaded: a browser makes an earlier step replace this one. */
+function pileFirst() {
+  if (!PILE_PAGE || !location.hash.startsWith("#pile")) return;
+  const to = pileUrl(pileAsked()), go = () => setTimeout(() => location.assign(to), 0);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
+}
 /* The items still on the pile, as the Pile page counts them: one dropped there a moment ago is not. */
 function pileCount() { return pileRows(PILE, Date.now(), Object.values(allEvents()), server.receipts).length }
 function pileLink() {
@@ -2389,7 +2398,7 @@ function render() {
   if (document.activeElement?.tagName === "TEXTAREA" && $("#main").contains(document.activeElement)) { needsRender = true; syncLine(); return }
   needsRender = false; lastRender = Date.now();
   // an address of the tab that was here, or a Needs me row about a capture
-  if (PILE_PAGE && location.hash.startsWith("#pile")) { location.replace(pileUrl(new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "")); return }
+  if (PILE_PAGE && location.hash.startsWith("#pile")) { location.replace(pileUrl(pileAsked())); return }
   const v = (location.hash || "#" + defaultView()).slice(1).split("?")[0];
   if (v === "run") runFromUrl();
   pileLink();
@@ -2410,6 +2419,7 @@ function render() {
 }
 function setNav(open) { $("#navpanel").hidden = !open; $("#navtoggle").setAttribute("aria-expanded", String(open)); save("navopen", open) }
 $("#navtoggle").addEventListener("click", () => setNav($("#navpanel").hidden));
+$("#v-pile").addEventListener("click", () => setNav(false));  // it leaves the page, so no hashchange closes the panel
 setNav(load("navopen", false) === true);
 /* Closing the question or the filter sheet never leaves the focus on the page body: a redraw under it may have
    replaced the control that opened it, so the focus goes to what replaced it. */
@@ -2458,10 +2468,10 @@ function nmLoopFocus() {
     acts?.body,
     acts?.settled ? null : el("p", { class: "small" }, "On the Mac: ", el("button", { class: "linkbtn", type: "button", title: cmd, onclick: () => copy(cmd, "Copied: paste it in a terminal") }, "Copy: " + cmd)), all);
 }
-/* Where a row's tap goes: a task opens its card on the board, a capture on the Pile page (through #pile, see render), an ask its turn. */
+/* Where a row's tap goes: a task opens its card on the board, a capture on the Pile page (through #pile, see render) where there is one, an ask its turn. */
 function nmTarget(r) {
   if (r.source === "tasks") return "#tasks?q=" + encodeURIComponent(r.ref || "");
-  if (r.source === "pile") return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
+  if (r.source === "pile" && PILE_PAGE) return "#pile?q=" + encodeURIComponent(String(r.ref || "").replace(/^pile#/, ""));
   return /^https:\/\//.test(r.url || "") ? r.url : null;
 }
 /* The buttons of one reminder; set below, where the store is (null: the row offers the command to copy instead). */
@@ -2603,6 +2613,7 @@ async function boot() {
     NEEDS = needsData(nm); $("#v-needs").hidden = !NEEDS;
   } catch { $("#main").replaceChildren(el("p", { class: "empty" }, "The task list did not load. Reload the page.")) }
   { const h = legacyTasksHash(location.search); if (h) { const u = new URL(location.href); u.searchParams.delete("opened"); u.searchParams.delete("show"); u.hash = h; history.replaceState(null, "", u) } }
+  pileFirst();
   committedUrl = location.hash;
   render();
   const store = c?.store;

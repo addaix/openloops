@@ -411,6 +411,7 @@ def test_the_page_reads_both_shapes_and_sends_each_row_to_its_place():
     ]
     script = (
         "const el = () => null; const copy = () => null; const ago = () => '';\n"
+        "let PILE_PAGE = '../pile/';\n"
         + block
         + """
 const plain = needsData({rows: [{title: "a", tier: "task"}, null, {tier: "x"}], total: 1});
@@ -420,6 +421,7 @@ console.log(JSON.stringify([
   nmTarget({source: "tasks", ref: "a/b#1"}), nmTarget({source: "pile", ref: "pile#4"}),
   nmTarget({source: "asks", url: "https://t.example/x"}), nmTarget({source: "asks", url: "javascript:x"}),
   nmTarget({source: "loops", url: null}),
+  (PILE_PAGE = null, nmTarget({source: "pile", ref: "pile#4"})),
 ]));
 """
     )
@@ -429,6 +431,7 @@ console.log(JSON.stringify([
     assert json.loads(out.stdout) == [
         1, "b", "2026-12-10T12:00:00Z", None, None,
         "#tasks?q=a%2Fb%231", "#pile?q=4", "https://t.example/x", None, None,
+        None,  # no Pile page beside the board: no link that leads nowhere
     ]  # fmt: skip
 
 

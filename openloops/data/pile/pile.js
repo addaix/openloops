@@ -3,10 +3,10 @@
  * What it reads, all on its own origin: the board's `board/pile.json` (the list as the Mac
  * last published it), and the board's store, `board-store/outbox` (every tap, this board's
  * and the phone board's) and `board-store/receipts` (what the Mac did with each), and
- * `board-store/meta` (when the Mac last checked). What it writes: one Pile-tab event per tap
+ * `board-store/meta` (when the Mac last checked). What it writes: one pile event per tap
  * into the outbox, built by the board's own script (`olPileKit`, openloops.board.pile_kit),
  * which the Mac's receiver plans as any other (ADR-023). Nothing here decides an item's
- * state: the kit does, so this page, the board's tab and any other page agree.
+ * state: the kit does, so this page, the board's count and any other page agree.
  *
  * A tap is not on GitHub until the Mac has run it, a few minutes later: every change that
  * waits says so, on its card, with a mark that explains itself.
@@ -97,7 +97,7 @@
   var DEVICE = store('device', null) || (function () { var d = random().slice(0, 8); keep('device', d); return d; })();
   var MINE = store('pending', {}); /* id -> {body, stuck}: taps the store has not yet confirmed */
   var PL = { state: 'loading', error: '', code: '', items: [], held: 0, on: false, repo: '', listAt: null, checked: null, heard: null,
-    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: {}, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
+    evs: {}, receipts: {}, etag: {}, open: {}, mode: {}, why: {}, drafts: store('drafts', {}) /* words typed and not sent, kept in this browser */, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
 
   function fail(r) {
     var out = r.status === 401 || r.status === 403;
@@ -229,10 +229,11 @@
   }
 
   /* ---------- the page ---------- */
+  function jot(key, words) { if (words === undefined) delete PL.drafts[key]; else PL.drafts[key] = words; keep('drafts', PL.drafts); }
   function draft(key, initial) {
     var box = el('textarea', { id: 'pl-' + key, rows: '2', 'aria-label': key === 'capture' ? 'Add to your pile' : key.indexOf('edit') === 0 ? 'The words' : 'Why drop it', placeholder: key === 'capture' ? 'Add to your pile' : key.indexOf('drop') === 0 ? 'Or say why' : '' });
     box.value = PL.drafts[key] !== undefined ? PL.drafts[key] : (initial || '');
-    box.addEventListener('input', function () { PL.drafts[key] = box.value; });
+    box.addEventListener('input', function () { jot(key, box.value); });
     box.addEventListener('blur', function () { setTimeout(function () { if (!typing()) paint(); }, 0); });
     return box;
   }
@@ -264,7 +265,7 @@
     wrap.appendChild(el('div', { class: 'pl-line' }, [box, el('button', { type: 'button', class: 'btn', text: 'Drop', on: { click: function () {
       var reason = box.value.trim();
       if (!reason) { say('Say why, or pick a reason.'); box.focus(); return; }
-      press(this); delete PL.drafts[key]; onReason(reason);
+      press(this); jot(key); onReason(reason);
     } } })]));
     return wrap;
   }
@@ -295,12 +296,12 @@
       acts.appendChild(el('button', { type: 'button', class: 'btn solid', text: 'Save', on: { click: function () {
         var words = box.value.trim();
         if (!words) { say('The words cannot be empty: delete it instead.'); return; }
-        press(this); delete PL.drafts['edit-' + n]; delete PL.mode[n];
+        press(this); jot('edit-' + n); delete PL.mode[n];
         var e = write(task, 'pile_edit', Object.assign({ text: words }, r.base ? { base_key: r.base } : {}));
         PL.why['edit:' + e.id] = true; /* say at once what happens next, on the card */
         paint();
       } } }));
-      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { delete PL.drafts['edit-' + n]; delete PL.mode[n]; paint(); } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { jot('edit-' + n); delete PL.mode[n]; paint(); } } }));
     } else if (mode === 'drop') {
       c.appendChild(reasons(function (reason) { close(); remove([n], 'pile_drop', { reason: reason }, rs); }, 'drop-' + n, 'Why drop #' + n));
       acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { delete PL.mode[n]; paint(); } } }));
@@ -374,7 +375,7 @@
       into.appendChild(el('div', { class: 'pl-capture' }, [cap, el('button', { type: 'button', class: 'btn solid', text: 'Add', on: { click: function () {
         var words = cap.value.trim();
         if (!words) { say('Type what to add first.'); cap.focus(); return; }
-        press(this); delete PL.drafts.capture; cap.value = '';
+        press(this); jot('capture'); cap.value = '';
         write('pile:new', 'pile_capture', { text: words });
       } } })]));
     }
@@ -412,7 +413,14 @@
       PL.repo ? el('span', {}, [' Kept as issues in ', el('a', { href: 'https://github.com/' + PL.repo + '/issues', target: '_blank', rel: 'noopener', text: PL.repo }), '.']) : null]));
     if (PL.landOn) { var t2 = $('pile-' + PL.landOn); PL.landOn = 0; if (t2 && t2.scrollIntoView) t2.scrollIntoView({ block: 'center' }); }
   }
-  function paint() { if (!typing()) draw(); }
+  /* No repaint lands inside a press: the button under it would be another one, and the click lost. The board has the same
+     rule, and says why these events (#359, #372). */
+  var pressed = false, owed = false;
+  function paint() { if (pressed) owed = true; else if (!typing()) draw(); }
+  function pressEnded() { pressed = false; if (owed) { owed = false; setTimeout(paint, 0); } }
+  window.addEventListener('mousedown', function () { pressed = true; }, true);
+  ['mouseup', 'pointerup', 'pointercancel', 'contextmenu', 'dragend'].forEach(function (type) { window.addEventListener(type, pressEnded, true); });
+  window.addEventListener('blur', function (e) { if (e.target === window) pressEnded(); }, true);
 
   /* ---------- start ---------- */
   var back = backTo();

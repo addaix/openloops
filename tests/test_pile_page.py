@@ -429,6 +429,33 @@ def test_a_way_back_never_leaves_the_site(served, bad):
     expect(page.locator("#back")).to_be_hidden()
 
 
+def test_words_typed_and_not_sent_are_there_after_the_page_was_left(served):
+    page = ready(served())
+    page.locator("#pl-capture").fill("half a thought")
+    page.reload()
+    ready(page)
+    assert page.locator("#pl-capture").input_value() == "half a thought"
+    place(page).get_by_role("button", name="Add").tap()
+    expect(place(page).locator(".pl-card.new")).to_have_count(1)
+    page.reload()
+    ready(page)
+    assert page.locator("#pl-capture").input_value() == ""  # sent: not kept
+
+
+def test_a_repaint_waits_for_the_end_of_a_press(served):
+    """A reading of the store lands while a mouse button is down on Delete (#359)."""
+    page = ready(served("#7"))
+    delete = place(page).get_by_role("button", name="Delete").first
+    box = delete.bounding_box()
+    page.mouse.move(box["x"] + 8, box["y"] + 8)
+    page.mouse.down()
+    page.evaluate("window.dispatchEvent(new Event('hashchange'))")  # it repaints
+    page.mouse.up()
+    page.wait_for_function("n => n > 0", arg=len(served.board.written) + 1)
+    page.wait_for_timeout(300)
+    assert [w["action"] for w in served.board.written] == ["pile_delete"]
+
+
 def test_signed_out_is_said_never_an_empty_pile(served):
     served.board.status = 401
     page = served()
