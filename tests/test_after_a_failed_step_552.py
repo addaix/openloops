@@ -181,7 +181,7 @@ def test_each_answer_at_a_real_terminal(tmp_path, monkeypatch, keys, second):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a pty and bash (POSIX only)")
 def test_an_enter_pressed_before_the_question_is_no_answer_to_it(tmp_path):
-    with Terminal(_source(tmp_path, "sleep 2; false")) as terminal:
+    with Terminal(_source(tmp_path, "sleep 2 && false")) as terminal:
         terminal.until("━━ s1 (1 of 2)")
         terminal.type(b"\r\r")  # while it runs
         terminal.until("s1 failed.")

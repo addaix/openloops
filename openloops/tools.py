@@ -2546,7 +2546,11 @@ def runbook_issues(
         except (ValueError, LookupError, RuntimeError, OSError) as exc:
             skipped.append({"issue": ref, "why": str(exc)})
     skipped += _vet_untracked(commands, help_of=help_of)
-    commands = [c for c in commands if c not in {s.get("command") for s in skipped}]
+    commands = [
+        ri.untracked_step("u1", c).command  # with what makes it stop at a failure
+        for c in commands
+        if c not in {s.get("command") for s in skipped}
+    ]
     while planned:
         plan, digest, discuss, problems = _review_and_save(
             ri.merge_plans([p for _, p in planned], also=commands),
@@ -2637,24 +2641,23 @@ def runbook_issues(
 
 
 def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, str]]:
-    """The untracked commands that fail what every issue's steps pass at planning: an
-    unfilled placeholder, a flag its program does not know. Each as a ``skipped`` row."""
+    """The untracked commands that fail what every issue's steps pass at planning: a
+    failure in it that nothing would stop at, an unfilled placeholder, a flag its program
+    does not know. Each as a ``skipped`` row."""
     from openloops import runbook_issue as ri
     from openloops.runbook import Plan, placeholders
 
-    steps = [ri.untracked_step(f"u{n}", c) for n, c in enumerate(commands, 1)]
-    plan = Plan("untracked", "", steps=steps)
-    problems = [*placeholders(plan), *_syntax(plan, help_of=help_of)]
-    return [
-        {
-            "issue": "(no issue)",
-            "command": step.command,
-            "why": f"{step.command}: "
-            + "; ".join(p for p in problems if p.split(":", 1)[0] == step.id),
-        }
-        for step in steps
-        if any(p.split(":", 1)[0] == step.id for p in problems)
-    ]
+    rows = []
+    for command in commands:
+        try:
+            plan = Plan("untracked", "", steps=[ri.untracked_step("u1", command)])
+            problems = [*placeholders(plan), *_syntax(plan, help_of=help_of)]
+        except ValueError as exc:
+            problems = [f"it could go on after a failed command: {exc}"]
+        if problems:
+            why = f"{command}: " + "; ".join(problems)
+            rows.append({"issue": "(no issue)", "command": command, "why": why})
+    return rows
 
 
 def _step_rows(plan: Any) -> list[dict[str, Any]]:

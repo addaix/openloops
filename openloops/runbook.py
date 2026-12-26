@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+from openloops.block_failures import goes_on_after_failure
 from openloops.command_risk import LEVELS, combine, interactive_reasons, risk_floor
 from openloops.obligations import command_blocks, is_runnable
 from openloops.predicate_safety import write_effect
@@ -291,6 +292,8 @@ def validate(
             problems.append(f"{step.id}: a step with no issue has nothing to close")
         if not (step.command or "").strip():
             problems.append(f"{step.id}: empty command")
+        elif why := goes_on_after_failure(step.command):
+            problems.append(f"{step.id}: could go on after a failed command: {why}")
         level, reasons = check(step.command)
         level = combine(level, step.level, (step.review or {}).get("level", "run"))
         why = ", ".join(reasons) or "the reviewer's level"

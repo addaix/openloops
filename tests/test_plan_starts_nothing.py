@@ -15,6 +15,7 @@ import pytest
 from openloops import command_syntax as cs
 from openloops import runbook_issue as ri
 from openloops import tools
+from openloops.block_failures import stop_at_failure
 from openloops.obligations import PredicateOutcome
 from test_runbook import FakeGh, _issue
 
@@ -154,7 +155,7 @@ def test_planning_starts_no_script_of_the_task(box, tmp_path, command):
         run_check=lambda command: PredicateOutcome(1, ""),
         store=str(tmp_path / "store"),
     )
-    assert [s["command"] for s in row["steps"]] == [block] and seen
+    assert [s["command"] for s in row["steps"]] == [stop_at_failure(block)] and seen
     assert box.started() == []
 
 

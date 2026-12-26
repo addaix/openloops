@@ -39,6 +39,7 @@ from importlib import resources
 from typing import Any
 
 from openloops.base import record_lines
+from openloops.block_failures import stop_at_failure
 from openloops.command_syntax import SKIP_PROGRAMS, command_help, help_text, scripts_in
 from openloops.command_risk import combine, interactive_reasons, risk_floor
 from openloops.obligations import (
@@ -115,10 +116,12 @@ def batch_id(refs: Sequence[str], also: Sequence[str] = ()) -> str:
 
 def untracked_step(step_id: str, command: str) -> Step:
     """A step for a command that belongs to no issue: nothing to check, nothing to close.
+    Of several commands, it stops at the first that fails, or is a ``ValueError``.
 
     >>> s = untracked_step('u1', 'agent-trash empty'); (s.issue, s.close, s.check)
     ('', False, None)
     """
+    command = stop_at_failure(command)
     floor, reasons = risk_floor(command)
     return Step(
         id=step_id,
@@ -522,7 +525,9 @@ def plan_from_issue(
     now: datetime | None = None,
 ) -> Plan:
     """A plan of one step per shell block of *issue*'s body, in order, each checked first
-    by the issue's own ``**Verify:**`` line. Pure.
+    by the issue's own ``**Verify:**`` line. A block of several commands stops at the first
+    that fails (:func:`openloops.block_failures.stop_at_failure`, whose added text is part
+    of the step), or the plan is refused. Pure.
 
     ``issue`` is what :func:`openloops.closer.read_issue` returns (``ref``, ``title``,
     ``body``). ``keep_open`` is a reason the issue must stay open after the run (the
@@ -554,6 +559,12 @@ def plan_from_issue(
         )
     steps = []
     for n, block in enumerate(blocks, 1):
+        try:
+            block = stop_at_failure(block)
+        except ValueError as exc:
+            raise ValueError(
+                f"{ref}: block {n} could go on after a failed command: {exc}"
+            ) from None
         floor, reasons = risk_floor(block)
         steps.append(
             Step(

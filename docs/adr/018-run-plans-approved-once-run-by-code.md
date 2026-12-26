@@ -182,3 +182,15 @@ Known limits. Halves saved before `split_from` was kept are known by their date 
 **After a failed step** at the terminal, an Enter alone, `y`, `yes` or `go` goes on; any other answer, the end of the input and Ctrl-C stop the run (`runbook_run.goes_on`). When a step this run can still start cannot be undone, or needed a yes by name (`runbook_run.no_way_back`), stopping is the default and only a typed `go` goes on. The question says what each answer does, and is not asked when nothing is left that could run. What was typed before the question answers nothing. With `--tty` and no terminal to answer from, a failed step stops the run.
 
 Confirmation: `tests/test_after_a_failed_step_552.py`.
+
+## Amendment (2026-12-26): a step stops at its first failed command
+
+- A step is one block, run by `bash -c`, and bash goes on to the next line after a line that failed. `block_failures.stop_at_failure` reads the block and gives the one that stops: a first line `set -e` (`set -eo pipefail` when it holds a pipe), and `|| exit` after what `set -e` passes over (`a && b` with a command after it; `( ... )` and `[[ ... ]]` in the bash 3.2 of macOS).
+- What is added is part of the step's `command`: shown on the page and at the terminal, hashed, approved. There is no option at run time, so what was read is what runs.
+- A block where a failure would still be passed over is refused, with the reason: `!`, `&`, `export X=$(...)`, `$(a; b)`, several commands in a condition, `case`, a function, `set +e`. `validate` holds every plan to it, so a plan saved before with such a step is planned again.
+- Rejected: `set -e` alone (it misses the cases above); `pipefail` always (`if a | grep -q x` can take the other branch when `a` is cut short, and run what should not); refusing every block of several lines (most of them only need the first line).
+- What now stops and went on before: a check in the middle that ends non-zero on purpose (write it in an `if`, or `|| true`), a pipe whose first command fails or is cut short by `head`, and a cleanup after `;` (write it as a `trap ... EXIT`).
+
+Known limits. Not read: a script given to another program in quotes or in a here-document (`ssh host 'a; b'`, `bash <<EOF`), and a `$(...)` that fails among the arguments of a command. `ol do` runs its command as before.
+
+Confirmation: `tests/test_block_failures_551.py`, whose random blocks are judged by the real bash.

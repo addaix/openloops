@@ -1,0 +1,282 @@
+"""A block of several commands stops at the first that fails, or is not planned (#551)."""
+
+from __future__ import annotations
+
+import random
+import re
+import subprocess
+import sys
+
+import pytest
+
+from openloops import runbook_run as rr
+from openloops.block_failures import goes_on_after_failure, stop_at_failure
+from openloops.plan_page import plan_page
+from openloops.runbook import Plan, Step, validate
+from test_runbook import MADE, NOW, FakeGh, _closes, _issue, _store
+from test_runbook_issue import QUIET, _batch, _plan, _reviewer
+
+posix = pytest.mark.skipif(sys.platform == "win32", reason="bash only")
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "npm publish",
+        "cd a && npm ci && npm publish",
+        "cd a &&\n  npm ci && \\\n  npm publish  # and out",
+        "[ -f x ] || { echo no; exit 1; }",
+        "if a; then b; else c && d; fi",
+        "a || { b || c; } && d",
+        "python - <<'PY'\nimport x; y\nPY",
+        'python -c "\nimport a; b\n"',
+        "ssh h 'cd a; b'",
+        "set -e\ncd a\nb",
+        "set -euo pipefail; cd a; b | c",
+        'echo "it\'s; fine"',
+    ],
+)
+def test_a_block_that_stops_as_it_is_is_left_as_it_is(block):
+    assert stop_at_failure(block) == block and goes_on_after_failure(block) == ""
+
+
+@pytest.mark.parametrize(
+    "line, block",
+    [
+        ("set -e", "cd a\nb"),
+        ("set -e", "cd a; b"),
+        ("set -e", "# first\ncd a\n\nb  # second"),
+        ("set -e", "cat <<EOF > f\na; b && c\nEOF\nb"),
+        ("set -e", "for p in a b; do b $p; done"),
+        ("set -e", "a || exit 1\nb && c"),
+        ("set -e", "[ -f x ] && [ -f y ] || { echo no; exit 1; }\nb"),
+        ("set -e", "if a && b; then c; fi\nd"),
+        ("set -e", "x=$(a)\nb"),
+        ("set -eo pipefail", "a | b\nc"),
+        ("set -eo pipefail", "a | b"),
+        ("set -eo pipefail", "cd a && b | c && d"),
+    ],
+)
+def test_the_line_that_makes_it_stop_is_put_first_and_once(line, block):
+    guarded = stop_at_failure(block)
+    assert guarded == f"{line}  # added: stop at the first failure\n{block}"
+    assert stop_at_failure(guarded) == guarded and goes_on_after_failure(guarded) == ""
+    assert goes_on_after_failure(block).endswith(guarded)
+
+
+@pytest.mark.parametrize(
+    "block, stops",
+    [
+        ("cd a && b\nc", "cd a && b || exit\nc"),
+        ("cd a && b  # why\nc", "cd a && b || exit  # why\nc"),
+        ("a && b; unset T", "a && b || exit; unset T"),
+        ("a && cat <<E > f\nx; y\nE\nc", "a && cat <<E > f || exit\nx; y\nE\nc"),
+        ("for p in x; do cd $p && b; done", "for p in x; do cd $p && b || exit; done"),
+        ("{ a && b; }\nc", "{ a && b || exit; }\nc"),
+        ("if a; then b && c; fi\nd", "if a; then b && c || exit; fi\nd"),
+        ("a || b && c\nd", "a || b && c || exit\nd"),
+        ("(cd a && b)\nc", "(cd a && b) || exit\nc"),
+        ("[[ -f a ]]\nb", "[[ -f a ]] || exit\nb"),
+        ("a && b | c; d", "a && b | c || exit; d"),
+    ],
+)
+def test_an_exit_is_added_where_the_line_would_not_stop_it(block, stops):
+    guarded = stop_at_failure(block)
+    assert guarded.split("\n", 1)[1] == stops
+    assert stop_at_failure(guarded) == guarded
+
+
+@pytest.mark.parametrize(
+    "block, says",
+    [
+        ("{ a; b; } && c", "nothing stops at a failure"),
+        ("if a; b; then c; fi", "nothing stops at a failure"),
+        ("! a\nb", "starts with `!`"),
+        ("a &\nb", "runs beside the rest"),
+        ("a & b", "runs beside the rest"),
+        ("(cd a; b)\nc", "nothing stops at a failure"),
+        ("[ -f a ] && b\nc", "write it as `if"),
+        ("for p in x; do a; done && b", "has a loop"),
+        ("export X=$(a)\nb", "whose failure is not seen"),
+        ("x=$(a; b)\nc", "`$(a; b)`"),
+        ("x=`a; b`\nc", "`$(a; b)`"),
+        ("if a | grep -q x; then b; else c; fi; d | e", "a pipe in a condition"),
+        ("set -o pipefail; if a | grep -q x; then b; fi", "take it out"),
+        ("set -e\nset +e\na\nb", "`set +e`"),
+        ("case $x in a) b;; esac\nc", "`case`"),
+        ("f() { a; }\nf", "a function"),
+        ("diff <(a) <(b)\nc", "process substitution"),
+        ("echo 'open\na", "nothing closes"),
+        ("cat <<EOF\na", "no end"),
+        ("a )", "nothing should follow"),
+    ],
+)
+def test_a_block_that_no_such_line_would_stop_is_refused_with_the_reason(block, says):
+    with pytest.raises(ValueError) as refused:
+        stop_at_failure(block)
+    assert says in str(refused.value)
+    assert goes_on_after_failure(block) == str(refused.value)
+
+
+# --- bash is the judge -----------------------------------------------------------------
+
+_LOG = 'say() { echo "$1" >> "$LOG"; return "$2"; }\n'
+
+
+_PIPE = r"say (\w+) \d\)? \| (?:x=\$\()?say (\w+)"
+
+
+class _Blocks:
+    """Random blocks of ``say NAME STATUS``: a name that starts with ``r`` is relied on, one
+    with ``q`` is asked (a condition, or left of a ``||``)."""
+
+    def __init__(self, seed: int, *, fail: float) -> None:
+        self.r, self.n, self.fail = random.Random(seed), 0, fail
+
+    def command(self, asked, depth):
+        kind = self.r.choice("sssssgipl(") if depth else "s"
+        if kind == "g":
+            return "{ " + self.list(asked, depth - 1) + "; }"
+        if kind == "(":
+            return "( " + self.list(asked, depth - 1) + " )"
+        if kind == "i":
+            text = (
+                f"if {self.chain(True, depth - 1)}; then {self.list(asked, depth - 1)}"
+            )
+            if self.r.random() < 0.5:
+                text += f"; else {self.list(asked, depth - 1)}"
+            return text + "; fi"
+        if kind == "l":
+            return f"for i in 1 2; do {self.list(asked, depth - 1)}; done"
+        if kind == "p":
+            return f"{self.say(asked)} | {self.say(asked)}"
+        return self.say(asked)
+
+    def say(self, asked):
+        self.n += 1
+        status = int(self.r.random() < (0.5 if asked else self.fail))
+        text = f"say {'q' if asked else 'r'}{self.n} {status}"
+        return f"x=$({text})" if self.r.random() < 0.1 else text
+
+    def chain(self, asked, depth):
+        size = self.r.choice([1, 1, 2, 3])
+        joins = [self.r.choice(["&&", "&&", "||"]) for _ in range(size - 1)]
+        last_or = max((n for n, j in enumerate(joins) if j == "||"), default=-1)
+        parts = [self.command(asked or n <= last_or, depth) for n in range(size)]
+        out = ("! " if self.r.random() < 0.05 and size == 1 and asked else "") + parts[
+            0
+        ]
+        return out + "".join(f" {j} {p}" for j, p in zip(joins, parts[1:]))
+
+    def list(self, asked, depth):
+        return self.r.choice(["; ", "\n"]).join(
+            self.chain(asked, depth) for _ in range(self.r.choice([1, 1, 2, 3]))
+        )
+
+
+def _bash(block, tmp_path):
+    log = tmp_path / "log"
+    log.write_text("")
+    done = subprocess.run(
+        ["/bin/bash", "-c", _LOG + block],
+        env={"LOG": str(log), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert "syntax error" not in done.stderr, block
+    return log.read_text().split(), done.returncode
+
+
+def _planned(seeds, *, fail):
+    for seed in seeds:
+        block = _Blocks(seed, fail=fail).list(False, 2)
+        try:
+            yield block, stop_at_failure(block)
+        except ValueError:
+            continue
+
+
+@posix
+def test_in_bash_nothing_runs_after_a_failed_command_that_was_relied_on(tmp_path):
+    judged = failed = 0
+    for block, guarded in _planned(range(1200), fail=0.25):
+        ran, status = _bash(guarded, tmp_path)
+        judged += 1
+        pipes = [{a, b} for a, b in re.findall(_PIPE, block)]
+        at = [n for n, r in enumerate(ran) if f"say {r} 1" in block and r[0] == "r"]
+        if at:
+            failed += 1
+            assert status != 0, guarded
+            for name in ran[at[0] + 1 :]:  # only the other end of its own pipe
+                assert {ran[at[0]], name} in pipes, (guarded, ran)
+    assert judged > 300 and failed > 100  # it judged something
+
+
+@posix
+def test_in_bash_the_line_changes_nothing_when_nothing_relied_on_fails(tmp_path):
+    seen = 0
+    for block, guarded in _planned(range(5000, 5800), fail=0):
+        assert sorted(_bash(block, tmp_path)[0]) == sorted(_bash(guarded, tmp_path)[0])
+        seen += guarded != block
+    assert seen > 100
+
+
+# --- in a plan -------------------------------------------------------------------------
+
+TWO = "cd /no/such/folder\ntouch {made}"
+
+
+def _body(block):
+    return f"**Verify:** `test -f /no/such/done`\n\n```bash\n{block}\n```\n"
+
+
+@posix
+def test_a_failed_first_line_ends_the_step_and_the_next_line_does_not_run(tmp_path):
+    made = tmp_path / "made"
+    body = _body(TWO.format(made=made))
+    row = _plan(FakeGh({"me/r#1": _issue(body)}), tmp_path, _reviewer(["show"]))
+    (step,) = row["steps"]
+    assert step["command"].startswith("set -e  # added") and "set -e" in plan_page(row)
+    store = rr.runbooks_store(str(tmp_path))
+    plan = rr.load_plan(row["plan"], store=store)
+    rr.approve(plan, via="terminal", store=store)
+    report = rr.run_plan(
+        plan, store=store, close=_closes()[1], log_dir=tmp_path / "logs"
+    )
+    assert report["steps"][0]["result"] == "failed" and not made.exists()
+
+
+def test_an_issue_whose_block_cannot_be_made_to_stop_is_not_planned(tmp_path):
+    gh = FakeGh({"me/r#1": _issue(_body("export T=$(a)\nb")), "me/r#2": _issue(QUIET)})
+    with pytest.raises(ValueError, match="me/r#1: block 1 could go on after a failed"):
+        _plan(gh, tmp_path)
+    row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
+    assert [s["issue"] for s in row["steps"]] == ["me/r#2"]
+    assert "whose failure is not seen" in row["skipped"][0]["why"]
+
+
+def test_commands_with_no_issue_stop_too_or_are_left_out(tmp_path):
+    gh = FakeGh({"me/r#2": _issue(QUIET)})
+    also = ["touch a; touch b", "! touch a; touch b", "touch c; npm publish"]
+    row = _batch(gh, tmp_path, ["me/r#2"], also=also)
+    (step,) = [s for s in row["steps"] if not s["issue"]]
+    assert step["command"].split("\n")[1:] == ["touch a; touch b"]
+    whys = " | ".join(s["why"] for s in row["skipped"])
+    assert "starts with `!`" in whys and "needs a yes of its own" in whys
+    assert len(row["skipped"]) == 2
+
+
+def test_a_saved_plan_with_a_step_that_could_go_on_is_refused(tmp_path):
+    plan = Plan("p", MADE, steps=[Step("s1", "o/r#1", "touch a\ntouch b", close=False)])
+    (problem,) = validate(plan)
+    assert "could go on after a failed command" in problem and "set -e" in problem
+    store = _store(tmp_path)
+    with pytest.raises(ValueError, match="could go on"):
+        rr.approve(plan, via="terminal", store=store, now=NOW)
+
+
+def test_a_task_done_by_hand_is_planned_as_before(tmp_path):
+    gh = FakeGh({"me/r#1": _issue("**Verify:** `test -f /no/such/done`\n\nDo it.\n")})
+    (step,) = _plan(gh, tmp_path, _reviewer(["show"]))["steps"]
+    assert "set -e" not in step["command"]
