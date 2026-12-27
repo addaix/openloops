@@ -8,7 +8,8 @@ each ``agent-decided`` issue the owner's login opened is
 
 - ``kept`` or ``vetoed``: the board's receiver recorded that answer;
 - ``hand``: no board answer, but the owner's login commented by hand (a veto may be
-  written by hand, ``openloops-needs-human``): read it, it is not counted as either;
+  written by hand, ``openloops-needs-human``): read it, it is not counted as either.
+  The comment of a close by voice is not one: an assistant wrote it (ADR-020);
 - ``closed``: closed with neither (closed by hand: the decision stands);
 - ``unanswered``: open with neither.
 
@@ -44,6 +45,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from openloops.base import record_lines
+from openloops.word_close import is_word_close
 
 __all__ = ["ANSWERS", "STATES", "classify", "veto_counts"]
 
@@ -117,6 +119,8 @@ def classify(issue: Mapping[str, Any], *, me: str) -> str:
         if comment.get("author") != me:
             continue
         body = comment.get("body") or ""
+        if is_word_close(body):  # the assistant's words, never the owner's answer
+            continue
         if not _MARKER.search(body):
             by_hand = True
             continue

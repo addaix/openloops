@@ -241,3 +241,16 @@ def test_the_receiver_is_told_to_write_the_retracted_answer_inline():
     ref = Path(openloops.__file__).parent / "data/skills/openloops-phone-board"
     text = (ref / "references/receiver.md").read_text()
     assert "never quoted" in text
+
+
+def test_the_comment_of_a_close_by_voice_is_not_the_owners_hand():
+    """An assistant wrote it, whatever it says; an answer before it still counts."""
+    from openloops.word_close import WORD_MARKER
+
+    said = ("me", f"I veto this: revert it.\n\nClosed.\n\n{WORD_MARKER}")
+    out, _ = _count([
+        _node(1, state="CLOSED", comments=[said]),
+        _node(2, state="CLOSED", comments=[("me", board("Keep")), said]),
+        _node(3, state="CLOSED", comments=[("me", "I veto this."), said]),
+    ])  # fmt: skip
+    assert [r["state"] for r in out["rows"]] == ["kept", "hand", "closed"]

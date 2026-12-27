@@ -22,9 +22,16 @@ For one issue per call, :func:`close_on_word` refuses unless all of these hold:
    field that says no check is possible, or no such line at all, leaves the owner's word
    as the evidence.
 
-The close carries the owner's comment (scrubbed of home paths and credentials, capped),
-a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so
-:func:`word_closes` (``ol voice-log``) lists every one for a brief, with how to reopen it.
+The close carries the comment (scrubbed of home paths and credentials, capped, no live
+mention and no comment marker), a fixed line saying how it was closed and that the words
+above it are the assistant's, and a hidden marker as its last line. An assistant writes the
+comment, so it is never the owner's answer to anything: on an issue that asks for one
+(:func:`asks_for_an_answer`) the fixed line says that its question was not answered, and
+code that looks for the owner's answers skips the comment by :func:`is_word_close`.
+
+The label :data:`WORD_LABEL` goes on before the close, and without it nothing is closed:
+:func:`word_closes` (``ol voice-log``) finds the closes by it, for a brief that shows each
+one with how to reopen it.
 
 Seams: ``gh=`` (``(args, *, input=None) -> (status, stdout)``, the ``gh`` CLI by
 default), ``settings=`` (:class:`~openloops.closer.CloseSettings`), ``ledger=`` (a JSONL
@@ -36,7 +43,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -46,6 +53,7 @@ from openloops.closer import (
     CloseSettings,
     _gh_cli,
     _label_names,
+    _plain,
     _safe,
     close_settings,
     read_issue,
@@ -61,13 +69,17 @@ from openloops.obligations import (
     verify_like_lines,
 )
 from openloops.predicate_safety import write_effect
+from openloops.task_body import parse_task_body
+from openloops.tasks import ASK_LABELS, NEEDS_HUMAN_MARKER
 from openloops.vacuous import cannot_fail
 
 __all__ = [
     "DFLT_DAILY_CAP",
     "REASONS",
     "WORD_LABEL",
+    "asks_for_an_answer",
     "close_on_word",
+    "is_word_close",
     "split_ref",
     "default_ledger",
     "title_matches",
@@ -79,6 +91,9 @@ REASONS = ("completed", "not planned")
 DFLT_DAILY_CAP = 5
 DFLT_COMMENT_MAX = 600
 MIN_EXPECT_CHARS = 4
+#: The last line of every comment written here: how a reader knows it from the owner's words.
+WORD_MARKER = "<!-- openloops-word-close -->"
+_MARKED = re.compile(r"<!--\s*openloops-word-close\s*-->\s*\Z")
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 
 Gh = Callable[..., tuple[int, str]]
@@ -107,6 +122,41 @@ def split_ref(ref: str) -> tuple[str, int]:
 def default_ledger() -> Path:
     """Where closes made this way are counted: ``~/.local/share/openloops/word-closes.jsonl``."""
     return Path.home() / ".local" / "share" / "openloops" / "word-closes.jsonl"
+
+
+def is_word_close(body: str | None) -> bool:
+    """Whether a comment was written by a close on the owner's word: its text is the
+    assistant's, so a reader of the owner's answers skips it.
+
+    >>> is_word_close(f"Yes, option B.\\n\\n{WORD_MARKER}\\n"), is_word_close("Yes, option B.")
+    (True, False)
+    >>> is_word_close(f"> {WORD_MARKER}\\n\\nI meant option A."), is_word_close(None)
+    (False, False)
+    """
+    return bool(_MARKED.search(body or ""))
+
+
+def asks_for_an_answer(labels: Iterable[str], body: str | None) -> bool:
+    """Whether an issue waits for the owner to answer or decide something: by a label
+    (:data:`~openloops.tasks.ASK_LABELS`), the marker of a filed question, or a body that
+    offers options or a recommendation (what gives a task the label ``do/decide``).
+
+    Wide on purpose: a wrong yes adds a sentence to a comment, a wrong no lets an
+    assistant's words pass for the owner's decision.
+
+    >>> asks_for_an_answer(["Needs-Decision"], ""), asks_for_an_answer(["bug"], "It crashes.")
+    (True, False)
+    >>> asks_for_an_answer(["manual-task"], "**Ask:** pick one\\n\\n**Recommendation:** the first")
+    True
+    """
+    names = {str(label).lower() for label in labels}
+    if names & set(ASK_LABELS):
+        return True
+    body = body or ""
+    if NEEDS_HUMAN_MARKER in body and MANUAL_TASK_LABEL not in names:
+        return True
+    record = parse_task_body(body)
+    return bool(record.options or record.recommendation)
 
 
 def _norm(text: str) -> str:
@@ -236,11 +286,25 @@ def _not_verified(
     return ""
 
 
-def _ensure_label(owner_repo: str, gh: Gh) -> None:
+def _add_label(owner_repo: str, number: int, gh: Gh) -> tuple[int, str]:
     gh(
         ["label", "create", WORD_LABEL, "-R", owner_repo, "--force"]
         + ["--color", "BFD4F2", "--description", "Closed on the owner's word, by voice"]
     )
+    return gh(["issue", "edit", str(number), "-R", owner_repo, "--add-label", WORD_LABEL])
+
+
+def _closing_comment(comment: str, *, by: str, unanswered: bool) -> str:
+    """The comment of a close: the assistant's words, what they are, and the marker."""
+    by = _safe(_plain(by))[:40]
+    fixed = f"Closed on the owner's spoken word, through {by}. The text above is {by}'s, not the owner's."
+    if unanswered:
+        fixed = (
+            "**Closed without an answer to its question.** Nothing here is the owner's "
+            f"decision.\n\n{fixed}"
+        )
+    words = _safe(_plain(comment, lines=True))[:DFLT_COMMENT_MAX]
+    return f"{words}\n\n{fixed}\n\n{WORD_MARKER}"
 
 
 def close_on_word(
@@ -327,9 +391,11 @@ def close_on_word(
                 ),
                 "title": title,
             }
-    body = _safe(comment.strip())[:DFLT_COMMENT_MAX]
-    body += f"\n\nClosed on the owner's spoken word, through {_safe(by)[:40]}."
+    unanswered = asks_for_an_answer(_label_names(issue), issue.get("body"))
+    body = _closing_comment(comment, by=by, unanswered=unanswered)
     say = f'{"Would close" if dry_run else "Closed"} {ref} "{title}" as {reason}.'
+    if unanswered:
+        say += " It asks for an answer, and closing it gives none."
     if dry_run:
         return {
             "ref": ref,
@@ -337,6 +403,13 @@ def close_on_word(
             "reason": "",
             "title": title,
             "say": say,
+        }
+    # Before the close: an unlabelled one would be on no list, so nobody would see it.
+    status, out = _add_label(repo, number, gh)
+    if status != 0:
+        return {
+            **_refuse(ref, f"could not label it {WORD_LABEL}: {out.strip()[:200]}"),
+            "title": title,
         }
     status, out = gh(
         ["issue", "close", str(number), "-R", repo, "--reason", reason]
@@ -347,8 +420,6 @@ def close_on_word(
             **_refuse(ref, f"gh refused the close: {out.strip()[:200]}"),
             "title": title,
         }
-    _ensure_label(repo, gh)
-    gh(["issue", "edit", str(number), "-R", repo, "--add-label", WORD_LABEL])
     ledger.parent.mkdir(parents=True, exist_ok=True)
     with ledger.open("a", encoding="utf-8") as fh:
         record = {"at": now.isoformat(), "ref": ref, "reason": reason, "by": by}
@@ -367,14 +438,15 @@ def word_closes(
     """Issues closed on the owner's word in the last *days*, newest first, from GitHub
     (the label is the record, so any machine can list them).
 
-    Each row: ``{ref, title, closedAt, url, undo}`` (``undo``: the command that reopens it).
+    Each row: ``{ref, title, closedAt, url, undo, unanswered}`` (``undo``: the command that
+    reopens it; ``unanswered``: it asked for an answer, by its labels, and got none).
     """
     now = now or datetime.now(timezone.utc)
     since = (now - timedelta(days=days)).date().isoformat()
     args = ["search", "issues", "--label", WORD_LABEL, "--state", "closed"]
     for owner in owners:
         args += ["--owner", owner]
-    args += ["--json", "repository,number,title,closedAt,url", "--limit", "100"]
+    args += ["--json", "repository,number,title,closedAt,url,labels", "--limit", "100"]
     status, out = gh(args)
     if status != 0:
         raise LookupError(f"could not search GitHub: {out.strip()[:200]}")
@@ -390,6 +462,7 @@ def word_closes(
                 "closedAt": row.get("closedAt", ""),
                 "url": row.get("url", ""),
                 "undo": f"gh issue reopen {row.get('number')} -R {name}",
+                "unanswered": asks_for_an_answer(_label_names(row), ""),
             }
         )
     return sorted(rows, key=lambda r: r["closedAt"], reverse=True)
