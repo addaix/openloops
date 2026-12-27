@@ -1768,8 +1768,8 @@ def reopen(
     """Open a closed loop again (:func:`openloops.loops.reopen`): nothing is pushed now.
 
     A reminder still ahead is armed again. A repeating one whose time has passed takes
-    its next one; any other is listed without a time. One that ends when an issue closes
-    no longer waits on that issue if it is closed already, or the next tick would close
+    its next one; any other is listed without a time. One that waits on an
+    issue stops waiting when that issue is closed already, or the next tick would close
     the loop again. Refused when another open loop already brings that issue back.
     """
     # GitHub is asked before the loops are held, as in :func:`remind`.
