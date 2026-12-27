@@ -83,6 +83,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.327] - 2026-12-27
+
+- Open a closed loop again: ol restore ([#580](https://github.com/addaix/openloops/pull/580))
+
 ## [0.1.326] - 2026-12-27
 
 - Test: a tick reads the Reminders app only while there is a live receipt for a reminder in it ([#575](https://github.com/addaix/openloops/pull/575))
