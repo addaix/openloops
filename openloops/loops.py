@@ -85,7 +85,8 @@ TERMINAL = frozenset({"completed", "failed", "canceled", "rejected"})
 #: that runs ahead of the server's.
 MAX_HORIZON = timedelta(hours=71)
 DFLT_HORIZON = MAX_HORIZON
-#: How long after a loop was closed its copy is still taken back from the channel.
+#: How long after a loop was closed a copy its log tells of is still taken back from the
+#: channel (one it is still ``armed`` for: until the channel has taken it back).
 COPY_KEPT = timedelta(days=30)
 #: Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.
 MIN_SCHEDULE_LEAD = timedelta(seconds=15)

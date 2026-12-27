@@ -152,11 +152,31 @@ def test_a_loop_closed_long_ago_is_left_alone():
     assert asked(later) == []
 
 
+def test_the_days_count_from_the_last_close():
+    then = NOW - 40 * DAY
+    loop = L.complete(L.new_loop("x", now=then, id="l"), then)
+    loop = L.mark(L.reopen(loop, NOW), NOW, "woke", state="input-required")
+    asked = L.evaluate([L.complete(loop, NOW)], NOW + HOUR)
+    assert [a["action"] for a in asked] == ["disarm"]
+
+
+def test_a_late_send_that_failed_is_asked_for_too():
+    loop = L.new_loop("x", now=NOW, id="l")
+    loop = L.mark(loop, NOW, "delivery-failed", note="deliver: no answer")
+    asked = L.evaluate([L.complete(loop, NOW)], NOW)
+    assert [a["action"] for a in asked] == ["disarm"]
+
+
 def test_a_damaged_log_entry_stops_nothing():
     loop = L.new_loop("x", now=NOW, id="l").to_dict()
     log = [*loop["log"], {"event": "woke"}, {"event": "completed"}, {"event": None}]
-    loop = L.Loop.from_dict({**loop, "state": "completed", "log": log})
-    assert L.evaluate([loop], NOW) == []
+    loop = {**loop, "state": "completed"}
+    assert L.evaluate([L.Loop.from_dict({**loop, "log": log})], NOW) == []
+    log = [
+        {"event": "delivery-failed", "note": 5},
+        {"event": "completed", "at": L.iso(NOW)},
+    ]
+    assert L.evaluate([L.Loop.from_dict({**loop, "log": log})], NOW) == []
 
 
 def test_an_open_loop_keeps_its_copy_while_it_waits_to_come_back():
