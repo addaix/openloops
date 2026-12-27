@@ -209,6 +209,8 @@ def _captures_as_issues(idents: Iterable[str], problems: list[str]) -> dict[str,
         return {}
     try:
         repo = _pile_repo()
+        if not is_issue(f"{repo}#1"):
+            raise ValueError(f"{repo!r} is not a repository (owner/name)")
     except Exception as exc:
         problems.append(f"pile: {type(exc).__name__}: {exc}")
         return {}

@@ -79,7 +79,7 @@ ROW_FIELDS = (
     "id", "dim", "value", "why", "detail", "by", "model", "brief", "rule", "at", "again",
     "print",
 )  # fmt: skip
-#: A dimension that takes one value may also be ``unsure``: judged, and not settled.
+#: What any dimension may also be: judged, and not settled.
 UNSURE = "unsure"
 #: Who a judgement is by when the person made it.
 OWNER = "owner"
@@ -333,6 +333,8 @@ def _quoted(value: Any) -> str:
 def _value(dim: str, value: Any, spec: Mapping[str, Any], *, ident: str) -> Any:
     allowed = list(spec["values"])
     if spec.get("several"):
+        if value in (UNSURE, [UNSURE]):
+            return UNSURE
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{dim} takes a list, not {_quoted(value)}")
         if bad := [v for v in value if not isinstance(v, str) or v not in allowed]:
@@ -462,12 +464,9 @@ def key_of(ident: str) -> str:
     return f"other/{hashlib.sha256(ident.encode('utf-8')).hexdigest()[:24]}.json"
 
 
-def _record_at(
-    store: Mapping[str, str], key: str, *, rules: Rules | None = None
-) -> dict[str, Any]:
+def _record_at(store: Mapping[str, str], key: str) -> dict[str, Any]:
     """The record kept at *key* (empty when there is none). A file that cannot be read
-    raises: taken for an empty one, it would be written over and its history lost. With
-    *rules*, so does a value they do not allow: read as another, it could hide the item."""
+    raises: taken for an empty one, it would be written over and its history lost."""
     try:
         text = store[key]
     except KeyError:
@@ -478,10 +477,6 @@ def _record_at(
         record = json.loads(text)
         if not isinstance(record["rows"], list) or not all(map(_is_row, record["rows"])):
             raise ValueError("a line of it is not a judgement")
-        for row in record["rows"] if rules else ():
-            spec = rules["dimensions"].get(row["dim"])
-            if spec and spec["rule"] == row["rule"]:
-                _value(row["dim"], row["value"], spec, ident=row["id"])
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     return record
@@ -502,8 +497,19 @@ def _caution(row: Mapping[str, Any], spec: Mapping[str, Any]) -> tuple[int, str]
     in the dimension's ``cautious``."""
     value, order = row["value"], spec.get("cautious") or ()
     if isinstance(value, list):
-        return -len(value), json.dumps(value)
+        return -len(value) or 1, json.dumps(value)
     return order.index(value) if value in order else len(order), value
+
+
+def _allowed(row: Mapping[str, Any], spec: Mapping[str, Any]) -> bool:
+    """Whether *row*, if by today's rule, has a value that rule knows. A line merged as
+    history before its rule was here may not."""
+    try:
+        if row["rule"] == spec["rule"]:
+            _value(row["dim"], row["value"], spec, ident=row["id"])
+    except ValueError:
+        return False
+    return True
 
 
 def holding(
@@ -603,7 +609,7 @@ def import_rows(
                     row["print"] = CHANGED
             key = key_of(row["id"])
             if key not in records:
-                records[key] = _record_at(store, key, rules=rules)
+                records[key] = _record_at(store, key)
         except ValueError as exc:
             out["refused"].append(_refused(number, raw, str(exc)))
             continue
@@ -680,17 +686,21 @@ def due(
     for item in items:
         print_, problem = fingerprint(item, login=login), ""
         try:
-            rows = _record_at(store, key_of(str(item["id"])), rules=rules).get("rows", ())
+            rows = _record_at(store, key_of(str(item["id"]))).get("rows", ())
         except ValueError as exc:  # said, and the item shows as not sorted
             rows, problem = (), str(exc)
         left, held = [], {}
         for dim in wanted:
             spec = rules["dimensions"][dim]
             own = [r for r in rows if r["dim"] == dim]
-            if line := holding(own, print_=print_, spec=spec, today=today):
+            # Nobody can say what such a line meant: only what was read after it counts.
+            odd = max((r["at"] for r in own if not _allowed(r, spec)), default="")
+            read = [r for r in own if r["at"] > odd]
+            if line := holding(read, print_=print_, spec=spec, today=today):
                 held[dim] = line
             elif not problem:
-                reason = _why_due(own, print_=print_, spec=spec)
+                reason = _why_due(read, print_=print_, spec=spec)
+                reason = "rule" if odd and not read else reason
                 left.append({"dim": dim, "reason": reason})
         out.append({"item": item, "print": print_, "due": left, "held": held,
                     "problem": problem})  # fmt: skip
@@ -753,6 +763,8 @@ def _alone(judged: Mapping[str, Mapping[str, Any]], rule: Rules) -> dict[str, st
             value = judged[step["dim"]]["value"]
             if isinstance(value, list):
                 hit = value
+            elif value == UNSURE and "in" not in step and "unless" not in step:
+                hit = ["something, not sure what"]  # a guard, perhaps: as one that applies
             else:
                 fits = value in step["in"] if "in" in step else value not in step["unless"]
                 if fits:

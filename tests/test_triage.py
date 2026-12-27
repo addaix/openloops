@@ -230,7 +230,6 @@ def test_an_edit_after_the_reading_makes_the_line_due_at_once(change):
         ({"dim": "luck"}, "no such dimension"),
         ({"value": "maybe"}, "is not one of"),
         ({"dim": "guards", "value": "money"}, "takes a list"),
-        ({"dim": "guards", "value": "unsure"}, "takes a list"),
         ({"dim": "duplicate_of", "value": "yes"}, "an item's id"),
         ({"dim": "duplicate_of", "value": "see:above"}, "an item's id"),
         ({"dim": "duplicate_of", "value": "tasks:Acme/widget#1"}, "duplicate of itself"),
@@ -262,13 +261,6 @@ def test_a_bad_line_is_refused_and_the_others_kept(bad, reason):
 
 def test_a_damaged_file_stops_only_its_own_item():
     key = T.key_of("acme/widget#1")
-    bad = [("guards", [1]), ("guards", ""), ("stale", []), ("stale", "finished?"),
-           ("without_owner", [["x"]])]  # fmt: skip
-    for dim, value in bad:
-        rows = [{**T.judgement({**line(dim), "value": V[dim]}, rules=RULES),
-                 "value": value, "print": "1-0123456789ab"}]  # fmt: skip
-        (entry,) = T.due([item()], {key: json.dumps({"rows": rows})}, rules=RULES)
-        assert key in entry["problem"], (dim, value)
     for broken in ('{"rows": {}}', '{"rows": ""}', '{"rows": [{"dim": ["a"]}]}', '{"rows": null}', "[]",
                    json.dumps({"rows": [{**line(), "print": "p", "again": 5}]})):  # fmt: skip
         (entry,) = T.due([item()], {key: broken}, rules=RULES)
@@ -297,7 +289,7 @@ def test_two_machines_agree_whatever_the_order():
 
 
 @pytest.mark.parametrize("dim, bold, careful", [
-    ("guards", [], ["money"]), ("safe_default", "yes", "no"), ("safe_default", "yes", "unsure"),
+    ("guards", [], ["money"]), ("guards", [], "unsure"), ("safe_default", "yes", "no"), ("safe_default", "yes", "unsure"),
     ("stale", "done", "no"), ("stale", "done", "unsure"), ("duplicate_of", "acme/widget#2", "none"),
     ("without_owner", "yes", "unsure"),
 ])  # fmt: skip
@@ -416,6 +408,22 @@ def test_history_by_another_rule_merges_and_is_due():
     assert set(left([item()], store)[0]) == set(RULES["dimensions"])
 
 
+@pytest.mark.parametrize("dim, odd", [("guards", [1]), ("guards", ""), ("stale", "finished?"),
+                                      ("stale", []), ("without_owner", [["x"]])])  # fmt: skip
+def test_a_value_the_rule_does_not_know_is_judged_again_and_settles(dim, odd):
+    """Merged as history before the rule was here. It hides nothing, and blocks nothing."""
+    print_ = T.fingerprint(item(), login="me")
+    store = {}
+    put(store, [line(dim, V[dim], at="2026-12-26T10:00:00Z", print=print_)], [])
+    key = T.key_of("acme/widget#1")
+    record = json.loads(store[key])
+    record["rows"].append({**record["rows"][0], "value": odd, "at": AT})
+    store[key] = json.dumps(record)
+    assert left([item()], store, dims=[dim]) == [{dim: "rule"}]
+    put(store, [line(dim, V[dim], at="2026-12-27T11:00:00Z")], [item()])
+    assert left([item()], store, dims=[dim]) == [{}]
+
+
 def test_what_else_a_record_holds_is_kept():
     store = {}
     put(store, [line()], [item()])
@@ -525,6 +533,12 @@ def judged_as(*given):
         put(store, [line(d, v, n) for d, v in {"urgency": "later", "importance": "low",
                                                **CALM, **more}.items()], items)  # fmt: skip
     return [e["to"] for e in T.sort_out(T.due(items, store, rules=RULES, login="me"))]
+
+
+@pytest.mark.parametrize("more", [{}, {"stale": "done"}, {"without_owner": "no"}])
+@pytest.mark.parametrize("said", ["unsure", ["unsure"]])
+def test_a_doubt_about_the_guards_counts_as_one(said, more):
+    assert judged_as({**more, "guards": said}) == ["owner"]
 
 
 DOUBT = {"stale": "unsure"}, {"safe_default": "unsure"}, {"duplicate_of": "unsure"}
@@ -831,6 +845,8 @@ def test_a_pile_that_cannot_be_named_stops_only_the_captures(world, monkeypatch)
     def broken():
         raise RuntimeError("HTTP 502")
 
+    monkeypatch.setattr(triage_items, "_pile_repo", lambda: "_pile")
+    assert any("is not a repository" in p for p in tools.triage()["problems"])
     monkeypatch.setattr(triage_items, "_pile_repo", broken)
     out = tools.triage()
     assert out["items"] == 4 and "pile: RuntimeError: HTTP 502" in out["problems"]
