@@ -37,8 +37,9 @@ date: 2026-12-27
 
 `ol needs-me` counts, and does not list, the rows a triage sent to agents, to the closing list or to the person's own steps that can wait. It shows ten rows, the rest with `--limit 0`; `--all` puts back what was left out. The board and the weekly review leave out the same rows and say how many.
 
-- **The pass that reads GitHub keeps where each row goes** (`triage-places/latest.json`), not a fingerprint per record as first planned: the destination depends on the rules and the dates as well as on the text, and one file is one time. It runs before the board's file is written, where a triage was ever made.
-- **It is used for six hours, then no more**, and the list says so and is whole again. So an item that changes, or gets a new comment, can stay out for the hour between two passes, and for six hours at most when they stop.
-- **Never left out**: a reminder, which the person set; anything past due; a row the pass did not read or that is not judged.
-- **Rows are left out one by one, before those about one issue are merged**: a settled ask does not take its issue along.
-- **The judged urgency orders the rest.** An item judged `now` has its own tier, below what is past due and above the decisions; `soon` and `later` set the severity within a tier.
+- **The pass that reads GitHub keeps where each row goes** (`triage-places/`, one file per board, since two boards can have two piles whose rows share their ids), not a fingerprint per record as first planned: the destination depends on the rules and the dates as well as on the text, and one file is one time. It runs before the board's file is written, where a triage was ever made.
+- **It is used for six hours, then no more**, and the list says so and is whole again. A pass that fails leaves nothing out either, and says why. So a change on GitHub alone, such as a new comment, can stay out for the hour between two passes, and for six hours at most when they stop.
+- **What this machine can see is not left to the next pass.** A place holds a digest of its row (title, kind, tier, issue, state) and is not used once the row says something else: an ask that was answered is listed at once. So is an item judged again, by the person above all, until the next pass.
+- **Never left out**: a reminder, which the person set; anything past due, a task's own date included; the person's own step when it is judged urgent; a duplicate when the item it repeats is not on this list too; a row the pass did not read or that is not judged. A thaw is news: the item is judged again.
+- **Rows are left out one by one, before those about one issue are merged**: a settled ask does not take its issue along, and is not counted when its issue is listed.
+- **The judged urgency orders the rest.** An item judged `now` has its own tier, below what is past due and above the decisions; `soon` and `later` set the severity within a tier for what the person is to see, and never lower a `high` one.

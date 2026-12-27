@@ -272,7 +272,7 @@ ol triage-import answers.json --batch ~/triage-today/batch-01.json --by "today's
 ol triage-export | ssh other ol triage-import -   # the same record on another machine
 ```
 
-From then on `ol needs-me` lists what is left for you and only counts the rest, ten rows at a time (`--limit 0` for all of them, `--all` for what the triage left out too). `ol needs-me --write-board`, run on a timer, reads the items again; when the last such reading is older than six hours nothing is left out.
+`ol needs-me --write-board`, run on a timer, then reads the items again and keeps where each one goes. From that moment `ol needs-me` lists what is left for you and only counts the rest, ten rows at a time (`--limit 0` for all of them, `--all` to see what the triage left out too). When that reading failed, or is older than six hours, nothing is left out and the list says why.
 
 openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The batches and the export hold the text and the reasons of private items: keep them out of any repository, keep the answers in the folder of the batches, and put that folder in the bin once they are imported.
 

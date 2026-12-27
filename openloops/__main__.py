@@ -2227,7 +2227,8 @@ def needs_me(
     ranked: escalations first. `--board WORK` reads that board work folder (default: the
     usual one); `--write-board` writes its `needs-me.json` for the board's Needs me view
     (the refresh publishes it). `--limit 0` lists every row.
-    What a triage of the last hours settled is only counted; `--all` lists it too."""
+    What a triage of the last hours settled is only counted; `--all` lists every row,
+    those too, each with where it was sent."""
     if write_board:
         out = tools.needs_me_board(work_dir=board)
         return (
@@ -2236,10 +2237,12 @@ def needs_me(
             else (
                 f"wrote {out['path']}: {out['total']} need you"
                 + ("" if out["listed"] else " (a source failed: see ol needs-me)")
+                + (f" ({out['note']})" if out["note"] else "")
             )
         )
     from openloops.needs_me import render_text
 
+    limit = 0 if all else limit
     data = tools.needs_me(work_dir=board, limit=limit or None, everything=all)
     return (
         json.dumps(data, indent=1)
@@ -2261,7 +2264,7 @@ def weekly_review(
     if not deliver:
         from openloops.needs_me import render_text
 
-        return render_text(out)
+        return render_text(out, limit=20)
     lines = [f"weekly review: {out['total']} need you; page {out['page']}"]
     if out.get("board"):
         lines.append(f"board: {out['board']}")

@@ -30,7 +30,7 @@ openloops`. Two of the three commands also need the GitHub CLI (`gh`) logged in.
 
 ## First: one ranked list
 
-`ol needs-me` answers "what needs me?" in one list, most pressing first: past-due or silent reminders, then decisions, then reminders that came back, then tasks that free other work, then what sessions asked, then other tasks, then captures to sort. Each row says why it is there now. It shows ten; `--limit 0` shows the rest. Where the list was triaged, what is for agents, to close or can wait is only counted (`--all` lists it too): say the counts, and do not read them out one by one. If it prints a `!` line, that source was not read and the list is short of it: say so. `ol weekly-review` is the same list plus the review of the reminders; `--deliver` is for the weekly job, not for a question. Use the commands below when the owner asks about one kind.
+`ol needs-me` answers "what needs me?" in one list, most pressing first: past-due or silent reminders, then what a triage judged urgent, then decisions, then reminders that came back, then tasks that free other work, then what sessions asked, then other tasks, then captures to sort. Each row says why it is there now. It shows ten; `--limit 0` shows the rest. Where the list was triaged, what is for agents, to close or can wait is only counted (`--all` lists it too): say the counts, and do not read them out one by one. If it prints a `!` line, that source was not read and the list is short of it: say so. `ol weekly-review` is the same list plus the review of the reminders; `--deliver` is for the weekly job, not for a question. Use the commands below when the owner asks about one kind.
 
 ## The three commands, and which question each one answers
 

@@ -202,23 +202,25 @@ _TEXTS: dict[str, Callable[[], Mapping[str, Text]]] = {
 }
 
 
-def _pile_repo() -> str:
+def _pile_repo(work_dir: str | None = None) -> str:
     """The pile the rows were made from: the board's ``pile.json`` names it, else the setting."""
     from openloops.needs_me import _read_json, board_work
     from openloops.pile import pile_repo
 
-    path = board_work() / "board" / "pile.json"
+    path = board_work(work_dir) / "board" / "pile.json"
     return (_read_json(path).get("repo") if path.exists() else "") or pile_repo()
 
 
-def _captures_as_issues(idents: Iterable[str], problems: list[str]) -> dict[str, str]:
+def _captures_as_issues(
+    idents: Iterable[str], problems: list[str], *, work_dir: str | None = None
+) -> dict[str, str]:
     """Each capture's row id (``pile:pile#7``) among *idents* and the issue it is; none, and
     said, when the pile's repository is not known."""
     wanted = [i for i in idents if i.startswith("pile:")]
     if not wanted:
         return {}
     try:
-        repo = _pile_repo()
+        repo = _pile_repo(work_dir)
         if not is_issue(f"{repo}#1"):
             raise ValueError(f"{repo!r} is not a repository (owner/name)")
     except Exception as exc:
@@ -227,12 +229,14 @@ def _captures_as_issues(idents: Iterable[str], problems: list[str]) -> dict[str,
     return {i: f"{repo}#{i.rpartition('#')[2]}" for i in wanted}
 
 
-def _rows(problems: list[str]) -> list[dict[str, Any]]:
+def _rows(
+    problems: list[str], *, work_dir: str | None = None
+) -> list[dict[str, Any]]:
     """Each covered source's own rows, not merged with another's."""
     from openloops.needs_me import SourceMissing, default_sources
 
     now = datetime.now(timezone.utc)
-    sources, rows = default_sources(), []
+    sources, rows = default_sources(work_dir=work_dir), []
     for name in SOURCES:
         if name not in sources:
             continue
@@ -285,10 +289,13 @@ def _local_items(
 # -- all of it ----------------------------------------------------------------------------
 
 
-def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]:
+def collect(
+    refs: Sequence[str] = (), *, gh: Gh | None = None, work_dir: str | None = None
+) -> dict[str, Any]:
     """The items to triage: *refs* (any way of naming one), or every row of Needs me's
-    :data:`SOURCES`. Returns ``{items, about, login, problems}``: ``about`` gives the item
-    each of those rows is about, by the row's id.
+    :data:`SOURCES`. Returns ``{items, about, login, problems}``: ``about`` gives, by
+    its id, each of those rows and the ``item`` it is about. *work_dir*: another board's
+    work folder.
 
     Raises ``ValueError`` without a GitHub login: every comment a tool left would then read
     as news, and everything would be due again."""
@@ -299,15 +306,18 @@ def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]
         raise ValueError("no GitHub login: run `gh auth login`")
     problems: list[str] = []
     refs = [str(r) for r in refs]
-    captures = _captures_as_issues(refs, problems)
+    captures = _captures_as_issues(refs, problems, work_dir=work_dir)
     wanted = [item_id(captures.get(r, r)) for r in refs]
     issues = [r for r in wanted if is_issue(r)]
     others = {r for r in wanted if not is_issue(r)}
-    rows = _rows(problems) if others or not refs else []
-    captures = {} if refs else _captures_as_issues([r["id"] for r in rows], problems)
+    rows = _rows(problems, work_dir=work_dir) if others or not refs else []
+    captures = {} if refs else _captures_as_issues(
+        [r["id"] for r in rows], problems, work_dir=work_dir
+    )
     local, about = [], {}
     for row in rows:
-        ident = about[row["id"]] = item_id(captures.get(row["id"], row["id"]))
+        ident = item_id(captures.get(row["id"], row["id"]))
+        about[row["id"]] = {"item": ident, "row": row}
         if is_issue(ident):
             if not refs:
                 issues.append(ident)

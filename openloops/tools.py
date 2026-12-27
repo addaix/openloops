@@ -1684,13 +1684,15 @@ def review(*, loops_sources: Any = None) -> dict[str, Any]:
     return {**packet, "problems": found["problems"]} if found["problems"] else packet
 
 
-def _placed(needs: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
-    """*needs* called with the places of the last triage, and a note when they are not used."""
-    from openloops import triage_places as _places
+def _places(work_dir: str | None = None) -> tuple[dict[str, dict[str, Any]], str]:
+    """Where the last triage sent each row of that board's Needs me, and a note."""
+    from openloops import triage_places as _kept
+    from openloops.needs_me import board_work
 
-    places, note = _places.recent(_places.places_store())
-    data = needs(places=places, **kwargs)
-    return {**data, "settled_note": note} if note else data
+    try:
+        return _kept.recent(_kept.places_store(), board=board_work(work_dir))
+    except OSError as exc:  # no folder to read from: the list is whole, and says why
+        return {}, f"the last triage cannot be read: {exc}"
 
 
 def needs_me(
@@ -1711,31 +1713,34 @@ def needs_me(
     from openloops import needs_me as _nm
 
     sources = _nm.default_sources(work_dir=work_dir)
-    if everything:
-        return _nm.needs_me(sources=sources, limit=limit)
-    return _placed(_nm.needs_me, sources=sources, limit=limit)
+    places, note = _places(work_dir)
+    data = _nm.needs_me(
+        sources=sources, limit=limit, places=places, everything=everything
+    )
+    return {**data, "settled_note": note} if note else data
 
 
 def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
     """Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;
-    the board's refresh publishes it. Returns ``{path, total, listed, sources}``.
+    the board's refresh publishes it. Returns ``{path, total, listed, settled, note, sources}``.
     The pile is read only from the board's ``pile.json`` (what is published stays in the
     board's scope), and the file carries the date of the last weekly review kept.
     Where a triage was made, its items are read again first (GitHub, about ten seconds), so
-    that this and :func:`needs_me` leave out what is settled, and nothing that changed."""
+    that this and :func:`needs_me` leave out what is settled. A reading that failed leaves
+    nothing out."""
     from openloops import needs_me as _nm
     from openloops.weekly_review import last_review
 
-    problem = triage_places()
-    data = _placed(
-        _nm.needs_me, sources=_nm.default_sources(work_dir=work_dir, board_only=True)
+    places, note = triage_places(work_dir=work_dir)
+    data = _nm.needs_me(
+        sources=_nm.default_sources(work_dir=work_dir, board_only=True), places=places
     )
-    if problem:
-        data["settled_note"] = problem
+    if note:
+        data["settled_note"] = note
     data["last_review"] = last_review()
     path = _nm.write_board(_nm.board_work(work_dir) / "board", data)
     return {"path": str(path), "total": data["total"], "listed": data["listed"],
-            "sources": data["sources"]}  # fmt: skip
+            "settled": data["settled"], "note": note, "sources": data["sources"]}  # fmt: skip
 
 
 def weekly_review(
@@ -1749,13 +1754,15 @@ def weekly_review(
     from openloops import outside as _outside
 
     found = _outside.gather(published_only=deliver)  # asked once, for both halves
-    packet = _nm.review_packet(
-        needs=_placed(
-            _nm.needs_me,
-            sources=_nm.default_sources(
-                work_dir=work_dir, board_only=deliver, outside=found
-            ),
+    places, note = _places(work_dir)
+    needs = _nm.needs_me(
+        sources=_nm.weekly_sources(
+            work_dir=work_dir, board_only=deliver, outside=found
         ),
+        places=places,
+    )
+    packet = _nm.review_packet(
+        needs={**needs, "settled_note": note} if note else needs,
         board_only=deliver,
         outside=found,
     )
@@ -3078,13 +3085,15 @@ def reviewer_for_each(
 # NOT in `_dispatch_funcs`.
 
 
-def _sorted_items(refs: Sequence[str] = ()) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _sorted_items(
+    refs: Sequence[str] = (), *, work_dir: str | None = None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """What :func:`openloops.triage_items.collect` gave, and its items sorted out."""
     from openloops import triage as _triage
     from openloops.triage_items import collect
 
     rules = _triage.load_rules()
-    found = collect(refs)
+    found = collect(refs, work_dir=work_dir)
     left = _triage.due(
         found["items"], _triage.triage_store(), rules=rules, login=found["login"]
     )
@@ -3120,31 +3129,45 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
     return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
 
 
-def triage_places() -> str:
+def triage_places(
+    *, work_dir: str | None = None
+) -> tuple[dict[str, dict[str, Any]], str]:
     """Read every item again and keep where the triage sends each row of Needs me, for
     :func:`needs_me` (:mod:`openloops.triage_places`). Does nothing when nothing was ever
-    judged. Returns ``""``, or why the places could not be kept."""
+    judged. Returns the places and a note: why there are none, or how many items were not
+    read. A pass that fails takes the place of the last one: nothing is left out then."""
     from openloops import triage as _triage
     from openloops import triage_places as _places
+    from openloops.needs_me import board_work
 
-    if not any(True for _ in _triage.triage_store()):
-        return ""
-    at = datetime.now(timezone.utc)
+    at, board = datetime.now(timezone.utc), board_work(work_dir)
+    places: dict[str, dict[str, Any]] = {}
+    note = ""
     try:
-        found, entries = _sorted_items()
-        items = {
-            e["item"]["id"]: {"to": e["to"], "why": e["why"],
-                              "judged": {d: r["value"] for d, r in e["held"].items()}}
-            for e in entries
-        }  # fmt: skip
-        _places.keep(
-            _places.places_of(found["about"], items),
-            store=_places.places_store(),
-            at=at,
-        )
+        if not any(True for _ in _triage.triage_store()):
+            return {}, ""
+        found, entries = _sorted_items(work_dir=work_dir)
+        by_item = {e["item"]["id"]: e for e in entries}
+        unread = set()
+        for row_id, about in found["about"].items():
+            if entry := by_item.get(about["item"]):
+                places[row_id] = _places.place_of(
+                    about["row"], item=about["item"], sorted_=entry
+                )
+            elif f"{about['item']}: closed" not in found["problems"]:
+                unread.add(about["item"])
+        if unread:
+            note = f"{len(unread)} item(s) could not be read again, so they are listed"
     except Exception as exc:  # the list is still shown, whole, and says why
-        return f"the triage could not be read again: {type(exc).__name__}: {exc}"
-    return ""
+        places = {}
+        note = f"the triage could not be read again, so nothing is left out: {type(exc).__name__}: {exc}"
+    try:
+        _places.keep(
+            places, board=board, store=_places.places_store(), at=at, note=note
+        )
+    except OSError as exc:
+        return {}, f"the triage could not be kept, so nothing is left out: {exc}"
+    return places, note
 
 
 def triage_batches(
@@ -3187,7 +3210,8 @@ def triage_import(
     """Add judgements to the record: ``text`` is JSON lines, or one JSON array. With
     ``batch`` (a file :func:`triage_batches` wrote), they are a reader's answers to it,
     ``by`` names the pass and ``model`` the reader. Lines without a fingerprint have their
-    item read again. Nothing is ever replaced. Returns
+    item read again. Nothing is ever replaced. Needs me lists the items judged here until
+    the next full triage (:func:`triage_places`). Returns
     :func:`openloops.triage.import_rows`'s counts, and ``problems``."""
     from openloops import triage as _triage
     from openloops.store import one_pass_at_a_time
@@ -3214,6 +3238,13 @@ def triage_import(
                                       login=found["login"], dry_run=dry_run)  # fmt: skip
     except BlockingIOError as exc:
         raise ValueError(f"{exc}: try again when it is done") from None
+    if not dry_run:
+        from openloops import triage_places as _places
+
+        judged = {str(r.get("id") or "") for r in rows if isinstance(r, Mapping)}
+        _places.forget(
+            {_triage.item_id(i) for i in judged if i}, store=_places.places_store()
+        )
     return {**out, "refused": refused + out["refused"], "problems": found["problems"]}
 
 
