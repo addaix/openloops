@@ -61,6 +61,8 @@ __all__ = [
     "default_sources",
     "SourceMissing",
     "scrubbed",
+    "settle",
+    "settled_text",
     "board_work",
     "needs_me",
     "write_board",
@@ -69,10 +71,11 @@ __all__ = [
 ]
 
 #: The tiers, most urgent first. A row's tier is set by its source.
-TIERS = ("escalated", "decide", "fired", "unblock", "asks", "task", "capture")
+TIERS = ("escalated", "now", "decide", "fired", "unblock", "asks", "task", "capture")
 #: What each tier is called on a page.
 TIER_LABELS = {
     "escalated": "Past due or stopped reminding",
+    "now": "Judged urgent",
     "decide": "Decisions",
     "fired": "Reminders that came back",
     "unblock": "Tasks that free other work",
@@ -81,6 +84,10 @@ TIER_LABELS = {
     "capture": "Captures to sort",
 }
 SEVERITIES = ("high", "medium", "low")
+#: Where a triage sends what the person need not see now (:func:`openloops.triage.reach`).
+SETTLED = ("agent", "own-steps", "close")
+#: The severity of an item a triage sent to the person, by the urgency it judged.
+_SEVERITY_OF = {"now": "high", "soon": "medium", "later": "low"}
 #: The file the board's Needs me view reads, beside ``tasks.json``.
 NEEDS_ME_FILE = "needs-me.json"
 #: A manual task with no check for this long says so ("not checked for 3 weeks").
@@ -202,6 +209,36 @@ def rank(
         else:
             kept[own if own not in kept else f"{own}:{len(kept)}"] = row
     return [{**row, "rank": i} for i, row in enumerate(kept.values(), start=1)]
+
+
+def settle(
+    rows: Iterable[Mapping[str, Any]], places: Mapping[str, Mapping[str, Any]]
+) -> tuple[list[Row], dict[str, int]]:
+    """*rows* without what a triage settled, and how many it sent where. Pure.
+
+    *places* gives a row id its ``{to, urgency}`` (:mod:`openloops.triage_places`); a row
+    without one stays as it is. A row the person is to see takes the severity of its judged
+    urgency, and one judged ``now`` its own tier, below what is past due. Never left out: a
+    reminder, which the person set, and anything past due.
+
+    >>> rows = [{'id': i, 'source': 'tasks', 'tier': 'task'} for i in 'abc']
+    >>> kept, settled = settle(rows, {'a': {'to': 'agent'}, 'b': {'to': 'owner', 'urgency': 'now'}})
+    >>> [(r['id'], r['tier']) for r in kept], settled
+    ([('b', 'now'), ('c', 'task')], {'agent': 1})
+    """
+    kept, settled = [], {}
+    for row in rows:
+        place = places.get(str(row.get("id"))) or {}
+        if row.get("source") == "loops" or row.get("tier") == "escalated":
+            kept.append(dict(row))
+        elif place.get("to") in SETTLED:
+            settled[place["to"]] = settled.get(place["to"], 0) + 1
+        elif severity := _SEVERITY_OF.get(place.get("urgency")):
+            urgent = {"tier": "now"} if place["urgency"] == "now" else {}
+            kept.append({**row, "severity": severity, **urgent})
+        else:
+            kept.append(dict(row))
+    return kept, settled
 
 
 # -- sources (pure over their records) -----------------------------------------------
@@ -715,10 +752,15 @@ def needs_me(
     now: datetime | None = None,
     limit: int | None = None,
     tiers: tuple[str, ...] = TIERS,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Every source's rows, ranked, with what each source did.
 
-    Returns ``{at, rows, total, shown, counts, sources, listed, coming}``: ``rows`` the
+    ``places`` (where the last triage sent each row) leaves out what is settled, counted in
+    ``settled`` by destination (:func:`settle`). It is done before rows about one issue are
+    merged: a settled ask must not take its issue along.
+
+    Returns ``{at, rows, total, shown, counts, settled, sources, listed, coming}``: ``rows`` the
     ranked rows (the first ``limit`` when given), ``counts`` per tier over all of them,
     ``coming`` the reminders still to come that a source gave besides (not counted),
     ``sources`` per source ``{ok, rows, error}``, and ``listed`` false when a source
@@ -755,6 +797,7 @@ def needs_me(
             continue
         report[name] = {"ok": not partial, "rows": len(got), "error": partial or None}
         all_rows.extend(got)
+    all_rows, settled = settle(all_rows, places or {})
     ranked = rank(all_rows, tiers=tiers)
     counts = {t: 0 for t in tiers}
     for row in ranked:
@@ -767,6 +810,7 @@ def needs_me(
         "total": len(ranked),
         "shown": len(shown),
         "counts": counts,
+        "settled": settled,
         "labels": {t: TIER_LABELS.get(t, t) for t in tiers},
         "sources": report,
         "listed": all(r["ok"] or r.get("missing") for r in report.values()),
@@ -833,7 +877,7 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
         try:
             rest = _scrubbed(rest, scrub)
         except Exception:
-            rest = {k: v for k, v in rest.items() if k != "sources"}
+            rest = {k: v for k, v in rest.items() if k not in ("sources", "settled_note")}
         return {**rest, "rows": rows, "coming": coming, "held": held}
 
     if "needs_me" in data:
@@ -915,7 +959,26 @@ def review_packet(
             "review": dict(review)}  # fmt: skip
 
 
-def render_text(data: Mapping[str, Any], *, limit: int = 20) -> str:
+#: What each destination of a triage is called.
+SETTLED_LABELS = {"agent": "for agents", "own-steps": "your own steps that can wait",
+                  "close": "to close"}  # fmt: skip
+
+
+def settled_text(needs: Mapping[str, Any]) -> str:
+    """One line on what a triage left out of the list, ``""`` when nothing.
+
+    >>> settled_text({'settled': {'agent': 2, 'own-steps': 30}})
+    'Not shown, sorted by a triage: 30 your own steps that can wait, 2 for agents'
+    """
+    settled = needs.get("settled") or {}
+    said = [
+        f"{n} {SETTLED_LABELS.get(to, to)}"
+        for to, n in sorted(settled.items(), key=lambda kv: -kv[1])
+    ]
+    return f"Not shown, sorted by a triage: {', '.join(said)}" if said else ""
+
+
+def render_text(data: Mapping[str, Any], *, limit: int = 10) -> str:
     """Plain text of a :func:`needs_me` result or a :func:`review_packet`, for a terminal."""
     needs = data.get("needs_me", data)
     lines = [f"Needs you: {needs.get('total', 0)} ({needs.get('at')})"]
@@ -935,7 +998,11 @@ def render_text(data: Mapping[str, Any], *, limit: int = 20) -> str:
         )
     more = needs.get("total", 0) - min(limit, len(needs.get("rows") or []))
     if more > 0:
-        lines.append(f"\n… and {more} more")
+        lines.append(f"\n… and {more} more (ol needs-me --limit 0)")
+    if said := settled_text(needs):
+        lines.append(f"{said} (ol needs-me --all)")
+    if needs.get("settled_note"):
+        lines.append(f"({needs['settled_note']})")
     review = data.get("review")
     if review:
         lines.append("\nWeekly review of your reminders")

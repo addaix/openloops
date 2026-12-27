@@ -546,3 +546,78 @@ def test_the_board_file_carries_the_last_weekly_review(tmp_path, monkeypatch):
     monkeypatch.setattr(W, "last_review", lambda **kw: "2026-12-04")
     out = tools.needs_me_board(work_dir=str(tmp_path))
     assert json.loads(Path(out["path"]).read_text())["last_review"] == "2026-12-04"
+
+
+# -- what a triage settled (ADR-033) -------------------------------------------------
+
+
+def _placed(**places):
+    return {f"tasks:{k}": v for k, v in places.items()}
+
+
+def test_what_a_triage_settled_is_counted_not_listed():
+    rows = [{**_r(i, "decide", source="tasks"), "id": f"tasks:{i}"} for i in "abcdef"]
+    places = _placed(a={"to": "agent"}, b={"to": "own-steps"}, c={"to": "close"},
+                     d={"to": "owner"}, e={"to": "unsorted"})  # fmt: skip
+    data = N.needs_me(sources={"tasks": lambda now: rows}, now=NOW, places=places)
+    assert [r["title"] for r in data["rows"]] == ["d", "e", "f"]  # f: not in the triage
+    assert data["settled"] == {"agent": 1, "own-steps": 1, "close": 1}
+    assert data["total"] == data["counts"]["decide"] == 3
+    text = N.render_text(data)
+    assert "1 to close" in text and "ol needs-me --all" in text
+
+
+def test_a_reminder_and_what_is_past_due_are_never_left_out():
+    rows = [{**_r("x", "fired", source="loops"), "id": "loops:x"},
+            {**_r("y", "escalated", source="tasks"), "id": "tasks:y"}]  # fmt: skip
+    kept, settled = N.settle(rows, {r["id"]: {"to": "close", "urgency": "now"} for r in rows})
+    assert (kept, settled) == (rows, {})
+
+
+def test_the_judged_urgency_orders_what_is_left():
+    rows = [_r("later", "decide", severity="high"), _r("soon", "decide", severity="low"),
+            _r("now", "capture"), _r("late", "escalated")]  # fmt: skip
+    rows = [{**r, "id": f"tasks:{r['title']}", "source": "tasks", "ref": r["title"]} for r in rows]
+    places = _placed(**{u: {"to": "owner", "urgency": u} for u in ("later", "soon", "now")})
+    data = N.needs_me(sources={"t": lambda now: rows}, now=NOW, places=places)
+    assert [r["title"] for r in data["rows"]] == ["late", "now", "soon", "later"]
+    assert set(data["labels"]) == set(N.TIERS)
+
+
+def test_a_settled_ask_does_not_take_its_issue_along():
+    """Judged apart (ADR-033), so left out before two rows about one issue are merged."""
+    ask = {**_r("ask", "asks"), "id": "asks:q", "source": "asks", "issue": "a/b#1"}
+    task = {**_r("task", "task"), "id": "tasks:a/b#1", "source": "tasks", "ref": "a/b#1"}
+    sources = {"asks": lambda now: [ask], "tasks": lambda now: [task]}
+    data = N.needs_me(sources=sources, now=NOW, places={"asks:q": {"to": "close"}})
+    assert [r["title"] for r in data["rows"]] == ["task"]
+
+
+def test_the_page_says_what_is_not_listed():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    i = page.index("/* What a triage left out of the list")
+    block = page[i : page.index("/* The loop a hidden reminder's tap opens")]
+    script = block + """
+console.log(JSON.stringify([nmSettled({}), nmSettled({settled: {agent: 2, "own-steps": 30, close: 0}}),
+  nmSettled({settled: "x", settled_note: "the last triage is from 1 Dec"})]));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [
+        "",
+        "Not listed here, already sorted: 30 your own steps that can wait, 2 for agents.",
+        "Note: the last triage is from 1 Dec.",
+    ]
+
+
+def test_the_weekly_page_says_what_is_not_listed_and_a_note_with_a_secret_stays_here():
+    from openloops.weekly_review import render_html
+
+    needs = N.needs_me(sources={"s": lambda now: []}, now=NOW)
+    needs |= {"settled": {"close": 3}, "settled_note": "old <b>"}
+    page = render_html({"at": needs["at"], "needs_me": needs, "review": {}})
+    assert "3 to close" in page and "old &lt;b&gt;" in page
+    leaked = needs | {"settled_note": "failed: ghp_" + "a1B2" * 9}
+    assert "ghp_" not in json.dumps(N.scrubbed(leaked))

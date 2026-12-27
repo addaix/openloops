@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -1684,8 +1684,20 @@ def review(*, loops_sources: Any = None) -> dict[str, Any]:
     return {**packet, "problems": found["problems"]} if found["problems"] else packet
 
 
+def _placed(needs: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
+    """*needs* called with the places of the last triage, and a note when they are not used."""
+    from openloops import triage_places as _places
+
+    places, note = _places.recent(_places.places_store())
+    data = needs(places=places, **kwargs)
+    return {**data, "settled_note": note} if note else data
+
+
 def needs_me(
-    *, limit: int | None = None, work_dir: str | None = None
+    *,
+    limit: int | None = None,
+    work_dir: str | None = None,
+    everything: bool = False,
 ) -> dict[str, Any]:
     """What needs you, across every source, ranked (#387): escalations, decisions,
     reminders that came back, tasks that free others, sessions' asks, other tasks,
@@ -1693,21 +1705,33 @@ def needs_me(
     ``{id, source, kind, tier, severity, title, why, url, ref, at, act, rank}``.
     ``listed`` is false when a source failed (see ``sources``): then the list is short.
     ``work_dir`` is the board's work folder (default: ``OPENLOOPS_BOARD_WORK``, else the
-    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub."""
+    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub.
+    What a recent triage settled (for agents, to close, steps that can wait) is left out and
+    counted in ``settled``; ``everything`` lists it too (ADR-033)."""
     from openloops import needs_me as _nm
 
-    return _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir), limit=limit)
+    sources = _nm.default_sources(work_dir=work_dir)
+    if everything:
+        return _nm.needs_me(sources=sources, limit=limit)
+    return _placed(_nm.needs_me, sources=sources, limit=limit)
 
 
 def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
     """Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;
     the board's refresh publishes it. Returns ``{path, total, listed, sources}``.
     The pile is read only from the board's ``pile.json`` (what is published stays in the
-    board's scope), and the file carries the date of the last weekly review kept."""
+    board's scope), and the file carries the date of the last weekly review kept.
+    Where a triage was made, its items are read again first (GitHub, about ten seconds), so
+    that this and :func:`needs_me` leave out what is settled, and nothing that changed."""
     from openloops import needs_me as _nm
     from openloops.weekly_review import last_review
 
-    data = _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir, board_only=True))
+    problem = triage_places()
+    data = _placed(
+        _nm.needs_me, sources=_nm.default_sources(work_dir=work_dir, board_only=True)
+    )
+    if problem:
+        data["settled_note"] = problem
     data["last_review"] = last_review()
     path = _nm.write_board(_nm.board_work(work_dir) / "board", data)
     return {"path": str(path), "total": data["total"], "listed": data["listed"],
@@ -1726,10 +1750,11 @@ def weekly_review(
 
     found = _outside.gather(published_only=deliver)  # asked once, for both halves
     packet = _nm.review_packet(
-        needs=_nm.needs_me(
+        needs=_placed(
+            _nm.needs_me,
             sources=_nm.default_sources(
                 work_dir=work_dir, board_only=deliver, outside=found
-            )
+            ),
         ),
         board_only=deliver,
         outside=found,
@@ -3053,6 +3078,19 @@ def reviewer_for_each(
 # NOT in `_dispatch_funcs`.
 
 
+def _sorted_items(refs: Sequence[str] = ()) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What :func:`openloops.triage_items.collect` gave, and its items sorted out."""
+    from openloops import triage as _triage
+    from openloops.triage_items import collect
+
+    rules = _triage.load_rules()
+    found = collect(refs)
+    left = _triage.due(
+        found["items"], _triage.triage_store(), rules=rules, login=found["login"]
+    )
+    return found, _triage.sort_out(left, rules=rules)
+
+
 def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, Any]:
     """What a triage still has to judge, per dimension, and where the judged items go
     (:mod:`openloops.triage`, ADR-033). Reads GitHub and the local record; writes nothing.
@@ -3063,17 +3101,9 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
     counts, per dimension, the reasons; ``to`` counts the destinations."""
     from openloops import triage as _triage
     from openloops.egress import redact_credentials
-    from openloops.triage_items import collect
 
-    rules = _triage.load_rules()
-    asked = _triage.load_dims(rules, dims)
-    found = collect(refs)
-    entries = _triage.sort_out(
-        _triage.due(
-            found["items"], _triage.triage_store(), rules=rules, login=found["login"]
-        ),
-        rules=rules,
-    )
+    asked = _triage.load_dims(_triage.load_rules(), dims)
+    found, entries = _sorted_items(refs)
     left: dict[str, dict[str, int]] = {d: {} for d in asked}
     to: dict[str, int] = {}
     rows = []
@@ -3088,6 +3118,33 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
                      "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
     problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
     return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
+
+
+def triage_places() -> str:
+    """Read every item again and keep where the triage sends each row of Needs me, for
+    :func:`needs_me` (:mod:`openloops.triage_places`). Does nothing when nothing was ever
+    judged. Returns ``""``, or why the places could not be kept."""
+    from openloops import triage as _triage
+    from openloops import triage_places as _places
+
+    if not any(True for _ in _triage.triage_store()):
+        return ""
+    at = datetime.now(timezone.utc)
+    try:
+        found, entries = _sorted_items()
+        items = {
+            e["item"]["id"]: {"to": e["to"], "why": e["why"],
+                              "judged": {d: r["value"] for d, r in e["held"].items()}}
+            for e in entries
+        }  # fmt: skip
+        _places.keep(
+            _places.places_of(found["about"], items),
+            store=_places.places_store(),
+            at=at,
+        )
+    except Exception as exc:  # the list is still shown, whole, and says why
+        return f"the triage could not be read again: {type(exc).__name__}: {exc}"
+    return ""
 
 
 def triage_batches(

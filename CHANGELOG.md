@@ -10,6 +10,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Added
 
 - `exchanges()` gives each text of a turn its record's id and its time (`text_uuids`, `text_times`, beside `texts`), so that a reader can point at what a session said in the middle of a turn.
+- `ol needs-me` leaves out what a triage settled (for agents, to close, your own steps that can wait) and says how many; `--all` lists it too. What was judged urgent comes right after what is past due. A place is used for six hours at most, then the list is whole again and says why. The board and the weekly review follow (ADR-033).
 - A close by voice (`ol close-issue`) is not an answer. Its comment opens by saying whose words follow, quotes them, and ends with a hidden marker (`word_close.is_word_close`); on an issue that asks for a decision it says that the question was not answered. `ol blocked`, `ol unblocks` and `ol runbook-issue` do not call work free that waited on such a decision, until the label `closed-by-voice` is taken off. The label `closed-by-voice` goes on first, and without it nothing is closed; `ol voice-log` shows which ones asked for an answer, and says so when its list may lack some (ADR-020, #577).
 - `ol triage`: a triage that remembers. It shows what nobody has judged yet, or what changed since, per dimension, and where the judged items go: to you, to be closed, to your own steps, to agents. `ol triage-batches` writes only what is left as files for readers, `ol triage-import` keeps their answers, `ol triage-export` carries the record to another machine. The dimensions and the rule are data (ADR-033).
 - A saved plan does not run once a command or a Verify line was changed in an issue it still has to do, in the body or by a later comment that carries a shell block or a Verify line: the whole plan stops, before its first step or half way, names the issue and gives the line for a fresh plan. An issue that cannot be read is asked about, and with nobody to ask the plan stops. `ol runbook-approve` says it too (#569).
@@ -68,6 +69,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Changed
 
+- `ol needs-me` shows ten rows instead of twenty; `--limit 0` still shows all.
 - After a failed step, `ol runbook-run --tty` and `ol runbook-issue` go on only at an Enter or a clear yes; any other answer stops the run. When a step still to come cannot be undone, or needed a yes by name, only a typed `go` goes on (#552).
 - `ol` drops what was typed before one of its questions, in `ol do` and `ol runbook-issue` too; `ol runbook-run --tty` with no terminal to answer from stops at a failed step (#552).
 - A batch (`ol runbook-issue A#1 B#2`, `--from-owed`) leaves out a task with a step marked `discuss`, or that cannot be undone, lists it with the reason, and names the line that runs it alone, and one line for all of them (#552, #561).

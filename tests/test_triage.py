@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from openloops import tools, triage as T, triage_items
+from openloops import tools, triage as T, triage_items, triage_places
 from openloops import __main__ as cli
 from openloops.obligations import run_line_text
 from openloops.stakes import expected_cost
@@ -770,7 +770,7 @@ def world(monkeypatch):
             "pile": [{"ref": "pile#5", "title": "brushes"}]}  # fmt: skip
     sources = {n: (lambda now, n=n: [{"source": n, "id": f"{n}:{r['ref']}", **r} for r in rows[n]])
                for n in rows}  # fmt: skip
-    monkeypatch.setattr("openloops.needs_me.default_sources", lambda: sources)
+    monkeypatch.setattr("openloops.needs_me.default_sources", lambda **kw: sources)
     for name in texts:
         monkeypatch.setitem(triage_items._TEXTS, name, lambda name=name: texts[name])
     monkeypatch.setattr(triage_items, "_pile_repo", lambda: "me/_pile")
@@ -941,3 +941,65 @@ def test_an_answer_kept_in_part_is_cut(monkeypatch):
         monkeypatch.setitem(triage_items._TEXTS, "asks", lambda text=text: {"q1": (text, AT)})
         (got,) = triage_items._local_items([row], [])
         assert bool(got.get("cut")) == cut
+
+
+# -- where each row of Needs me goes --------------------------------------------------------
+
+
+def judge_all(world, **more):
+    """Every item of the fake world judged calm, but for *more*."""
+    ids = [r["id"] for r in tools.triage()["rows"]]
+    values = {"urgency": "later", "importance": "low", **CALM, **more}
+    rows = [{**line(d, v), "id": i} for i in ids for d, v in values.items()]
+    out = tools.triage_import("\n".join(map(json.dumps, rows)))
+    assert out["refused"] == []
+
+
+def test_needs_me_leaves_out_what_is_settled_until_it_changes(world, tmp_path, monkeypatch):
+    """The whole way: judged, kept by the pass that reads, left out, changed, back."""
+    judge_all(world)
+    before = tools.needs_me()  # no pass was made yet: nothing is left out, and none is missed
+    assert before["total"] == 5 and before["settled"] == {} and "settled_note" not in before
+
+    board = {"work_dir": str(tmp_path)}
+    tools.needs_me_board(**board)
+    data = tools.needs_me()
+    assert [r["source"] for r in data["rows"]] == ["loops", "tasks"]  # a reminder; a closed one
+    assert data["settled"] == {"agent": 4}
+    assert tools.needs_me(everything=True)["total"] == 5
+    kept = json.loads((tmp_path / "board" / "needs-me.json").read_text())
+    assert kept["settled"] == data["settled"]
+    assert tools.weekly_review()["needs_me"]["settled"] == data["settled"]
+
+    world["issues"]["acme/widget#2"]["body"] = "Now with a roof"
+    tools.needs_me_board(**board)
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_old_or_broken_places_leave_nothing_out(world, tmp_path, monkeypatch):
+    judge_all(world)
+    tools.needs_me_board(work_dir=str(tmp_path))
+    store = triage_places.places_store()
+    record = json.loads(store["latest.json"])
+    for at in ("2026-12-01T00:00:00+00:00", "2199-01-01T00:00:00+00:00"):
+        store["latest.json"] = json.dumps({**record, "at": at})
+        data = tools.needs_me()
+        assert data["total"] == 5 and "nothing is left out" in data["settled_note"]
+    for broken in ("{", "[]", "{}", '{"at": "2026-12-01", "rows": {}}',
+                   json.dumps({**record, "rows": {"x": {}}})):  # fmt: skip
+        store["latest.json"] = broken
+        data = tools.needs_me()
+        assert data["total"] == 5 and "cannot be read" in data["settled_note"], broken
+
+
+def test_a_pass_that_fails_is_said_and_the_board_is_still_written(world, tmp_path, monkeypatch):
+    judge_all(world)
+    monkeypatch.setattr("openloops.closer._login", lambda gh: "")
+    tools.needs_me_board(work_dir=str(tmp_path))
+    kept = json.loads((tmp_path / "board" / "needs-me.json").read_text())
+    assert kept["total"] == 5 and "no GitHub login" in kept["settled_note"]
+
+
+def test_no_triage_no_reading(monkeypatch):
+    monkeypatch.setattr(triage_items, "collect", lambda *a, **k: 1 / 0)
+    assert tools.triage_places() == ""

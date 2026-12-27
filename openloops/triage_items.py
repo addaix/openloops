@@ -287,7 +287,8 @@ def _local_items(
 
 def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]:
     """The items to triage: *refs* (any way of naming one), or every row of Needs me's
-    :data:`SOURCES`. Returns ``{items, login, problems}``.
+    :data:`SOURCES`. Returns ``{items, about, login, problems}``: ``about`` gives the item
+    each of those rows is about, by the row's id.
 
     Raises ``ValueError`` without a GitHub login: every comment a tool left would then read
     as news, and everything would be due again."""
@@ -304,9 +305,9 @@ def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]
     others = {r for r in wanted if not is_issue(r)}
     rows = _rows(problems) if others or not refs else []
     captures = {} if refs else _captures_as_issues([r["id"] for r in rows], problems)
-    local = []
+    local, about = [], {}
     for row in rows:
-        ident = item_id(captures.get(row["id"], row["id"]))
+        ident = about[row["id"]] = item_id(captures.get(row["id"], row["id"]))
         if is_issue(ident):
             if not refs:
                 issues.append(ident)
@@ -317,6 +318,7 @@ def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]
     items, unread = from_github(issues, gh=gh)
     return {
         "items": items + _local_items(local, problems),
+        "about": about,
         "login": login,
         "problems": problems + unread,
     }

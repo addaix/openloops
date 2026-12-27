@@ -2217,7 +2217,8 @@ def review(*, json_out: bool = False) -> str:
 
 def needs_me(
     *,
-    limit: int = 20,
+    limit: int = 10,
+    all: bool = False,
     board: str = None,
     write_board: bool = False,
     json_out: bool = False,
@@ -2225,7 +2226,8 @@ def needs_me(
     """What needs you, across reminders, tasks, decisions, sessions' asks and the pile,
     ranked: escalations first. `--board WORK` reads that board work folder (default: the
     usual one); `--write-board` writes its `needs-me.json` for the board's Needs me view
-    (the refresh publishes it). `--limit 0` lists every row."""
+    (the refresh publishes it). `--limit 0` lists every row.
+    What a triage of the last hours settled is only counted; `--all` lists it too."""
     if write_board:
         out = tools.needs_me_board(work_dir=board)
         return (
@@ -2238,7 +2240,7 @@ def needs_me(
         )
     from openloops.needs_me import render_text
 
-    data = tools.needs_me(work_dir=board, limit=limit or None)
+    data = tools.needs_me(work_dir=board, limit=limit or None, everything=all)
     return (
         json.dumps(data, indent=1)
         if json_out

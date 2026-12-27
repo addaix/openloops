@@ -31,4 +31,14 @@ date: 2026-12-27
 - `openloops.triage` is pure; `openloops.triage_items` reads (GitHub, through `issue_now.read_nodes`, and this machine's records). `ol triage` and `ol triage-export` write nothing; `ol triage-batches` and `ol triage-import` write local files only.
 - A batch file holds the text of items, private ones included. It is readable by its owner alone, never written inside a git checkout, and credentials in it are withheld.
 - The record is on one machine until its export is imported on another. Nothing here copies or backs it up.
-- Next: `ol needs-me` leaves out what a triage settled. It reads no network, so a pass that reads GitHub will keep in each record the last fingerprint it saw and when (`seen`; an import already keeps keys it does not know), and a row whose `seen` is missing, old or different stays on the list. Then a mark on the issue itself, in repositories only the person reads.
+- Next: a mark on the issue itself, in repositories only the person reads.
+
+## Amendment, 2026-12-27: Needs me leaves out what is settled
+
+`ol needs-me` counts, and does not list, the rows a triage sent to agents, to the closing list or to the person's own steps that can wait. It shows ten rows, the rest with `--limit 0`; `--all` puts back what was left out. The board and the weekly review leave out the same rows and say how many.
+
+- **The pass that reads GitHub keeps where each row goes** (`triage-places/latest.json`), not a fingerprint per record as first planned: the destination depends on the rules and the dates as well as on the text, and one file is one time. It runs before the board's file is written, where a triage was ever made.
+- **It is used for six hours, then no more**, and the list says so and is whole again. So an item that changes, or gets a new comment, can stay out for the hour between two passes, and for six hours at most when they stop.
+- **Never left out**: a reminder, which the person set; anything past due; a row the pass did not read or that is not judged.
+- **Rows are left out one by one, before those about one issue are merged**: a settled ask does not take its issue along.
+- **The judged urgency orders the rest.** An item judged `now` has its own tier, below what is past due and above the decisions; `soon` and `later` set the severity within a tier.
