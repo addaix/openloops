@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1899a2c1"></script>
+    <script src="../../_static/documentation_options.js?v=bce126d8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.326" />
+  <meta name="docsearch:version" content="0.1.327" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -736,9 +736,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">   field that says no check is possible, or no such line at all, leaves the owner's word</span>
 <span class="sd">   as the evidence.</span>
 
-<span class="sd">The close carries the owner's comment (scrubbed of home paths and credentials, capped),</span>
-<span class="sd">a fixed last line saying how it was closed, and the label :data:`WORD_LABEL`, so</span>
-<span class="sd">:func:`word_closes` (``ol voice-log``) lists every one for a brief, with how to reopen it.</span>
+<span class="sd">The closing comment starts with a fixed line that says how the issue was closed and that</span>
+<span class="sd">what follows is the assistant's text. That text comes after it, quoted (scrubbed of home</span>
+<span class="sd">paths and credentials, capped, no live mention, no HTML: nothing in it can hide the line</span>
+<span class="sd">above), then a hidden marker as the last line. An assistant writes the</span>
+<span class="sd">comment, so it is never the owner's answer to anything: on an issue that asks for one</span>
+<span class="sd">(:func:`asks_for_an_answer`) the fixed line says that its question was not answered, and</span>
+<span class="sd">code that looks for the owner's answers knows the comment by :func:`is_word_close`.</span>
+
+<span class="sd">The label :data:`WORD_LABEL` goes on before the close, and without it nothing is closed:</span>
+<span class="sd">:func:`word_closes` (``ol voice-log``) finds the closes by it, for a brief that shows each</span>
+<span class="sd">one with how to reopen it.</span>
 
 <span class="sd">Seams: ``gh=`` (``(args, *, input=None) -&gt; (status, stdout)``, the ``gh`` CLI by</span>
 <span class="sd">default), ``settings=`` (:class:`~openloops.closer.CloseSettings`), ``ledger=`` (a JSONL</span>
@@ -750,7 +758,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -760,6 +768,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">CloseSettings</span><span class="p">,</span>
     <span class="n">_gh_cli</span><span class="p">,</span>
     <span class="n">_label_names</span><span class="p">,</span>
+    <span class="n">_plain</span><span class="p">,</span>
     <span class="n">_safe</span><span class="p">,</span>
     <span class="n">close_settings</span><span class="p">,</span>
     <span class="n">read_issue</span><span class="p">,</span>
@@ -775,13 +784,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">verify_like_lines</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.predicate_safety</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_effect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.task_body</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_task_body</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">AGENT_DECIDED_LABEL</span><span class="p">,</span> <span class="n">ASK_LABELS</span><span class="p">,</span> <span class="n">NEEDS_HUMAN_MARKER</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.vacuous</span><span class="w"> </span><span class="kn">import</span> <span class="n">cannot_fail</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"DFLT_DAILY_CAP"</span><span class="p">,</span>
     <span class="s2">"REASONS"</span><span class="p">,</span>
     <span class="s2">"WORD_LABEL"</span><span class="p">,</span>
+    <span class="s2">"asks_for_an_answer"</span><span class="p">,</span>
     <span class="s2">"close_on_word"</span><span class="p">,</span>
+    <span class="s2">"is_word_close"</span><span class="p">,</span>
     <span class="s2">"split_ref"</span><span class="p">,</span>
     <span class="s2">"default_ledger"</span><span class="p">,</span>
     <span class="s2">"title_matches"</span><span class="p">,</span>
@@ -792,7 +805,12 @@ window.runMermaid = runMermaid;</script>
 <span class="n">REASONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"completed"</span><span class="p">,</span> <span class="s2">"not planned"</span><span class="p">)</span>
 <span class="n">DFLT_DAILY_CAP</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">DFLT_COMMENT_MAX</span> <span class="o">=</span> <span class="mi">600</span>
+<span class="c1">#: What one GitHub search returns at most.</span>
+<span class="n">MAX_FOUND</span> <span class="o">=</span> <span class="mi">1000</span>
 <span class="n">MIN_EXPECT_CHARS</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="c1">#: The last line of every comment written here: how a reader knows it from the owner's words.</span>
+<span class="n">WORD_MARKER</span> <span class="o">=</span> <span class="s2">"&lt;!-- openloops-word-close --&gt;"</span>
+<span class="n">_MARKED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--\s*openloops-word-close\s*--&gt;\s*\Z"</span><span class="p">)</span>
 <span class="n">_REPO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"</span><span class="p">)</span>
 
 <span class="n">Gh</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
@@ -827,6 +845,96 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Where closes made this way are counted: ``~/.local/share/openloops/word-closes.jsonl``."""</span>
     <span class="k">return</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".local"</span> <span class="o">/</span> <span class="s2">"share"</span> <span class="o">/</span> <span class="s2">"openloops"</span> <span class="o">/</span> <span class="s2">"word-closes.jsonl"</span></div>
 
+
+
+<div class="viewcode-block" id="is_word_close">
+<a class="viewcode-back" href="../../_autosummary/openloops.word_close.html#openloops.word_close.is_word_close">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_word_close</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a comment was written by a close on the owner's word: its text is the</span>
+<span class="sd">    assistant's, so a reader of the owner's answers skips it.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_word_close(f"Yes, option B.\\n\\n{WORD_MARKER}\\n"), is_word_close("Yes, option B.")</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; is_word_close(f"&gt; {WORD_MARKER}\\n\\nI meant option A."), is_word_close(None)</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_MARKED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span></div>
+
+
+
+<span class="c1">#: A title or an ask that is a question or a choice; a line that hands one over; a heading</span>
+<span class="c1">#: over a list of options.</span>
+<span class="n">_ASKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\?|\b(?:decide|choose|pick)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_DECIDE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\W*(?:\[[^\]]*\]\s*)?decide\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_NEEDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\W*needs the (?:user|owner|human)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span>
+<span class="p">)</span>
+<span class="n">_OPTIONS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^#{1,6}\s*(?:the\s+)?options\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_a_decision</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The plain signs: a label, a title that starts with "Decide", the marker of a filed</span>
+<span class="sd">    question or a line that hands one over, options, a recommendation."""</span>
+    <span class="k">if</span> <span class="n">names</span> <span class="o">&amp;</span> <span class="p">{</span><span class="o">*</span><span class="n">ASK_LABELS</span><span class="p">,</span> <span class="n">AGENT_DECIDED_LABEL</span><span class="p">}</span> <span class="ow">or</span> <span class="n">_DECIDE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">title</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">NEEDS_HUMAN_MARKER</span> <span class="ow">in</span> <span class="n">body</span> <span class="ow">and</span> <span class="n">MANUAL_TASK_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">options</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">recommendation</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_OPTIONS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_NEEDS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="asks_for_an_answer">
+<a class="viewcode-back" href="../../_autosummary/openloops.word_close.html#openloops.word_close.asks_for_an_answer">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">asks_for_an_answer</span><span class="p">(</span>
+    <span class="n">labels</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether an issue waits for the owner to answer or decide something: by a label</span>
+<span class="sd">    (:data:`~openloops.tasks.ASK_LABELS`, or ``agent-decided``, which waits for Keep or</span>
+<span class="sd">    Veto), the marker of a filed question, a title or an ask that puts a question, or a</span>
+<span class="sd">    body that offers options, a recommendation or a default.</span>
+
+<span class="sd">    Wide on purpose, so only for what is said about a close: a wrong yes adds a sentence,</span>
+<span class="sd">    a wrong no lets an assistant's words pass for the owner's decision. What holds work</span>
+<span class="sd">    back is :func:`closed_unanswered`.</span>
+
+<span class="sd">    &gt;&gt;&gt; asks_for_an_answer(["Needs-Decision"], ""), asks_for_an_answer(["bug"], "It crashes.")</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; asks_for_an_answer(["manual-task"], "**Ask:** pick one\\n\\n**Recommendation:** the first")</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">_is_a_decision</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">},</span> <span class="n">body</span><span class="p">,</span> <span class="n">title</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">parse_task_body</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">default</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">confidence</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_ASKS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">ask</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">closed_unanswered</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether an issue (GitHub's REST row) is a decision that was closed by voice, so that</span>
+<span class="sd">    work waiting on the decision still has none. Its label taken off says it was answered.</span>
+
+<span class="sd">    Only the plain signs count, since a wrong yes hides work that is free; and a manual</span>
+<span class="sd">    task closed as completed whose Verify is a command passed it, whatever it asked.</span>
+
+<span class="sd">    &gt;&gt;&gt; row = {"state": "closed", "labels": [{"name": "closed-by-voice"}, {"name": "needs-decision"}]}</span>
+<span class="sd">    &gt;&gt;&gt; closed_unanswered(row), closed_unanswered({**row, "state": "open"})</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    &gt;&gt;&gt; closed_unanswered({**row, "labels": ["closed-by-voice"], "title": "Pick up the parcel"})</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_label_names</span><span class="p">(</span><span class="n">row</span><span class="p">)}</span>
+    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"closed"</span> <span class="ow">or</span> <span class="n">WORD_LABEL</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">checked</span> <span class="o">=</span> <span class="n">MANUAL_TASK_LABEL</span> <span class="ow">in</span> <span class="n">names</span> <span class="ow">and</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_reason"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"completed"</span>
+    <span class="k">if</span> <span class="n">checked</span> <span class="ow">and</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">body</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">_is_a_decision</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_norm</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -959,11 +1067,46 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">""</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_ensure_label</span><span class="p">(</span><span class="n">owner_repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_add_label</span><span class="p">(</span><span class="n">owner_repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
     <span class="n">gh</span><span class="p">(</span>
         <span class="p">[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"create"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">owner_repo</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">]</span>
         <span class="o">+</span> <span class="p">[</span><span class="s2">"--color"</span><span class="p">,</span> <span class="s2">"BFD4F2"</span><span class="p">,</span> <span class="s2">"--description"</span><span class="p">,</span> <span class="s2">"Closed on the owner's word, by voice"</span><span class="p">]</span>
     <span class="p">)</span>
+    <span class="k">return</span> <span class="n">gh</span><span class="p">(</span>
+        <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">owner_repo</span><span class="p">,</span> <span class="s2">"--add-label"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">]</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_closing_comment</span><span class="p">(</span><span class="n">comment</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">by</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">unanswered</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The comment of a close: what it is, then the assistant's words, then the marker.</span>
+
+<span class="sd">    The words come last and quoted, with every ``&lt;`` escaped: an opened comment, fold or</span>
+<span class="sd">    code fence in them ends with the quote and hides nothing before it.</span>
+<span class="sd">    """</span>
+    <span class="n">by</span> <span class="o">=</span> <span class="n">_safe</span><span class="p">(</span><span class="n">_plain</span><span class="p">(</span><span class="n">by</span><span class="p">))[:</span><span class="mi">40</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">,</span> <span class="s2">"&amp;lt;"</span><span class="p">)</span>
+    <span class="n">fixed</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Closed on the owner's spoken word, through </span><span class="si">{</span><span class="n">by</span><span class="si">}</span><span class="s2">. "</span>
+        <span class="sa">f</span><span class="s2">"What follows is </span><span class="si">{</span><span class="n">by</span><span class="si">}</span><span class="s2">'s text, not the owner's:"</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">unanswered</span><span class="p">:</span>
+        <span class="n">fixed</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"**Closed without an answer to its question.** Nothing here is the owner's "</span>
+            <span class="sa">f</span><span class="s2">"decision.</span><span class="se">\n\n</span><span class="si">{</span><span class="n">fixed</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_safe</span><span class="p">(</span><span class="n">_plain</span><span class="p">(</span><span class="n">comment</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">))[:</span><span class="n">DFLT_COMMENT_MAX</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">,</span> <span class="s2">"&amp;lt;"</span><span class="p">)</span>
+    <span class="n">quoted</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt; </span><span class="si">{</span><span class="n">line</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">words</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fixed</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">quoted</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">WORD_MARKER</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_closed_after_all</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""After a close that failed: whether it worked all the same (a call that timed out may</span>
+<span class="sd">    have). If the issue is still open, its label comes off; if its state cannot be read, the</span>
+<span class="sd">    label stays, so that a close that did work is on the lists."""</span>
+    <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".state"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"open"</span><span class="p">:</span>
+        <span class="n">gh</span><span class="p">([</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--remove-label"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"closed"</span>
 
 
 <div class="viewcode-block" id="close_on_word">
@@ -1052,9 +1195,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">),</span>
                 <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
             <span class="p">}</span>
-    <span class="n">body</span> <span class="o">=</span> <span class="n">_safe</span><span class="p">(</span><span class="n">comment</span><span class="o">.</span><span class="n">strip</span><span class="p">())[:</span><span class="n">DFLT_COMMENT_MAX</span><span class="p">]</span>
-    <span class="n">body</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Closed on the owner's spoken word, through </span><span class="si">{</span><span class="n">_safe</span><span class="p">(</span><span class="n">by</span><span class="p">)[:</span><span class="mi">40</span><span class="p">]</span><span class="si">}</span><span class="s2">."</span>
+    <span class="n">unanswered</span> <span class="o">=</span> <span class="n">asks_for_an_answer</span><span class="p">(</span><span class="n">_label_names</span><span class="p">(</span><span class="n">issue</span><span class="p">),</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="n">title</span><span class="p">)</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">_closing_comment</span><span class="p">(</span><span class="n">comment</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">unanswered</span><span class="o">=</span><span class="n">unanswered</span><span class="p">)</span>
     <span class="n">say</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="s2">"Would close"</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">dry_run</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s2">"Closed"</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s1"> "</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s1">" as </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s1">.'</span>
+    <span class="k">if</span> <span class="n">unanswered</span><span class="p">:</span>
+        <span class="n">say</span> <span class="o">+=</span> <span class="s2">" It asks for an answer, and closing it gives none."</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span>
@@ -1063,17 +1208,22 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
             <span class="s2">"say"</span><span class="p">:</span> <span class="n">say</span><span class="p">,</span>
         <span class="p">}</span>
+    <span class="c1"># Before the close: an unlabelled one would be on no list, so nobody would see it.</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">_add_label</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">gh</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">_refuse</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"could not label it </span><span class="si">{</span><span class="n">WORD_LABEL</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
+        <span class="p">}</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
         <span class="p">[</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--reason"</span><span class="p">,</span> <span class="n">reason</span><span class="p">]</span>
         <span class="o">+</span> <span class="p">[</span><span class="s2">"--comment"</span><span class="p">,</span> <span class="n">body</span><span class="p">]</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_closed_after_all</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">gh</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="o">**</span><span class="n">_refuse</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"gh refused the close: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
             <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
         <span class="p">}</span>
-    <span class="n">_ensure_label</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">gh</span><span class="p">)</span>
-    <span class="n">gh</span><span class="p">([</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">number</span><span class="p">),</span> <span class="s2">"-R"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--add-label"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">])</span>
     <span class="n">ledger</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">ledger</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
         <span class="n">record</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="n">by</span><span class="p">}</span>
@@ -1095,19 +1245,31 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Issues closed on the owner's word in the last *days*, newest first, from GitHub</span>
 <span class="sd">    (the label is the record, so any machine can list them).</span>
 
-<span class="sd">    Each row: ``{ref, title, closedAt, url, undo}`` (``undo``: the command that reopens it).</span>
+<span class="sd">    Each row: ``{ref, title, closedAt, url, undo, unanswered}`` (``undo``: the command that</span>
+<span class="sd">    reopens it; ``unanswered``: it asked for an answer and got none).</span>
+
+<span class="sd">    Raises ``LookupError`` rather than give a list that may lack one: when GitHub refuses,</span>
+<span class="sd">    when there are no *owners* (the search would cover everybody's issues), and when there</span>
+<span class="sd">    are more than one search returns.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">owners</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="s2">"no owners to search (closer.owners, or a GitHub login)"</span><span class="p">)</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
     <span class="n">since</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">))</span><span class="o">.</span><span class="n">date</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
     <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"search"</span><span class="p">,</span> <span class="s2">"issues"</span><span class="p">,</span> <span class="s2">"--label"</span><span class="p">,</span> <span class="n">WORD_LABEL</span><span class="p">,</span> <span class="s2">"--state"</span><span class="p">,</span> <span class="s2">"closed"</span><span class="p">]</span>
+    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--closed"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"&gt;=</span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--sort"</span><span class="p">,</span> <span class="s2">"updated"</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
         <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--owner"</span><span class="p">,</span> <span class="n">owner</span><span class="p">]</span>
-    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"repository,number,title,closedAt,url"</span><span class="p">,</span> <span class="s2">"--limit"</span><span class="p">,</span> <span class="s2">"100"</span><span class="p">]</span>
+    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--json"</span><span class="p">,</span> <span class="s2">"repository,number,title,closedAt,url,labels,body"</span><span class="p">]</span>
+    <span class="n">args</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--limit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">MAX_FOUND</span><span class="p">)]</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not search GitHub: </span><span class="si">{</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">"[]"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_FOUND</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">MAX_FOUND</span><span class="si">}</span><span class="s2"> or more in </span><span class="si">{</span><span class="n">days</span><span class="si">}</span><span class="s2"> days: ask for fewer days"</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">"[]"</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closedAt"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))[:</span><span class="mi">10</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">since</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repository"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nameWithOwner"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
@@ -1118,6 +1280,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"closedAt"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closedAt"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="s2">"url"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="s2">"undo"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"gh issue reopen </span><span class="si">{</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2"> -R </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="s2">"unanswered"</span><span class="p">:</span> <span class="n">asks_for_an_answer</span><span class="p">(</span>
+                    <span class="n">_label_names</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="p">),</span>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"closedAt"</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>

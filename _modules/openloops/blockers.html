@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1899a2c1"></script>
+    <script src="../../_static/documentation_options.js?v=bce126d8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.326" />
+  <meta name="docsearch:version" content="0.1.327" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -961,6 +961,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">closed_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="c1">#: It asked the owner something and was closed by voice, which answers nothing (ADR-020).</span>
+    <span class="n">unanswered</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ref</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1204,6 +1206,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ...                  'repository': {'full_name': 'acme/engine'}}])[0].ref</span>
 <span class="sd">    'acme/engine#15 [closed]'</span>
 <span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.word_close</span><span class="w"> </span><span class="kn">import</span> <span class="n">closed_unanswered</span>
+
     <span class="n">blockers</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">edges</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">edge</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
@@ -1216,6 +1220,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">state</span><span class="o">=</span><span class="n">state</span> <span class="k">if</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_OPEN</span><span class="p">,</span> <span class="n">_CLOSED</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                 <span class="n">url</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">edge</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html_url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">closed_at</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">edge</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closed_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+                <span class="n">unanswered</span><span class="o">=</span><span class="n">closed_unanswered</span><span class="p">(</span><span class="n">edge</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">blockers</span><span class="p">)</span>
@@ -1230,7 +1235,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Read it as a sequence of refusals: an unreadable blocker state is never rounded to</span>
 <span class="sd">    either answer; one blocker still open is enough to keep the row blocked; only *all*</span>
-<span class="sd">    of them closed makes a row free.</span>
+<span class="sd">    of them closed makes a row free, and not when one was a decision closed by voice: the</span>
+<span class="sd">    work that waits on its answer still has none.</span>
 
 <span class="sd">    &gt;&gt;&gt; _verdict([Blocker('acme/engine', 15, 'closed')])</span>
 <span class="sd">    ('unblocked', 'every blocker is closed: acme/engine#15 [closed]')</span>
@@ -1253,6 +1259,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">BLOCKED</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">still_open</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">blockers</span><span class="p">)</span><span class="si">}</span><span class="s2"> blockers still open:"</span><span class="p">,</span>
             <span class="n">_refs</span><span class="p">(</span><span class="n">still_open</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">unanswered</span> <span class="o">:=</span> <span class="p">[</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">blockers</span> <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">unanswered</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">UNKNOWN</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span>
+            <span class="s2">"a decision closed by voice without an answer (answer it, then take its "</span>
+            <span class="s2">"label closed-by-voice off):"</span><span class="p">,</span>
+            <span class="n">_refs</span><span class="p">(</span><span class="n">unanswered</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">UNBLOCKED</span><span class="p">,</span> <span class="n">_evidence</span><span class="p">(</span><span class="s2">"every blocker is closed:"</span><span class="p">,</span> <span class="n">_refs</span><span class="p">(</span><span class="n">blockers</span><span class="p">))</span>
 

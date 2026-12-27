@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1899a2c1"></script>
+    <script src="../_static/documentation_options.js?v=bce126d8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.326" />
+  <meta name="docsearch:version" content="0.1.327" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -660,7 +660,7 @@ event log, no cross-repo links, no session model, and no write path of any kind.
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.BlockedIssue" title="openloops.BlockedIssue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BlockedIssue</span></code></a>(repo, number, title, url, ...)</p></td>
 <td><p>One open issue that carries blocker edges, with the verdict those edges imply.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.Blocker" title="openloops.Blocker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Blocker</span></code></a>(repo, number[, state, url, closed_at])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.Blocker" title="openloops.Blocker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Blocker</span></code></a>(repo, number[, state, url, ...])</p></td>
 <td><p>One edge: the issue, in whatever repository it lives, that blocks another.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.ClaudeCodeTranscripts" title="openloops.ClaudeCodeTranscripts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ClaudeCodeTranscripts</span></code></a>([root, since_days, ...])</p></td>
@@ -746,7 +746,7 @@ has been free while nobody was told. <code class="docutils literal notranslate">
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.Blocker">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.</span></span><span class="sig-name descname"><span class="pre">Blocker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/blockers.html#Blocker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.Blocker" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.</span></span><span class="sig-name descname"><span class="pre">Blocker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unanswered</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/blockers.html#Blocker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.Blocker" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One edge: the issue, in whatever repository it lives, that blocks another.</p>
 <p><code class="docutils literal notranslate"><span class="pre">repo</span></code> is the <em>blocker’s</em> repository, and carrying it is the whole point — an
@@ -779,6 +779,12 @@ edge that did not name it would answer only the easy half of the question.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">?</span></code> in either half is a fact about what could be read, never a shrug: an
 edge whose repository the payload did not name says so rather than borrowing
 the blocked issue’s own repository and inventing a same-repo dependency.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="openloops.Blocker.unanswered">
+<span class="sig-name descname"><span class="pre">unanswered</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#openloops.Blocker.unanswered" title="Link to this definition">#</a></dt>
+<dd><p>It asked the owner something and was closed by voice, which answers nothing (ADR-020).</p>
 </dd></dl>
 
 </dd></dl>
@@ -2285,6 +2291,7 @@ fixture) never writes provenance into the real data directory by accident.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.Blocker"><code class="docutils literal notranslate"><span class="pre">Blocker</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.Blocker.as_dict"><code class="docutils literal notranslate"><span class="pre">Blocker.as_dict()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.Blocker.ref"><code class="docutils literal notranslate"><span class="pre">Blocker.ref</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.Blocker.unanswered"><code class="docutils literal notranslate"><span class="pre">Blocker.unanswered</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.ClaudeCodeTranscripts"><code class="docutils literal notranslate"><span class="pre">ClaudeCodeTranscripts</span></code></a><ul class="nav section-nav flex-column">

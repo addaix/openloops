@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1899a2c1"></script>
+    <script src="../_static/documentation_options.js?v=bce126d8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.326" />
+  <meta name="docsearch:version" content="0.1.327" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -489,17 +489,30 @@ as the evidence.</p>
 </div></blockquote>
 </li>
 </ol>
-<p>The close carries the owner’s comment (scrubbed of home paths and credentials, capped),
-a fixed last line saying how it was closed, and the label <code class="xref py py-data docutils literal notranslate"><span class="pre">WORD_LABEL</span></code>, so
-<a class="reference internal" href="#openloops.word_close.word_closes" title="openloops.word_close.word_closes"><code class="xref py py-func docutils literal notranslate"><span class="pre">word_closes()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">voice-log</span></code>) lists every one for a brief, with how to reopen it.</p>
+<p>The closing comment starts with a fixed line that says how the issue was closed and that
+what follows is the assistant’s text. That text comes after it, quoted (scrubbed of home
+paths and credentials, capped, no live mention, no HTML: nothing in it can hide the line
+above), then a hidden marker as the last line. An assistant writes the
+comment, so it is never the owner’s answer to anything: on an issue that asks for one
+(<a class="reference internal" href="#openloops.word_close.asks_for_an_answer" title="openloops.word_close.asks_for_an_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">asks_for_an_answer()</span></code></a>) the fixed line says that its question was not answered, and
+code that looks for the owner’s answers knows the comment by <a class="reference internal" href="#openloops.word_close.is_word_close" title="openloops.word_close.is_word_close"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_word_close()</span></code></a>.</p>
+<p>The label <code class="xref py py-data docutils literal notranslate"><span class="pre">WORD_LABEL</span></code> goes on before the close, and without it nothing is closed:
+<a class="reference internal" href="#openloops.word_close.word_closes" title="openloops.word_close.word_closes"><code class="xref py py-func docutils literal notranslate"><span class="pre">word_closes()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">voice-log</span></code>) finds the closes by it, for a brief that shows each
+one with how to reopen it.</p>
 <p>Seams: <code class="docutils literal notranslate"><span class="pre">gh=</span></code> (<code class="docutils literal notranslate"><span class="pre">(args,</span> <span class="pre">*,</span> <span class="pre">input=None)</span> <span class="pre">-&gt;</span> <span class="pre">(status,</span> <span class="pre">stdout)</span></code>, the <code class="docutils literal notranslate"><span class="pre">gh</span></code> CLI by
 default), <code class="docutils literal notranslate"><span class="pre">settings=</span></code> (<a class="reference internal" href="openloops.closer.html#openloops.closer.CloseSettings" title="openloops.closer.CloseSettings"><code class="xref py py-class docutils literal notranslate"><span class="pre">CloseSettings</span></code></a>), <code class="docutils literal notranslate"><span class="pre">ledger=</span></code> (a JSONL
 file under <code class="docutils literal notranslate"><span class="pre">~/.local/share/openloops/</span></code>), <code class="docutils literal notranslate"><span class="pre">run_check=</span></code>, <code class="docutils literal notranslate"><span class="pre">now=</span></code>.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.word_close.close_on_word" title="openloops.word_close.close_on_word"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_on_word</span></code></a>(repo, number, *, reason, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.word_close.asks_for_an_answer" title="openloops.word_close.asks_for_an_answer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">asks_for_an_answer</span></code></a>(labels, body[, title])</p></td>
+<td><p>Whether an issue waits for the owner to answer or decide something: by a label (<code class="xref py py-data docutils literal notranslate"><span class="pre">ASK_LABELS</span></code>, or <code class="docutils literal notranslate"><span class="pre">agent-decided</span></code>, which waits for Keep or Veto), the marker of a filed question, a title or an ask that puts a question, or a body that offers options, a recommendation or a default.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.word_close.close_on_word" title="openloops.word_close.close_on_word"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_on_word</span></code></a>(repo, number, *, reason, ...)</p></td>
 <td><p>Close issue <em>number</em> of <em>repo</em> if every guard in the module docstring holds.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.word_close.is_word_close" title="openloops.word_close.is_word_close"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_word_close</span></code></a>(body)</p></td>
+<td><p>Whether a comment was written by a close on the owner's word: its text is the assistant's, so a reader of the owner's answers skips it.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.word_close.split_ref" title="openloops.word_close.split_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_ref</span></code></a>(ref)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">number)</span></code> from <code class="docutils literal notranslate"><span class="pre">OWNER/REPO#NUMBER</span></code> only: a URL is refused, since <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">issue</span> <span class="pre">close</span> <span class="pre">&lt;url&gt;</span></code> would ignore the repository it was checked against.</p></td>
@@ -516,6 +529,29 @@ file under <code class="docutils literal notranslate"><span class="pre">~/.local
 </tbody>
 </table>
 </div>
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.word_close.asks_for_an_answer">
+<span class="sig-prename descclassname"><span class="pre">openloops.word_close.</span></span><span class="sig-name descname"><span class="pre">asks_for_an_answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/word_close.html#asks_for_an_answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.word_close.asks_for_an_answer" title="Link to this definition">#</a></dt>
+<dd><p>Whether an issue waits for the owner to answer or decide something: by a label
+(<code class="xref py py-data docutils literal notranslate"><span class="pre">ASK_LABELS</span></code>, or <code class="docutils literal notranslate"><span class="pre">agent-decided</span></code>, which waits for Keep or
+Veto), the marker of a filed question, a title or an ask that puts a question, or a
+body that offers options, a recommendation or a default.</p>
+<p>Wide on purpose, so only for what is said about a close: a wrong yes adds a sentence,
+a wrong no lets an assistant’s words pass for the owner’s decision. What holds work
+back is <code class="xref py py-func docutils literal notranslate"><span class="pre">closed_unanswered()</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">asks_for_an_answer</span><span class="p">([</span><span class="s2">"Needs-Decision"</span><span class="p">],</span> <span class="s2">""</span><span class="p">),</span> <span class="n">asks_for_an_answer</span><span class="p">([</span><span class="s2">"bug"</span><span class="p">],</span> <span class="s2">"It crashes."</span><span class="p">)</span>
+<span class="go">(True, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">asks_for_an_answer</span><span class="p">([</span><span class="s2">"manual-task"</span><span class="p">],</span> <span class="s2">"**Ask:** pick one</span><span class="se">\n\n</span><span class="s2">**Recommendation:** the first"</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.word_close.close_on_word">
 <span class="sig-prename descclassname"><span class="pre">openloops.word_close.</span></span><span class="sig-name descname"><span class="pre">close_on_word</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expect_title</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bosun'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_gh_cli&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_run_check&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/word_close.html#close_on_word"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.word_close.close_on_word" title="Link to this definition">#</a></dt>
@@ -536,6 +572,24 @@ file under <code class="docutils literal notranslate"><span class="pre">~/.local
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.word_close.is_word_close">
+<span class="sig-prename descclassname"><span class="pre">openloops.word_close.</span></span><span class="sig-name descname"><span class="pre">is_word_close</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/word_close.html#is_word_close"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.word_close.is_word_close" title="Link to this definition">#</a></dt>
+<dd><p>Whether a comment was written by a close on the owner’s word: its text is the
+assistant’s, so a reader of the owner’s answers skips it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">is_word_close</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Yes, option B.</span><span class="se">\n\n</span><span class="si">{</span><span class="n">WORD_MARKER</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span> <span class="n">is_word_close</span><span class="p">(</span><span class="s2">"Yes, option B."</span><span class="p">)</span>
+<span class="go">(True, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_word_close</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt; </span><span class="si">{</span><span class="n">WORD_MARKER</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">I meant option A."</span><span class="p">),</span> <span class="n">is_word_close</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+<span class="go">(False, False)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -582,7 +636,11 @@ file under <code class="docutils literal notranslate"><span class="pre">~/.local
 <span class="sig-prename descclassname"><span class="pre">openloops.word_close.</span></span><span class="sig-name descname"><span class="pre">word_closes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owners</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_gh_cli&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/word_close.html#word_closes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.word_close.word_closes" title="Link to this definition">#</a></dt>
 <dd><p>Issues closed on the owner’s word in the last <em>days</em>, newest first, from GitHub
 (the label is the record, so any machine can list them).</p>
-<p>Each row: <code class="docutils literal notranslate"><span class="pre">{ref,</span> <span class="pre">title,</span> <span class="pre">closedAt,</span> <span class="pre">url,</span> <span class="pre">undo}</span></code> (<code class="docutils literal notranslate"><span class="pre">undo</span></code>: the command that reopens it).</p>
+<p>Each row: <code class="docutils literal notranslate"><span class="pre">{ref,</span> <span class="pre">title,</span> <span class="pre">closedAt,</span> <span class="pre">url,</span> <span class="pre">undo,</span> <span class="pre">unanswered}</span></code> (<code class="docutils literal notranslate"><span class="pre">undo</span></code>: the command that
+reopens it; <code class="docutils literal notranslate"><span class="pre">unanswered</span></code>: it asked for an answer and got none).</p>
+<p>Raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> rather than give a list that may lack one: when GitHub refuses,
+when there are no <em>owners</em> (the search would cover everybody’s issues), and when there
+are more than one search returns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
@@ -639,8 +697,10 @@ file under <code class="docutils literal notranslate"><span class="pre">~/.local
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.asks_for_an_answer"><code class="docutils literal notranslate"><span class="pre">asks_for_an_answer()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.close_on_word"><code class="docutils literal notranslate"><span class="pre">close_on_word()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.default_ledger"><code class="docutils literal notranslate"><span class="pre">default_ledger()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.is_word_close"><code class="docutils literal notranslate"><span class="pre">is_word_close()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.split_ref"><code class="docutils literal notranslate"><span class="pre">split_ref()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.title_matches"><code class="docutils literal notranslate"><span class="pre">title_matches()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.word_close.word_closes"><code class="docutils literal notranslate"><span class="pre">word_closes()</span></code></a></li>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1899a2c1"></script>
+    <script src="../../_static/documentation_options.js?v=bce126d8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.326" />
+  <meta name="docsearch:version" content="0.1.327" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -749,6 +749,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.blockers</span><span class="w"> </span><span class="kn">import</span> <span class="n">GhUnavailable</span><span class="p">,</span> <span class="n">_gh</span><span class="p">,</span> <span class="n">_repo_of_blocker</span><span class="p">,</span> <span class="n">gh_blocked_by</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">_without_quoted_code</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.runbook</span><span class="w"> </span><span class="kn">import</span> <span class="n">normal_ref</span><span class="p">,</span> <span class="n">parse_ref</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.word_close</span><span class="w"> </span><span class="kn">import</span> <span class="n">closed_unanswered</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"unblocks"</span><span class="p">,</span> <span class="s2">"blocks_line_refs"</span><span class="p">,</span> <span class="s2">"sitting_of"</span><span class="p">,</span> <span class="s2">"gh_blocking"</span><span class="p">,</span> <span class="s2">"gh_issue"</span><span class="p">]</span>
 
@@ -833,7 +834,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/openloops.unblocks.html#openloops.unblocks.gh_issue">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gh_issue</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The default ``issue_source``: ``{state, body, pull_request}`` of one issue or pull</span>
-<span class="sd">    request (state lower-case)."""</span>
+<span class="sd">    request (state lower-case), with what :func:`~openloops.word_close.closed_unanswered` reads."""</span>
     <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">row</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">_gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="n">path</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>
@@ -841,6 +842,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"state"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
         <span class="s2">"body"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
         <span class="s2">"pull_request"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pull_request"</span><span class="p">)),</span>
+        <span class="s2">"state_reason"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_reason"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"labels"</span><span class="p">:</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[],</span>
     <span class="p">}</span></div>
 
 
@@ -881,7 +884,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">         errors: [what could not be read]}</span>
 
 <span class="sd">    ``free`` on a blocked row is ``True`` / ``False``, or ``None`` when its other</span>
-<span class="sd">    blockers could not be read (never guessed ready). Only open issues are listed.</span>
+<span class="sd">    blockers could not be read (never guessed ready). Only open issues are listed. A</span>
+<span class="sd">    decision closed by voice has no answer yet, so it still counts among the blockers, the</span>
+<span class="sd">    task itself included.</span>
 <span class="sd">    ``closed_loops`` are loops already closed for the task (``ol done`` closes them first):</span>
 <span class="sd">    they are listed with the open ones, so the plan says which loops pointed at it. A read</span>
 <span class="sd">    that fails lands in ``errors`` and the rest is still answered.</span>
@@ -896,9 +901,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">blocked</span><span class="p">,</span> <span class="s2">"edge"</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"blocking edges: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">undecided</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">candidates</span><span class="p">:</span>  <span class="c1"># no edges (or none readable): the body's line</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">body</span> <span class="o">=</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="n">task</span> <span class="o">=</span> <span class="n">issue_source</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+            <span class="n">body</span><span class="p">,</span> <span class="n">undecided</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">closed_unanswered</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="n">GhUnavailable</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="n">body</span> <span class="o">=</span> <span class="s2">""</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Blocks line: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -920,8 +927,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">others</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">other</span>
                 <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">blocked_by_source</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">b_owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">b_repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">b_number</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">_open</span><span class="p">(</span><span class="n">edge</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">other</span> <span class="o">:=</span> <span class="n">_ref_of</span><span class="p">(</span><span class="n">edge</span><span class="p">))</span> <span class="ow">and</span> <span class="n">other</span> <span class="o">!=</span> <span class="n">ref</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">other</span> <span class="o">:=</span> <span class="n">_ref_of</span><span class="p">(</span><span class="n">edge</span><span class="p">))</span>
+                <span class="ow">and</span> <span class="p">((</span><span class="n">_open</span><span class="p">(</span><span class="n">edge</span><span class="p">)</span> <span class="ow">and</span> <span class="n">other</span> <span class="o">!=</span> <span class="n">ref</span><span class="p">)</span> <span class="ow">or</span> <span class="n">closed_unanswered</span><span class="p">(</span><span class="n">edge</span><span class="p">))</span>
             <span class="p">]</span>
+            <span class="k">if</span> <span class="n">undecided</span> <span class="ow">and</span> <span class="n">ref</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">others</span><span class="p">:</span>
+                <span class="n">others</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">blocked</span><span class="si">}</span><span class="s2"> blocked-by: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">others</span> <span class="o">=</span> <span class="kc">None</span>

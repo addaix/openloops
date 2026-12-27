@@ -35,7 +35,7 @@ go through three seams so a test needs no network.
 | [`blocks_line_refs`](#openloops.unblocks.blocks_line_refs)(body, \*, repo)            | The issues the body's `**Blocks:**` line names, as `owner/repo#N` (bare `#N` is *repo*'s).                                                                                      |
 | [`sitting_of`](#openloops.unblocks.sitting_of)(body, \*, repo)                  | The issue that does this task with others in one sitting, as `owner/repo#N`: the ref that comes first on its `**Part of:**` line (`**Now part of one sitting:**` too), or `""`. |
 | [`gh_blocking`](#openloops.unblocks.gh_blocking)(repo, number)                   | The default `blocking_source`: the issues GitHub says *repo#number* blocks.                                                                                                     |
-| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case).                                                                      |
+| [`gh_issue`](#openloops.unblocks.gh_issue)(ref)                               | The default `issue_source`: `{state, body, pull_request}` of one issue or pull request (state lower-case), with what `closed_unanswered()` reads.                               |
 
 ### openloops.unblocks.blocks_line_refs(body, `*`, repo)
 
@@ -61,7 +61,7 @@ The default `blocking_source`: the issues GitHub says *repo#number* blocks.
 ### openloops.unblocks.gh_issue(ref)
 
 The default `issue_source`: `{state, body, pull_request}` of one issue or pull
-request (state lower-case).
+request (state lower-case), with what `closed_unanswered()` reads.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -96,7 +96,9 @@ What closing manual task *ref* frees up. Returns:
 ```
 
 `free` on a blocked row is `True` / `False`, or `None` when its other
-blockers could not be read (never guessed ready). Only open issues are listed.
+blockers could not be read (never guessed ready). Only open issues are listed. A
+decision closed by voice has no answer yet, so it still counts among the blockers, the
+task itself included.
 `closed_loops` are loops already closed for the task (`ol done` closes them first):
 they are listed with the open ones, so the plan says which loops pointed at it. A read
 that fails lands in `errors` and the rest is still answered.

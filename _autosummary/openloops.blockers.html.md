@@ -167,9 +167,9 @@ A run that could not resolve is never a clean board:
 
 ### Classes
 
-| [`BlockedIssue`](#openloops.blockers.BlockedIssue)(repo, number, title, url, ...)    | One open issue that carries blocker edges, with the verdict those edges imply.   |
-|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`Blocker`](#openloops.blockers.Blocker)(repo, number[, state, url, closed_at]) | One edge: the issue, in whatever repository it lives, that blocks another.       |
+| [`BlockedIssue`](#openloops.blockers.BlockedIssue)(repo, number, title, url, ...)   | One open issue that carries blocker edges, with the verdict those edges imply.   |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`Blocker`](#openloops.blockers.Blocker)(repo, number[, state, url, ...])      | One edge: the issue, in whatever repository it lives, that blocks another.       |
 
 ### Exceptions
 
@@ -227,7 +227,7 @@ has been free while nobody was told. `0` for every other state.
 * **Type:**
   Days since the last blocker closed, for an `unblocked` row
 
-### *class* openloops.blockers.Blocker(repo, number, state='', url='', closed_at='')
+### *class* openloops.blockers.Blocker(repo, number, state='', url='', closed_at='', unanswered=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -259,6 +259,10 @@ JSON-ready form, with [`ref`](#openloops.blockers.Blocker.ref) materialised for 
 A `?` in either half is a fact about what could be read, never a shrug: an
 edge whose repository the payload did not name says so rather than borrowing
 the blocked issue’s own repository and inventing a same-repo dependency.
+
+#### unanswered *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+It asked the owner something and was closed by voice, which answers nothing (ADR-020).
 
 ### *exception* openloops.blockers.GhUnavailable
 

@@ -8,7 +8,9 @@ openloops.word\_close
 
    .. autosummary::
    
+      asks_for_an_answer
       close_on_word
+      is_word_close
       split_ref
       default_ledger
       title_matches
