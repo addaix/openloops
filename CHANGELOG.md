@@ -84,6 +84,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.329] - 2026-12-27
+
+- ol close-issue counts everyone with access to the repository ([#581](https://github.com/addaix/openloops/pull/581))
+
 ## [0.1.328] - 2026-12-27
 
 - A close by voice is never taken for an answer, and every one is on the list ([#584](https://github.com/addaix/openloops/pull/584))
