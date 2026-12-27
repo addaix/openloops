@@ -41,7 +41,9 @@ class Heard:
     text: str = ""
     problem: str = ""
     cut: bool = False  #: more was said than was kept
-    took_all: bool = True  #: all of its input was taken from us (a pipe holds some 64 KB)
+    took_all: bool = (
+        True  #: all of its input was taken from us (a pipe holds some 64 KB)
+    )
 
 
 def words_of(value: Any, *, name: str) -> list[str]:

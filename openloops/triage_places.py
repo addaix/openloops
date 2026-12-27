@@ -132,8 +132,12 @@ def judged_tasks(places: Mapping[str, Place]) -> dict[str, dict[str, Any]]:
         for line in place["told"]:
             old = f" (to judge again: {line['left']})" if line["left"] else ""
             passes.setdefault((line["at"], line["by"]), []).append(
-                [line["dim"].replace("_", " "), said(line["value"]) + old, line["why"],
-                 line["detail"]]
+                [
+                    line["dim"].replace("_", " "),
+                    said(line["value"]) + old,
+                    line["why"],
+                    line["detail"],
+                ]
             )
         found[ref] = {"to": place["to"], "why": place["why"],
                       "passes": [{"by": by, "at": at, "says": says}

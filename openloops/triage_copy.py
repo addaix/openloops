@@ -93,10 +93,17 @@ def copy(
     if not _is_due(kept, print_, now=now, every=every):
         return ""
     heard = run(words, text=text, timeout=timeout)
-    if problem := heard.problem or ("" if heard.took_all else f"{words[0]}: it stopped reading"):
+    if problem := heard.problem or (
+        "" if heard.took_all else f"{words[0]}: it stopped reading"
+    ):
         return f"the triage record was not copied: {problem}"
     try:
-        kept[_KEY] = json.dumps({"at": now.isoformat(timespec="seconds"), "print": print_})
+        kept[_KEY] = json.dumps(
+            {"at": now.isoformat(timespec="seconds"), "print": print_}
+        )
     except OSError as exc:
-        problems = [*problems, f"it will be copied again, since the date is not kept: {exc}"]
+        problems = [
+            *problems,
+            f"it will be copied again, since the date is not kept: {exc}",
+        ]
     return "; ".join(["copied", *problems])

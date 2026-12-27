@@ -3108,8 +3108,13 @@ def _sorted_items(
     asked = len(entries)
     if refs:
         given = {e["item"]["id"].lower() for e in entries}
-        twins = {str((e["held"].get("duplicate_of") or {}).get("value") or "") for e in entries}
-        if twins := sorted(t for t in twins if ("#" in t or ":" in t) and t.lower() not in given):
+        twins = {
+            str((e["held"].get("duplicate_of") or {}).get("value") or "")
+            for e in entries
+        }
+        if twins := sorted(
+            t for t in twins if ("#" in t or ":" in t) and t.lower() not in given
+        ):
             entries += due(collect(twins, work_dir=work_dir))
     return found, _triage.sort_out(entries, rules=rules)[:asked]
 

@@ -823,7 +823,10 @@ def told(entry: Mapping[str, Any], store: Mapping[str, str]) -> list[dict[str, A
             line = max(some.get(left.get(dim)) or own,
                        key=lambda r: (r["by"] == OWNER, r["at"]), default=None)  # fmt: skip
         if line:
-            says = {k: line.get(k) or "" for k in ("dim", "value", "why", "detail", "by", "at", "rule")}
+            says = {
+                k: line.get(k) or ""
+                for k in ("dim", "value", "why", "detail", "by", "at", "rule")
+            }
             out.append({**says, "value": line["value"], "left": left.get(dim, "")})
     return out
 
@@ -834,7 +837,9 @@ def said(value: Any) -> str:
     >>> said(["money", "privacy"]), said([]), said("later")
     ('money, privacy', 'none', 'later')
     """
-    return ", ".join(map(str, value)) or "none" if isinstance(value, list) else str(value)
+    return (
+        ", ".join(map(str, value)) or "none" if isinstance(value, list) else str(value)
+    )
 
 
 def sort_out(
