@@ -4,9 +4,9 @@ A body is written from one template (``**Ask:**``, ``**Verify:**``, ``**Evidence
 ``**Blocks:**`` and, for a task with more to it, ``**Options:**``, ``**Recommendation:**``,
 ``**Default if no answer:**``, ``**Confidence:**``, ``**Impact:**``, ``**Command:**``,
 ``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``, ``**Expected cost:**``).
-:func:`parse_task_body` reads those fields and :func:`labels_of` maps them to the labels agents file under, so two of them
-cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
-is the caller's; this module only says which.
+:func:`parse_task_body` reads those fields and :func:`labels_of` maps them to the labels
+agents file under, so two of them cannot disagree about a task. Both are pure: no model, no
+network, no write. Applying a label is the caller's; this module only says which.
 
 >>> body = "**Ask:** Publish v1\\n\\n**Verify:** `true`\\n\\n**Command:**\\n```bash\\nnpm publish\\n```\\n"
 >>> record = parse_task_body(body)

@@ -91,16 +91,21 @@ _FIELD = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _NONE = re.compile(r"^none\b\s*[:,\u2013\u2014-]\s*(?P<reason>\S.*)$", re.IGNORECASE)
-#: A line of the four, as a field, a list item or a table row, and what it says: on the
-#: line, or on the next one when that opens nothing of its own.
+#: A line of the four, as a field, a list item or a table row (the label, ``(...)`` at most,
+#: then its colon or bar), and what it says: on the line, or on the next one when that opens
+#: nothing of its own.
 _LINES = {
     label: re.compile(
-        rf"^[^\w\n]*(?:\d+[.)][^\w\n]*)?{label}\b[^:|\n]{{0,40}}[:|](?P<value>[^\n]*"
+        rf"^[^\w\n]*(?:\d+[.)][^\w\n]*)?{label}(?:[ ]\([^)\n]{{0,40}}\))?[*_ \t]{{0,6}}[:|](?P<value>[^\n]*"
         r"(?:\n(?![ \t]*(?:[-*+>|#]|\d+[.)]))[^\n]*)?)",
         re.IGNORECASE | re.MULTILINE,
     )
     for label in COST_LINES
 }
+#: This many of the four labels, one after the other, are a block of cost lines.
+_ENOUGH = 3
+#: What may stand between two of them: nothing, or a table's rule.
+_BETWEEN = re.compile(r"^[ \t|:-]*$")
 #: The template's ``<placeholder>``; an address in angle brackets is a value.
 _PLACEHOLDER = re.compile(r"<(?!https?:)[^<>\n]*>")
 
@@ -140,17 +145,48 @@ def missing_lines(body: str) -> tuple[str, ...]:
     )
 
 
-def without_cost_lines(body: str) -> str:
-    """*body* with the ``Expected cost`` field's line and the four lines left empty, line
-    for line: what they name (a billing page, a command) is no step.
+def _label_of(line: str) -> str:
+    """Which of :data:`COST_LINES` *line* opens with, ``"field"`` for the field's own line,
+    or ``""``."""
+    if _FIELD.match(line):
+        return "field"
+    return next((label for label, p in _LINES.items() if p.match(line)), "")
 
-    >>> without_cost_lines("**Ask:** x\\n- **Noticed:** no, log in to see it\\n- Click Save")
-    '**Ask:** x\\n\\n- Click Save'
+
+def without_cost_lines(body: str) -> str:
+    """*body* with its block of cost lines left empty, line for line: what they name (a
+    billing page, a command) is no step.
+
+    A block is a run of such lines, the field's line first and each label once, with
+    nothing but blank lines, a table's rule and indented lines between them. It holds the
+    field's line or at least three of the four: a step that only starts like one stays one.
+
+    >>> without_cost_lines("**Expected cost:** (estimates)\\n- **Noticed:** no, log in to see it\\n- Click Save")
+    '\\n\\n- Click Save'
+    >>> without_cost_lines("- Noticed: the alert is off, log in and click Save")
+    '- Noticed: the alert is off, log in and click Save'
     """
     lines = lf(body).split("\n")
-    return "\n".join(
-        ""
-        if _FIELD.match(line) or any(p.match(line) for p in _LINES.values())
-        else line
-        for line in lines
-    )
+    out = list(lines)
+    block: list[int] = []
+    labels: set[str] = set()
+
+    def close() -> None:
+        if "field" in labels or len(labels) >= _ENOUGH:
+            for i in block:
+                out[i] = "</details>" if "</details>" in lines[i].lower() else ""
+        block.clear()
+        labels.clear()
+
+    for i, line in enumerate(lines):
+        if label := _label_of(line):
+            if label == "field" or label in labels:
+                close()
+            block.append(i)
+            labels.add(label)
+        elif block and line.startswith(("  ", "\t")) and line.strip():
+            block.append(i)
+        elif block and not _BETWEEN.match(line):
+            close()
+    close()
+    return "\n".join(out)

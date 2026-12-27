@@ -7,7 +7,12 @@ import pytest
 
 from openloops import skills
 from openloops.__main__ import main
-from openloops.security_chore import COST_LINES, chore_of, missing_lines
+from openloops.security_chore import (
+    COST_LINES,
+    chore_of,
+    missing_lines,
+    without_cost_lines,
+)
 from openloops.task_body import parse_task_body
 from openloops.task_lint import check_task, repair_task
 
@@ -181,6 +186,40 @@ def test_a_cost_line_is_never_read_as_a_step(label):
     assert drafted.count("billing") == 1  # the line itself, not a step of the prompt
 
 
+STEP = "go to https://dash.cloudflare.com/profile and click Save"
+
+
+@pytest.mark.parametrize(
+    "line, code",
+    [
+        (f"- Noticed that alerts are off: {STEP}", "browser-prompt-missing"),
+        (f"2. Now or later (10 minutes): {STEP}", "browser-prompt-missing"),
+        (f"- Noticed: {STEP}", "browser-prompt-missing"),
+        ("- Noticed on the box that it is off: run `make fix`", "command-inline"),
+        ("- Noticed the leak: revoke the old token", CODE),
+    ],
+)
+def test_a_step_that_only_starts_like_a_cost_line_stays_a_step(line, code):
+    body = f"**Ask:** Finish the clean-up.\n\n{line}\n\n{VERIFY}"
+    assert code in [f.code for f in check_task(body)]
+    # ... and beside a block of cost lines, before or after it
+    for text in (f"{line}\n\n{FOUR}", f"{FOUR}{line}\n\n"):
+        found = [f.code for f in check_task(f"**Ask:** Finish.\n\n{text}{VERIFY}")]
+        assert code in found or code == CODE
+
+
+def test_a_drafted_prompt_keeps_a_step_that_starts_like_a_cost_line():
+    steps = f"1. Now {STEP}\n2. Now or later (10 minutes): click the Save button\n\n"
+    drafted = repair_task(f"**Ask:** Finish.\n\n{steps}{VERIFY}", "me/r#1").body
+    assert drafted.count("click the Save button") == 2
+
+
+def test_a_folded_blocks_end_is_kept():
+    lines = FOUR.rstrip("\n") + "</details>\n\n"
+    body = f"**Ask:** Finish.\n\n<details>\n{lines}1. Now {STEP}\n\n{VERIFY}"
+    assert "browser-prompt-missing" in [f.code for f in check_task(body)]
+
+
 @pytest.mark.parametrize(
     "start, unit",
     [("", u) for u in ("rotate ", "rotate the ", "a.b", "key ", "- **", "<", "a-")]
@@ -192,9 +231,10 @@ def test_a_cost_line_is_never_read_as_a_step(label):
     ]
     + [("", "Worst loss\n"), ("delete the old ", "a-")],
 )
-def test_a_long_line_takes_linear_time(start, unit):
+def test_a_long_body_takes_linear_time(start, unit):
     line = start + unit * (60_000 // len(unit))
     start = time.perf_counter()
     chore_of(line)
     missing_lines(line)
+    without_cost_lines(line)
     assert time.perf_counter() - start < 5

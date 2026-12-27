@@ -51,5 +51,5 @@ It does not go the other way. `labels_of` reads the first command and known patt
 
 - **Always a warning.** The two errors do not cost the same: a missed chore costs a person a question, and a refused filing could lose a real exposure. So the finding never stops a filing, the lines themselves are never read as steps (a billing page named in one is no browser step), no repair writes them, and one line answers a false alarm (`**Expected cost:** none: <reason>`).
 - **Only that the lines are there is checked**, not that the numbers are right: they are estimates, and the person reading them judges.
-- **It is about the person's time, not about protection.** A secret that was public is revoked whatever the numbers. Otherwise a low expected cost can be a reason to recommend waiting, never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure.
+- **It is about the person's time, not about protection.** A secret that was public is revoked whatever the numbers. Otherwise, when the loss is capped, noticeable, undoable and only the person's own, a low expected cost is a reason to recommend waiting, never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure.
 - Known limit: the verbs and their objects are a word list (`CHORES`). An ask in other words ("make sure the old keys are deleted") is not reported.
