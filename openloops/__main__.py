@@ -2031,7 +2031,7 @@ def do(
     return None
 
 
-def reopen(
+def restore(
     ref: str,
     *,
     note: str = None,
@@ -2045,10 +2045,10 @@ def reopen(
     passed is only listed (`ol snooze REF WHEN` gives it a new time). `--only-source NAME`
     as for `ol done`. A manual task (owner/repo#N) is reopened on GitHub, not here.
     """
-    row = tools.reopen(ref, note=note, by=by, only_source=only_source)
+    row = tools.restore(ref, note=note, by=by, only_source=only_source)
     if json_out:
         return json.dumps(row, indent=1)
-    return f"reopened: {row['id']} {row['title']}\n  {row['echo']}"
+    return f"open again: {row['id']} {row['title']}\n  {row['echo']}"
 
 
 def snooze(
@@ -3699,7 +3699,7 @@ _commands = [
     loop_link,
     done,
     do,
-    reopen,
+    restore,
     snooze,
     unblocks,
     sweep_close,

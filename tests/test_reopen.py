@@ -191,7 +191,7 @@ def test_a_damaged_repeat_is_reopened_without_a_time():
 
 
 def test_a_manual_task_is_not_reopened_here():
-    for verb in (cli.reopen, tools.reopen):
+    for verb in (cli.restore, tools.restore):
         with pytest.raises(ValueError, match="GitHub"):
             verb("acme/widget#12")
-    assert tools.reopen in tools._dispatch_funcs
+    assert tools.restore in tools._dispatch_funcs

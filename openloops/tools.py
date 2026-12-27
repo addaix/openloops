@@ -84,7 +84,7 @@ __all__ = [
     "loop_link",
     "relink",
     "done",
-    "reopen",
+    "restore",
     "snooze",
     "until_done",
     "remind_tick",
@@ -1171,7 +1171,7 @@ def done(
     return _remind_module().done(ref, note=note, only_source=only_source)
 
 
-def reopen(
+def restore(
     ref: str,
     *,
     note: str | None = None,
@@ -1180,6 +1180,8 @@ def reopen(
 ) -> dict[str, Any]:
     """Open a closed loop again (by id or a unique prefix): the undo of :func:`done` and
     :func:`cancel`. Pushes nothing now; a reminder still ahead is scheduled again.
+    Not named ``reopen``: that is a word for an issue, and no verb here is named for a
+    write on GitHub (ADR-012).
 
     ``only_source`` as for :func:`done`. Not for a manual task, whose issue is reopened
     on GitHub.
@@ -3071,7 +3073,7 @@ _dispatch_funcs = [
     loops,
     loop_returned,
     done,
-    reopen,
+    restore,
     snooze,
     until_done,
     remind_tick,

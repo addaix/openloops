@@ -90,6 +90,6 @@ Until now nothing left a closed state, so a loop closed by mistake had to be mad
 
 Known limits: a Done tapped on a push (not on the board) and read only after the reopening still closes the loop, because a channel's reply carries no time; and a reopened loop whose time was dropped is in `ol loops` but in neither `ol needs-me` nor the review until it has a new time.
 
-Surfaces: `ol reopen`, `tools.reopen` (on the dispatch list, with `only_source` as for `done`).
+Surfaces: `ol restore`, `tools.restore` (on the dispatch list, with `only_source` as for `done`). The verb is not called `reopen` because that is what is done to an issue, and no verb of a surface is named for a write on GitHub (ADR-012).
 
 Confirmation: `tests/test_reopen.py`.
