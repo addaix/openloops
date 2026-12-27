@@ -7,7 +7,7 @@ import pytest
 
 from openloops import skills
 from openloops.__main__ import main
-from openloops.expected_cost import COST_LINES, chore_of, missing_lines
+from openloops.security_chore import COST_LINES, chore_of, missing_lines
 from openloops.task_body import parse_task_body
 from openloops.task_lint import check_task, repair_task
 
@@ -41,6 +41,24 @@ def found(body):
         "Ask support to purge pull request 7's refs",
         "Harden the ssh settings of the build host",
         "Create a new key pair and remove the old public key",
+        "Roll the signing key",
+        "Reissue the client certificate",
+        "Scrub the transcripts",
+        "Replace the old password",
+        "Delete the leaked `WIDGET_API_KEY`",
+        "Remove the exposed certs",
+        "Delete the compromised cookie",
+        "Rotate `DEPLOY_PAT`",
+        "Rotate the exposed value",
+        "Rotate the compromised value",
+        "Do the hardening of the build host",
+        "Purge the leaked file",
+        "Purge the personal data from the index",
+        "Purge the private and the sensitive rows",
+        "Rotate, once the release of this week is out of the door, the signing key",
+        "Decide whether or not to rotate the key",
+        "Why not revoke the token",
+        "Do not rotate the key today; rotate the key on Monday",
     ],
 )
 def test_each_security_chore_is_reported(ask):
@@ -62,6 +80,19 @@ def test_each_security_chore_is_reported(ask):
         "Set a spending limit instead of rotating the key",
         "Open https://example.com/keys/revoke and read what it says",
         "Remove the old page about tokens",
+        "Remove the old cookie banner",
+        "Roll out the new key page",
+        "Rotate the model with the arrow keys",
+        "Regenerate the token usage report",
+        "Test the revoke button",
+        "Never rotate the key",
+        "Don't rotate the key",
+        "There is no need to rotate the key",
+        "Move the site without rotating the key",
+        "Set an alert rather than rotate the key",
+        "Approve; we won't rotate the key",
+        "Approve (no key rotation)",
+        "**Source:** revoke the token, said the vendor",
     ],
 )
 def test_other_asks_are_not(ask):
@@ -80,7 +111,11 @@ def test_a_step_in_a_list_counts_and_a_done_or_an_agents_step_does_not():
 def test_the_four_lines_settle_it_in_any_of_their_shapes():
     table = "| | |\n|---|---|\n" + "".join(f"| **{x}** | no |\n" for x in COST_LINES)
     plain = "".join(f"{x} (estimate): low\n" for x in COST_LINES)
-    for lines in (FOUR, FOUR.replace("- **", "**"), table, plain):
+    numbered = "".join(f"{n}. **{x}:** no\n" for n, x in enumerate(COST_LINES, 1))
+    below = "".join(f"**{x}:**\nlow\n\n" for x in COST_LINES)
+    address = "".join(f"- **{x}:** <https://example.com/a>\n" for x in COST_LINES)
+    shapes = (FOUR, FOUR.replace("- **", "**"), table, plain, numbered, below, address)
+    for lines in shapes:
         assert not found(ASK + lines + "\n" + VERIFY), lines
 
 
@@ -92,7 +127,9 @@ def test_a_line_left_out_or_left_as_the_template_is_named():
     assert missing_lines(f"```text\n{FOUR}```\n<!--\n{FOUR}-->\n") == COST_LINES
 
 
-@pytest.mark.parametrize("said", ["none: it expires on 3 March", "None : no key here"])
+@pytest.mark.parametrize(
+    "said", ["none: it expires on 3 March", "None : no key here", "none — it expires"]
+)
 def test_one_line_answers_a_false_alarm(said):
     assert not found(f"{ASK}**Expected cost:** {said}\n\n{VERIFY}")
 
@@ -130,9 +167,33 @@ def test_the_filing_rules_name_the_four_lines_as_the_lint_reads_them():
     assert all(f"- **{label}:** <" in text for label in COST_LINES)
 
 
-@pytest.mark.parametrize("unit", ["rotate ", "rotate the ", "a.b", "key ", "- **", "<"])
-def test_a_long_line_takes_linear_time(unit):
-    line = unit * (60_000 // len(unit))
+@pytest.mark.parametrize("label", COST_LINES)
+def test_a_cost_line_is_never_read_as_a_step(label):
+    """What a line names (a billing page, a command) asks nobody to go there or run it."""
+    said = "log in to https://console.cloud.google.com/billing and run `make rotate`"
+    lines = "".join(f"- **{x}:** {said if x == label else 'low'}\n" for x in COST_LINES)
+    body = f"{ASK}{lines}\n{VERIFY}"
+    assert check_task(body) == ()
+    assert "Browser prompt" not in repair_task(body, "me/r#1").body
+    step = "1. Go to https://dash.cloudflare.com/profile and click Save\n\n"
+    drafted = repair_task(ASK + step + lines + "\n" + VERIFY, "me/r#1").body
+    assert "Start at: https://dash.cloudflare.com/profile" in drafted
+    assert drafted.count("billing") == 1  # the line itself, not a step of the prompt
+
+
+@pytest.mark.parametrize(
+    "start, unit",
+    [("", u) for u in ("rotate ", "rotate the ", "a.b", "key ", "- **", "<", "a-")]
+    + [("", "never revoke "), ("", "delete the old "), ("", "revoke no need to ")]
+    + [
+        ("Worst loss: ", "<"),
+        ("Worst loss: ", "< "),
+        ("**Expected cost:** none: ", "<"),
+    ]
+    + [("", "Worst loss\n"), ("delete the old ", "a-")],
+)
+def test_a_long_line_takes_linear_time(start, unit):
+    line = start + unit * (60_000 // len(unit))
     start = time.perf_counter()
     chore_of(line)
     missing_lines(line)

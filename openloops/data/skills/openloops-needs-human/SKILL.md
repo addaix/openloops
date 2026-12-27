@@ -205,12 +205,13 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
-- **A security chore carries its expected cost.** Before you ask the human to rotate, revoke, purge or harden something, write the four lines of `**Expected cost:**` (step 4), as estimates: how likely in a year and from what (who can really read it now: check the setting or the log itself, not what another issue says of it), the worst loss and what caps it, whether they would notice and how fast, and what acting now costs against acting only if it happens. Then:
-  - others would pay, or it cannot be undone: ask now;
-  - no cap, or nobody would notice: ask for the cheapest bound first (a spending limit, a narrower scope, an alert), and for the full chore on a real sign of exposure;
-  - capped, noticeable, undoable, and only the human's own loss: "do nothing until it happens" is a full answer. File nothing, and say in your closing message what you found, the four lines and that answer, so they can say otherwise.
+- **A security chore carries its expected cost.** Before you ask the human to rotate, revoke, purge or harden something, write the four lines of `**Expected cost:**` (step 4), as estimates: how likely in a year and from what (who can really read it now: check the setting or the log itself, not what another issue says of it), the worst loss (money, what breaks, what can be read or deleted) and what caps each, whether they would notice and how fast, and what acting now costs against acting only if it happens. When nobody who should not can reach it, no fault is known and no use is unrecognised, exposure is no reason to ask. Another reason still is (it expires, nothing uses it, somebody left), and so is a missing bound. Otherwise the first of these that fits; what you could not find out counts as the worse case:
+  - it was public, or a stranger could read it, even if it was removed since: ask now, whatever the numbers (a secret is revoked); the four lines never delay it;
+  - somebody who should not can reach it, or a known fault opened it, and others would pay or it cannot be undone: ask now. Revoking never waits; only a purge or a hardening that takes long may get a date, with the cheapest bound now;
+  - no cap, or nobody would notice: ask for the cheapest bound now (a spending limit, a narrower scope, an alert). When no alert can show a use, or no bound covers the worst loss, ask for the full chore now too; else at the first use nobody recognises;
+  - capped, noticeable, undoable, and only the human's own loss: "do nothing until it happens" is a full answer (when a known person could read it, only below the break-even chance). It is yours to recommend, theirs to decide. If they are in the session, say what you found, the four lines and that answer, and file nothing. If not, file it, with that as `**Recommendation:**` and `**Default if no answer:**`.
 
-  What you could not find out counts as the worse case. This is about what you ask of the human's time: it is never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure.
+  This is about what you ask of the human's time: it is never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure. A repair you already have permission for, and that breaks nothing in use, you do; this gives no new permission.
 - **A real deadline goes on its own line, `**Due:** 2027-01-15`**, under `**Ask:**`: a date written YYYY-MM-DD first, then the reason if you like. It reaches the `due` of the row in `ol owed`, so a list can rank by it. No deadline, no line: never invent one.
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
@@ -257,7 +258,7 @@ Four fields are required; `**Part of:**` and `**Session:**` are optional, `**Exp
 
 **Part of:** <owner/repo#N, only when that task does this one with others in one sitting: a batch then leaves this one out>
 
-**Expected cost:** <ONLY when the ask is to rotate, revoke, purge or harden something: the four lines below, as estimates. Asked for another reason (it expires, a provider requires it)? One line instead: `**Expected cost:** none: <reason>`.>
+**Expected cost:** <ONLY when the ask is to rotate, revoke, purge or harden something: the four lines below, as estimates. Asked for another reason (it expires, a provider requires it)? One line instead: `**Expected cost:** none: <reason>`. Never in a public issue: together the lines describe an open hole.>
 - **Chance in a year:** <a number, and from what: who can read it now>
 - **Worst loss:** <how much, and what caps it, or "no cap">
 - **Noticed:** <how, and how fast, or "no">
