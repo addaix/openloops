@@ -89,6 +89,45 @@ def test_a_channel_that_fails_is_asked_again_by_the_next_tick():
     assert _cancels(kit) == [("cancel", lid)]
 
 
+def _never_sent(kit, *, fail_until_closed=True):
+    """A loop whose only send failed, closed a minute later."""
+    kit["deliver"].fail = True
+    lid, at = _scheduled(kit)
+    kit["deliver"].fail = not fail_until_closed
+    R.done(lid, now=at, **kit)
+    return lid, at
+
+
+def test_a_send_that_failed_may_have_arrived_and_is_asked_for_once():
+    kit = _kit()
+    lid, at = _never_sent(kit, fail_until_closed=True)
+    assert _cancels(kit) == [("cancel", lid)]
+    kit = _kit()  # a channel that never works is not asked at every tick
+    lid, at = _never_sent(kit, fail_until_closed=False)
+    kit["deliver"].fail = False
+    assert _tick(kit, at + HOUR)["actions"] == {} and kit["deliver"].calls == []
+
+
+def test_a_copy_known_to_be_there_is_asked_for_after_a_later_send_failed():
+    kit = _kit()
+    lid, at = _brought_back(kit)
+    kit["deliver"].fail = True
+    _tick(kit, at)  # its next delivery could not be scheduled
+    R.done(lid, now=at + MINUTE, **kit)
+    assert _tick(kit, at + HOUR)["failed"] == [lid]
+    kit["deliver"].fail = False
+    assert _tick(kit, at + 2 * HOUR)["actions"] == {"disarm": 1}
+
+
+def test_what_is_due_goes_out_before_copies_are_taken_back():
+    pushed = L.mark(
+        L.new_loop("a", now=NOW, id="a"), NOW, "woke", state="input-required"
+    )
+    due = L.new_loop("b", remind_at=NOW, now=NOW - HOUR, id="b")
+    asked = L.evaluate([L.complete(pushed, NOW), due], NOW + HOUR)
+    assert [a["action"] for a in asked] == ["deliver", "disarm"]
+
+
 def test_nothing_is_cancelled_for_a_loop_the_channel_never_had():
     kit = _kit()
     for made in (
@@ -101,12 +140,23 @@ def test_nothing_is_cancelled_for_a_loop_the_channel_never_had():
 
 
 def test_a_loop_closed_long_ago_is_left_alone():
-    """A store holds every loop ever closed: an old one costs the channel no call."""
-    loop = L.new_loop("x", now=NOW, id="l")
+    """A store holds every loop ever closed: an old one costs the channel no call. The
+    days are counted from the close, not from when it was made or last touched."""
+    loop = L.new_loop("x", now=NOW - 60 * DAY, id="l")
     loop = L.complete(L.mark(loop, NOW, "woke", state="input-required"), NOW)
     asked = lambda now: [a["action"] for a in L.evaluate([loop], now)]  # noqa: E731
     assert asked(NOW + L.COPY_KEPT) == ["disarm"]
-    assert asked(NOW + L.COPY_KEPT + MINUTE) == []
+    later = NOW + L.COPY_KEPT + MINUTE
+    assert asked(later) == []
+    loop = L.mark(loop, later, "delivery-failed", note="disarm: offline")
+    assert asked(later) == []
+
+
+def test_a_damaged_log_entry_stops_nothing():
+    loop = L.new_loop("x", now=NOW, id="l").to_dict()
+    log = [*loop["log"], {"event": "woke"}, {"event": "completed"}, {"event": None}]
+    loop = L.Loop.from_dict({**loop, "state": "completed", "log": log})
+    assert L.evaluate([loop], NOW) == []
 
 
 def test_an_open_loop_keeps_its_copy_while_it_waits_to_come_back():
