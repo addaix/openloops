@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "about": "What a triage judges about an open item, which rule version it judged by, and which items reach the person. Read by openloops/triage.py. ADR-033. Raise a dimension's rule number when its rule changes: only that dimension is then judged again.",
+  "dimensions": {
+    "urgency": {
+      "rule": 1,
+      "asks": "What does waiting cost?",
+      "values": {
+        "now": "a date within 7 days, or the loss grows daily",
+        "soon": "waiting costs something",
+        "later": "waiting costs nothing"
+      },
+      "note": "Tied to a date: give again, the day to look at it once more."
+    },
+    "importance": {
+      "rule": 1,
+      "asks": "What is lost if it is never done?",
+      "values": {
+        "high": "something that matters is lost or stays broken",
+        "medium": "a real but bearable loss",
+        "low": "hardly anything"
+      }
+    },
+    "safe_default": {
+      "rule": 1,
+      "asks": "Is there one choice that can be made without the person?",
+      "values": {
+        "yes": "one choice is clearly best, can be undone in one step, binds nobody and publishes nothing",
+        "no": "anything else"
+      },
+      "note": "detail: the default, and how to undo it. For a step only the person can do by hand (never for a decision): yes when leaving it loses nothing for now, with again, the day to look at it once more."
+    },
+    "without_owner": {
+      "rule": 1,
+      "asks": "Can an agent finish it with the access it has?",
+      "values": {
+        "yes": "all of it",
+        "partly": "some of it",
+        "no": "none of it"
+      }
+    },
+    "stale": {
+      "rule": 1,
+      "asks": "Is it still wanted?",
+      "values": {
+        "no": "still wanted",
+        "done": "the work exists",
+        "moot": "nobody needs it now"
+      }
+    },
+    "duplicate_of": {
+      "rule": 1,
+      "asks": "Is it the same as another open item?",
+      "values": {
+        "none": "no"
+      },
+      "item": true,
+      "note": "Otherwise the id of the one to keep."
+    },
+    "guards": {
+      "rule": 1,
+      "asks": "Is it about something only the person may settle?",
+      "several": true,
+      "values": {
+        "money": "spends or commits money",
+        "privacy": "personal or private data",
+        "security": "access, keys, sign-in",
+        "deletion": "data would be deleted",
+        "messages": "a message to another person"
+      },
+      "note": "An empty list when none. In doubt, list it."
+    }
+  },
+  "reach": {
+    "needs": ["duplicate_of", "guards", "stale", "safe_default", "without_owner"],
+    "steps": [
+      {"dim": "duplicate_of", "unless": ["none", "unsure"], "to": "close", "why": "a duplicate"},
+      {"dim": "guards", "unless": [], "to": "owner", "why": "about"},
+      {"dim": "stale", "in": ["done", "moot"], "to": "close", "why": "no longer open work"},
+      {"dim": "safe_default", "unless": ["yes"], "to": "owner", "why": "no safe default"},
+      {"dim": "without_owner", "in": ["no"], "to": "own-steps", "why": "only the person can do it, and it can wait"}
+    ],
+    "otherwise": {"to": "agent", "why": "has a safe default"}
+  },
+  "costs": {
+    "component": "triage-reach",
+    "unit": "minutes of the person's time",
+    "status": "proposed",
+    "set": "2026-12-27",
+    "reason": "A decision wrongly kept from the person is taken for them, or waits with nobody knowing: nothing downstream catches it. One shown too many costs a glance.",
+    "decisions": ["show", "hide"],
+    "truth": {
+      "theirs": {"show": 0, "hide": 60},
+      "not theirs": {"show": 2, "hide": 0}
+    }
+  },
+  "own_marks": ["openloops-triage", "openloops-icebox", "crowsnest-claim"]
+}
