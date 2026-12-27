@@ -96,7 +96,7 @@ _NONE = re.compile(r"^none\b\s*[:,\u2013\u2014-]\s*(?P<reason>\S.*)$", re.IGNORE
 #: nothing of its own.
 _LINES = {
     label: re.compile(
-        rf"^[^\w\n]*(?:\d+[.)][^\w\n]*)?{label}(?:[ ]\([^)\n]{{0,40}}\))?[*_ \t]{{0,6}}[:|](?P<value>[^\n]*"
+        rf"^[^\w\n]*(?:\d+[.)][^\w\n]*)?{label}[*_]{{0,3}}(?:[ ]\([^)\n]{{0,40}}\))?[*_ \t]{{0,6}}[:|](?P<value>[^\n]*"
         r"(?:\n(?![ \t]*(?:[-*+>|#]|\d+[.)]))[^\n]*)?)",
         re.IGNORECASE | re.MULTILINE,
     )
@@ -104,8 +104,9 @@ _LINES = {
 }
 #: This many of the four labels, one after the other, are a block of cost lines.
 _ENOUGH = 3
-#: What may stand between two of them: nothing, or a table's rule.
-_BETWEEN = re.compile(r"^[ \t|:-]*$")
+#: What may stand between two of them: nothing, a table's rule, or an indented line (the
+#: rest of a long value; it is kept, since it may as well be a step).
+_BETWEEN = re.compile(r"^(?:[ \t|:-]*$|[ ]{2}|\t)")
 #: The template's ``<placeholder>``; an address in angle brackets is a value.
 _PLACEHOLDER = re.compile(r"<(?!https?:)[^<>\n]*>")
 
@@ -159,7 +160,8 @@ def without_cost_lines(body: str) -> str:
 
     A block is a run of such lines, the field's line first and each label once, with
     nothing but blank lines, a table's rule and indented lines between them. It holds the
-    field's line or at least three of the four: a step that only starts like one stays one.
+    field's line or at least three of the four: a step that only starts like one stays one,
+    and no other line is ever emptied.
 
     >>> without_cost_lines("**Expected cost:** (estimates)\\n- **Noticed:** no, log in to see it\\n- Click Save")
     '\\n\\n- Click Save'
@@ -184,8 +186,6 @@ def without_cost_lines(body: str) -> str:
                 close()
             block.append(i)
             labels.add(label)
-        elif block and line.startswith(("  ", "\t")) and line.strip():
-            block.append(i)
         elif block and not _BETWEEN.match(line):
             close()
     close()

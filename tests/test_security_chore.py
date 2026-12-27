@@ -115,11 +115,21 @@ def test_a_step_in_a_list_counts_and_a_done_or_an_agents_step_does_not():
 
 def test_the_four_lines_settle_it_in_any_of_their_shapes():
     table = "| | |\n|---|---|\n" + "".join(f"| **{x}** | no |\n" for x in COST_LINES)
+    after = "".join(f"- **{x}** (estimate): low\n" for x in COST_LINES)
     plain = "".join(f"{x} (estimate): low\n" for x in COST_LINES)
     numbered = "".join(f"{n}. **{x}:** no\n" for n, x in enumerate(COST_LINES, 1))
     below = "".join(f"**{x}:**\nlow\n\n" for x in COST_LINES)
     address = "".join(f"- **{x}:** <https://example.com/a>\n" for x in COST_LINES)
-    shapes = (FOUR, FOUR.replace("- **", "**"), table, plain, numbered, below, address)
+    shapes = (
+        FOUR,
+        FOUR.replace("- **", "**"),
+        table,
+        plain,
+        after,
+        numbered,
+        below,
+        address,
+    )
     for lines in shapes:
         assert not found(ASK + lines + "\n" + VERIFY), lines
 
@@ -206,6 +216,47 @@ def test_a_step_that_only_starts_like_a_cost_line_stays_a_step(line, code):
     for text in (f"{line}\n\n{FOUR}", f"{FOUR}{line}\n\n"):
         found = [f.code for f in check_task(f"**Ask:** Finish.\n\n{text}{VERIFY}")]
         assert code in found or code == CODE
+
+
+NONE = "**Expected cost:** none: it expires\n"
+A, B, C, D = (f"- **{label}:** low" for label in COST_LINES)
+
+
+@pytest.mark.parametrize(
+    "body, left",
+    [
+        ([A, B, C, D, "- x"], ["", "", "", "", "- x"]),
+        ([A, B, C, "- x"], ["", "", "", "- x"]),  # three are enough
+        ([A, B, "- x"], [A, B, "- x"]),  # two are not
+        ([NONE.strip(), "- x"], ["", "- x"]),  # the field alone is
+        ([A, B, "", "|---|---|", C], ["", "", "", "|---|---|", ""]),
+        ([A, B, "prose", C], [A, B, "prose", C]),  # prose ends it
+        ([A, "  the rest of it", B, C], ["", "  the rest of it", "", ""]),
+        ([A, B, C, "", "  1. x"], ["", "", "", "", "  1. x"]),
+        ([A, B, C, "  ```text", "x", "```"], ["", "", "", "  ```text", "x", "```"]),
+        ([C, "**Expected cost:** (estimates)", A], [C, "", ""]),
+        ([A, B, C, C], ["", "", "", C]),  # each label once
+        ([A, B, C + "</details>"], ["", "", "</details>"]),
+        (["- **Noticed that** x: low", A, B], ["- **Noticed that** x: low", A, B]),
+    ],
+)
+def test_only_the_lines_of_a_block_are_emptied(body, left):
+    assert without_cost_lines("\n".join(body)).split("\n") == left
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"**Ask:** Finish.\n\n{FOUR}  1. Now {STEP}\n",
+        f"**Ask:** Finish.\n\n{NONE}\n  1. Now {STEP}\n",
+        f"**Ask:** Finish.\n\n1. Rotate the key.\n   {NONE}   - Now {STEP}\n",
+        f"  **Ask:** Finish.\n\n  {NONE}\n  - Now {STEP}\n",
+    ],
+)
+def test_an_indented_step_after_the_block_is_still_read(body):
+    assert "browser-prompt-missing" in [
+        f.code for f in check_task(body + "\n" + VERIFY)
+    ]
 
 
 def test_a_drafted_prompt_keeps_a_step_that_starts_like_a_cost_line():
