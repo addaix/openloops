@@ -280,6 +280,14 @@ Two more lines on the same header deserve a glance:
 - `TRUNCATED` — the result set hit its cap, so **the count is a floor**. Re-run with a
   larger `--limit` before quoting a number. It now means one owner has more than 1000 matching issues (GitHub's search ceiling), not the old 50.
 
+## Sorting a long list, once
+
+When the owner asks to triage, sort or cut down the backlog, never start again from nothing: `ol triage` says what no pass has judged yet, or what changed since, and where the judged items go.
+
+1. `ol triage-batches FOLDER` (a new folder outside any repository) writes only what is left, one file per reader, each with its instructions. Hand each file to a reader subagent, which writes its answers in that same folder. They hold private text: once imported, the folder goes in the bin.
+2. `ol triage-import ANSWERS --batch FILE --by "PASS NAME" --model MODEL` keeps the answers. Refused lines are named with the reason: give those back to the reader.
+3. `ol triage` again: what goes to `owner` is the owner's list. Never write a judgement `by` "owner" unless they said it.
+
 ## When to hand this to a subagent
 
 In a long-lived session — the one the user keeps open all day to ask "what needs my

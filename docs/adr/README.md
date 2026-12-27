@@ -39,6 +39,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-030](030-what-is-at-stake-sets-the-look-of-an-approval.md) | What is at stake sets the look of an approval | accepted |
 | [ADR-031](031-what-other-people-owe-comes-from-sources-outside.md) | What other people owe comes from sources outside, read each time and stored nowhere | accepted |
 | [ADR-032](032-replies-come-from-the-asks-ledger-on-a-symptom.md) | Replies awaited, replies owed and questions asked come from the asks ledger, on a symptom only | accepted |
+| [ADR-033](033-a-triage-is-kept-per-item-and-dimension.md) | A triage is kept, per item and per dimension, so nothing is judged twice | accepted |
 
 ## Where these came from
 

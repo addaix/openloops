@@ -20,6 +20,7 @@ import re
 import shlex
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from openloops import job as _job
 from openloops import skills as _skills
@@ -3558,6 +3559,92 @@ def iceboxed(*, due: bool = False, json_out: bool = False) -> str:
     return "\n".join(lines) or "(nothing in the icebox)"
 
 
+def _comma(text: str) -> list[str]:
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) -> str:
+    """What a triage still has to judge, per dimension: never judged, changed since, judged
+    by an older rule, or its date has come. And where the judged items go. REFs: only
+    those items (owner/repo#N, or a row's id in Needs me). --dims urgency,stale: only
+    those. Writes nothing (ADR-033)."""
+    out = tools.triage(refs, dims=_comma(dims))
+    if json_out:
+        return json.dumps(out, indent=1, ensure_ascii=False)
+    lines = [f"{out['items']} items"]
+    for dim, reasons in out["left"].items():
+        said = ", ".join(f"{n} {r}" for r, n in sorted(reasons.items()))
+        lines.append(f"  {dim:<14} {'left: ' + said if said else 'nothing left'}")
+    lines.append(
+        "go to: " + (", ".join(f"{k} {n}" for k, n in sorted(out["to"].items())) or "-")
+    )
+    left = [r for r in out["rows"] if r["due"]]
+    rows = out["rows"] if refs else left
+    for row in rows[: max(limit, 0)]:
+        reasons = {d["reason"] for d in row["due"]}
+        if len(row["due"]) == len(out["left"]) and len(reasons) == 1:
+            due = f"everything ({reasons.pop()})"
+        else:
+            due = ", ".join(f"{d['dim']} ({d['reason']})" for d in row["due"])
+        lines.append(f"{row['id']}  {row['title'][:80]}")
+        lines.append(f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else ""))
+    if len(rows) > max(limit, 0):
+        lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
+    lines += [f"({p})" for p in out["problems"]]
+    return "\n".join(lines)
+
+
+def triage_batches(
+    folder: str, *, dims: str = "", refs: str = "", size: int = 25
+) -> str:
+    """Write what is left to judge to FOLDER (new or empty), one file per reader with its
+    instructions, only the dimensions due on each item. Then `ol triage-import ANSWERS
+    --batch FILE --by PASS`. The files hold the items' text, private ones included: never
+    in a git checkout, and put them in the bin once imported."""
+    out = tools.triage_batches(folder, dims=_comma(dims), refs=_comma(refs), size=size)
+    lines = [f"{out['items']} items in {len(out['files'])} batches", *out["files"]]
+    return "\n".join(lines + [f"({p})" for p in out["problems"]])
+
+
+def triage_import(
+    path: str, *, batch: str = "", by: str = "", model: str = "", dry_run: bool = False
+) -> str:
+    """Add judgements to the record from the file PATH (- for stdin): JSON lines, or a
+    JSON array. --batch FILE --by PASS [--model NAME]: a reader's answers to that batch.
+    Nothing kept is ever replaced, so importing twice, or another machine's export, is
+    safe. Exit 1 when a line was refused (the others are kept)."""
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).expanduser().read_text("utf-8")
+        out = tools.triage_import(text, batch=batch, by=by, model=model, dry_run=dry_run)
+    except OSError as exc:
+        raise ValueError(f"{exc.filename}: {exc.strerror}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{path} is not text") from None
+    lines = [
+        f"{'would add' if dry_run else 'added'} {out['added']}, already there "
+        f"{out['already']}, changed since they were read {out['changed']}, refused "
+        f"{len(out['refused'])}"
+    ]
+    lines += [f"  line {r['line']} {r['id']} {r['dim']}: {r['reason']}" for r in out["refused"]]
+    lines += [f"({p})" for p in out["problems"]]
+    if out["refused"]:
+        print("\n".join(lines))
+        sys.exit(1)
+    return "\n".join(lines)
+
+
+def triage_export() -> str:
+    """Every judgement kept, as JSON lines, for `ol triage-import -` on another machine.
+    Exit 1 when a file of the record could not be read (the others are printed)."""
+    out = tools.triage_export()
+    text = "\n".join(json.dumps(r, ensure_ascii=False) for r in out["rows"])
+    if out["problems"]:
+        print(text)
+        print("\n".join(out["problems"]), file=sys.stderr)
+        sys.exit(1)
+    return text
+
+
 def _icebox_out(row: dict, json_out: bool) -> str:
     if json_out:
         text = json.dumps(row, indent=1)
@@ -3751,6 +3838,10 @@ _commands = [
     icebox,
     thaw,
     iceboxed,
+    triage,
+    triage_batches,
+    triage_import,
+    triage_export,
     decide_record,
     last_check,
     voice_log,
