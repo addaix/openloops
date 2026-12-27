@@ -12,10 +12,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Collection, Mapping, MutableMapping
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+from openloops.store import one_pass_at_a_time
+from openloops.triage import _name
 
 __all__ = [
     "DFLT_MAX_AGE",
@@ -25,6 +30,7 @@ __all__ = [
     "places_store",
     "print_of",
     "recent",
+    "writing",
 ]
 
 #: How old the last full triage may be before its places are not used.
@@ -32,7 +38,7 @@ DFLT_MAX_AGE = timedelta(hours=6)
 #: How far ahead of this clock its time may be (two machines, a clock set back).
 _CLOCK_SLACK = timedelta(minutes=5)
 #: What a row says by itself. Not its ``why`` nor its severity: they hold ages.
-_SAYS = ("title", "kind", "tier", "issue", "state")
+_SAYS = ("title", "kind", "tier", "issue", "says")
 
 Place = dict[str, Any]
 
@@ -50,16 +56,36 @@ def _key(board: str | Path) -> str:
     return f"{hashlib.sha256(path.encode()).hexdigest()[:12]}.json"
 
 
+@contextmanager
+def writing(store: MutableMapping[str, str], *, patience: float = 10):
+    """Hold the *store* while its files are changed, waiting up to *patience* seconds: an
+    import made during a pass must not have its :func:`forget` written over."""
+    until = time.monotonic() + patience
+    while True:
+        lock = one_pass_at_a_time(store, what="change of the triage places")
+        try:
+            lock.__enter__()
+            break
+        except BlockingIOError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
 def print_of(row: Mapping[str, Any]) -> str:
     """A short digest of what *row* says, the same from one hour to the next.
 
-    >>> row = {'title': 'Pick a name', 'kind': 'ask', 'state': 'open', 'why': 'asked today'}
+    >>> row = {'title': 'Pick a name', 'kind': 'ask', 'says': '1f', 'why': 'asked today'}
     >>> print_of(row) == print_of({**row, 'why': 'asked 2 days ago'})
     True
-    >>> print_of(row) == print_of({**row, 'state': 'unread'})
+    >>> print_of(row) == print_of({**row, 'says': '2e'})
     False
     """
-    says = json.dumps([row.get(k) for k in _SAYS], ensure_ascii=False, default=str)
+    says = json.dumps([row.get(k) for k in _SAYS], default=str)
     return hashlib.sha256(says.encode()).hexdigest()[:12]
 
 
@@ -67,13 +93,14 @@ def place_of(row: Mapping[str, Any], *, item: str, sorted_: Mapping[str, Any]) -
     """The place of *row*, which is about *item*, from what
     :func:`openloops.triage.sort_out` says of that item. ``repeats`` names the item it is a
     duplicate of, when that is why it goes to the closing list."""
+    repeats = sorted_.get("repeats")
     return {
-        "item": item,
+        "item": _name(item),
         "print": print_of(row),
         "to": sorted_["to"],
         "why": sorted_["why"],
         "urgency": (sorted_["held"].get("urgency") or {}).get("value"),
-        "repeats": sorted_.get("repeats"),
+        "repeats": _name(repeats) if repeats else None,
     }
 
 
@@ -89,7 +116,12 @@ def keep(
     read). *note*: what the pass could not do, for whoever shows the list."""
     record = {"v": 1, "at": at.isoformat(timespec="seconds"), "note": note,
               "rows": dict(places)}  # fmt: skip
-    store[_key(board)] = json.dumps(record, indent=1, ensure_ascii=False)
+    key = _key(board)
+    try:
+        store[key] = json.dumps(record, indent=1)
+    except OSError:  # at least the last pass must not be used in its place
+        store.pop(key, None)
+        raise
 
 
 def _checked(record: Any) -> tuple[datetime, dict[str, Place], str]:
@@ -133,7 +165,7 @@ def recent(
 def forget(items: Collection[str], *, store: MutableMapping[str, str]) -> None:
     """Drop the places of *items* on every board: judged anew, they are listed until the
     next full triage. A file that cannot be read is left alone: it is not used either."""
-    items = set(items)
+    items = {_name(i) for i in items}
     for key in list(store):
         try:
             record = json.loads(store[key])
@@ -142,4 +174,4 @@ def forget(items: Collection[str], *, store: MutableMapping[str, str]) -> None:
             continue
         left = {row: p for row, p in rows.items() if p["item"] not in items}
         if len(left) < len(rows):
-            store[key] = json.dumps({**record, "rows": left}, indent=1, ensure_ascii=False)
+            store[key] = json.dumps({**record, "rows": left}, indent=1)

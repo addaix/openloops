@@ -224,7 +224,8 @@ def settle(
     is to see, one judged ``now`` has its own tier, below what is past due, and the judged
     urgency sets the severity of the others, but never lowers a ``high`` one. Never
     settled: a reminder, which the person set; anything past due; the person's own step
-    when it is urgent; a duplicate when the item it repeats is not among *rows*.
+    when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an
+    urgent one, not among those kept.
 
     >>> from openloops.triage_places import print_of
     >>> rows = [{'id': i, 'source': 'tasks', 'tier': 'task'} for i in 'abc']
@@ -236,43 +237,53 @@ def settle(
     """
     from openloops.triage_places import print_of
 
+    def place_of(row: Mapping[str, Any]) -> Mapping[str, Any]:
+        place = places.get(str(row.get("id"))) or {}
+        own = row.get("source") == "loops" or row.get("tier") == "escalated"
+        return {} if own or place.get("print") != print_of(row) else place
+
     rows = [dict(r) for r in rows]
     here = {p["item"] for r in rows if (p := places.get(str(r.get("id"))))}
-    kept, settled = [], []
+    settled_ids, shown = set(), set()
+    for row in sorted(rows, key=lambda r: bool(place_of(r).get("repeats"))):
+        place = place_of(row)  # what repeats another item is looked at after that item
+        to, now = place.get("to"), place.get("urgency") == "now"
+        if repeats := place.get("repeats"):
+            settled = repeats in (shown if now else here)
+        else:
+            settled = to in SETTLED and not (to == "own-steps" and now)
+        if settled:
+            settled_ids.add(id(row))
+        elif known := places.get(str(row.get("id"))):
+            shown.add(known["item"])
+    kept, left = [], []
     for row in rows:
-        place = places.get(str(row.get("id"))) or {}
-        if (
-            row.get("source") == "loops"
-            or row.get("tier") == "escalated"
-            or place.get("print") != print_of(row)
-        ):
-            kept.append(row)
+        place = place_of(row)
+        if id(row) in settled_ids:
+            left.append({**row, "settled": place["to"]})
             continue
-        to, urgency = place.get("to"), place.get("urgency")
-        repeats = place.get("repeats")
-        if (
-            to in SETTLED
-            and not (to == "own-steps" and urgency == "now")
-            and (not repeats or repeats in here)
-        ):
-            settled.append({**row, "settled": to})
-            continue
-        if urgency == "now":
+        if place.get("urgency") == "now":
             row = {**row, "tier": "now", "severity": "high"}
-        elif to == "owner" and row.get("severity") != "high":
+        elif place.get("to") == "owner" and row.get("severity") != "high":
+            urgency = place.get("urgency")
             row = {**row, "severity": _SEVERITY_OF.get(urgency, row.get("severity"))}
         kept.append(row)
-    return kept, settled
+    return kept, left
 
 
-def _left_out(
-    settled: Iterable[Mapping[str, Any]], kept: Iterable[Mapping[str, Any]]
+def _untagged(
+    whole: Iterable[Mapping[str, Any]], kept: Iterable[Mapping[str, Any]]
 ) -> list[Row]:
-    """The *settled* rows as things: two about one issue are one, and one whose issue is
-    still among *kept* is none."""
-    listed = {_issue_key(r.get("issue") or r.get("ref")) for r in kept} - {None}
-    return [r for r in rank(settled)
-            if _issue_key(r.get("issue") or r.get("ref")) not in listed]  # fmt: skip
+    """*whole* (kept and settled rows, ranked), where a settled row that took in one of
+    *kept* says ``settled`` no more: a part of it is for the person."""
+    whole = [dict(r) for r in whole]
+    apart = {r.get("id") for r in whole}
+    taken = {_issue_key(r.get("issue") or r.get("ref"))
+             for r in kept if r.get("id") not in apart}  # fmt: skip
+    for row in whole:
+        if row.get("also") and _issue_key(row.get("issue") or row.get("ref")) in taken:
+            row.pop("settled", None)
+    return whole
 
 
 # -- sources (pure over their records) -----------------------------------------------
@@ -412,18 +423,8 @@ def task_rows(
         since = _iso(t.get("created"))
         common = dict(title=t.get("title") or ref, url=t.get("url"), at=since,
                       severity=severity)  # fmt: skip
-        due = _iso(t.get("due"))
-        if due and len(str(t["due"]).strip()) == 10:  # a day: past once it is over
-            due = _loops.iso(_loops.to_utc(due) + timedelta(days=1))
-        if (
-            due
-            and _loops.to_utc(due) < now
-            and (t.get("manual_task") or t.get("decision"))
-        ):
-            rows.append(_row("tasks", ref, kind="task", tier="escalated",
-                             why=f"was due {_ago(_days(now, due))}",
-                             **{**common, "severity": "high"}))  # fmt: skip
-            continue
+        common["says"] = _says({k: t.get(k) for k in _TASK_SAYS})
+        late = _late(t.get("due"), now)
         decision = t.get("decision") if isinstance(t.get("decision"), Mapping) else {}
         if t.get("need") in _DECIDE_NEEDS or "do/decide" in labels or t.get("decision"):
             rec = decision.get("recommendation")
@@ -432,8 +433,8 @@ def task_rows(
                 if rec
                 else (t.get("ask") or "a decision only you can make")
             )
-            rows.append(_row("tasks", ref, kind="decision", tier="decide",
-                             why=_clip(why), act="", **common))  # fmt: skip
+            rows.append(_overdue(_row("tasks", ref, kind="decision", tier="decide",
+                                      why=_clip(why), act="", **common), late))  # fmt: skip
             continue
         if not t.get("manual_task"):
             continue
@@ -455,16 +456,56 @@ def task_rows(
             why = f"frees {len(frees)}: {', '.join(frees[:3])}" + (
                 "…" if len(frees) > 3 else ""
             )
-            rows.append(_row("tasks", ref, kind="task", tier="unblock",
+            rows.append(_overdue(_row("tasks", ref, kind="task", tier="unblock",
                              why=why + (f"; {check_note}" if check_note else ""),
-                             act=act, **common))  # fmt: skip
+                             act=act, **common), late))  # fmt: skip
         else:
             age = _ago(_days(now, since))
             why = f"open since {age}" if age else "open"
-            rows.append(_row("tasks", ref, kind="task", tier="task",
+            rows.append(_overdue(_row("tasks", ref, kind="task", tier="task",
                              why=why + (f"; {check_note}" if check_note else ""),
-                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}))  # fmt: skip
+                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}), late))  # fmt: skip
     return rows
+
+
+#: What the board's record of a task says that its row does not show.
+_TASK_SAYS = ("ask", "impact", "task_labels", "need", "decision", "due", "command", "run")
+
+
+def _says(record: Mapping[str, Any]) -> str:
+    """A digest of *record*, for :func:`openloops.triage_places.print_of`: words the row
+    does not show, a longer text or an answer. Taken out of what :func:`needs_me` returns."""
+    text = json.dumps(record, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def _late(due: Any, now: datetime) -> int | None:
+    """How many days past *due* it is, ``None`` when it is not, or *due* is no date. A bare
+    day is past once it is over.
+
+    >>> now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    >>> _late('2026-12-09', now), _late('2026-12-10T09:00:00Z', now)
+    (1, 0)
+    >>> [_late(d, now) for d in ('2026-12-10', '9999-12-31', 'soon', 7, None)]
+    [None, None, None, None, None]
+    """
+    if not isinstance(due, str):
+        return None
+    try:
+        at = _loops.to_utc(_iso(due) or now)
+    except (ValueError, OverflowError):
+        return None
+    days = (now.date() - at.date()).days
+    past = days > 0 if len(due.strip()) == 10 else at < now
+    return days if past else None
+
+
+def _overdue(row: Row, late: int | None) -> Row:
+    """*row*, escalated when it is *late* days past its due date."""
+    if late is None:
+        return row
+    return {**row, "tier": "escalated", "severity": "high",
+            "why": f"was due {_ago(late)}; {row['why']}"}  # fmt: skip
 
 
 def _strings(value: Any) -> list[str]:
@@ -511,6 +552,10 @@ def pile_rows(
     return rows
 
 
+#: What an ask says that its row does not show, or shows cut short.
+_ASK_SAYS = ("text", "answer", "state", "kind", "asked_by")
+
+
 def ask_rows(asks: Iterable[Mapping[str, Any]]) -> list[Row]:
     """Questions and asks from sessions (``tools.asks()`` records, #386) as rows. Pure.
 
@@ -551,7 +596,7 @@ def ask_rows(asks: Iterable[Mapping[str, Any]]) -> list[Row]:
                          title=_clip(a.get("text") or "", 200), why=why,
                          url=links.get("turn") or links.get("session"),
                          at=_iso(a.get("said_at") or a.get("first_seen")),
-                         state=state, asked_by=a.get("asked_by") or "session"))  # fmt: skip
+                         says=_says({k: a.get(k) for k in _ASK_SAYS}), asked_by=a.get("asked_by") or "session"))  # fmt: skip
     return rows
 
 
@@ -853,10 +898,14 @@ def needs_me(
         report[name] = {"ok": not partial, "rows": len(got), "error": partial or None}
         all_rows.extend(got)
     all_rows, settled = settle(all_rows, places or {})
-    left_out = _left_out(settled, all_rows)
+    whole = rank([*all_rows, *settled], tiers=tiers)
     if everything:
-        all_rows, left_out = all_rows + left_out, []
-    ranked = rank(all_rows, tiers=tiers)
+        ranked, left_out = _untagged(whole, all_rows), []
+    else:  # counted as `everything` would list them
+        ranked = rank(all_rows, tiers=tiers)
+        left_out = [r for r in whole if r.get("settled")]
+    for row in ranked:
+        row.pop("says", None)
     counts = {t: 0 for t in tiers}
     for row in ranked:
         tier = row.get("tier")

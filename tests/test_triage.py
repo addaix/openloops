@@ -1041,6 +1041,53 @@ def test_an_item_judged_again_is_listed_at_once(world):
     assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
 
 
+def test_an_item_judged_under_another_case_is_listed_too(world):
+    judge_all(world)
+    tools.triage_places()
+    world["issues"]["Acme/Widget#2"] = world["issues"]["acme/widget#2"]  # as GitHub does
+    word = {**line("guards", ["money"], by="owner"), "id": "Acme/Widget#2"}
+    assert tools.triage_import(json.dumps(word))["added"] == 1
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_an_item_judged_while_a_pass_is_reading_is_listed(world, monkeypatch):
+    judge_all(world)
+    real, word = tools._sorted_items, {**line("guards", ["money"], by="owner"), "id": "acme/widget#2"}
+
+    def meanwhile(*args, **kw):
+        got = real(*args, **kw)
+        monkeypatch.setattr(tools, "_sorted_items", real)
+        tools.triage_import(json.dumps(word))
+        return got
+
+    monkeypatch.setattr(tools, "_sorted_items", meanwhile)
+    tools.triage_places()
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_an_import_is_kept_when_the_places_cannot_be_changed(world, monkeypatch):
+    judge_all(world)
+
+    def refused(*args, **kw):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(triage_places, "forget", refused)
+    word = {**line("guards", ["money"], by="owner"), "id": "acme/widget#2"}
+    out = tools.triage_import(json.dumps(word))
+    assert out["added"] == 1 and "until the next one" in out["problems"][-1]
+
+
+def test_a_pass_that_cannot_be_kept_removes_the_last_one():
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("disk full")
+
+    store = Full({triage_places._key("b"): "the last one"})
+    with pytest.raises(OSError):
+        triage_places.keep({}, board="b", store=store, at=NOW)
+    assert not store
+
+
 def test_places_are_kept_per_board(world, tmp_path):
     """Two boards can have two piles, whose rows share their ids."""
     judge_all(world)

@@ -3144,7 +3144,9 @@ def triage_places(
     places: dict[str, dict[str, Any]] = {}
     note = ""
     try:
-        if not any(True for _ in _triage.triage_store()):
+        store = _triage.triage_store()
+        before = dict(store)
+        if not before:
             return {}, ""
         found, entries = _sorted_items(work_dir=work_dir)
         by_item = {e["item"]["id"]: e for e in entries}
@@ -3162,9 +3164,12 @@ def triage_places(
         places = {}
         note = f"the triage could not be read again, so nothing is left out: {type(exc).__name__}: {exc}"
     try:
-        _places.keep(
-            places, board=board, store=_places.places_store(), at=at, note=note
-        )
+        kept = _places.places_store()
+        with _places.writing(kept):
+            for row_id in [r for r, p in places.items()
+                           if store.get(k := _triage.key_of(p["item"])) != before.get(k)]:  # fmt: skip
+                del places[row_id]  # judged again while this pass was reading
+            _places.keep(places, board=board, store=kept, at=at, note=note)
     except OSError as exc:
         return {}, f"the triage could not be kept, so nothing is left out: {exc}"
     return places, note
@@ -3242,9 +3247,14 @@ def triage_import(
         from openloops import triage_places as _places
 
         judged = {str(r.get("id") or "") for r in rows if isinstance(r, Mapping)}
-        _places.forget(
-            {_triage.item_id(i) for i in judged if i}, store=_places.places_store()
-        )
+        try:
+            places = _places.places_store()
+            with _places.writing(places):
+                _places.forget(judged - {""}, store=places)
+        except OSError as exc:  # the lines are kept all the same
+            found["problems"].append(
+                f"ol needs-me may use the last triage until the next one: {exc}"
+            )
     return {**out, "refused": refused + out["refused"], "problems": found["problems"]}
 
 
