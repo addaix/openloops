@@ -3660,13 +3660,18 @@ def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     from openloops.word_close import word_closes as _rows
 
     owners, _, _ = who()
-    rows = _rows(owners=owners, days=days)
+    try:
+        rows = _rows(owners=owners, days=days)
+    except LookupError as exc:  # GitHub's limit, no login: never read as "none"
+        raise SystemExit(f"ol voice-log: {exc}") from None
     if json_out:
         return json.dumps(rows, indent=1)
     if not rows:
         return f"(none closed by voice in the last {days} day(s))"
     return "\n".join(
-        f"{r['closedAt'][:16]}  {r['ref']}  {r['title']}  (undo: {r['undo']})"
+        f"{r['closedAt'][:16]}  {r['ref']}  {r['title']}  "
+        + ("(asked for an answer, got none)  " if r["unanswered"] else "")
+        + f"(undo: {r['undo']})"
         for r in rows
     )
 

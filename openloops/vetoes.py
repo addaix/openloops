@@ -8,7 +8,9 @@ each ``agent-decided`` issue the owner's login opened is
 
 - ``kept`` or ``vetoed``: the board's receiver recorded that answer;
 - ``hand``: no board answer, but the owner's login commented by hand (a veto may be
-  written by hand, ``openloops-needs-human``): read it, it is not counted as either;
+  written by hand, ``openloops-needs-human``), or an assistant closed it by voice under
+  that login (ADR-020: what the owner said is not known): read it, it is not counted as
+  either;
 - ``closed``: closed with neither (closed by hand: the decision stands);
 - ``unanswered``: open with neither.
 
