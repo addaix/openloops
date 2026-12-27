@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=245fec3b"></script>
+    <script src="../_static/documentation_options.js?v=efd67cf6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.333" />
+  <meta name="docsearch:version" content="0.1.334" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -378,6 +378,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook_run.html">openloops.runbook_run</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runbook_walk.html">openloops.runbook_walk</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.runners.html">openloops.runners</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.security_chore.html">openloops.security_chore</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.session_page.html">openloops.session_page</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.stake_cues.html">openloops.stake_cues</a></li>
@@ -513,6 +514,11 @@ step holds a <em>console</em> URL; otherwise a warning, because a phone, a webca
 text that says “button” is not browser work.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run-line-inline</span></code>: the runbook command sits inline on the Run it line (the older
 form), not alone in a <code class="docutils literal notranslate"><span class="pre">text</span></code> block the owner can copy in one tap.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">expected-cost-missing</span></code>: the Ask or a step in a list asks to rotate, revoke, purge or
+harden something, and the body lacks one of the four lines that say what is at stake
+(<a class="reference internal" href="openloops.security_chore.html#module-openloops.security_chore" title="openloops.security_chore"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.security_chore</span></code></a>). Always a warning: it never stops a filing. The escape
+hatch is <code class="docutils literal notranslate"><span class="pre">**Expected</span> <span class="pre">cost:**</span> <span class="pre">none:</span> <span class="pre">&lt;reason&gt;</span></code>. The four lines themselves are no steps:
+no check here reads an ask in them.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">marker-not-last</span></code>, <code class="docutils literal notranslate"><span class="pre">labels-differ</span></code> (auto when the body gives a label the issue
 lacks: <code class="docutils literal notranslate"><span class="pre">closer.repair_body</span></code> adds it, and takes <code class="docutils literal notranslate"><span class="pre">do/run</span></code> off when the body gives
 <code class="docutils literal notranslate"><span class="pre">do/hands</span></code>; any other task label the body does not give is the owner’s to keep or

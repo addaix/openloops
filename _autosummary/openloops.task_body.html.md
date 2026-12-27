@@ -5,10 +5,10 @@ The body of a `manual-task` issue as a record, and the labels that index it (ADR
 A body is written from one template (`**Ask:**`, `**Verify:**`, `**Evidence:**`,
 `**Blocks:**` and, for a task with more to it, `**Options:**`, `**Recommendation:**`,
 `**Default if no answer:**`, `**Confidence:**`, `**Impact:**`, `**Command:**`,
-`**Risk:**`, `**Browser prompt:**`, `**Due:**`). [`parse_task_body()`](#openloops.task_body.parse_task_body) reads those
-fields and [`labels_of()`](#openloops.task_body.labels_of) maps them to the labels agents file under, so two of them
-cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
-is the caller’s; this module only says which.
+`**Risk:**`, `**Browser prompt:**`, `**Due:**`, `**Expected cost:**`).
+[`parse_task_body()`](#openloops.task_body.parse_task_body) reads those fields and [`labels_of()`](#openloops.task_body.labels_of) maps them to the labels
+agents file under, so two of them cannot disagree about a task. Both are pure: no model, no
+network, no write. Applying a label is the caller’s; this module only says which.
 
 ```pycon
 >>> body = "**Ask:** Publish v1\n\n**Verify:** `true`\n\n**Command:**\n```bash\nnpm publish\n```\n"
@@ -53,7 +53,7 @@ read, so a body that seems to run unattended proves little).
 
 Every label [`labels_of()`](#openloops.task_body.labels_of) can return, in the order it returns them.
 
-### *class* openloops.task_body.TaskBody(ask='', verify='', evidence='', blocks='', options=list(), recommendation='', default='', confidence='', impact='', command='', risk='', browser_prompt='', due='')
+### *class* openloops.task_body.TaskBody(ask='', verify='', evidence='', blocks='', options=list(), recommendation='', default='', confidence='', impact='', command='', risk='', browser_prompt='', due='', expected_cost='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

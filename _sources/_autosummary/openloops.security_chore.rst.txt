@@ -1,0 +1,21 @@
+openloops.security\_chore
+=========================
+
+.. automodule:: openloops.security_chore
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      COST_LINES
+      CHORES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      chore_of
+      missing_lines
+      without_cost_lines
+   

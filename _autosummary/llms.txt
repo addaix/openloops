@@ -63,6 +63,7 @@
 - [openloops.runbook_run](openloops.runbook_run.html.md): Run an approved run plan: exactly the approved commands, no model, close on the check.
 - [openloops.runbook_walk](openloops.runbook_walk.html.md): Several tasks run in turn, each on a yes of its own (#561): ol runbook-issue A B --each.
 - [openloops.runners](openloops.runners.html.md): Environment and tool runners for the write guard (#283): pyenv and its clones, asdf, mise,
+- [openloops.security_chore](openloops.security_chore.html.md): A security chore asked of a person: which asks are one, and what a body leaves out (ADR-024).
 - [openloops.session_page](openloops.session_page.html.md): A session, rendered as one page a person can read: pure, script-free, private by rule.
 - [openloops.skills](openloops.skills.html.md): The agent-facing surface: two skills, one subagent, and the command that installs them.
 - [openloops.stake_cues](openloops.stake_cues.html.md): The stakes of a plan drawn as HTML: a component any approval page can use (ADR-030).

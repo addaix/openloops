@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
+    <script src="../../_static/documentation_options.js?v=efd67cf6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.333" />
+  <meta name="docsearch:version" content="0.1.334" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,10 +717,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A body is written from one template (``**Ask:**``, ``**Verify:**``, ``**Evidence:**``,</span>
 <span class="sd">``**Blocks:**`` and, for a task with more to it, ``**Options:**``, ``**Recommendation:**``,</span>
 <span class="sd">``**Default if no answer:**``, ``**Confidence:**``, ``**Impact:**``, ``**Command:**``,</span>
-<span class="sd">``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``). :func:`parse_task_body` reads those</span>
-<span class="sd">fields and :func:`labels_of` maps them to the labels agents file under, so two of them</span>
-<span class="sd">cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label</span>
-<span class="sd">is the caller's; this module only says which.</span>
+<span class="sd">``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``, ``**Expected cost:**``).</span>
+<span class="sd">:func:`parse_task_body` reads those fields and :func:`labels_of` maps them to the labels</span>
+<span class="sd">agents file under, so two of them cannot disagree about a task. Both are pure: no model, no</span>
+<span class="sd">network, no write. Applying a label is the caller's; this module only says which.</span>
 
 <span class="sd">&gt;&gt;&gt; body = "**Ask:** Publish v1\\n\\n**Verify:** `true`\\n\\n**Command:**\\n```bash\\nnpm publish\\n```\\n"</span>
 <span class="sd">&gt;&gt;&gt; record = parse_task_body(body)</span>
@@ -800,6 +800,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"command"</span><span class="p">,</span>
     <span class="s2">"risk"</span><span class="p">:</span> <span class="s2">"risk"</span><span class="p">,</span>
     <span class="s2">"browser prompt"</span><span class="p">:</span> <span class="s2">"browser_prompt"</span><span class="p">,</span>
+    <span class="s2">"expected cost"</span><span class="p">:</span> <span class="s2">"expected_cost"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">_FIELD_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^\*\*(?P&lt;name&gt;[A-Za-z][A-Za-z ]*?):\*\*[ \t]*(?P&lt;rest&gt;.*)$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span>
@@ -837,7 +838,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">risk</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">browser_prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+    <span class="n">due</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">expected_cost</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
 
 
 

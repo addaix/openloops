@@ -128,6 +128,7 @@
    runbook_run
    runbook_walk
    runners
+   security_chore
    session_page
    skills
    stake_cues

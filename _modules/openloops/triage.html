@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
+    <script src="../../_static/documentation_options.js?v=efd67cf6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.333" />
+  <meta name="docsearch:version" content="0.1.334" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1582,7 +1582,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">line</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">some</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">left</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span> <span class="ow">or</span> <span class="n">own</span><span class="p">,</span>
                        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]</span> <span class="o">==</span> <span class="n">OWNER</span><span class="p">,</span> <span class="n">r</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
         <span class="k">if</span> <span class="n">line</span><span class="p">:</span>
-            <span class="n">says</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">line</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dim"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">,</span> <span class="s2">"detail"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">,</span> <span class="s2">"rule"</span><span class="p">)}</span>
+            <span class="n">says</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="n">line</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dim"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">,</span> <span class="s2">"detail"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">,</span> <span class="s2">"rule"</span><span class="p">)</span>
+            <span class="p">}</span>
             <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">says</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">"value"</span><span class="p">],</span> <span class="s2">"left"</span><span class="p">:</span> <span class="n">left</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="s2">""</span><span class="p">)})</span>
     <span class="k">return</span> <span class="n">out</span>
 
@@ -1593,7 +1596,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; said(["money", "privacy"]), said([]), said("later")</span>
 <span class="sd">    ('money, privacy', 'none', 'later')</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"none"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"none"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="sort_out">

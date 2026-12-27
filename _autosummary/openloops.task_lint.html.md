@@ -47,6 +47,11 @@ What is checked, by code:
   text that says “button” is not browser work.
 - `run-line-inline`: the runbook command sits inline on the Run it line (the older
   form), not alone in a `text` block the owner can copy in one tap.
+- `expected-cost-missing`: the Ask or a step in a list asks to rotate, revoke, purge or
+  harden something, and the body lacks one of the four lines that say what is at stake
+  ([`openloops.security_chore`](openloops.security_chore.html.md#module-openloops.security_chore)). Always a warning: it never stops a filing. The escape
+  hatch is `**Expected cost:** none: <reason>`. The four lines themselves are no steps:
+  no check here reads an ask in them.
 - `marker-not-last`, `labels-differ` (auto when the body gives a label the issue
   lacks: `closer.repair_body` adds it, and takes `do/run` off when the body gives
   `do/hands`; any other task label the body does not give is the owner’s to keep or

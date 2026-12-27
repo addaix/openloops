@@ -46,10 +46,6 @@ What a command answered: its `text`, or `problem`, why there is none.
 
 more was said than was kept
 
-#### took_all *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
-
-all of its input was taken from us (a pipe holds some 64 KB)
-
 ### openloops.owner_command.hear(command, `*`, text='', timeout=20.0, max_bytes=1048576, codes=(0,))
 
 What *command* writes to its standard output when given *text* on its input. Never
