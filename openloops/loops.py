@@ -53,6 +53,7 @@ __all__ = [
     "new_loop",
     "evaluate",
     "complete",
+    "reopen",
     "snooze",
     "cancel",
     "mark",
@@ -77,7 +78,7 @@ STATES = (
     "canceled",
     "rejected",
 )
-#: Nothing leaves these.
+#: Closed: only :func:`reopen` leaves these.
 TERMINAL = frozenset({"completed", "failed", "canceled", "rejected"})
 #: How far ahead a reminder is handed to the delivery channel's own scheduler. ntfy
 #: holds a scheduled message for at most three days; an hour's margin absorbs a clock
@@ -366,6 +367,42 @@ def cancel(
     return mark(loop, now, "canceled", by=by, state="canceled", note=note)
 
 
+def reopen(
+    loop: Loop, now: datetime, *, by: str = "owner", note: str | None = None
+) -> Loop:
+    """A closed loop, open again, on the list it was on. Refused on a loop that is open.
+
+    A reminder still ahead comes back as it was. A time that has passed (or is too close
+    to schedule) is dropped, so that reopening never sets off a push there and then: the
+    loop is listed, and :func:`snooze` gives it a new time. What was dropped, and what
+    closed it, stay in the log. ``armed`` is left alone: a closed loop that still has it
+    is one whose cancel failed, and :func:`evaluate` needs it to cancel that copy.
+
+    >>> now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
+    >>> done = complete(new_loop("x", now=now, id="l"), now)
+    >>> back = reopen(done, now)
+    >>> back.state, back.log[-1]["event"], back.log[-1]["was"]
+    ('submitted', 'reopened', 'completed')
+    """
+    if loop.open:
+        raise ValueError(f"{loop.id} is already open")
+    detail = {"was": loop.state}
+    remind_at = loop.remind_at
+    if remind_at and to_utc(remind_at) <= to_utc(now) + MIN_SCHEDULE_LEAD:
+        detail["dropped"] = remind_at
+        remind_at = None
+    return mark(
+        loop,
+        now,
+        "reopened",
+        by=by,
+        detail=detail,
+        state="submitted",
+        remind_at=remind_at,
+        note=note,
+    )
+
+
 def snooze(
     loop: Loop,
     until: datetime | str,
@@ -414,7 +451,7 @@ def repeat_gap_days(repeat: Mapping[str, Any], *, since_start: timedelta) -> int
 
 #: Log events that are someone filing the loop (not the tick): a re-arm count starts
 #: again after one of them, and a fired loop they touched is no longer "unanswered".
-OWNER_EVENTS = frozenset({"created", "snoozed", "organised", "until-done"})
+OWNER_EVENTS = frozenset({"created", "snoozed", "organised", "until-done", "reopened"})
 
 
 @dataclass(frozen=True)

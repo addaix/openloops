@@ -208,7 +208,7 @@ def _applied(event: Mapping[str, Any], eid: str, store: Mapping[str, Any]) -> bo
 
 
 def _moved_since(loop: _loops.Loop, made: datetime) -> bool:
-    """Whether somebody gave the loop another time after *made*. An earlier tap counts from
+    """Whether somebody gave the loop another time, or reopened it, after *made*. An earlier tap counts from
     when it was made, not from when it was applied; what was answered on a push has no time
     to compare, nor has a tap applied before that time was kept."""
     for entry in loop.log:
@@ -216,7 +216,10 @@ def _moved_since(loop: _loops.Loop, made: datetime) -> bool:
             said = entry.get("tapped")
         elif "reply" in entry:
             continue
-        elif entry.get("event") in ("snoozed", "until-done") or "when" in entry:
+        elif (
+            entry.get("event") in ("snoozed", "until-done", "reopened")
+            or "when" in entry
+        ):
             said = entry.get("at")
         else:  # made, armed, pushed, or filed elsewhere at the same time
             continue

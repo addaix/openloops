@@ -1753,6 +1753,74 @@ def done(
     return {**_summary(loop), **_warning(pending, settings)}
 
 
+def reopen(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str = "owner",
+    only_source: str | None = None,
+    is_closed: Any = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Open a closed loop again (:func:`openloops.loops.reopen`): nothing is pushed now.
+
+    A reminder still ahead is armed again. A repeating one whose time has passed takes
+    its next one; any other is listed without a time. One that waits on an
+    issue stops waiting when that issue is closed already, or the next tick would close
+    the loop again. Refused when another open loop already brings that issue back.
+    """
+    # GitHub is asked before the loops are held, as in :func:`remind`.
+    store = loops_store() if store is None else store
+    issue = _issue_of(find(store, ref, only_source=only_source))
+    over = bool(issue) and _asked_closed(issue, is_closed)
+    return _reopen(
+        ref,
+        over=over,
+        note=note,
+        by=by,
+        only_source=only_source,
+        store=store,
+        deliver=deliver,
+        settings=settings,
+        now=now,
+    )
+
+
+@_serialised
+def _reopen(
+    ref: str, *, over: bool, note, by, only_source, store, deliver, settings, now
+) -> dict[str, Any]:
+    """:func:`reopen`, once it is known whether the loop's issue is ``over`` (closed)."""
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    before = find(store, ref, only_source=only_source)
+    loop = _loops.reopen(before, now, by=by, note=note)
+    issue = _issue_of(before)
+    if issue and (twin := next(iter(_task_loops(store, issue)), None)):
+        raise ValueError(f"{twin.id} is open and already brings back {issue}")
+    if over:
+        why = f"{issue} is closed: this loop no longer waits on it"
+        loop = _loops.mark(loop, now, "condition-dropped", done_when=None, note=why)
+    dropped = next(e for e in reversed(loop.log) if e["event"] == "reopened")
+    if loop.repeat is not None and "dropped" in dropped:
+        try:
+            at = _loops.iso(_next_repeat(loop, now, settings))
+            loop = replace(loop, remind_at=at)
+        except Exception as exc:  # a record too damaged to repeat is still reopened
+            why = f"cannot repeat: {type(exc).__name__}: {exc}"
+            loop = _loops.mark(loop, now, "repeat-failed", by="tick", note=why)
+    loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
+    echo = _echo(loop, settings, now)
+    if "dropped" in dropped and not loop.remind_at:
+        echo += (
+            f"; its time has passed, `ol snooze {_short_id(loop)} WHEN` sets another"
+        )
+    return {**_summary(loop), "echo": echo}
+
+
 @_serialised
 def snooze(
     ref: str,
