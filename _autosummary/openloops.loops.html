@@ -762,8 +762,9 @@ The channel delivers it at <code class="docutils literal notranslate"><span clas
 slept past the horizon). Sent now, saying how late.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">woke</span></code>: due and armed, so the channel has delivered it; the loop now needs its
 owner (<code class="docutils literal notranslate"><span class="pre">input-required</span></code>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">disarm</span></code>: closed but still armed, or moved (snoozed) outside the horizon while
-armed at its old time: cancel the channel’s copy.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">disarm</span></code>: closed while the channel may hold a copy (scheduled, or pushed and not
+taken back), or moved (snoozed) outside the horizon while armed at its old time:
+cancel the channel’s copy.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">rearm</span></code>: fired and still open, so it comes back at <code class="docutils literal notranslate"><span class="pre">at</span></code> (the next morning),
 under the <code class="docutils literal notranslate"><span class="pre">rearm</span></code> policy (<a class="reference internal" href="#openloops.loops.Rearm" title="openloops.loops.Rearm"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rearm</span></code></a>: a cap per loop, a budget per morning;
 <code class="docutils literal notranslate"><span class="pre">None</span></code> turns it off). A loop the policy will not bring back waits in the review.</p></li>

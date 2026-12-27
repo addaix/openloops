@@ -832,6 +832,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    came from; ``texts`` is every text of the turn, in order, ``reply`` being the last</span>
 <span class="sd">    of them; ``followed_up_at`` is when a typed prompt next arrived in the session, ``''``</span>
 <span class="sd">    if none did. All three default to empty.</span>
+
+<span class="sd">    ``text_uuids`` and ``text_times`` run beside ``texts``: the id of the record each text</span>
+<span class="sd">    came from and when it was said, so that a reader can point at, and date, something a</span>
+<span class="sd">    session said in the middle of a turn. A transcript copied into another (a fork, a</span>
+<span class="sd">    resume) holds the same ids.</span>
 <span class="sd">    """</span>
 
     <span class="n">session</span><span class="p">:</span> <span class="nb">str</span>
@@ -847,6 +852,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">reply_uuid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">texts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">followed_up_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">text_uuids</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">text_times</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
 <div class="viewcode-block" id="Exchange.as_dict">
 <a class="viewcode-back" href="../../_autosummary/openloops.html#openloops.Exchange.as_dict">[docs]</a>
@@ -856,6 +863,8 @@ window.runMermaid = runMermaid;</script>
             <span class="o">**</span><span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span>
             <span class="s2">"questions"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">questions</span><span class="p">),</span>
             <span class="s2">"texts"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">texts</span><span class="p">),</span>
+            <span class="s2">"text_uuids"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">text_uuids</span><span class="p">),</span>
+            <span class="s2">"text_times"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">text_times</span><span class="p">),</span>
         <span class="p">}</span></div>
 </div>
 
@@ -976,6 +985,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">),</span>
                 <span class="s2">"questions"</span><span class="p">:</span> <span class="n">question_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">origin</span> <span class="o">==</span> <span class="n">HUMAN</span> <span class="k">else</span> <span class="p">(),</span>
                 <span class="s2">"texts"</span><span class="p">:</span> <span class="p">(),</span>
+                <span class="s2">"text_uuids"</span><span class="p">:</span> <span class="p">(),</span>
+                <span class="s2">"text_times"</span><span class="p">:</span> <span class="p">(),</span>
             <span class="p">}</span>
         <span class="k">elif</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"assistant"</span><span class="p">:</span>
             <span class="n">said</span> <span class="o">=</span> <span class="n">_text_of</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
@@ -984,6 +995,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">current</span><span class="p">[</span><span class="s2">"replied_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
                 <span class="n">current</span><span class="p">[</span><span class="s2">"reply_uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uuid"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
                 <span class="n">current</span><span class="p">[</span><span class="s2">"texts"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">current</span><span class="p">[</span><span class="s2">"texts"</span><span class="p">],</span> <span class="n">said</span><span class="p">)</span>
+                <span class="n">current</span><span class="p">[</span><span class="s2">"text_uuids"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">current</span><span class="p">[</span><span class="s2">"text_uuids"</span><span class="p">],</span> <span class="n">current</span><span class="p">[</span><span class="s2">"reply_uuid"</span><span class="p">])</span>
+                <span class="n">current</span><span class="p">[</span><span class="s2">"text_times"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">current</span><span class="p">[</span><span class="s2">"text_times"</span><span class="p">],</span> <span class="n">current</span><span class="p">[</span><span class="s2">"replied_at"</span><span class="p">])</span>
     <span class="n">close</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">_with_follow_ups</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
 

@@ -321,7 +321,7 @@ JSON-ready form (without the markdown body).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=(), reply_uuid='', texts=(), followed_up_at='')
+### *class* openloops.Exchange(session, uuid, origin, asked_at, prompt, reply='', replied_at='', sender='', message_id='', questions=(), reply_uuid='', texts=(), followed_up_at='', text_uuids=(), text_times=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -340,6 +340,11 @@ unread one (ADR-016, decision 5): `reply_uuid` is the id of the record `reply`
 came from; `texts` is every text of the turn, in order, `reply` being the last
 of them; `followed_up_at` is when a typed prompt next arrived in the session, `''`
 if none did. All three default to empty.
+
+`text_uuids` and `text_times` run beside `texts`: the id of the record each text
+came from and when it was said, so that a reader can point at, and date, something a
+session said in the middle of a turn. A transcript copied into another (a fork, a
+resume) holds the same ids.
 
 #### as_dict()
 

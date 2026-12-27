@@ -799,6 +799,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: that runs ahead of the server's.</span>
 <span class="n">MAX_HORIZON</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">71</span><span class="p">)</span>
 <span class="n">DFLT_HORIZON</span> <span class="o">=</span> <span class="n">MAX_HORIZON</span>
+<span class="c1">#: How long after a loop was closed a copy its log tells of is still taken back from the</span>
+<span class="c1">#: channel (one it is still ``armed`` for: until the channel has taken it back).</span>
+<span class="n">COPY_KEPT</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
 <span class="c1">#: Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.</span>
 <span class="n">MIN_SCHEDULE_LEAD</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
 
@@ -1306,6 +1309,39 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_left</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a closed loop may still have a copy in the channel, from its log: one was</span>
+<span class="sd">    scheduled or pushed there and not taken back since. ``armed`` alone cannot say: it is</span>
+<span class="sd">    the *next* delivery, and a loop that was just pushed or brought back has none yet.</span>
+
+<span class="sd">    A send the channel failed may have arrived all the same (it timed out): that copy is</span>
+<span class="sd">    asked for once, and a copy known to be there until the channel has taken it back.</span>
+<span class="sd">    ``False`` for a loop closed longer than :data:`COPY_KEPT` ago.</span>
+
+<span class="sd">    &gt;&gt;&gt; now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)</span>
+<span class="sd">    &gt;&gt;&gt; pushed = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")</span>
+<span class="sd">    &gt;&gt;&gt; closed = complete(pushed, now)</span>
+<span class="sd">    &gt;&gt;&gt; _copy_left(closed, now), _copy_left(mark(closed, now, "disarmed"), now)</span>
+<span class="sd">    (True, False)</span>
+<span class="sd">    """</span>
+    <span class="n">closed</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">)</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">TERMINAL</span><span class="p">),</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">closed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">to_utc</span><span class="p">(</span><span class="n">closed</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span> <span class="o">&gt;</span> <span class="n">COPY_KEPT</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">):</span>
+        <span class="n">event</span><span class="p">,</span> <span class="n">note</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">event</span> <span class="o">==</span> <span class="s2">"disarmed"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">event</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"armed"</span><span class="p">,</span> <span class="s2">"woke"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">event</span> <span class="o">==</span> <span class="s2">"delivery-failed"</span><span class="p">:</span>  <span class="c1"># its note starts with the action that failed</span>
+            <span class="k">if</span> <span class="n">note</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"disarm:"</span><span class="p">):</span>
+                <span class="n">asked</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">elif</span> <span class="n">note</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"arm:"</span><span class="p">,</span> <span class="s2">"deliver:"</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">asked</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
 <div class="viewcode-block" id="rearms">
 <a class="viewcode-back" href="../../_autosummary/openloops.loops.html#openloops.loops.rearms">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">rearms</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1400,8 +1436,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      slept past the horizon). Sent now, saying how late.</span>
 <span class="sd">    - ``woke``: due and armed, so the channel has delivered it; the loop now needs its</span>
 <span class="sd">      owner (``input-required``).</span>
-<span class="sd">    - ``disarm``: closed but still armed, or moved (snoozed) outside the horizon while</span>
-<span class="sd">      armed at its old time: cancel the channel's copy.</span>
+<span class="sd">    - ``disarm``: closed while the channel may hold a copy (scheduled, or pushed and not</span>
+<span class="sd">      taken back), or moved (snoozed) outside the horizon while armed at its old time:</span>
+<span class="sd">      cancel the channel's copy.</span>
 <span class="sd">    - ``rearm``: fired and still open, so it comes back at ``at`` (the next morning),</span>
 <span class="sd">      under the ``rearm`` policy (:class:`Rearm`: a cap per loop, a budget per morning;</span>
 <span class="sd">      ``None`` turns it off). A loop the policy will not bring back waits in the review.</span>
@@ -1424,7 +1461,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">armed_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">to_utc</span><span class="p">(</span><span class="n">armed_at</span><span class="p">)</span> <span class="o">==</span> <span class="n">when</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">armed</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">armed</span> <span class="ow">or</span> <span class="n">_copy_left</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">):</span>
                 <span class="n">actions</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"disarm"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">:</span> <span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">})</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">armed</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">armed_here</span><span class="p">:</span>
@@ -1449,6 +1486,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="n">when</span> <span class="o">-</span> <span class="n">now</span> <span class="o">&lt;=</span> <span class="n">horizon</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">armed_here</span><span class="p">:</span>
             <span class="n">actions</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"action"</span><span class="p">:</span> <span class="s2">"arm"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">:</span> <span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">})</span>
+    <span class="c1"># What is due goes out before copies are taken back: a channel may limit its calls.</span>
+    <span class="n">actions</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">action</span><span class="p">:</span> <span class="n">action</span><span class="p">[</span><span class="s2">"action"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"disarm"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">rearm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">actions</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_rearm_actions</span><span class="p">(</span><span class="n">loops</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">rearm</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">actions</span></div>
