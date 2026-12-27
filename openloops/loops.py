@@ -84,6 +84,8 @@ TERMINAL = frozenset({"completed", "failed", "canceled", "rejected"})
 #: that runs ahead of the server's.
 MAX_HORIZON = timedelta(hours=71)
 DFLT_HORIZON = MAX_HORIZON
+#: How long after a loop was closed its copy is still taken back from the channel.
+COPY_KEPT = timedelta(days=30)
 #: Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.
 MIN_SCHEDULE_LEAD = timedelta(seconds=15)
 
@@ -507,6 +509,30 @@ def fired_at(loop: Loop) -> datetime | None:
     return None
 
 
+def _copy_left(loop: Loop, now: datetime) -> bool:
+    """Whether a closed loop still has a copy in the channel, from its log: one was
+    scheduled or pushed there and not taken back since. ``armed`` alone cannot say: it is
+    the *next* delivery, and a loop that was just pushed or brought back has none yet.
+    ``False`` for a loop closed longer than :data:`COPY_KEPT` ago.
+
+    >>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    >>> pushed = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
+    >>> closed = complete(pushed, now)
+    >>> _copy_left(closed, now), _copy_left(mark(closed, now, "disarmed"), now)
+    (True, False)
+    """
+    last = next(
+        (
+            entry["event"]
+            for entry in reversed(loop.log)
+            if entry.get("event") in ("armed", "woke", "disarmed")
+        ),
+        "disarmed",
+    )
+    said = loop.log[-1].get("at") if loop.log else None
+    return last != "disarmed" and bool(said) and now - to_utc(said) <= COPY_KEPT
+
+
 def rearms(loop: Loop) -> int:
     """How many times the tick brought it back since someone last filed it."""
     return sum(1 for e in _since_owner(loop) if e.get("event") == "rearmed")
@@ -593,8 +619,9 @@ def evaluate(
       slept past the horizon). Sent now, saying how late.
     - ``woke``: due and armed, so the channel has delivered it; the loop now needs its
       owner (``input-required``).
-    - ``disarm``: closed but still armed, or moved (snoozed) outside the horizon while
-      armed at its old time: cancel the channel's copy.
+    - ``disarm``: closed while the channel holds a copy (scheduled, or pushed and not
+      taken back), or moved (snoozed) outside the horizon while armed at its old time:
+      cancel the channel's copy.
     - ``rearm``: fired and still open, so it comes back at ``at`` (the next morning),
       under the ``rearm`` policy (:class:`Rearm`: a cap per loop, a budget per morning;
       ``None`` turns it off). A loop the policy will not bring back waits in the review.
@@ -617,7 +644,7 @@ def evaluate(
             armed_at is not None and when is not None and to_utc(armed_at) == when
         )
         if not loop.open:
-            if loop.armed:
+            if loop.armed or _copy_left(loop, now):
                 actions.append({"action": "disarm", "id": loop.id})
             continue
         if loop.armed and not armed_here:

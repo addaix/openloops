@@ -102,7 +102,7 @@ def test_a_reminder_put_there_is_read_and_its_tick_marks_the_loop_done(world):
 
 
 def test_the_app_is_left_alone_again_once_its_last_reminder_is_answered(world):
-    # Answered before its push. Closed right after a re-arm, the receipt stays live: #576.
+    # Answered before its push; closed at other moments: test_closed_loop_copy.py.
     app, tick, kit = world("todo")
     R.remind("Water the plants", in_="30m", now=START, **kit)
     app.items["r1"] = True
