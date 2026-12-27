@@ -812,3 +812,20 @@ def test_a_search_only_candidate_with_no_edges_is_still_merely_counted():
     assert result["counts"]["without_edges"] == 1
     assert result["counts"]["unknown"] == 0
     assert result["rows"] == []
+
+
+def test_a_question_closed_by_voice_does_not_free_what_waited_on_it():
+    from openloops.blockers import _blockers_from
+
+    edge = {
+        "number": 7,
+        "state": "closed",
+        "repository": {"full_name": "a/b"},
+        "labels": [{"name": "needs-decision"}, {"name": "closed-by-voice"}],
+    }
+    state, evidence = _verdict(_blockers_from([edge]))
+    assert state == UNKNOWN and "without an answer" in evidence
+    # closed another way, or a plain chore closed by voice: free, as before
+    for labels in (["needs-decision"], ["closed-by-voice"]):
+        plain = {**edge, "labels": [{"name": n} for n in labels]}
+        assert _verdict(_blockers_from([plain]))[0] == UNBLOCKED
