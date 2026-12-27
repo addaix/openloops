@@ -469,7 +469,16 @@ def task_rows(
 
 
 #: What the board's record of a task says that its row does not show.
-_TASK_SAYS = ("ask", "impact", "task_labels", "need", "decision", "due", "command", "run")
+_TASK_SAYS = (
+    "ask",
+    "impact",
+    "task_labels",
+    "need",
+    "decision",
+    "due",
+    "command",
+    "run",
+)
 
 
 def _says(record: Mapping[str, Any]) -> str:
@@ -989,7 +998,9 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
         try:
             rest = _scrubbed(rest, scrub)
         except Exception:
-            rest = {k: v for k, v in rest.items() if k not in ("sources", "settled_note")}
+            rest = {
+                k: v for k, v in rest.items() if k not in ("sources", "settled_note")
+            }
         return {**rest, "rows": rows, "coming": coming, "held": held}
 
     if "needs_me" in data:

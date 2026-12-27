@@ -229,9 +229,7 @@ def _captures_as_issues(
     return {i: f"{repo}#{i.rpartition('#')[2]}" for i in wanted}
 
 
-def _rows(
-    problems: list[str], *, work_dir: str | None = None
-) -> list[dict[str, Any]]:
+def _rows(problems: list[str], *, work_dir: str | None = None) -> list[dict[str, Any]]:
     """Each covered source's own rows, not merged with another's."""
     from openloops.needs_me import SourceMissing, default_sources
 
@@ -311,8 +309,10 @@ def collect(
     issues = [r for r in wanted if is_issue(r)]
     others = {r for r in wanted if not is_issue(r)}
     rows = _rows(problems, work_dir=work_dir) if others or not refs else []
-    captures = {} if refs else _captures_as_issues(
-        [r["id"] for r in rows], problems, work_dir=work_dir
+    captures = (
+        {}
+        if refs
+        else _captures_as_issues([r["id"] for r in rows], problems, work_dir=work_dir)
     )
     local, about = [], {}
     for row in rows:
