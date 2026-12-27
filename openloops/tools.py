@@ -3093,16 +3093,25 @@ def reviewer_for_each(
 def _sorted_items(
     refs: Sequence[str] = (), *, work_dir: str | None = None
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """What :func:`openloops.triage_items.collect` gave, and its items sorted out."""
+    """What :func:`openloops.triage_items.collect` gave, and its items sorted out. With
+    *refs*, the items those repeat are read too, since a duplicate goes where they let it."""
     from openloops import triage as _triage
     from openloops.triage_items import collect
 
-    rules = _triage.load_rules()
+    rules, store = _triage.load_rules(), _triage.triage_store()
     found = collect(refs, work_dir=work_dir)
-    left = _triage.due(
-        found["items"], _triage.triage_store(), rules=rules, login=found["login"]
-    )
-    return found, _triage.sort_out(left, rules=rules)
+
+    def due(got: Mapping[str, Any]) -> list[dict[str, Any]]:
+        return _triage.due(got["items"], store, rules=rules, login=got["login"])
+
+    entries = due(found)
+    asked = len(entries)
+    if refs:
+        given = {e["item"]["id"].lower() for e in entries}
+        twins = {str((e["held"].get("duplicate_of") or {}).get("value") or "") for e in entries}
+        if twins := sorted(t for t in twins if ("#" in t or ":" in t) and t.lower() not in given):
+            entries += due(collect(twins, work_dir=work_dir))
+    return found, _triage.sort_out(entries, rules=rules)[:asked]
 
 
 def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, Any]:
@@ -3132,7 +3141,8 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
                      "due": due, "to": entry["to"], "why": entry["why"],
                      "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
         if refs:
-            rows[-1]["told"] = _triage.told(entry, _triage.triage_store())
+            told = _triage.told(entry, _triage.triage_store())
+            rows[-1]["told"] = [line for line in told if line["dim"] in left]
     problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
     return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
 
@@ -3200,8 +3210,8 @@ def triage_copy() -> str:
         return _copy.copy(
             _triage.triage_store(), words=words, kept=_copy.copies_store()
         )
-    except (OSError, ValueError) as exc:
-        return f"the triage record was not copied: {exc}"
+    except Exception as exc:  # the board is written: nothing here may stop its job
+        return f"the triage record was not copied: {type(exc).__name__}: {exc}"
 
 
 def triage_batches(

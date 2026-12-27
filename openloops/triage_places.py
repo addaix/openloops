@@ -116,12 +116,12 @@ def place_of(
 
 def judged_tasks(places: Mapping[str, Place]) -> dict[str, dict[str, Any]]:
     """What was judged of each task, by its id, for its card on the board: ``{to, why,
-    passes}``, a pass being ``{by, at, says: [[dimension, value, why]]}``, newest first.
+    passes}``, a pass being ``{by, at, says: [[dimension, value, why, detail]]}``, newest first.
 
-    >>> line = dict(dim='stale', value='no', why='asked', by='p', at='2026-12-01T09:00:00Z', left='')
+    >>> line = dict(dim='stale', value='no', why='asked', detail='', by='p', at='2026-12-01T09:00:00Z', left='')
     >>> found = judged_tasks({'tasks:a/b#1': {'to': 'agent', 'why': 'w', 'told': [line]}})
     >>> found['a/b#1']['passes']
-    [{'by': 'p', 'at': '2026-12-01T09:00:00Z', 'says': [['stale', 'no', 'asked']]}]
+    [{'by': 'p', 'at': '2026-12-01T09:00:00Z', 'says': [['stale', 'no', 'asked', '']]}]
     """
     found = {}
     for row_id, place in places.items():
@@ -132,7 +132,8 @@ def judged_tasks(places: Mapping[str, Place]) -> dict[str, dict[str, Any]]:
         for line in place["told"]:
             old = f" (to judge again: {line['left']})" if line["left"] else ""
             passes.setdefault((line["at"], line["by"]), []).append(
-                [line["dim"].replace("_", " "), said(line["value"]) + old, line["why"]]
+                [line["dim"].replace("_", " "), said(line["value"]) + old, line["why"],
+                 line["detail"]]
             )
         found[ref] = {"to": place["to"], "why": place["why"],
                       "passes": [{"by": by, "at": at, "says": says}

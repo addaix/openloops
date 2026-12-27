@@ -30,7 +30,7 @@ date: 2026-12-27
 
 - `openloops.triage` is pure; `openloops.triage_items` reads (GitHub, through `issue_now.read_nodes`, and this machine's records). `ol triage` and `ol triage-export` write nothing; `ol triage-batches` and `ol triage-import` write local files only.
 - A batch file holds the text of items, private ones included. It is readable by its owner alone, never written inside a git checkout, and credentials in it are withheld.
-- The record is on one machine until its export is imported on another. Nothing here copies or backs it up.
+- The record is on one machine until its export is imported on another. A command named in the settings can copy it (amendment 2); nothing else backs it up.
 - The record is not written on the issues themselves (see the second amendment).
 
 ## Amendment, 2026-12-27: Needs me leaves out what is settled
@@ -47,5 +47,5 @@ date: 2026-12-27
 ## Amendment 2, 2026-12-27: where a judgement is seen, and its copy
 
 - **No mark is written on an issue.** The aim is that a later pass, or a person, sees at once what was judged, by which pass and when; the record holds that. A comment on each issue would move GitHub's `updatedAt`, which the board's refresh, the claims and the held pull requests take for news, and the item would be read again for nothing.
-- **It is shown where one looks instead.** `ol triage owner/repo#N` prints each judgement with its reason, pass, date and rule version, and says which no longer count and why. The board's card folds the same (`judged` in `needs-me.json`, for tasks only, scrubbed item by item). The `openloops-needs-human` skill tells an agent that lands on an issue to ask `ol triage` first.
-- **The copy on another machine is a step of the hourly pass**, not a job of its own: the settings file's `triage.copy`, one command that is given every line on its input, at most once a day and only when the record changed. One machine writes, the other reads. A failed copy is said and tried again at the next pass.
+- **It is shown where one looks instead.** `ol triage owner/repo#N` prints each judgement with its reason, pass, date and rule version, and says which no longer count and why. The board's card folds the same but the rule version (`judged` in `needs-me.json`, for tasks only, scrubbed item by item). The `openloops-needs-human` skill tells an agent that lands on an issue to ask `ol triage` first.
+- **The copy on another machine is a step of the hourly pass**, not a job of its own: the settings file's `triage.copy`, one command that is given every line on its input, at most once a day and only when the record or the command changed, never an empty record. The command must end with an error when it did not keep the lines, as `ol triage-import -` does on an empty input. One machine writes, the other reads. A failed copy is said and tried again at the next pass.

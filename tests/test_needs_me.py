@@ -765,10 +765,23 @@ def test_a_card_folds_what_a_triage_judged_of_it():
     page = _page()
     block = page[page.index("/* What a triage judged of this item") : page.index("/* Everything else a card knows")]
     script = "const el = (t, a, ...k) => k.flat().filter(Boolean).join('|');\n" + block + """
-const j = {to: "agent", why: "has a safe default", passes: [{by: "p1", at: "2026-12-01T09:00:00Z", says: [["stale", "no", "asked"]]}]};
+const j = {to: "agent", why: "has a safe default", passes: [{by: "p1", at: "2026-12-01T09:00:00Z", says: [["stale", "no", "asked", "ask again"]]}]};
 console.log(JSON.stringify([judgedLines(undefined), judgedLines({to: "agent", why: ""}), judgedLines(j)]));
 """
     out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
     none, empty, told = json.loads(out.stdout)
     assert none is None and empty is None
-    assert told == "Triage: for an agent (has a safe default)|p1, 2026-12-01|stale: no| asked"
+    assert told == "Triage: for an agent (has a safe default)|p1, 2026-12-01|stale: no| asked| (ask again)"
+
+
+def test_the_weekly_review_leaves_the_cards_what_a_triage_told_them(tmp_path):
+    N.write_board(tmp_path, {**N.needs_me(sources={}, now=NOW), "judged": {
+        "a/b#1": {"to": "agent"}, "a/b#2": {"why": "ghp_" + "a1B2" * 9}}})  # fmt: skip
+    first = json.loads((tmp_path / "needs-me.json").read_text())
+    assert (list(first["judged"]), first["held"]) == (["a/b#1"], 1)
+    packet = {"at": "x", "needs_me": N.needs_me(sources={}, now=NOW), "review": {}}
+    N.write_board(tmp_path, packet)
+    told = lambda: json.loads((tmp_path / "needs-me.json").read_text())["needs_me"]
+    assert list(told()["judged"]) == ["a/b#1"]
+    N.write_board(tmp_path, packet)
+    assert list(told()["judged"]) == ["a/b#1"]

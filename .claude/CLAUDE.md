@@ -136,7 +136,7 @@ pass, or ignore that one failure in a root sandbox.
   run-time) — reads files already on disk, writes files the user already owns. The
   exceptions: `receiver_tick.py` (ADR-011), which nothing in the core imports, and `receiver_password.py` beside it; `remind.py` (ADR-013),
   which writes the loops store and reaches ntfy through correspond, imported by nothing in the core; the `gh` reads of
-  `obligations`/`tasks.gather`; the owner's own commands named in the settings file (`owner_command`: `pile.names`, `loops.sources`; none by default); and `board_refresh`'s optional `scp` publish to a host
+  `obligations`/`tasks.gather`; the owner's own commands named in the settings file (`owner_command`: `pile.names`, `loops.sources`, `triage.copy`; none by default); and `board_refresh`'s optional `scp` publish to a host
   the owner names (`--publish-to host:dir`, ADR-012); and the run plans (ADR-018):
   `runbook_run.py` runs owner-approved commands, `plan_approval.py` listens on 127.0.0.1 for one answer while `ol runbook-issue --page` waits, `runbook_issue.py` asks the reviewer model when the owner runs `ol runbook-issue`, and `closer.py` (ADR-015 §4) is the
   only module that writes to GitHub. Neither is imported by the core.

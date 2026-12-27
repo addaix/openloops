@@ -3603,11 +3603,13 @@ def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) 
             why = f": {t['why']}" if t["why"] else ""
             old = f"; no longer counts: {t['left']}" if t["left"] else ""
             lines.append(
-                f"      {t['dim']} = {as_words(t['value'])}{why}"
-                f"  ({t['by']}, {t['at'][:10]}, rule {t['rule']}{old})"
+                visible(
+                    f"      {t['dim']} = {as_words(t['value'])}{why}"
+                    f"  ({t['by']}, {t['at'][:10]}, rule {t['rule']}{old})"
+                )
             )
             if t["detail"]:
-                lines.append(f"        {t['detail']}")
+                lines.append(visible(f"        {t['detail']}"))
     if len(rows) > max(limit, 0):
         lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
     lines += [f"({p})" for p in out["problems"]]
@@ -3632,13 +3634,15 @@ def triage_import(
     """Add judgements to the record from the file PATH (- for stdin): JSON lines, or a
     JSON array. --batch FILE --by PASS [--model NAME]: a reader's answers to that batch.
     Nothing kept is ever replaced, so importing twice, or another machine's export, is
-    safe. Exit 1 when a line was refused (the others are kept)."""
+    safe. Exit 1 when a line was refused (the others are kept), or when it is empty."""
     try:
         text = (
             sys.stdin.read()
             if path == "-"
             else Path(path).expanduser().read_text("utf-8")
         )
+        if not text.strip():  # another machine's export that got lost on its way
+            raise ValueError(f"{'the input' if path == '-' else path} is empty")
         out = tools.triage_import(
             text, batch=batch, by=by, model=model, dry_run=dry_run
         )

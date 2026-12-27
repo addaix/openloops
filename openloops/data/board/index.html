@@ -1377,7 +1377,7 @@ function judgedLines(j) {
   const day = p => String(p.at).slice(0, 10);   // many a pass has its date in its name
   return el("details", { class: "judged" }, el("summary", { class: "small" }, `Triage: ${JUDGED_TO[j.to] || j.to} (${j.why})`),
     ...j.passes.map(p => el("div", { class: "small" }, el("p", {}, String(p.by).includes(day(p)) ? p.by : `${p.by}, ${day(p)}`),
-      el("ul", {}, (p.says || []).map(([dim, value, why]) => el("li", {}, el("b", {}, `${dim}: ${value}`), why ? ` ${why}` : ""))))));
+      el("ul", {}, (p.says || []).map(([dim, value, why, detail]) => el("li", {}, el("b", {}, `${dim}: ${value}`), why ? ` ${why}` : "", detail ? ` (${detail})` : ""))))));
 }
 /* Everything else a card knows, behind its heading. */
 function cardDetails(t, d, readOnlyOrg) {

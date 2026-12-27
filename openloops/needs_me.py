@@ -34,7 +34,6 @@ captures not yet sorted.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import os
@@ -956,12 +955,26 @@ def write_board(
     folder = Path(board_dir).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / NEEDS_ME_FILE
-    text = json.dumps(_scrubbed_record(data, scrub), indent=1, ensure_ascii=False)
+    record = _scrubbed_record(data, scrub)
+    needs = record.get("needs_me", record)
+    if "judged" not in data and (judged := _judged_there(path)):
+        needs["judged"] = judged  # the weekly review does not read the triage again
+    text = json.dumps(record, indent=1, ensure_ascii=False)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(text + "\n", encoding="utf-8")
     tmp.chmod(0o644)
     os.replace(tmp, path)
     return path
+
+
+def _judged_there(path: Path) -> dict[str, Any]:
+    """What the board's file already tells its cards of a triage, scrubbed when it was
+    written."""
+    try:
+        there = _read_json(path)
+        return dict(there.get("needs_me", there).get("judged") or {})
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
 
 
 def scrubbed(data: Mapping[str, Any]) -> dict:
@@ -1004,8 +1017,10 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
             }
         judged = {}
         for ref, said in (env.get("judged") or {}).items():
-            with contextlib.suppress(Exception):  # held back, like a row
+            try:
                 judged[ref] = _scrubbed(said, scrub)
+            except Exception:  # held back and counted, like a row
+                held += 1
         rest |= {"judged": judged} if judged else {}
         return {**rest, "rows": rows, "coming": coming, "held": held}
 

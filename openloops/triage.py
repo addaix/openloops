@@ -803,8 +803,8 @@ _STAYS = frozenset({OWNER, "agent", "own-steps", "unsorted"})
 
 def told(entry: Mapping[str, Any], store: Mapping[str, str]) -> list[dict[str, Any]]:
     """What was judged of one of :func:`due`'s entries, for a person or an agent to read:
-    per dimension the line that counts, else the newest one with ``left``, why it no longer
-    does. A dimension nobody judged is not in it.
+    per dimension the line that counts, else with ``left`` why none does, and the newest
+    line that is the reason for (the person's own word first). A dimension nobody judged is not in it.
 
     Each is ``{dim, value, why, detail, by, at, rule, left}``."""
     try:
@@ -815,9 +815,13 @@ def told(entry: Mapping[str, Any], store: Mapping[str, str]) -> list[dict[str, A
     dims = list(dict.fromkeys([*entry["held"], *left]))
     out = []
     for dim in dims:
-        line = entry["held"].get(dim) or max(
-            (r for r in rows if r["dim"] == dim), key=lambda r: r["at"], default=None
-        )
+        line = entry["held"].get(dim)
+        if not line:  # the newest, of those that gave the reason
+            own = [r for r in rows if r["dim"] == dim]
+            same = [r for r in own if r["print"] == entry["print"]]
+            some = {"date": [r for r in same if r["again"]], "rule": same}
+            line = max(some.get(left.get(dim)) or own,
+                       key=lambda r: (r["by"] == OWNER, r["at"]), default=None)  # fmt: skip
         if line:
             says = {k: line.get(k) or "" for k in ("dim", "value", "why", "detail", "by", "at", "rule")}
             out.append({**says, "value": line["value"], "left": left.get(dim, "")})
