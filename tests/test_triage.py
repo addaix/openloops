@@ -8,15 +8,18 @@ import hashlib
 import itertools
 import json
 import re
+import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from openloops import icebox, tools, triage as T, triage_items, triage_places
+from openloops import icebox, tools, triage as T, triage_copy, triage_items, triage_places
 from openloops import __main__ as cli
 from openloops.obligations import run_line_text
+from openloops.owner_command import Heard
 from openloops.stakes import expected_cost
+from openloops.store import config_path
 
 NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
 AT = "2026-12-27T10:00:00Z"
@@ -1115,3 +1118,81 @@ def test_a_thaw_is_news_and_an_icebox_mark_is_not():
 def test_no_triage_no_reading(monkeypatch):
     monkeypatch.setattr(triage_items, "collect", lambda *a, **k: 1 / 0)
     assert tools.triage_places() == ({}, "")
+
+
+# -- telling what was judged ----------------------------------------------------------------
+
+
+def test_triage_of_one_item_tells_each_judgement_and_which_no_longer_count(world, capsys):
+    judge_all(world)
+    cli.main(["triage", "acme/widget#2"])
+    said = capsys.readouterr().out
+    assert "stale = no" in said and "guards = none" in said
+    assert f", rule {RULES['dimensions']['stale']['rule']})" in said
+    assert "no longer counts" not in said
+    world["issues"]["acme/widget#2"]["body"] = "Now with a roof"
+    cli.main(["triage", "acme/widget#2"])
+    assert "no longer counts: changed" in capsys.readouterr().out
+    assert "told" not in tools.triage()["rows"][0]  # only for the items asked about
+
+
+def test_the_board_file_tells_each_task_what_was_judged_of_it(world, tmp_path):
+    judge_all(world)
+    secret = {**line("stale", "no", why="see /Users/ada/x", by="other"), "id": "acme/widget#2",
+              "at": "2199-01-01T00:00:00Z"}  # fmt: skip
+    tools.triage_import(json.dumps({**secret, "at": line()["at"]}))
+    tools.needs_me_board(work_dir=str(tmp_path))
+    text = (tmp_path / "board" / "needs-me.json").read_text()
+    judged = json.loads(text)["judged"]
+    assert set(judged) == {"acme/widget#1", "acme/widget#2"}  # tasks only
+    says = [s[:2] for p in judged["acme/widget#1"]["passes"] for s in p["says"]]
+    assert ["safe default", "yes"] in says and "/Users/ada" not in text
+
+
+# -- the copy on another machine ------------------------------------------------------------
+
+
+def _settings(words):
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"triage": {"copy": words}}))
+
+
+def test_the_record_is_copied_once_a_day_and_only_when_it_changed():
+    store, kept, given, now = {}, {}, [], datetime(2026, 12, 1, tzinfo=timezone.utc)
+    answer = [Heard()]
+
+    def run(words, *, text, timeout):
+        given.append(text)
+        return answer[0]
+
+    def copy(hours):
+        return triage_copy.copy(store, words=["x"], kept=kept, run=run,
+                                now=now + timedelta(hours=hours))  # fmt: skip
+
+    put(store, [line(value="soon")], [item()])
+    answer[0] = Heard(problem="x: no route")
+    assert "not copied: x: no route" in copy(0)
+    answer[0] = Heard()
+    assert copy(1) == "copied"  # a failure is tried again at the next pass
+    assert [json.loads(r)["value"] for r in given[-1].splitlines()] == ["soon"]
+    assert copy(30) == ""  # nothing new
+    put(store, [line(value="later", by="second pass")], [item()])
+    assert copy(20) == "" and copy(26) == "copied" and len(given) == 3
+    kept["last.json"] = "{"
+    assert copy(27) == "copied"
+
+
+def test_the_pass_copies_where_the_settings_say_and_a_bad_setting_stops_nothing(world, tmp_path):
+    judge_all(world)
+    out = tmp_path / "copy.jsonl"
+    board = lambda: tools.needs_me_board(work_dir=str(tmp_path))["copy"]
+    assert board() == ""  # none by default
+    _settings(["no-such-command"])
+    assert "not found" in board()
+    _settings(7)
+    assert "cannot read triage.copy" in board()
+    write = "import sys; open(sys.argv[1], 'w').write(sys.stdin.read())"
+    _settings([sys.executable, "-c", write, str(out)])
+    assert board() == "copied"
+    assert len(out.read_text().splitlines()) == len(tools.triage_export()["rows"])

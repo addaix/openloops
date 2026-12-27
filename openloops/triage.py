@@ -801,6 +801,38 @@ _SEEN = {OWNER: (OWNER,), "own-steps": (OWNER, "own-steps")}
 _STAYS = frozenset({OWNER, "agent", "own-steps", "unsorted"})
 
 
+def told(entry: Mapping[str, Any], store: Mapping[str, str]) -> list[dict[str, Any]]:
+    """What was judged of one of :func:`due`'s entries, for a person or an agent to read:
+    per dimension the line that counts, else the newest one with ``left``, why it no longer
+    does. A dimension nobody judged is not in it.
+
+    Each is ``{dim, value, why, detail, by, at, rule, left}``."""
+    try:
+        rows = _record_at(store, key_of(str(entry["item"]["id"]))).get("rows", ())
+    except ValueError:  # `due` says it, in the entry's problem
+        return []
+    left = {d["dim"]: d["reason"] for d in entry["due"]}
+    dims = list(dict.fromkeys([*entry["held"], *left]))
+    out = []
+    for dim in dims:
+        line = entry["held"].get(dim) or max(
+            (r for r in rows if r["dim"] == dim), key=lambda r: r["at"], default=None
+        )
+        if line:
+            says = {k: line.get(k) or "" for k in ("dim", "value", "why", "detail", "by", "at", "rule")}
+            out.append({**says, "value": line["value"], "left": left.get(dim, "")})
+    return out
+
+
+def said(value: Any) -> str:
+    """A judged value as words.
+
+    >>> said(["money", "privacy"]), said([]), said("later")
+    ('money, privacy', 'none', 'later')
+    """
+    return ", ".join(map(str, value)) or "none" if isinstance(value, list) else str(value)
+
+
 def sort_out(
     entries: Iterable[Mapping[str, Any]], *, rules: Rules | None = None
 ) -> list[dict[str, Any]]:

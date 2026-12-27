@@ -1370,6 +1370,15 @@ function card(t) {
   if (isOpen) kids.push(cardDetails(t, d, readOnlyOrg));
   return el("article", { class: "card" + (st === "done" ? " is-done" : "") + (acted.has(t.id) ? " acted" : ""), id: "c-" + key }, kids);
 }
+/* What a triage judged of this item, folded: where it sent it, then each pass with its date. */
+const JUDGED_TO = { owner: "for you", agent: "for an agent", "own-steps": "your own step, it can wait", close: "to close", unsorted: "not sorted yet" };
+function judgedLines(j) {
+  if (!j || !Array.isArray(j.passes) || !j.passes.length) return null;
+  const day = p => String(p.at).slice(0, 10);   // many a pass has its date in its name
+  return el("details", { class: "judged" }, el("summary", { class: "small" }, `Triage: ${JUDGED_TO[j.to] || j.to} (${j.why})`),
+    ...j.passes.map(p => el("div", { class: "small" }, el("p", {}, String(p.by).includes(day(p)) ? p.by : `${p.by}, ${day(p)}`),
+      el("ul", {}, (p.says || []).map(([dim, value, why]) => el("li", {}, el("b", {}, `${dim}: ${value}`), why ? ` ${why}` : ""))))));
+}
 /* Everything else a card knows, behind its heading. */
 function cardDetails(t, d, readOnlyOrg) {
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -1386,6 +1395,7 @@ function cardDetails(t, d, readOnlyOrg) {
     t.unblocks?.length ? el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")) : null,
     t.newer_verify ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)) : null,
     t.newer_command ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the command was updated in a comment (yours). Current command:"), el("pre", { class: "prompt cmd" }, t.newer_command)) : null,
+    judgedLines(NEEDS?.judged?.[t.id]),
     t.manual_task ? el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked") : null,
     t.confidence || t.impact || (t.task_labels || []).length ? el("div", { class: "meta" },
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,

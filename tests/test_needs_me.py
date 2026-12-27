@@ -756,3 +756,19 @@ def test_what_the_row_does_not_show_is_in_its_digest_and_not_in_the_list():
     assert print_of({"title": "half an emoji \ud83d"})
     data = N.needs_me(sources={"s": lambda now: N.ask_rows([ask])}, now=NOW)
     assert "says" not in data["rows"][0]
+
+
+def test_a_card_folds_what_a_triage_judged_of_it():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[page.index("/* What a triage judged of this item") : page.index("/* Everything else a card knows")]
+    script = "const el = (t, a, ...k) => k.flat().filter(Boolean).join('|');\n" + block + """
+const j = {to: "agent", why: "has a safe default", passes: [{by: "p1", at: "2026-12-01T09:00:00Z", says: [["stale", "no", "asked"]]}]};
+console.log(JSON.stringify([judgedLines(undefined), judgedLines({to: "agent", why: ""}), judgedLines(j)]));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    none, empty, told = json.loads(out.stdout)
+    assert none is None and empty is None
+    assert told == "Triage: for an agent (has a safe default)|p1, 2026-12-01|stale: no| asked"

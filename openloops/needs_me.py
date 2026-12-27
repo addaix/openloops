@@ -34,6 +34,7 @@ captures not yet sorted.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -994,13 +995,18 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
             return kept
 
         rows, coming = each("rows"), each("coming")
-        rest = {k: v for k, v in env.items() if k not in ("rows", "coming")}
+        rest = {k: v for k, v in env.items() if k not in ("rows", "coming", "judged")}
         try:
             rest = _scrubbed(rest, scrub)
         except Exception:
             rest = {
                 k: v for k, v in rest.items() if k not in ("sources", "settled_note")
             }
+        judged = {}
+        for ref, said in (env.get("judged") or {}).items():
+            with contextlib.suppress(Exception):  # held back, like a row
+                judged[ref] = _scrubbed(said, scrub)
+        rest |= {"judged": judged} if judged else {}
         return {**rest, "rows": rows, "coming": coming, "held": held}
 
     if "needs_me" in data:

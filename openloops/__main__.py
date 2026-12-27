@@ -2238,6 +2238,7 @@ def needs_me(
                 f"wrote {out['path']}: {out['total']} need you"
                 + ("" if out["listed"] else " (a source failed: see ol needs-me)")
                 + (f" ({out['note']})" if out["note"] else "")
+                + (f" (triage record: {out['copy']})" if out["copy"] else "")
             )
         )
     from openloops.needs_me import render_text
@@ -3571,8 +3572,11 @@ def _comma(text: str) -> list[str]:
 def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) -> str:
     """What a triage still has to judge, per dimension: never judged, changed since, judged
     by an older rule, or its date has come. And where the judged items go. REFs: only
-    those items (owner/repo#N, or a row's id in Needs me). --dims urgency,stale: only
+    those items (owner/repo#N, or a row's id in Needs me), each with what was judged, why,
+    by which pass, when and by which rule. --dims urgency,stale: only
     those. Writes nothing (ADR-033)."""
+    from openloops.triage import said as as_words
+
     out = tools.triage(refs, dims=_comma(dims))
     if json_out:
         return json.dumps(out, indent=1, ensure_ascii=False)
@@ -3595,6 +3599,15 @@ def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) 
         lines.append(
             f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else "")
         )
+        for t in row.get("told") or ():
+            why = f": {t['why']}" if t["why"] else ""
+            old = f"; no longer counts: {t['left']}" if t["left"] else ""
+            lines.append(
+                f"      {t['dim']} = {as_words(t['value'])}{why}"
+                f"  ({t['by']}, {t['at'][:10]}, rule {t['rule']}{old})"
+            )
+            if t["detail"]:
+                lines.append(f"        {t['detail']}")
     if len(rows) > max(limit, 0):
         lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
     lines += [f"({p})" for p in out["problems"]]

@@ -1723,13 +1723,15 @@ def needs_me(
 
 def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
     """Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;
-    the board's refresh publishes it. Returns ``{path, total, listed, settled, note, sources}``.
+    the board's refresh publishes it. Returns ``{path, total, listed, settled, note, copy, sources}``.
     The pile is read only from the board's ``pile.json`` (what is published stays in the
     board's scope), and the file carries the date of the last weekly review kept.
     Where a triage was made, its items are read again first (GitHub, about ten seconds), so
     that this and :func:`needs_me` leave out what is settled. A reading that failed leaves
-    nothing out."""
+    nothing out. The file also tells each task's card what was judged of it, and the record
+    is copied to where the settings say, once a day (:func:`triage_copy`)."""
     from openloops import needs_me as _nm
+    from openloops.triage_places import judged_tasks
     from openloops.weekly_review import last_review
 
     places, note = triage_places(work_dir=work_dir)
@@ -1738,10 +1740,12 @@ def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
     )
     if note:
         data["settled_note"] = note
+    data["judged"] = judged_tasks(places)  # for the cards of the board
     data["last_review"] = last_review()
     path = _nm.write_board(_nm.board_work(work_dir) / "board", data)
     return {"path": str(path), "total": data["total"], "listed": data["listed"],
-            "settled": data["settled"], "note": note, "sources": data["sources"]}  # fmt: skip
+            "settled": data["settled"], "note": note, "copy": triage_copy(),
+            "sources": data["sources"]}  # fmt: skip
 
 
 def weekly_review(
@@ -3107,8 +3111,9 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
 
     ``refs``: only these items (default: every reminder, task, capture and ask of Needs me).
     ``dims``: only these dimensions. Returns ``{items, rows, left, to, problems}``: a row is
-    ``{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}``; ``left``
-    counts, per dimension, the reasons; ``to`` counts the destinations."""
+    ``{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}``, with ``told``
+    (:func:`openloops.triage.told`: each value, why, by which pass and when) for ``refs``;
+    ``left`` counts, per dimension, the reasons; ``to`` counts the destinations."""
     from openloops import triage as _triage
     from openloops.egress import redact_credentials
 
@@ -3126,6 +3131,8 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
                      "title": redact_credentials(item["title"]),
                      "due": due, "to": entry["to"], "why": entry["why"],
                      "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
+        if refs:
+            rows[-1]["told"] = _triage.told(entry, _triage.triage_store())
     problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
     return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
 
@@ -3156,8 +3163,9 @@ def triage_places(
         for row_id, about in found["about"].items():
             if entry := by_item.get(about["item"]):
                 places[row_id] = _places.place_of(
-                    about["row"], item=about["item"], sorted_=entry
-                )
+                    about["row"], item=about["item"], sorted_=entry,
+                    told=_triage.told(entry, store),
+                )  # fmt: skip
             elif f"{about['item']}: closed" not in found["problems"]:
                 unread.add(about["item"])
         if unread:
@@ -3177,6 +3185,23 @@ def triage_places(
             _places.drop(board, store=_places.places_store())
         return {}, f"the triage could not be kept, so nothing is left out: {exc}"
     return places, note
+
+
+def triage_copy() -> str:
+    """Copy the triage record with the settings file's ``triage.copy`` command, at most once
+    a day (:mod:`openloops.triage_copy`). Returns ``"copied"``, ``""`` when none is named or
+    due, or what went wrong; never raises."""
+    from openloops import triage as _triage
+    from openloops import triage_copy as _copy
+
+    try:
+        if not (words := _copy.command()):
+            return ""
+        return _copy.copy(
+            _triage.triage_store(), words=words, kept=_copy.copies_store()
+        )
+    except (OSError, ValueError) as exc:
+        return f"the triage record was not copied: {exc}"
 
 
 def triage_batches(

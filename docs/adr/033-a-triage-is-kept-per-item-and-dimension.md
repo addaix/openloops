@@ -31,7 +31,7 @@ date: 2026-12-27
 - `openloops.triage` is pure; `openloops.triage_items` reads (GitHub, through `issue_now.read_nodes`, and this machine's records). `ol triage` and `ol triage-export` write nothing; `ol triage-batches` and `ol triage-import` write local files only.
 - A batch file holds the text of items, private ones included. It is readable by its owner alone, never written inside a git checkout, and credentials in it are withheld.
 - The record is on one machine until its export is imported on another. Nothing here copies or backs it up.
-- Next: a mark on the issue itself, in repositories only the person reads.
+- The record is not written on the issues themselves (see the second amendment).
 
 ## Amendment, 2026-12-27: Needs me leaves out what is settled
 
@@ -43,3 +43,9 @@ date: 2026-12-27
 - **Never left out**: a reminder, which the person set; anything past due, a task's own date included; the person's own step when it is judged urgent; a duplicate when the item it repeats is neither on this list nor among those counted (one judged urgent is left out only beside the item it repeats); a row the pass did not read or that is not judged. A thaw is news: the item is judged again.
 - **Rows are left out one by one, before those about one issue are merged**: a settled ask does not take its issue along. The counts are of rows left out, so an issue can be listed while an ask about it is counted.
 - **The judged urgency orders the rest.** An item judged `now` has its own tier, below what is past due and above the decisions; `soon` and `later` set the severity within a tier for what the person is to see, and never lower a `high` one. What goes to agents or to the closing list stays out even when judged `now`: the rule for reaching the person is about a safe default and the guards, not about haste.
+
+## Amendment 2, 2026-12-27: where a judgement is seen, and its copy
+
+- **No mark is written on an issue.** The aim is that a later pass, or a person, sees at once what was judged, by which pass and when; the record holds that. A comment on each issue would move GitHub's `updatedAt`, which the board's refresh, the claims and the held pull requests take for news, and the item would be read again for nothing.
+- **It is shown where one looks instead.** `ol triage owner/repo#N` prints each judgement with its reason, pass, date and rule version, and says which no longer count and why. The board's card folds the same (`judged` in `needs-me.json`, for tasks only, scrubbed item by item). The `openloops-needs-human` skill tells an agent that lands on an issue to ask `ol triage` first.
+- **The copy on another machine is a step of the hourly pass**, not a job of its own: the settings file's `triage.copy`, one command that is given every line on its input, at most once a day and only when the record changed. One machine writes, the other reads. A failed copy is said and tried again at the next pass.
