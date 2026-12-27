@@ -24,6 +24,7 @@ from openloops.triage import _name
 
 __all__ = [
     "DFLT_MAX_AGE",
+    "drop",
     "forget",
     "keep",
     "place_of",
@@ -116,12 +117,12 @@ def keep(
     read). *note*: what the pass could not do, for whoever shows the list."""
     record = {"v": 1, "at": at.isoformat(timespec="seconds"), "note": note,
               "rows": dict(places)}  # fmt: skip
-    key = _key(board)
-    try:
-        store[key] = json.dumps(record, indent=1)
-    except OSError:  # at least the last pass must not be used in its place
-        store.pop(key, None)
-        raise
+    store[_key(board)] = json.dumps(record, indent=1)
+
+
+def drop(board: str | Path, *, store: MutableMapping[str, str]) -> None:
+    """Remove the last pass of *board*, so that nothing is left out by it."""
+    store.pop(_key(board), None)
 
 
 def _checked(record: Any) -> tuple[datetime, dict[str, Place], str]:

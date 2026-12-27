@@ -3146,7 +3146,8 @@ def triage_places(
     try:
         store = _triage.triage_store()
         before = dict(store)
-        if not before:
+        if not before:  # nothing is judged (any more)
+            _places.drop(board, store=_places.places_store())
             return {}, ""
         found, entries = _sorted_items(work_dir=work_dir)
         by_item = {e["item"]["id"]: e for e in entries}
@@ -3170,7 +3171,9 @@ def triage_places(
                            if store.get(k := _triage.key_of(p["item"])) != before.get(k)]:  # fmt: skip
                 del places[row_id]  # judged again while this pass was reading
             _places.keep(places, board=board, store=kept, at=at, note=note)
-    except OSError as exc:
+    except OSError as exc:  # at least the last pass must not be used in its place
+        with contextlib.suppress(OSError):
+            _places.drop(board, store=_places.places_store())
         return {}, f"the triage could not be kept, so nothing is left out: {exc}"
     return places, note
 

@@ -522,6 +522,10 @@ def _clip(text: str, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+#: What a capture says that its row may show cut short, or not at all.
+_CAPTURE_SAYS = ("title", "words", "said")
+
+
 def pile_rows(
     items: Iterable[Mapping[str, Any]],
     now: datetime,
@@ -548,6 +552,7 @@ def pile_rows(
                          severity="medium" if stale else "low",
                          title=item.get("title") or item.get("words") or f"pile #{number}",
                          why=f"captured {_ago(days)}, not sorted" if days is not None else "captured, not sorted",
+                         says=_says({k: item.get(k) for k in _CAPTURE_SAYS}),
                          url=url, at=since, act="ol pile"))  # fmt: skip
     return rows
 

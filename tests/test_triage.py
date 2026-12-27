@@ -1077,15 +1077,24 @@ def test_an_import_is_kept_when_the_places_cannot_be_changed(world, monkeypatch)
     assert out["added"] == 1 and "until the next one" in out["problems"][-1]
 
 
-def test_a_pass_that_cannot_be_kept_removes_the_last_one():
-    class Full(dict):
-        def __setitem__(self, key, value):
-            raise OSError("disk full")
+@pytest.mark.parametrize("fault", [OSError("disk full"), BlockingIOError("held")])
+def test_a_pass_that_cannot_be_kept_removes_the_last_one(world, monkeypatch, fault):
+    judge_all(world)
+    tools.triage_places()
 
-    store = Full({triage_places._key("b"): "the last one"})
-    with pytest.raises(OSError):
-        triage_places.keep({}, board="b", store=store, at=NOW)
-    assert not store
+    def refused(*args, **kw):
+        raise fault
+
+    monkeypatch.setattr(triage_places, "keep", refused)
+    assert "could not be kept" in tools.triage_places()[1]
+    assert tools.needs_me()["settled"] == {}
+
+
+def test_an_emptied_record_leaves_nothing_out(world, monkeypatch):
+    judge_all(world)
+    tools.triage_places()
+    monkeypatch.setattr(T, "triage_store", dict)
+    assert tools.triage_places() == ({}, "") and tools.needs_me()["settled"] == {}
 
 
 def test_places_are_kept_per_board(world, tmp_path):

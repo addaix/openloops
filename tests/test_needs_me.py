@@ -750,6 +750,9 @@ def test_what_the_row_does_not_show_is_in_its_digest_and_not_in_the_list():
         N.task_rows([{**task, "task_labels": ["irreversible"]}], NOW))  # fmt: skip
     assert seen(N.task_rows([task], NOW)) == seen(
         N.task_rows([{**task, "checked_at": "2026-12-09"}], NOW + timedelta(days=9)))  # fmt: skip
+    capture = {"number": 5, "title": "Friday", "words": "buy brushes"}
+    assert seen(N.pile_rows([capture], NOW)) != seen(
+        N.pile_rows([{**capture, "words": "call the lawyer by noon"}], NOW))  # fmt: skip
     assert print_of({"title": "half an emoji \ud83d"})
     data = N.needs_me(sources={"s": lambda now: N.ask_rows([ask])}, now=NOW)
     assert "says" not in data["rows"][0]
