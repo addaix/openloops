@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T18:20:03Z",
+  "built_at": "2026-12-27T08:57:03Z",
   "package": {
     "name": "openloops",
-    "version": "0.1.324",
+    "version": "0.1.326",
     "display_name": "openloops",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "cc561d46a3141aecf51340f936d7381001cabe63",
-    "short_commit": "cc561d4",
+    "commit": "fa239d6cc71c2c4cba8c1c001b4ea825a820524b",
+    "short_commit": "fa239d6",
     "branch": "main",
-    "tags": [],
+    "tags": [
+      "0.1.326"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/addaix/openloops",
-    "commit_url": "https://github.com/addaix/openloops/commit/cc561d46a3141aecf51340f936d7381001cabe63",
+    "commit_url": "https://github.com/addaix/openloops/commit/fa239d6cc71c2c4cba8c1c001b4ea825a820524b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/openloops",
-    "sha": "cc561d46a3141aecf51340f936d7381001cabe63",
+    "sha": "e2f88770220254c19d7ad572094da5c8c284e975",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51988128443",
-    "run_url": "https://github.com/addaix/openloops/actions/runs/51988128443",
+    "run_id": "52083824455",
+    "run_url": "https://github.com/addaix/openloops/actions/runs/52083824455",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +62,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.324",
+    "latest": "0.1.326",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout cc561d46a3141aecf51340f936d7381001cabe63\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/openloops && cd openloops\ngit checkout fa239d6cc71c2c4cba8c1c001b4ea825a820524b\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
