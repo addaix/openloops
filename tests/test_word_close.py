@@ -131,6 +131,7 @@ OPTIONS = "**Ask:** pick a name\n\n**Recommendation:** the first one\n"
         ({"body": "## Options\n\n- A\n- B\n"}, True),
         ({"labels": ("manual-task",), "body": "**Ask:** which one, A or B?\n"}, True),
         ({"title": "Decide: close issues from voice"}, True),
+        ({"body": "Two ways.\n\nNeeds the user: A or B?"}, True),
         ({"body": "Which one?\n\n<!-- needs-human -->\n"}, True),
         # the marker of a manual task says who filed it, not that it asks something
         ({"labels": ("manual-task",), "body": "x\n\n<!-- needs-human -->\n"}, False),
@@ -172,10 +173,9 @@ def test_the_words_cannot_hide_whose_they_are(tmp_path, trick):
     assert lines[-2:] == ["", WORD_MARKER]
 
 
-@pytest.mark.parametrize("state, unlabelled", [("open", True), ("closed", False)])
-def test_a_close_that_failed_leaves_no_label_unless_it_worked(
-    tmp_path, state, unlabelled
-):
+@pytest.mark.parametrize("state, action", [("open", "refused"), ("closed", "closed")])
+def test_a_close_that_failed_leaves_no_label_unless_it_worked(tmp_path, state, action):
+    """A call that timed out may have worked: then it is a close like any other."""
     inner = fake_gh(close_status=1)
 
     def gh(args, *, input=None):
@@ -183,8 +183,9 @@ def test_a_close_that_failed_leaves_no_label_unless_it_worked(
             return 0, state
         return inner(args, input=input)
 
-    assert close(gh, tmp_path)["action"] == "refused"
-    assert any("--remove-label" in c for c in inner.calls) is unlabelled
+    assert close(gh, tmp_path)["action"] == action
+    assert any("--remove-label" in c for c in inner.calls) is (state == "open")
+    assert any(tmp_path.rglob("*.jsonl")) is (state == "closed")
 
 
 def test_a_close_that_cannot_be_labelled_is_not_made(tmp_path):

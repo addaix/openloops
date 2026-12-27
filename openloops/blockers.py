@@ -467,24 +467,6 @@ def _repo_of_blocker(edge: Mapping[str, Any]) -> str:
     return ""
 
 
-def _closed_unanswered(edge: Mapping[str, Any]) -> bool:
-    """Whether a blocker was closed by voice while it asked the owner for an answer.
-
-    >>> row = {"title": "Decide the name", "labels": [{"name": "closed-by-voice"}]}
-    >>> _closed_unanswered(row), _closed_unanswered({**row, "labels": []})
-    (True, False)
-    """
-    from openloops.word_close import WORD_LABEL, asks_for_an_answer
-
-    names = {
-        str(label.get("name", "")) if isinstance(label, Mapping) else str(label)
-        for label in edge.get("labels") or ()
-    }
-    return WORD_LABEL in names and asks_for_an_answer(
-        names, str(edge.get("body") or ""), str(edge.get("title") or "")
-    )
-
-
 def _blockers_from(edges: Iterable[Mapping[str, Any]]) -> tuple[Blocker, ...]:
     """Turn raw dependency rows into :class:`Blocker` values, judging nothing yet.
 
@@ -492,6 +474,8 @@ def _blockers_from(edges: Iterable[Mapping[str, Any]]) -> tuple[Blocker, ...]:
     ...                  'repository': {'full_name': 'acme/engine'}}])[0].ref
     'acme/engine#15 [closed]'
     """
+    from openloops.word_close import closed_unanswered
+
     blockers = []
     for edge in edges:
         if not isinstance(edge, Mapping):
@@ -504,7 +488,7 @@ def _blockers_from(edges: Iterable[Mapping[str, Any]]) -> tuple[Blocker, ...]:
                 state=state if state in (_OPEN, _CLOSED) else "",
                 url=str(edge.get("html_url") or ""),
                 closed_at=str(edge.get("closed_at") or ""),
-                unanswered=_closed_unanswered(edge),
+                unanswered=closed_unanswered(edge),
             )
         )
     return tuple(blockers)
@@ -519,7 +503,7 @@ def _verdict(blockers: Sequence[Blocker]) -> tuple[str, str]:
 
     Read it as a sequence of refusals: an unreadable blocker state is never rounded to
     either answer; one blocker still open is enough to keep the row blocked; only *all*
-    of them closed makes a row free, and not when one was a question closed by voice: the
+    of them closed makes a row free, and not when one was a decision closed by voice: the
     work that waits on its answer still has none.
 
     >>> _verdict([Blocker('acme/engine', 15, 'closed')])
@@ -546,7 +530,9 @@ def _verdict(blockers: Sequence[Blocker]) -> tuple[str, str]:
         )
     if unanswered := [b for b in blockers if b.unanswered]:
         return UNKNOWN, _evidence(
-            "closed by voice without an answer to its question:", _refs(unanswered)
+            "a decision closed by voice without an answer (answer it, then take its "
+            "label closed-by-voice off):",
+            _refs(unanswered),
         )
     return UNBLOCKED, _evidence("every blocker is closed:", _refs(blockers))
 

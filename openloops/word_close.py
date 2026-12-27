@@ -139,9 +139,23 @@ def is_word_close(body: str | None) -> bool:
     return bool(_MARKED.search(body or ""))
 
 
-#: A title or an ask that is a question or a choice, and a heading over a list of options.
+#: A title or an ask that is a question or a choice; a line that hands one over; a heading
+#: over a list of options.
 _ASKS = re.compile(r"\?|\b(?:decide|choose|pick)\b", re.IGNORECASE)
+_NEEDS = re.compile(
+    r"^\W*needs the (?:user|owner|human)\b", re.IGNORECASE | re.MULTILINE
+)
 _OPTIONS = re.compile(r"^#{1,6}\s*(?:the\s+)?options\b", re.IGNORECASE | re.MULTILINE)
+
+
+def _is_a_decision(names: set[str], body: str) -> bool:
+    """The plain signs: a label, the marker of a filed question, options, a recommendation."""
+    if names & {*ASK_LABELS, AGENT_DECIDED_LABEL}:
+        return True
+    if NEEDS_HUMAN_MARKER in body and MANUAL_TASK_LABEL not in names:
+        return True
+    record = parse_task_body(body)
+    return bool(record.options or record.recommendation or _OPTIONS.search(body))
 
 
 def asks_for_an_answer(
@@ -152,24 +166,45 @@ def asks_for_an_answer(
     Veto), the marker of a filed question, a title or an ask that puts a question, or a
     body that offers options, a recommendation or a default.
 
-    Wide on purpose: a wrong yes adds a sentence to a comment, a wrong no lets an
-    assistant's words pass for the owner's decision.
+    Wide on purpose, so only for what is said about a close: a wrong yes adds a sentence,
+    a wrong no lets an assistant's words pass for the owner's decision. What holds work
+    back is :func:`closed_unanswered`.
 
     >>> asks_for_an_answer(["Needs-Decision"], ""), asks_for_an_answer(["bug"], "It crashes.")
     (True, False)
     >>> asks_for_an_answer(["manual-task"], "**Ask:** pick one\\n\\n**Recommendation:** the first")
     True
     """
-    names = {str(label).lower() for label in labels}
-    if names & {*ASK_LABELS, AGENT_DECIDED_LABEL}:
-        return True
     body = body or ""
-    if NEEDS_HUMAN_MARKER in body and MANUAL_TASK_LABEL not in names:
+    if _is_a_decision({str(label).lower() for label in labels}, body):
         return True
     record = parse_task_body(body)
-    if record.options or record.recommendation or record.default or record.confidence:
+    if record.default or record.confidence or _NEEDS.search(body):
         return True
-    return bool(_ASKS.search(f"{title}\n{record.ask}") or _OPTIONS.search(body))
+    return bool(_ASKS.search(f"{title}\n{record.ask}"))
+
+
+def closed_unanswered(row: Mapping[str, Any]) -> bool:
+    """Whether an issue (GitHub's REST row) is a decision that was closed by voice, so that
+    work waiting on the decision still has none. Its label taken off says it was answered.
+
+    Only the plain signs count, since a wrong yes hides work that is free; and a manual
+    task closed as completed whose Verify is a command passed it, whatever it asked.
+
+    >>> row = {"state": "closed", "labels": [{"name": "closed-by-voice"}, {"name": "needs-decision"}]}
+    >>> closed_unanswered(row), closed_unanswered({**row, "state": "open"})
+    (True, False)
+    >>> closed_unanswered({**row, "labels": ["closed-by-voice"], "title": "Pick up the parcel"})
+    False
+    """
+    names = {name.lower() for name in _label_names(row)}
+    if str(row.get("state", "")).lower() != "closed" or WORD_LABEL not in names:
+        return False
+    body = str(row.get("body") or "")
+    checked = MANUAL_TASK_LABEL in names and row.get("state_reason") == "completed"
+    if checked and parse_verify(body)[0]:
+        return False
+    return _is_a_decision(names, body)
 
 
 def _norm(text: str) -> str:
@@ -330,13 +365,14 @@ def _closing_comment(comment: str, *, by: str, unanswered: bool) -> str:
     return f"{fixed}\n\n{quoted}\n\n{WORD_MARKER}"
 
 
-def _unlabel_if_open(ref: str, gh: Gh) -> None:
-    """After a close that failed: take the label off, unless the issue is closed after all
-    (a call that timed out may have worked, and then the lists must show it)."""
+def _closed_after_all(ref: str, gh: Gh) -> bool:
+    """After a close that failed: whether it worked all the same (a call that timed out may
+    have). If the issue is still open, its label comes off."""
     repo, number = ref.split("#")
     status, out = gh(["api", f"repos/{repo}/issues/{number}", "--jq", ".state"])
     if status == 0 and out.strip().lower() == "open":
         gh(["issue", "edit", number, "-R", repo, "--remove-label", WORD_LABEL])
+    return status == 0 and out.strip().lower() == "closed"
 
 
 def close_on_word(
@@ -447,8 +483,7 @@ def close_on_word(
         ["issue", "close", str(number), "-R", repo, "--reason", reason]
         + ["--comment", body]
     )
-    if status != 0:
-        _unlabel_if_open(ref, gh)
+    if status != 0 and not _closed_after_all(ref, gh):
         return {
             **_refuse(ref, f"gh refused the close: {out.strip()[:200]}"),
             "title": title,
