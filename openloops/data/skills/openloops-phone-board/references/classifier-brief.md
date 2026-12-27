@@ -62,7 +62,7 @@ Self-contained, paste-ready, starts with what to do and names the issue URL, e.g
 `npm-trusted-publisher` (configure OIDC trusted publishing on an existing package), `npm-first-publish` (a package that does not exist on npm yet needs a first publish / token), `npm-scope` (claim/create an npm org or scope), `npm-other`, `pypi-trusted-publisher`, `pypi-release`, `api-key` (create an account/key on a service and hand it over), `github-settings` (secrets, pages, actions, billing, repo settings), `server-chore` (run/install/deploy/approve on a server), `decision` (pick an option / give a go-ahead), `review-pr`, `merge-bot-pr` (dependabot-style bumps), `record` (record audio/video of yourself), `device-test` (try something on a phone/device), `listen-look` (judge audio/visuals), `live-check` (run something once with a real paid key/account), `purchase`, `mac-only`, `other`.
 
 ### `status`
-- `likely-done`: a comment or the state shows the ask was done; say which in `note`.
+- `likely-done`: a comment or the state shows the ask was done; say which in `note`. A comment that ends with `<!-- openloops-word-close -->` shows nothing: an assistant wrote it when it closed the issue by voice.
 - `not-for-user`: the item is labelled/title-matched but actually is agent work with nothing for the owner (common for items found by title "Decide…" without the manual-task label, and for PRs that only an agent needs to land: e.g. green CI, no review requested, nothing asked of the owner — but an open PR whose only remaining step is a human approve/merge counts as `open`).
 - `stale`: very old and probably moot; say why.
 - otherwise `open`.

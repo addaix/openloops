@@ -160,7 +160,7 @@ is the documented answer):
 sends a worker that checks this issue's author and label and then reverts only the
 commit the **Reverse** line names (or say
 so yourself in a comment here; a comment counts only if the owner wrote it by hand, not an agent filing under their
-login and not one carrying a `ptb:` marker). A
+login and not one carrying a `ptb:` marker or `<!-- openloops-word-close -->`, the comment of a close by voice). A
 vetoed decision is reversed; one nobody vetoes stands, and the owner closes it with
 **Keep**.
 ```
@@ -335,6 +335,8 @@ A predicate is good when:
 - **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring. A check that only shows something (`df -h /tmp`, `gh pr view 7 --json state`, `... | head`, `... | jq .x`, `... || true`) exits 0 whatever is true; `grep -q allowed` also matches `"allowed": false`; a device listing also shows simulators. `ol task-lint` reports these as `vacuous-verify`, and `ol done` and `ol owed` will not read them as done.
 
 Worked examples, one per ask shape (a secret set, a pull request merged, a version published, a DNS record, an access grant, a judgement call with `none possible`) are in [references/verify-examples.md](references/verify-examples.md). Run your predicate before you write it down.
+
+**The comment of a close by voice is never an answer.** It ends with `<!-- openloops-word-close -->`, and its issue carries the label `closed-by-voice` (ADR-020). An assistant wrote its words, whatever they say ("Yes, option B"), so they decide nothing: a question closed that way is still unanswered. When your work waits on it, ask again. Code tests it with `openloops.word_close.is_word_close`.
 
 **Do not close the issue on your own judgement.** If you later find the predicate passes,
 you may close it, quoting the command and its output in a closing comment. If you merely

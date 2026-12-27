@@ -2443,6 +2443,7 @@ def _issue_plan(
     from openloops.blockers import _repo_of_blocker, gh_blocked_by
     from openloops.issue_now import digest_of, late
     from openloops.runbook import placeholders
+    from openloops.word_close import closed_unanswered
 
     gh_kw = {"gh": gh} if gh is not None else {}
     issue = _closer.read_issue(ref, **gh_kw)
@@ -2471,6 +2472,15 @@ def _issue_plan(
     ]
     if waiting:
         raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+    if undecided := [
+        f"{_repo_of_blocker(e) or repo}#{e.get('number')}"
+        for e in edges
+        if closed_unanswered(e)
+    ]:
+        raise ValueError(
+            f"{where} waits on a decision that was closed by voice without an answer: "
+            f"{', '.join(undecided)}. Answer it, then take its label closed-by-voice off"
+        )
     history = ri.issue_history(where, **gh_kw)
     # The plan runs the body's blocks: they must be the person's own text (#189).
     if why := ri.foreign_edit_refusal(
