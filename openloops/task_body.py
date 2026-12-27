@@ -3,8 +3,8 @@
 A body is written from one template (``**Ask:**``, ``**Verify:**``, ``**Evidence:**``,
 ``**Blocks:**`` and, for a task with more to it, ``**Options:**``, ``**Recommendation:**``,
 ``**Default if no answer:**``, ``**Confidence:**``, ``**Impact:**``, ``**Command:**``,
-``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``). :func:`parse_task_body` reads those
-fields and :func:`labels_of` maps them to the labels agents file under, so two of them
+``**Risk:**``, ``**Browser prompt:**``, ``**Due:**``, ``**Expected cost:**``).
+:func:`parse_task_body` reads those fields and :func:`labels_of` maps them to the labels agents file under, so two of them
 cannot disagree about a task. Both are pure: no model, no network, no write. Applying a label
 is the caller's; this module only says which.
 
@@ -86,6 +86,7 @@ _FIELDS = {
     "command": "command",
     "risk": "risk",
     "browser prompt": "browser_prompt",
+    "expected cost": "expected_cost",
 }
 _FIELD_LINE = re.compile(
     r"^\*\*(?P<name>[A-Za-z][A-Za-z ]*?):\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE
@@ -122,6 +123,7 @@ class TaskBody:
     risk: str = ""
     browser_prompt: str = ""
     due: str = ""
+    expected_cost: str = ""
 
 
 def _fenced_or_inline(value: str) -> str:

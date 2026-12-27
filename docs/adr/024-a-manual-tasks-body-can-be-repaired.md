@@ -44,3 +44,12 @@ The owner asked for the command on its own line, to copy, and for GitHub labels 
 The two labels are the two values of one answer, "does the command need the owner's hands?", and `labels_of` never gives both. Add-only left both on an issue whenever a rule change (`command_risk.HANDS`) turned a command from unattended to attended, so a label search, or a person reading the issue, could take it for unattended (#457). So when the body gives `do/hands`, `repair_body` adds it, then removes `do/run`, and names it in `labels_swapped`; the lint's `labels-differ` is `auto` in that case. If `do/hands` cannot be added, `do/run` stays.
 
 It does not go the other way. `labels_of` reads the first command and known patterns only, so a body that seems to run unattended is weak evidence against a `do/hands` a person set, and removing it would hide that the owner is needed. That `do/hands` stays, `do/run` is not added beside it, and it is reported in `labels_extra`. When the body gives neither (it has no command), nothing is removed. Every other task label stays add-only.
+
+## Amendment (2026-12-27): a security chore says what is at stake
+
+"Rotate this key" costs a person minutes now against a loss that may never come, and a task that gives neither side cannot be judged. So the filing rules ask for four lines under `**Expected cost:**` when a task asks to rotate, revoke, purge or harden something: the chance in a year and from what, the worst loss and what caps it, whether it would be noticed, and what acting now costs against acting only if it happens. The lint reports a body without them (`expected-cost-missing`, `openloops.expected_cost`).
+
+- **Always a warning.** The two errors do not cost the same: a missed chore costs a person a question, and a refused filing could lose a real exposure. So the finding never stops a filing, no repair writes the lines, and one line answers a false alarm (`**Expected cost:** none: <reason>`).
+- **Only that the lines are there is checked**, not that the numbers are right: they are estimates, and the person reading them judges.
+- **It is about the person's time, not about protection.** The rules say that a low expected cost is a reason not to ask for a chore, never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure.
+- Known limit: the verbs and their objects are a word list (`CHORES`). An ask in other words ("make sure the old keys are deleted") is not reported.

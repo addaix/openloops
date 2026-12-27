@@ -45,6 +45,10 @@ What is checked, by code:
   text that says "button" is not browser work.
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older
   form), not alone in a ``text`` block the owner can copy in one tap.
+- ``expected-cost-missing``: the Ask or a step in a list asks to rotate, revoke, purge or
+  harden something, and the body lacks one of the four lines that say what is at stake
+  (:mod:`openloops.expected_cost`). Always a warning: it never stops a filing. The escape
+  hatch is ``**Expected cost:** none: <reason>``.
 - ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
   lacks: ``closer.repair_body`` adds it, and takes ``do/run`` off when the body gives
   ``do/hands``; any other task label the body does not give is the owner's to keep or
@@ -92,6 +96,7 @@ from openloops.browser_text import (
     prompt_line as _prompt_line,
     prose_lines as _prose_lines,
 )
+from openloops.expected_cost import chore_of, missing_lines
 
 __all__ = [
     "AUTO_REPAIRS",
@@ -839,6 +844,34 @@ def _due_findings(body: str) -> list[Finding]:
     return []
 
 
+#: A step already ticked off.
+_TICKED = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[xX]\]")
+
+
+def _cost_findings(body: str) -> list[Finding]:
+    """A security chore asked with no word on what is at stake."""
+    asked = []
+    for line in _current_lines(body):
+        step = _ASK.match(line) or _LIST_ITEM.match(line)
+        if not step or _TICKED.match(line) or _AGENT_SUBJECT.match(step.group("text")):
+            continue
+        if chore := chore_of(step.group("text")):
+            asked.append((chore, line))
+    if not asked or not (missing := missing_lines(body)):
+        return []
+    return [
+        Finding(
+            "expected-cost-missing",
+            "warning",
+            f'"{asked[0][0]}" is asked without its expected cost; missing: '
+            f"{', '.join(missing)} (one line each, as `**{missing[0]}:** ...`, or "
+            "`**Expected cost:** none: <reason>`)",
+            "author",
+            _ev(*(line for _, line in asked)),
+        )
+    ]
+
+
 def check_task(
     body: str, *, ref: str | None = None, labels: Iterable[str] | None = None
 ) -> tuple[Finding, ...]:
@@ -863,6 +896,7 @@ def check_task(
         *_inline_findings(body),
         *_browser_findings(body, ref),
         *_due_findings(body),
+        *_cost_findings(body),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]

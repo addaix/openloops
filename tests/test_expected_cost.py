@@ -1,0 +1,139 @@
+"""A security chore asked of a person carries its expected cost (ADR-024): which asks are
+one, what settles the finding, and that it never stops a filing. Every body is synthetic."""
+
+import time
+
+import pytest
+
+from openloops import skills
+from openloops.__main__ import main
+from openloops.expected_cost import COST_LINES, chore_of, missing_lines
+from openloops.task_body import parse_task_body
+from openloops.task_lint import check_task, repair_task
+
+CODE = "expected-cost-missing"
+VERIFY = "**Verify:** `test -f /nonexistent`\n"
+ASK = "**Ask:** Rotate the `WIDGET_API_KEY` of the hobby dashboard.\n\n"
+FOUR = (
+    "**Expected cost:** (estimates)\n"
+    "- **Chance in a year:** about 2 %: two people can read the log\n"
+    "- **Worst loss:** 30 a month, the provider's limit\n"
+    "- **Noticed:** the same day, by mail\n"
+    "- **Now or later:** 5 minutes now, the same 5 if it happens\n\n"
+)
+
+
+def found(body):
+    return [f for f in check_task(body) if f.code == CODE]
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Rotate the `WIDGET_API_KEY` secret",
+        "Decide whether to rotate the deploy key",
+        "Approve the key rotation",
+        "Regenerate the registry token at the provider",
+        "Rotate the leaked value of the release job",
+        "Make a new key, put it in the env file, and revoke the old one",
+        "Revoke the app's access to the calendar",
+        "Purge the old commits from the history",
+        "Ask support to purge pull request 7's refs",
+        "Harden the ssh settings of the build host",
+        "Create a new key pair and remove the old public key",
+    ],
+)
+def test_each_security_chore_is_reported(ask):
+    (f,) = found(f"**Ask:** {ask}.\n\n{VERIFY}")
+    assert (f.level, f.repair) == ("warning", "author")
+    assert all(label in f.message for label in COST_LINES)
+    assert "none: <reason>" in f.message  # the one line that answers a false alarm
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Rotate the picture by 90 degrees",
+        "Purge the CDN after the deploy",
+        "Do the owner's steps after the runner hardening",
+        "Set the `WIDGET_API_KEY` secret on the release repository",
+        "Create an API key and paste it when asked",
+        "Merge the change; do not rotate the key",
+        "Set a spending limit instead of rotating the key",
+        "Open https://example.com/keys/revoke and read what it says",
+        "Remove the old page about tokens",
+    ],
+)
+def test_other_asks_are_not(ask):
+    assert not found(f"**Ask:** {ask}.\n\n{VERIFY}")
+
+
+def test_a_step_in_a_list_counts_and_a_done_or_an_agents_step_does_not():
+    head = "**Ask:** Finish the clean-up.\n\n"
+    assert found(f"{head}1. Open the console.\n2. Revoke the old grant.\n\n{VERIFY}")
+    assert not found(f"{head}- [x] Revoke the old grant.\n- [ ] Read it.\n\n{VERIFY}")
+    assert not found(f"{head}- The agent will revoke the old grant.\n\n{VERIFY}")
+    assert not found(f"{head}## History\n\n- Revoke the old grant.\n\n{VERIFY}")
+    assert not found(f"{head}```text\n- Revoke the old grant.\n```\n\n{VERIFY}")
+
+
+def test_the_four_lines_settle_it_in_any_of_their_shapes():
+    table = "| | |\n|---|---|\n" + "".join(f"| **{x}** | no |\n" for x in COST_LINES)
+    plain = "".join(f"{x} (estimate): low\n" for x in COST_LINES)
+    for lines in (FOUR, FOUR.replace("- **", "**"), table, plain):
+        assert not found(ASK + lines + "\n" + VERIFY), lines
+
+
+def test_a_line_left_out_or_left_as_the_template_is_named():
+    (f,) = found(ASK + FOUR.replace("- **Noticed:** the same day, by mail\n", ""))
+    assert "missing: Noticed (" in f.message
+    template = "".join(f"- **{label}:** <how much>\n" for label in COST_LINES)
+    assert missing_lines(template) == COST_LINES
+    assert missing_lines(f"```text\n{FOUR}```\n<!--\n{FOUR}-->\n") == COST_LINES
+
+
+@pytest.mark.parametrize("said", ["none: it expires on 3 March", "None : no key here"])
+def test_one_line_answers_a_false_alarm(said):
+    assert not found(f"{ASK}**Expected cost:** {said}\n\n{VERIFY}")
+
+
+@pytest.mark.parametrize("said", ["none", "none:", "none: <reason>", "low"])
+def test_an_answer_with_no_reason_does_not(said):
+    assert found(f"{ASK}**Expected cost:** {said}\n\n{VERIFY}")
+
+
+def _file(folder, text):
+    path = folder / "body.md"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_it_never_refuses_a_filing_and_nothing_repairs_it(tmp_path, capsys):
+    assert CODE in [f.code for f in check_task(ASK + VERIFY)]
+    assert not main(["task-lint", "--body-file", str(_file(tmp_path, ASK + VERIFY))])
+    assert CODE in capsys.readouterr().out
+    repaired = repair_task(ASK + VERIFY, "me/r#1")
+    assert CODE in repaired.left and CODE not in repaired.applied
+
+
+def test_the_field_is_read_and_is_no_part_of_the_one_before_it():
+    record = parse_task_body(f"{ASK}**Blocks:** Nothing\n\n{FOUR}{VERIFY}")
+    assert record.blocks == "Nothing"
+    assert record.expected_cost.startswith("(estimates)")
+    assert "Now or later" in record.expected_cost
+
+
+def test_the_filing_rules_name_the_four_lines_as_the_lint_reads_them():
+    rules = skills.skills_dir() / "openloops-needs-human" / "SKILL.md"
+    text = rules.read_text(encoding="utf-8")
+    assert CODE in text and "`**Expected cost:** none: <reason>`" in text
+    assert all(f"- **{label}:** <" in text for label in COST_LINES)
+
+
+@pytest.mark.parametrize("unit", ["rotate ", "rotate the ", "a.b", "key ", "- **", "<"])
+def test_a_long_line_takes_linear_time(unit):
+    line = unit * (60_000 // len(unit))
+    start = time.perf_counter()
+    chore_of(line)
+    missing_lines(line)
+    assert time.perf_counter() - start < 5

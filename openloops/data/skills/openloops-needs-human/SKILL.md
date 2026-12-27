@@ -205,6 +205,12 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **A security chore carries its expected cost.** Before you ask the human to rotate, revoke, purge or harden something, write the four lines of `**Expected cost:**` (step 4), as estimates: how likely in a year and from what (who can really read it now: check the setting or the log itself, not what another issue says of it), the worst loss and what caps it, whether they would notice and how fast, and what acting now costs against acting only if it happens. Then:
+  - others would pay, or it cannot be undone: ask now;
+  - no cap, or nobody would notice: ask for the cheapest bound first (a spending limit, a narrower scope, an alert), and for the full chore on a real sign of exposure;
+  - capped, noticeable, undoable, and only the human's own loss: "do nothing until it happens" is a full answer. File nothing, and say in your closing message what you found, the four lines and that answer, so they can say otherwise.
+
+  What you could not find out counts as the worse case. This is about what you ask of the human's time: it is never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure.
 - **A real deadline goes on its own line, `**Due:** 2027-01-15`**, under `**Ask:**`: a date written YYYY-MM-DD first, then the reason if you like. It reaches the `due` of the row in `ol owed`, so a list can rank by it. No deadline, no line: never invent one.
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
@@ -238,7 +244,7 @@ List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --la
 
 ### 4. What goes in the body
 
-Four fields are required; `**Part of:**` and `**Session:**` are optional. Put them at the top, unfolded, in this order, and end the body with the marker line.
+Four fields are required; `**Part of:**` and `**Session:**` are optional, `**Expected cost:**` and `**Browser prompt:**` are for the tasks they describe. Put them at the top, unfolded, in this order, and end the body with the marker line.
 
 ```markdown
 **Ask:** <one line, imperative, the action the human takes>
@@ -250,6 +256,12 @@ Four fields are required; `**Part of:**` and `**Session:**` are optional. Put th
 **Blocks:** <one line: what stops until this is done. "Nothing" is a valid answer.>
 
 **Part of:** <owner/repo#N, only when that task does this one with others in one sitting: a batch then leaves this one out>
+
+**Expected cost:** <ONLY when the ask is to rotate, revoke, purge or harden something: the four lines below, as estimates. Asked for another reason (it expires, a provider requires it)? One line instead: `**Expected cost:** none: <reason>`.>
+- **Chance in a year:** <a number, and from what: who can read it now>
+- **Worst loss:** <how much, and what caps it, or "no cap">
+- **Noticed:** <how, and how fast, or "no">
+- **Now or later:** <minutes now, against minutes and loss if it happens first; the chance above which acting now pays>
 
 **Browser prompt:** <ONLY when a step is a click or form in a web console: the block `ol browser-prompt` writes (references/console-asks.md: the goal, the deepest https:// URL, the exact values, never a secret, and the stop rules). If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
 
@@ -456,6 +468,8 @@ ol task-lint "OWNER/REPO#${URL##*/}" --fix
 ```
 
 **A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step. `ol browser-prompt` writes it from the one template. The same rule holds outside a `manual-task`: a comment, an ordinary issue, a chat reply, a page ([references/console-asks.md](references/console-asks.md)).
+
+**Asking to rotate, revoke, purge or harden something?** Add the `**Expected cost:**` field and its four lines after `**Blocks:**` (step 4). `ol task-lint` warns when they are missing (`expected-cost-missing`); it does not refuse the filing for it.
 
 **Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 
