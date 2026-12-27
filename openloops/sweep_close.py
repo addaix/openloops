@@ -28,7 +28,6 @@ the core imports this module.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
@@ -37,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from openloops.obligations import DISCHARGED, OPEN, UNKNOWN, _repo_of
+from openloops.store import one_pass_at_a_time as _one_pass_at_a_time
 
 #: Two passes at least this far apart before the sweep closes a task (ADR-015 §6: "some
 #: minutes apart").
@@ -191,33 +191,6 @@ def decide(
     elif passes[-1] - passes[0] < min_gap:
         missing.append(f"its passes are less than {min_gap} apart")
     return (LOOKS_DONE, missing) if missing else (CLOSE, [])
-
-
-@contextlib.contextmanager
-def _one_pass_at_a_time(store: MutableMapping[str, str]):
-    """Hold a lock beside the default store while a pass reads and writes its records, so
-    a job and a manual run never interleave; another store is the caller's to guard."""
-    root = getattr(store, "root", None)
-    try:
-        import fcntl
-    except ImportError:  # no flock (Windows): one pass at a time is the caller's
-        fcntl = None
-    if root is None or fcntl is None:
-        yield
-        return
-    lock_path = (
-        Path(root).parent / f"{Path(root).name}.lock"
-    )  # outside the store's keys
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(lock_path, "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise BlockingIOError("another sweep pass is running") from exc
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def sweep_and_close(

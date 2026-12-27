@@ -3590,7 +3590,7 @@ def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) 
         lines.append(f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else ""))
     if len(rows) > max(limit, 0):
         lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
-    lines += [f"(not read: {p})" for p in out["problems"]]
+    lines += [f"({p})" for p in out["problems"]]
     return "\n".join(lines)
 
 
@@ -3599,28 +3599,32 @@ def triage_batches(
 ) -> str:
     """Write what is left to judge to FOLDER (new or empty), one file per reader with its
     instructions, only the dimensions due on each item. Then `ol triage-import ANSWERS
-    --batch FILE --by PASS`. The files hold the issues' text: keep them private."""
+    --batch FILE --by PASS`. The files hold the items' text, private ones included: never
+    in a git checkout, and put them in the bin once imported."""
     out = tools.triage_batches(folder, dims=_comma(dims), refs=_comma(refs), size=size)
     lines = [f"{out['items']} items in {len(out['files'])} batches", *out["files"]]
-    return "\n".join(lines + [f"(not read: {p})" for p in out["problems"]])
+    return "\n".join(lines + [f"({p})" for p in out["problems"]])
 
 
 def triage_import(
-    path: str, *, batch: str = "", by: str = "", dry_run: bool = False
+    path: str, *, batch: str = "", by: str = "", model: str = "", dry_run: bool = False
 ) -> str:
     """Add judgements to the record from the file PATH (- for stdin): JSON lines, or a
-    JSON array. --batch FILE --by PASS: a reader's answers to that batch. Nothing kept is
-    ever replaced, so importing twice, or another machine's export, is safe. Exit 1 when a
-    line was refused (the others are kept)."""
-    text = sys.stdin.read() if path == "-" else Path(path).expanduser().read_text("utf-8")
-    out = tools.triage_import(text, batch=batch, by=by, dry_run=dry_run)
+    JSON array. --batch FILE --by PASS [--model NAME]: a reader's answers to that batch.
+    Nothing kept is ever replaced, so importing twice, or another machine's export, is
+    safe. Exit 1 when a line was refused (the others are kept)."""
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).expanduser().read_text("utf-8")
+        out = tools.triage_import(text, batch=batch, by=by, model=model, dry_run=dry_run)
+    except OSError as exc:
+        raise ValueError(f"{exc.filename}: {exc.strerror}") from None
     lines = [
         f"{'would add' if dry_run else 'added'} {out['added']}, already there "
         f"{out['already']}, changed since they were read {out['changed']}, refused "
         f"{len(out['refused'])}"
     ]
     lines += [f"  line {r['line']} {r['id']} {r['dim']}: {r['reason']}" for r in out["refused"]]
-    lines += [f"(not read: {p})" for p in out["problems"]]
+    lines += [f"({p})" for p in out["problems"]]
     if out["refused"]:
         print("\n".join(lines))
         sys.exit(1)
@@ -3628,8 +3632,15 @@ def triage_import(
 
 
 def triage_export() -> str:
-    """Every judgement kept, as JSON lines, for `ol triage-import -` on another machine."""
-    return "\n".join(json.dumps(r, ensure_ascii=False) for r in tools.triage_export())
+    """Every judgement kept, as JSON lines, for `ol triage-import -` on another machine.
+    Exit 1 when a file of the record could not be read (the others are printed)."""
+    out = tools.triage_export()
+    text = "\n".join(json.dumps(r, ensure_ascii=False) for r in out["rows"])
+    if out["problems"]:
+        print(text)
+        print("\n".join(out["problems"]), file=sys.stderr)
+        sys.exit(1)
+    return text
 
 
 def _icebox_out(row: dict, json_out: bool) -> str:

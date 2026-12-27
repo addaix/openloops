@@ -149,6 +149,8 @@ def test_the_dispatch_list_is_the_public_surface():
         "done",
         "restore",
         "snooze",
+        "triage",
+        "triage_export",
         "until_done",
         "remind_tick",
         "method",

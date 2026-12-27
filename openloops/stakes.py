@@ -269,15 +269,19 @@ def read_plan(steps: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def expected_cost(pairs: Iterable[tuple[str, str]]) -> float:
+def expected_cost(
+    pairs: Iterable[tuple[str, str]],
+    *,
+    matrix: Mapping[str, Mapping[str, float]] | None = None,
+) -> float:
     """The mean cost of ``(look deserved, look given)`` pairs under the spec's ``costs``:
     how two sets of rules are compared, never by how often they are right (the errors do not
-    cost the same).
+    cost the same). *matrix*: another component's costs, truth then decision.
 
     >>> expected_cost([('calm', 'calm')])
     0.0
     """
-    matrix = spec()["costs"]["matrix"]
+    matrix = spec()["costs"]["matrix"] if matrix is None else matrix
     costs = [matrix[deserved][given] for deserved, given in pairs]
     return sum(costs) / len(costs) if costs else 0.0
 

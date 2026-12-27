@@ -3048,112 +3048,67 @@ def reviewer_for_each(
     )
 
 
-# The triage that remembers (ADR-033). `triage`, `triage_export` only read; `triage_import`
+# The triage that remembers (ADR-033). `triage` and `triage_export` only read; `triage_import`
 # writes the local record and `triage_batches` files in a folder you name, so those two are
 # NOT in `_dispatch_funcs`.
 
-#: The sources of Needs me that a triage covers: not drafts and replies, which hold other
-#: people's words and stay out of what a reader is handed.
-TRIAGE_SOURCES = ("loops", "tasks", "pile", "asks")
 
-
-def _triage_rows() -> tuple[list[dict[str, Any]], list[str]]:
-    """The rows a triage covers, and the sources that could not be read."""
-    from openloops.needs_me import default_sources, needs_me as _needs_me
-
-    sources = default_sources()
-    found = _needs_me(sources={k: sources[k] for k in TRIAGE_SOURCES if k in sources})
-    problems = [
-        f"{name}: {row['error']}"
-        for name, row in found["sources"].items()
-        if row["error"] and not row.get("missing")
-    ]
-    return found["rows"], problems
-
-
-def _triage_items(
-    refs: Sequence[str] = (), *, also: Sequence[str] = ()
-) -> dict[str, Any]:
-    """The items to triage: ``refs``, or every row of Needs me (and the issues ``also``),
-    with their text as GitHub has it now. Closed ones are left out."""
-    from openloops import triage as _triage
-    from openloops.closer import _gh_cli, _login
-
-    login = _triage.login_or_raise(_login(_gh_cli))
-    problems: list[str] = []
-    local: list[dict[str, Any]] = []
-    wanted = [r for r in refs if _triage.is_issue(r)]
-    if others := [r for r in refs if not _triage.is_issue(r)]:
-        rows, problems = _triage_rows()
-        local = [r for r in rows if r["id"] in others]
-        found = {r["id"] for r in local}
-        problems += [f"{r}: not in Needs me" for r in others if r not in found]
-    if not refs:
-        rows, problems = _triage_rows()
-        for row in rows:
-            if row["source"] == "tasks" and _triage.is_issue(row["ref"]):
-                wanted.append(row["ref"])
-            else:
-                local.append(row)
-        have = {r.lower() for r in wanted}
-        wanted += [r for r in also if r.lower() not in have]
-    read = _triage.read_items(wanted)
-    items = [i for i in read["items"] if i["state"] == "OPEN"]
-    items += [{"id": r["id"], "title": r["title"], "url": r.get("url")} for r in local]
-    problems += [f"{u['id']}: {u['reason']}" for u in read["unread"]]
-    closed = [i["id"] for i in read["items"] if i["state"] != "OPEN"]
-    return {"items": items, "login": login, "problems": problems, "closed": closed}
-
-
-def triage(
-    refs: Sequence[str] = (), *, dims: Sequence[str] = ()
-) -> dict[str, Any]:
+def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, Any]:
     """What a triage still has to judge, per dimension, and where the judged items go
     (:mod:`openloops.triage`, ADR-033). Reads GitHub and the local record; writes nothing.
 
-    ``refs``: only these items (default: every row of Needs me). ``dims``: only these
-    dimensions. Returns ``{items, rows, left, to, problems}``: a row is ``{id, url, title,
-    due: [{dim, reason}], to, why, judged: {dim: value}}``; ``left`` counts, per
-    dimension, the reasons; ``to`` counts the destinations."""
+    ``refs``: only these items (default: every reminder, task, capture and ask of Needs me).
+    ``dims``: only these dimensions. Returns ``{items, rows, left, to, problems}``: a row is
+    ``{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}``; ``left``
+    counts, per dimension, the reasons; ``to`` counts the destinations."""
     from openloops import triage as _triage
+    from openloops.triage_items import collect
 
     rules = _triage.load_rules()
-    found = _triage_items(refs)
-    store = _triage.triage_store()
-    every = _triage.due(found["items"], store, rules=rules, login=found["login"])
     asked = _triage.load_dims(rules, dims)
+    found = collect(refs)
+    entries = _triage.sort_out(
+        _triage.due(
+            found["items"], _triage.triage_store(), rules=rules, login=found["login"]
+        ),
+        rules=rules,
+    )
     left: dict[str, dict[str, int]] = {d: {} for d in asked}
     to: dict[str, int] = {}
     rows = []
-    for entry in every:
-        item, stale = entry["item"], {d["dim"] for d in entry["due"]}
-        held = {d: r for d, r in entry["latest"].items() if d not in stale}
-        goes = _triage.reach(held, rules=rules)
-        to[goes["to"]] = to.get(goes["to"], 0) + 1
-        due = [d for d in entry["due"] if d["dim"] in left]
+    for entry in entries:
+        item, due = entry["item"], [d for d in entry["due"] if d["dim"] in left]
+        to[entry["to"]] = to.get(entry["to"], 0) + 1
         for d in due:
             left[d["dim"]][d["reason"]] = left[d["dim"]].get(d["reason"], 0) + 1
         rows.append({"id": item["id"], "url": item.get("url"), "title": item["title"],
-                     "due": due, **goes, "judged": {d: r["value"] for d, r in held.items()}})  # fmt: skip
-    return {"items": len(rows), "rows": rows, "left": left, "to": to,
-            "problems": found["problems"]}  # fmt: skip
+                     "due": due, "to": entry["to"], "why": entry["why"],
+                     "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
+    problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
+    return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
 
 
 def triage_batches(
     folder: str, *, dims: Sequence[str] = (), refs: Sequence[str] = (), size: int = 25
 ) -> dict[str, Any]:
-    """Write what is left to judge to ``folder`` (new or empty; private files), one JSON
-    batch per reader, each with its instructions. Hand each to a reader, then give its
-    answers to :func:`triage_import`. Returns ``{files, items, problems}``."""
+    """Write what is left to judge to ``folder`` (new or empty, and not in a git checkout:
+    the files hold the items' text, private ones included), one JSON batch per reader, each
+    with its instructions. Hand each to a reader, then give its answers to
+    :func:`triage_import`. Returns ``{files, items, problems}``."""
     from openloops import triage as _triage
     from openloops.store import AtomicTextFiles
+    from openloops.triage_items import collect
 
-    path = Path(folder).expanduser()
+    path = Path(folder).expanduser().resolve()
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ValueError(f"{path} is not an empty folder")
+    if any((p / ".git").exists() for p in (path, *path.parents)):
+        raise ValueError(
+            f"{path} is in a git checkout: a batch holds private text, so keep it out of one"
+        )
     rules = _triage.load_rules()
     now = datetime.now(timezone.utc)  # before the read: a later edit counts as a change
-    found = _triage_items(refs)
+    found = collect(refs)
     left = _triage.due(found["items"], _triage.triage_store(), dims=dims, rules=rules,
                        login=found["login"])  # fmt: skip
     made = _triage.batches(left, size=size, rules=rules, now=now)
@@ -3163,45 +3118,48 @@ def triage_batches(
         name = f"batch-{number:02d}.json"
         files[name] = json.dumps(batch, indent=1, ensure_ascii=False)
         names.append(str(files.root / name))
-    return {"files": names, "items": sum(len(b["items"]) for b in made),
-            "problems": found["problems"]}  # fmt: skip
+    problems = found["problems"] + [e["problem"] for e in left if e["problem"]]
+    return {"files": names, "items": sum(len(b["items"]) for b in made), "problems": problems}  # fmt: skip
 
 
 def triage_import(
-    text: str, *, batch: str = "", by: str = "", dry_run: bool = False
+    text: str, *, batch: str = "", by: str = "", model: str = "", dry_run: bool = False
 ) -> dict[str, Any]:
     """Add judgements to the record: ``text`` is JSON lines, or one JSON array. With
-    ``batch`` (a file :func:`triage_batches` wrote), they are a reader's answers to it and
-    ``by`` names the pass. Lines without a fingerprint have their item read from GitHub.
-    Nothing is ever replaced. Returns :func:`openloops.triage.import_rows`'s counts."""
+    ``batch`` (a file :func:`triage_batches` wrote), they are a reader's answers to it,
+    ``by`` names the pass and ``model`` the reader. Lines without a fingerprint have their
+    item read again. Nothing is ever replaced. Returns
+    :func:`openloops.triage.import_rows`'s counts, and ``problems``."""
     from openloops import triage as _triage
-    from openloops.sweep_close import _one_pass_at_a_time
+    from openloops.store import one_pass_at_a_time
+    from openloops.triage_items import collect
 
-    rules = _triage.load_rules()
     rows, refused = _triage.parse_rows(text), []
     if batch:
-        if not by:
-            raise ValueError("say which pass this is: --by NAME")
         given = json.loads(Path(batch).expanduser().read_text(encoding="utf-8"))
-        rows, refused = _triage.answers(rows, given, by=by, rules=rules)
-    bare = [str(r.get("id") or "") for r in rows if not r.get("print")]
+        rows, refused = _triage.answers(rows, given, by=by, model=model)
+    bare = [str(r.get("id") or "") for r in rows
+            if isinstance(r, Mapping) and not r.get("print")]  # fmt: skip
     found: dict[str, Any] = {"items": [], "login": "", "problems": []}
-    if bare:
-        issues = [i for i in bare if _triage.is_issue(i)]
-        local = [i for i in bare if not _triage.is_issue(i)]
-        found = _triage_items(list(dict.fromkeys(issues + local)))
+    if bare := [i for i in dict.fromkeys(bare) if i]:
+        found = collect(bare)
     store = _triage.triage_store()
-    with _one_pass_at_a_time(store):
-        out = _triage.import_rows(rows, store=store, items=found["items"],
-                                  login=found["login"], rules=rules, dry_run=dry_run)  # fmt: skip
+    try:
+        with one_pass_at_a_time(store, what="triage import"):
+            out = _triage.import_rows(rows, store=store, items=found["items"],
+                                      login=found["login"], dry_run=dry_run)  # fmt: skip
+    except BlockingIOError as exc:
+        raise ValueError(f"{exc}: try again when it is done") from None
     return {**out, "refused": refused + out["refused"], "problems": found["problems"]}
 
 
-def triage_export() -> list[dict[str, Any]]:
-    """Every judgement kept, oldest first, for another machine's :func:`triage_import`."""
+def triage_export() -> dict[str, Any]:
+    """Every judgement kept, for another machine's :func:`triage_import`: ``{rows,
+    problems}``, oldest first, ``problems`` naming the files that could not be read."""
     from openloops import triage as _triage
 
-    return _triage.export_rows(_triage.triage_store())
+    rows, problems = _triage.export_rows(_triage.triage_store())
+    return {"rows": rows, "problems": problems}
 
 
 #: Single source of truth for what every surface exposes. The CLI dispatches this list;

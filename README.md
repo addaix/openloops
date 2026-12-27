@@ -267,12 +267,12 @@ Sorting a long list is work, and it should be done once. `ol triage` shows what 
 
 ```bash
 ol triage                                     # what is left, and where the judged items go
-ol triage-batches ~/triage-today              # only what is left, as files to hand to readers
+ol triage-batches ~/triage-today              # only what is left, as files to hand to readers (private text)
 ol triage-import answers.json --batch ~/triage-today/batch-01.json --by "today's pass"
 ol triage-export | ssh other ol triage-import -   # the same record on another machine
 ```
 
-openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The dimensions and the rule for what reaches you are data, in `openloops/data/triage.json` ([ADR-033](docs/adr/033-a-triage-is-kept-per-item-and-dimension.md)).
+openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The batches and the export hold the text and the reasons of private items: keep them out of any repository, and put the batches in the bin once their answers are imported. The dimensions and the rule for what reaches you are data, in `openloops/data/triage.json` ([ADR-033](docs/adr/033-a-triage-is-kept-per-item-and-dimension.md)).
 
 ## `?` means nothing was checked — read this once
 
