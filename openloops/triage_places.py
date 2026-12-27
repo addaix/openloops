@@ -13,19 +13,20 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Collection, Mapping, MutableMapping
+from collections.abc import Collection, Mapping, MutableMapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from openloops.store import one_pass_at_a_time
-from openloops.triage import _name
+from openloops.triage import _name, said
 
 __all__ = [
     "DFLT_MAX_AGE",
     "drop",
     "forget",
+    "judged_tasks",
     "keep",
     "place_of",
     "places_store",
@@ -90,10 +91,17 @@ def print_of(row: Mapping[str, Any]) -> str:
     return hashlib.sha256(says.encode()).hexdigest()[:12]
 
 
-def place_of(row: Mapping[str, Any], *, item: str, sorted_: Mapping[str, Any]) -> Place:
+def place_of(
+    row: Mapping[str, Any],
+    *,
+    item: str,
+    sorted_: Mapping[str, Any],
+    told: Sequence[Mapping[str, Any]] = (),
+) -> Place:
     """The place of *row*, which is about *item*, from what
     :func:`openloops.triage.sort_out` says of that item. ``repeats`` names the item it is a
-    duplicate of, when that is why it goes to the closing list."""
+    duplicate of, when that is why it goes to the closing list; ``told``, what was judged
+    of it (:func:`openloops.triage.told`)."""
     repeats = sorted_.get("repeats")
     return {
         "item": _name(item),
@@ -102,7 +110,35 @@ def place_of(row: Mapping[str, Any], *, item: str, sorted_: Mapping[str, Any]) -
         "why": sorted_["why"],
         "urgency": (sorted_["held"].get("urgency") or {}).get("value"),
         "repeats": _name(repeats) if repeats else None,
+        "told": [dict(line) for line in told],
     }
+
+
+def judged_tasks(places: Mapping[str, Place]) -> dict[str, dict[str, Any]]:
+    """What was judged of each task, by its id, for its card on the board: ``{to, why,
+    passes}``, a pass being ``{by, at, says: [[dimension, value, why, detail]]}``, newest first.
+
+    >>> line = dict(dim='stale', value='no', why='asked', detail='', by='p', at='2026-12-01T09:00:00Z', left='')
+    >>> found = judged_tasks({'tasks:a/b#1': {'to': 'agent', 'why': 'w', 'told': [line]}})
+    >>> found['a/b#1']['passes']
+    [{'by': 'p', 'at': '2026-12-01T09:00:00Z', 'says': [['stale', 'no', 'asked', '']]}]
+    """
+    found = {}
+    for row_id, place in places.items():
+        source, _, ref = row_id.partition(":")
+        if source != "tasks" or not place.get("told"):
+            continue
+        passes: dict[tuple[str, str], list[list[str]]] = {}
+        for line in place["told"]:
+            old = f" (to judge again: {line['left']})" if line["left"] else ""
+            passes.setdefault((line["at"], line["by"]), []).append(
+                [line["dim"].replace("_", " "), said(line["value"]) + old, line["why"],
+                 line["detail"]]
+            )
+        found[ref] = {"to": place["to"], "why": place["why"],
+                      "passes": [{"by": by, "at": at, "says": says}
+                                 for (at, by), says in sorted(passes.items(), reverse=True)]}  # fmt: skip
+    return found
 
 
 def keep(

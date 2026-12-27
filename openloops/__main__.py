@@ -2238,6 +2238,7 @@ def needs_me(
                 f"wrote {out['path']}: {out['total']} need you"
                 + ("" if out["listed"] else " (a source failed: see ol needs-me)")
                 + (f" ({out['note']})" if out["note"] else "")
+                + (f" (triage record: {out['copy']})" if out["copy"] else "")
             )
         )
     from openloops.needs_me import render_text
@@ -3571,8 +3572,11 @@ def _comma(text: str) -> list[str]:
 def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) -> str:
     """What a triage still has to judge, per dimension: never judged, changed since, judged
     by an older rule, or its date has come. And where the judged items go. REFs: only
-    those items (owner/repo#N, or a row's id in Needs me). --dims urgency,stale: only
+    those items (owner/repo#N, or a row's id in Needs me), each with what was judged, why,
+    by which pass, when and by which rule. --dims urgency,stale: only
     those. Writes nothing (ADR-033)."""
+    from openloops.triage import said as as_words
+
     out = tools.triage(refs, dims=_comma(dims))
     if json_out:
         return json.dumps(out, indent=1, ensure_ascii=False)
@@ -3595,6 +3599,17 @@ def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) 
         lines.append(
             f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else "")
         )
+        for t in row.get("told") or ():
+            why = f": {t['why']}" if t["why"] else ""
+            old = f"; no longer counts: {t['left']}" if t["left"] else ""
+            lines.append(
+                visible(
+                    f"      {t['dim']} = {as_words(t['value'])}{why}"
+                    f"  ({t['by']}, {t['at'][:10]}, rule {t['rule']}{old})"
+                )
+            )
+            if t["detail"]:
+                lines.append(visible(f"        {t['detail']}"))
     if len(rows) > max(limit, 0):
         lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
     lines += [f"({p})" for p in out["problems"]]
@@ -3619,13 +3634,15 @@ def triage_import(
     """Add judgements to the record from the file PATH (- for stdin): JSON lines, or a
     JSON array. --batch FILE --by PASS [--model NAME]: a reader's answers to that batch.
     Nothing kept is ever replaced, so importing twice, or another machine's export, is
-    safe. Exit 1 when a line was refused (the others are kept)."""
+    safe. Exit 1 when a line was refused (the others are kept), or when it is empty."""
     try:
         text = (
             sys.stdin.read()
             if path == "-"
             else Path(path).expanduser().read_text("utf-8")
         )
+        if not text.strip():  # another machine's export that got lost on its way
+            raise ValueError(f"{'the input' if path == '-' else path} is empty")
         out = tools.triage_import(
             text, batch=batch, by=by, model=model, dry_run=dry_run
         )

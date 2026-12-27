@@ -9,6 +9,9 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- `ol triage owner/repo#N` tells what was judged of one item: each value with its reason, the pass, the date and the version of the rule, and which no longer count. The board's card shows it too, folded (ADR-033).
+- `triage.copy` in the settings file: a command that is given the triage record, at most once a day and only when it changed, by the hourly `ol needs-me --write-board`. For a second machine that reads it.
+- `ol triage-import` ends with an error when its input is empty.
 - `exchanges()` gives each text of a turn its record's id and its time (`text_uuids`, `text_times`, beside `texts`), so that a reader can point at what a session said in the middle of a turn.
 - `ol needs-me` leaves out what a triage settled (for agents, to close, your own steps that can wait) and says how many; `--all` lists it too. What was judged urgent comes right after what is past due. The GitHub reading behind it is used for six hours at most; after that, or when it failed, the list is whole and says why. The board and the weekly review follow (ADR-033).
 - A close by voice (`ol close-issue`) is not an answer. Its comment opens by saying whose words follow, quotes them, and ends with a hidden marker (`word_close.is_word_close`); on an issue that asks for a decision it says that the question was not answered. `ol blocked`, `ol unblocks` and `ol runbook-issue` do not call work free that waited on such a decision, until the label `closed-by-voice` is taken off. The label `closed-by-voice` goes on first, and without it nothing is closed; `ol voice-log` shows which ones asked for an answer, and says so when its list may lack some (ADR-020, #577).

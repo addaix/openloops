@@ -8,15 +8,18 @@ import hashlib
 import itertools
 import json
 import re
+import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from openloops import icebox, tools, triage as T, triage_items, triage_places
+from openloops import icebox, tools, triage as T, triage_copy, triage_items, triage_places
 from openloops import __main__ as cli
 from openloops.obligations import run_line_text
+from openloops.owner_command import Heard
 from openloops.stakes import expected_cost
+from openloops.store import config_path
 
 NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
 AT = "2026-12-27T10:00:00Z"
@@ -1115,3 +1118,145 @@ def test_a_thaw_is_news_and_an_icebox_mark_is_not():
 def test_no_triage_no_reading(monkeypatch):
     monkeypatch.setattr(triage_items, "collect", lambda *a, **k: 1 / 0)
     assert tools.triage_places() == ({}, "")
+
+
+# -- telling what was judged ----------------------------------------------------------------
+
+
+def test_triage_of_one_item_tells_each_judgement_and_which_no_longer_count(world, capsys):
+    judge_all(world)
+    cli.main(["triage", "acme/widget#2"])
+    said = capsys.readouterr().out
+    assert "stale = no" in said and "guards = none" in said
+    assert f", rule {RULES['dimensions']['stale']['rule']})" in said
+    assert "no longer counts" not in said
+    world["issues"]["acme/widget#2"]["body"] = "Now with a roof"
+    cli.main(["triage", "acme/widget#2"])
+    assert "no longer counts: changed" in capsys.readouterr().out
+    assert "told" not in tools.triage()["rows"][0]  # only for the items asked about
+
+
+HOME = "/Us" + "ers/ada"  # no whole home path in a file of this repository
+
+
+def test_the_board_file_tells_each_task_what_was_judged_of_it(world, tmp_path):
+    judge_all(world)
+    secret = {**line("stale", "no", why=f"see {HOME}/x", by="other"), "id": "acme/widget#2",
+              "at": "2199-01-01T00:00:00Z"}  # fmt: skip
+    tools.triage_import(json.dumps({**secret, "at": line()["at"]}))
+    tools.needs_me_board(work_dir=str(tmp_path))
+    text = (tmp_path / "board" / "needs-me.json").read_text()
+    judged = json.loads(text)["judged"]
+    assert set(judged) == {"acme/widget#1", "acme/widget#2"}  # tasks only
+    says = [s[:2] for p in judged["acme/widget#1"]["passes"] for s in p["says"]]
+    assert ["safe default", "yes"] in says and HOME not in text
+
+
+# -- the copy on another machine ------------------------------------------------------------
+
+
+def _settings(words):
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"triage": {"copy": words}}))
+
+
+def test_the_record_is_copied_once_a_day_and_only_when_it_changed():
+    store, kept, given, now = {}, {}, [], datetime(2026, 12, 1, tzinfo=timezone.utc)
+    answer = [Heard()]
+
+    def run(words, *, text, timeout):
+        given.append(text)
+        return answer[0]
+
+    def copy(hours):
+        return triage_copy.copy(store, words=["x"], kept=kept, run=run,
+                                now=now + timedelta(hours=hours))  # fmt: skip
+
+    put(store, [line(value="soon")], [item()])
+    answer[0] = Heard(problem="x: no route")
+    assert "not copied: x: no route" in copy(0)
+    answer[0] = Heard()
+    assert copy(1) == "copied"  # a failure is tried again at the next pass
+    assert [json.loads(r)["value"] for r in given[-1].splitlines()] == ["soon"]
+    assert copy(30) == ""  # nothing new
+    put(store, [line(value="later", by="second pass")], [item()])
+    assert copy(20) == "" and copy(26) == "copied" and len(given) == 3
+    kept["last.json"] = "{"
+    assert copy(27) == "copied"
+    elsewhere = triage_copy.copy(store, words=["y"], kept=kept, run=run, now=now + timedelta(days=9))
+    assert elsewhere == "copied"  # another command: another place
+    answer[0] = Heard(took_all=False)
+    assert "stopped reading" in triage_copy.copy(store, words=["z"], kept=kept, run=run, now=now)
+
+
+def test_an_empty_record_is_never_copied_over_a_full_one():
+    assert triage_copy.copy({}, words=["x"], kept={}, run=lambda *a, **k: 1 / 0) == ""
+
+
+def test_a_copy_whose_date_cannot_be_kept_is_still_a_copy():
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("disk full")
+
+    store = {}
+    put(store, [line()], [item()])
+    out = triage_copy.copy(store, words=["x"], kept=Full(), run=lambda *a, **k: Heard())
+    assert out.startswith("copied; it will be copied again")
+
+
+def test_the_pass_copies_where_the_settings_say_and_a_bad_setting_stops_nothing(world, tmp_path):
+    judge_all(world)
+    out = tmp_path / "copy.jsonl"
+    board = lambda: tools.needs_me_board(work_dir=str(tmp_path))["copy"]
+    assert board() == ""  # none by default
+    _settings(["no-such-command"])
+    assert "not found" in board()
+    _settings(7)
+    assert "cannot read triage.copy" in board()
+    write = "import sys; open(sys.argv[1], 'w').write(sys.stdin.read())"
+    _settings([sys.executable, "-c", "pass"])
+    big = [{**line(why="x" * 290, at=f"2026-12-{d:02}T{h:02}:00:00Z"), "print": "changed"}
+           for d in range(1, 13) for h in range(24)]  # fmt: skip
+    tools.triage_import("\n".join(map(json.dumps, big)))
+    assert "stopped reading" in board()
+    _settings([sys.executable, "-c", write, str(out)])
+    assert board() == "copied"
+    assert len(out.read_text().splitlines()) == len(tools.triage_export()["rows"])
+
+
+def test_an_empty_import_is_an_error(world, tmp_path, capsys):
+    (tmp_path / "none").write_text("\n")
+    with pytest.raises((SystemExit, ValueError)) as failed:
+        cli.main(["triage-import", str(tmp_path / "none")])
+    assert getattr(failed.value, "code", 1) != 0
+
+
+def test_one_duplicate_asked_about_goes_where_the_whole_list_sends_it(world):
+    judge_all(world)
+    twin = {**line("duplicate_of", "acme/widget#2", by="second pass"), "id": "acme/widget#1",
+            "at": "2026-12-27T11:00:00Z"}  # fmt: skip
+    tools.triage_import(json.dumps(twin))
+    whole = {r["id"]: r["to"] for r in tools.triage()["rows"]}
+    alone = tools.triage(["acme/widget#1"])
+    assert [r["id"] for r in alone["rows"]] == ["acme/widget#1"]
+    assert alone["rows"][0]["to"] == whole["acme/widget#1"] == "close"
+    some = tools.triage(["acme/widget#1"], dims=["stale"])["rows"][0]["told"]
+    assert [t["dim"] for t in some] == ["stale"]
+
+
+def test_what_is_told_is_the_line_its_reason_is_about():
+    store = {}
+    owner = line("urgency", "later", by="owner", again="2026-12-26", at="2026-12-10T09:00:00Z")
+    put(store, [owner, line("urgency", "now", by="a pass", at="2026-12-20T09:00:00Z")], [item()])
+    [entry] = T.due([item()], store, dims=["urgency"], rules=RULES, login="me", today=date(2027, 1, 5))
+    [told] = T.told(entry, store)
+    assert (told["left"], told["by"]) == ("date", "owner")
+
+
+def test_what_a_pass_wrote_cannot_drive_the_terminal(world, capsys):
+    judge_all(world)
+    tricky = {**line("stale", "no", why="fine \x1b[2J gone", by="other"), "id": "acme/widget#2"}
+    tools.triage_import(json.dumps(tricky))
+    cli.main(["triage", "acme/widget#2"])
+    assert "\x1b" not in capsys.readouterr().out
