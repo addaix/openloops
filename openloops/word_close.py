@@ -144,7 +144,9 @@ _ASKS = re.compile(r"\?|\b(?:decide|choose|pick)\b", re.IGNORECASE)
 _OPTIONS = re.compile(r"^#{1,6}\s*(?:the\s+)?options\b", re.IGNORECASE | re.MULTILINE)
 
 
-def asks_for_an_answer(labels: Iterable[str], body: str | None, title: str = "") -> bool:
+def asks_for_an_answer(
+    labels: Iterable[str], body: str | None, title: str = ""
+) -> bool:
     """Whether an issue waits for the owner to answer or decide something: by a label
     (:data:`~openloops.tasks.ASK_LABELS`, or ``agent-decided``, which waits for Keep or
     Veto), the marker of a filed question, a title or an ask that puts a question, or a
@@ -302,7 +304,9 @@ def _add_label(owner_repo: str, number: int, gh: Gh) -> tuple[int, str]:
         ["label", "create", WORD_LABEL, "-R", owner_repo, "--force"]
         + ["--color", "BFD4F2", "--description", "Closed on the owner's word, by voice"]
     )
-    return gh(["issue", "edit", str(number), "-R", owner_repo, "--add-label", WORD_LABEL])
+    return gh(
+        ["issue", "edit", str(number), "-R", owner_repo, "--add-label", WORD_LABEL]
+    )
 
 
 def _closing_comment(comment: str, *, by: str, unanswered: bool) -> str:

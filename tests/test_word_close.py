@@ -173,7 +173,9 @@ def test_the_words_cannot_hide_whose_they_are(tmp_path, trick):
 
 
 @pytest.mark.parametrize("state, unlabelled", [("open", True), ("closed", False)])
-def test_a_close_that_failed_leaves_no_label_unless_it_worked(tmp_path, state, unlabelled):
+def test_a_close_that_failed_leaves_no_label_unless_it_worked(
+    tmp_path, state, unlabelled
+):
     inner = fake_gh(close_status=1)
 
     def gh(args, *, input=None):
