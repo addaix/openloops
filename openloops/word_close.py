@@ -46,6 +46,7 @@ from openloops.closer import (
     CloseSettings,
     _gh_cli,
     _label_names,
+    _others,
     _safe,
     close_settings,
     read_issue,
@@ -300,16 +301,18 @@ def close_on_word(
         return {**_refuse(ref, "the issue is already closed"), "title": title}
     if not issue.get("private"):
         return _refuse(ref, f"{repo} is not private: close it at the terminal")
-    owners, login, _ = who(gh=gh, settings=settings or close_settings())
+    settings = settings or close_settings()
+    owners, login, _ = who(gh=gh, settings=settings)
     if repo.split("/", 1)[0] not in owners:
         return _refuse(ref, f"owner of {repo} is not a trusted one (closer.owners)")
     author = (issue.get("author") or {}).get("login", "")
     if not login or author != login:
         return _refuse(ref, f"filed by {author!r}, not by the owner's login")
-    outside = issue.get("outside_collaborators", None)
-    if outside != 0:
-        n = "an unknown number of" if outside is None else str(outside)
-        return _refuse(ref, f"{repo} is shared ({n} outside collaborators)")
+    others = issue.get("outside_collaborators", None)
+    home = issue["ref"].split("#")[0]  # a moved issue: where it lives now
+    if others != 0 and home not in settings.voice_shared_repos:
+        n = _others(others, unknown="an unknown number of")
+        return _refuse(ref, f"{home} is shared ({n}): close it at the terminal")
     if not title_matches(expect_title, title):
         return {
             **_refuse(
