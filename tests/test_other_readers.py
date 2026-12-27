@@ -17,7 +17,8 @@ REF = f"{REPO}#7"
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
 #: What ``other_readers`` asks ``gh`` to count: everyone but one login, in any case.
 COUNTED = re.compile(
-    r'\[\.\[\] \| select\(\(\.login \| ascii_downcase\) != "([^"]+)"\)\] \| length'
+    r'if length == 0 then "nobody" else '
+    r'\[\.\[\] \| select\(\(\.login \| ascii_downcase\) != "([^"]+)"\)\] \| length end'
 )
 
 
@@ -70,6 +71,8 @@ class Org:
         jq = args[args.index("--jq") + 1]
         if jq != "length":
             me = COUNTED.fullmatch(jq)[1]
+            if not people:
+                return 0, "nobody\n"
             people = [p for p in people if p.lower() != me]
         return 0, f"{len(people)}\n"
 
@@ -104,6 +107,7 @@ SHARED = [
     (dict(members=("Me", "ana", "bo")), "(2 others with access)"),
     (dict(outside=("client",)), "(1 other with access)"),
     (dict(members=("Me", "ana"), outside=("client",)), "(2 others with access)"),
+    (dict(members=()), "unknown number of others with access)"),
     (dict(listed=False), "unknown number of others with access)"),
 ]
 

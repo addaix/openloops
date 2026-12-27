@@ -315,8 +315,8 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
 
     Every kind of access counts: an organisation's owners, its members (through a team or
     the organisation's default permission) and outside collaborators. ``None`` when it
-    cannot be read (no right to list them, no login to leave out, an empty answer): a
-    caller takes that as shared.
+    cannot be read (no right to list them, no login to leave out, a list with nobody in
+    it, not even the person): a caller takes that as shared.
 
     >>> other_readers('me/r', login='me', gh=lambda args: (0, '2\\n1\\n'))  # two pages
     3
@@ -328,7 +328,10 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
     status, out = gh(
         ["api", f"repos/{repo}/collaborators?affiliation=all&per_page=100"]
         + ["--paginate", "--jq"]
-        + [f'[.[] | select((.login | ascii_downcase) != "{login.lower()}")] | length']
+        + [
+            'if length == 0 then "nobody" else '
+            f'[.[] | select((.login | ascii_downcase) != "{login.lower()}")] | length end'
+        ]
     )
     pages = out.split()
     if status != 0 or not pages:
