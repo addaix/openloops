@@ -224,6 +224,8 @@ def _own_mark(comment: Mapping[str, Any], login: str) -> bool:
     last = lines[-1].strip()
     if (check := checks.parse_marker(last)) and check["verdict"] == "still-needed":
         return True
+    if (mark := icebox.parse_marker(last)) and mark["thawed"]:
+        return False  # the person wants it back in the lists: judge it again
     return any(re.match(rf"<!--\s*{re.escape(m)}\b", last) for m in OWN_MARKS)
 
 
@@ -728,7 +730,8 @@ def reach(
     rules: Rules | None = None,
     kept: str | None = None,
 ) -> dict[str, str]:
-    """Where an item goes: ``{to, why}`` with ``to`` one of ``owner``, ``close``, ``agent``,
+    """Where an item goes: ``{to, why}`` (and ``repeats``, the item it is a duplicate of,
+    when that is why) with ``to`` one of ``owner``, ``close``, ``agent``,
     ``own-steps`` (only the person can do it, by hand, and it can wait) or ``unsorted``, when
     a dimension the rule needs is missing from *judged* (pass only the lines that count).
     The first step of the rules' ``reach`` that fits decides.
@@ -763,7 +766,8 @@ def reach(
     if alone["to"] in _SEEN and kept not in _SEEN[alone["to"]]:
         return alone
     if kept in _STAYS:
-        return {"to": "close", "why": f"{rule['duplicate']['why']} {other}"}
+        why = f"{rule['duplicate']['why']} {other}"
+        return {"to": "close", "why": why, "repeats": other}
     return dict(rule["duplicate"]["else"])
 
 

@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from openloops import tools, triage as T, triage_items
+from openloops import icebox, tools, triage as T, triage_items, triage_places
 from openloops import __main__ as cli
 from openloops.obligations import run_line_text
 from openloops.stakes import expected_cost
@@ -770,10 +770,10 @@ def world(monkeypatch):
             "pile": [{"ref": "pile#5", "title": "brushes"}]}  # fmt: skip
     sources = {n: (lambda now, n=n: [{"source": n, "id": f"{n}:{r['ref']}", **r} for r in rows[n]])
                for n in rows}  # fmt: skip
-    monkeypatch.setattr("openloops.needs_me.default_sources", lambda: sources)
+    monkeypatch.setattr("openloops.needs_me.default_sources", lambda **kw: sources)
     for name in texts:
         monkeypatch.setitem(triage_items._TEXTS, name, lambda name=name: texts[name])
-    monkeypatch.setattr(triage_items, "_pile_repo", lambda: "me/_pile")
+    monkeypatch.setattr(triage_items, "_pile_repo", lambda work_dir=None: "me/_pile")
     monkeypatch.setattr("openloops.closer._gh_cli", fake_gh(issues))
     monkeypatch.setattr("openloops.closer._login", lambda gh: "me")
     return {"issues": issues, "texts": texts}
@@ -836,16 +836,16 @@ def test_an_item_whose_text_is_not_found_is_said_not_judged_by_its_title(world):
 def test_the_pile_is_the_one_its_rows_came_from(tmp_path, monkeypatch):
     (tmp_path / "board").mkdir()
     (tmp_path / "board" / "pile.json").write_text('{"repo": "me/other", "items": []}')
-    monkeypatch.setattr("openloops.needs_me.board_work", lambda: tmp_path)
+    monkeypatch.setattr("openloops.needs_me.board_work", lambda work_dir=None: tmp_path)
     monkeypatch.setattr("openloops.pile.pile_repo", lambda: "me/_pile")
     assert triage_items._pile_repo() == "me/other"
 
 
 def test_a_pile_that_cannot_be_named_stops_only_the_captures(world, monkeypatch):
-    def broken():
+    def broken(work_dir=None):
         raise RuntimeError("HTTP 502")
 
-    monkeypatch.setattr(triage_items, "_pile_repo", lambda: "_pile")
+    monkeypatch.setattr(triage_items, "_pile_repo", lambda work_dir=None: "_pile")
     assert any("is not a repository" in p for p in tools.triage()["problems"])
     monkeypatch.setattr(triage_items, "_pile_repo", broken)
     out = tools.triage()
@@ -856,7 +856,7 @@ def test_a_source_that_fails_is_said(world, monkeypatch):
     def broken(now):
         raise OSError("disk")
 
-    monkeypatch.setattr("openloops.needs_me.default_sources", lambda: {"loops": broken})
+    monkeypatch.setattr("openloops.needs_me.default_sources", lambda **kw: {"loops": broken})
     assert tools.triage()["problems"] == ["loops: OSError: disk"]
 
 
@@ -941,3 +941,177 @@ def test_an_answer_kept_in_part_is_cut(monkeypatch):
         monkeypatch.setitem(triage_items._TEXTS, "asks", lambda text=text: {"q1": (text, AT)})
         (got,) = triage_items._local_items([row], [])
         assert bool(got.get("cut")) == cut
+
+
+# -- where each row of Needs me goes --------------------------------------------------------
+
+
+def judge_all(world, **more):
+    """Every item of the fake world judged calm, but for *more*."""
+    ids = [r["id"] for r in tools.triage()["rows"]]
+    values = {"urgency": "later", "importance": "low", **CALM, **more}
+    rows = [{**line(d, v), "id": i} for i in ids for d, v in values.items()]
+    out = tools.triage_import("\n".join(map(json.dumps, rows)))
+    assert out["refused"] == []
+
+
+def test_needs_me_leaves_out_what_is_settled_until_it_changes(world, tmp_path):
+    """The whole way: judged, kept by the pass that reads, left out, changed, back."""
+    judge_all(world)
+    before = tools.needs_me()  # no pass was made yet: nothing is left out, and none is missed
+    assert before["total"] == 5 and before["settled"] == {} and "settled_note" not in before
+
+    board = {"work_dir": str(tmp_path)}
+    tools.needs_me_board(**board)
+    data = tools.needs_me(**board)
+    assert [r["source"] for r in data["rows"]] == ["loops", "tasks"]  # a reminder; a closed one
+    assert data["settled"] == {"agent": 3}  # an ask and its issue are one: 2 + 3 = 5
+    assert tools.needs_me(everything=True, **board)["total"] == 5
+    kept = json.loads((tmp_path / "board" / "needs-me.json").read_text())
+    assert kept["settled"] == data["settled"]
+    assert tools.weekly_review(**board)["needs_me"]["settled"] == data["settled"]
+
+    world["issues"]["acme/widget#2"]["body"] = "Now with a roof"
+    tools.needs_me_board(**board)
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me(**board)["rows"]]
+
+
+def test_old_or_broken_places_leave_nothing_out(world, tmp_path):
+    judge_all(world)
+    assert tools.triage_places()[1] == ""
+    store = triage_places.places_store()
+    [key] = store
+    record = json.loads(store[key])
+    for at in ("2026-12-01T00:00:00+00:00", "2199-01-01T00:00:00+00:00"):
+        store[key] = json.dumps({**record, "at": at})
+        data = tools.needs_me()
+        assert data["total"] == 5 and "nothing is left out" in data["settled_note"]
+    odd = {"item": "x", "print": "p", "to": "owner", "urgency": ["now"]}
+    for broken in ("{", "[]", "{}", json.dumps({**record, "at": "2026-12-01"}),
+                   json.dumps({**record, "rows": {"x": {}}}),
+                   json.dumps({**record, "rows": {"x": odd}})):  # fmt: skip
+        store[key] = broken
+        data = tools.needs_me()
+        assert data["total"] == 5 and "cannot be read" in data["settled_note"], broken
+
+
+def test_a_pass_that_fails_leaves_nothing_out_and_is_said(world, monkeypatch, capsys):
+    from openloops import __main__ as cli
+
+    judge_all(world)
+    tools.triage_places()
+    assert tools.needs_me()["settled"]
+    monkeypatch.setattr("openloops.closer._login", lambda gh: "")
+    cli.main(["needs-me", "--write-board"])
+    assert "5 need you" in (said := capsys.readouterr().out) and "no GitHub login" in said
+    data = tools.needs_me()  # and so for who reads after it
+    assert data["total"] == 5 and "no GitHub login" in data["settled_note"]
+
+
+def test_a_pass_that_reads_only_some_says_how_many(world, monkeypatch):
+    judge_all(world)
+    real = triage_items.from_github
+    monkeypatch.setattr(triage_items, "from_github", lambda refs, gh=None: (
+        [], [f"{r}: refused" for r in refs]) if refs else real(refs, gh=gh))  # fmt: skip
+    _, note = tools.triage_places()
+    assert "could not be read again" in note
+    assert tools.needs_me()["settled_note"] == note
+
+
+def test_a_folder_that_cannot_be_written_leaves_nothing_out(world, monkeypatch):
+    judge_all(world)
+
+    def refused():
+        raise PermissionError("no")
+
+    monkeypatch.setattr(triage_places, "places_store", refused)
+    data = tools.needs_me()
+    assert data["total"] == 5 and "cannot be read" in data["settled_note"]
+    assert tools.triage_places()[0] == {}
+
+
+def test_an_item_judged_again_is_listed_at_once(world):
+    judge_all(world)
+    tools.triage_places()
+    left = tools.needs_me()["total"]
+    word = {**line("guards", ["money"], by="owner"), "id": "acme/widget#2"}
+    tools.triage_import(json.dumps(word), dry_run=True)
+    assert tools.needs_me()["total"] == left
+    tools.triage_import(json.dumps(word))
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_an_item_judged_under_another_case_is_listed_too(world):
+    judge_all(world)
+    tools.triage_places()
+    world["issues"]["Acme/Widget#2"] = world["issues"]["acme/widget#2"]  # as GitHub does
+    word = {**line("guards", ["money"], by="owner"), "id": "Acme/Widget#2"}
+    assert tools.triage_import(json.dumps(word))["added"] == 1
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_an_item_judged_while_a_pass_is_reading_is_listed(world, monkeypatch):
+    judge_all(world)
+    real, word = tools._sorted_items, {**line("guards", ["money"], by="owner"), "id": "acme/widget#2"}
+
+    def meanwhile(*args, **kw):
+        got = real(*args, **kw)
+        monkeypatch.setattr(tools, "_sorted_items", real)
+        tools.triage_import(json.dumps(word))
+        return got
+
+    monkeypatch.setattr(tools, "_sorted_items", meanwhile)
+    tools.triage_places()
+    assert "tasks:acme/widget#2" in [r["id"] for r in tools.needs_me()["rows"]]
+
+
+def test_an_import_is_kept_when_the_places_cannot_be_changed(world, monkeypatch):
+    judge_all(world)
+
+    def refused(*args, **kw):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(triage_places, "forget", refused)
+    word = {**line("guards", ["money"], by="owner"), "id": "acme/widget#2"}
+    out = tools.triage_import(json.dumps(word))
+    assert out["added"] == 1 and "until the next one" in out["problems"][-1]
+
+
+@pytest.mark.parametrize("fault", [OSError("disk full"), BlockingIOError("held")])
+def test_a_pass_that_cannot_be_kept_removes_the_last_one(world, monkeypatch, fault):
+    judge_all(world)
+    tools.triage_places()
+
+    def refused(*args, **kw):
+        raise fault
+
+    monkeypatch.setattr(triage_places, "keep", refused)
+    assert "could not be kept" in tools.triage_places()[1]
+    assert tools.needs_me()["settled"] == {}
+
+
+def test_an_emptied_record_leaves_nothing_out(world, monkeypatch):
+    judge_all(world)
+    tools.triage_places()
+    monkeypatch.setattr(T, "triage_store", dict)
+    assert tools.triage_places() == ({}, "") and tools.needs_me()["settled"] == {}
+
+
+def test_places_are_kept_per_board(world, tmp_path):
+    """Two boards can have two piles, whose rows share their ids."""
+    judge_all(world)
+    tools.triage_places()
+    other = tools.needs_me(work_dir=str(tmp_path / "other"))
+    assert other["total"] == 5 and other["settled"] == {}
+
+
+def test_a_thaw_is_news_and_an_icebox_mark_is_not():
+    at = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    mark = lambda thawed: {"login": "me", "body": "x\n\n" + icebox.marker(
+        until=None, at=at, thawed=thawed)}  # fmt: skip
+    assert T._own_mark(mark(False), "me") and not T._own_mark(mark(True), "me")
+
+
+def test_no_triage_no_reading(monkeypatch):
+    monkeypatch.setattr(triage_items, "collect", lambda *a, **k: 1 / 0)
+    assert tools.triage_places() == ({}, "")
