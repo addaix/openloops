@@ -1,5 +1,6 @@
 """Reopening a closed loop: listed again with its history, and never a push by surprise."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -112,7 +113,85 @@ def test_a_tap_made_before_the_reopening_does_not_close_it_again():
     assert not loop_events._moved_since(loop, NOW + 3 * HOUR)
 
 
+def test_a_board_tap_from_before_the_reopening_is_refused():
+    kit = _kit()
+    made = R.remind("x", now=NOW, **kit)
+    R.done(made["id"], now=NOW + HOUR, **kit)
+    R.reopen(made["id"], now=NOW + 2 * HOUR, **kit)
+    tap = {
+        "task_id": f"loop:{made['id']}",
+        "action": "loop_done",
+        "createdAt": "2026-12-04T16:30:00.000Z",
+    }
+    receipt = loop_events._one(tap, "e1", kit, NOW + 3 * HOUR)
+    assert "changed after this tap" in str(receipt)
+    assert kit["store"][made["id"]].open
+
+
+def test_a_repeating_loop_that_had_no_time_gets_none():
+    kit = _kit()
+    made = R.remind("x", until_done=True, now=NOW, **kit)
+    R.organise(made["id"], "reference", now=NOW, **kit)
+    R.done(made["id"], now=NOW + HOUR, **kit)
+    row = R.reopen(made["id"], now=NOW + 2 * HOUR, **kit)
+    assert row["remind_at"] is None and not row["armed"]
+
+
+def test_a_copy_whose_cancel_failed_is_cancelled_after_the_reopening():
+    kit = _kit()
+    made = R.remind("x", in_="5h", now=NOW, **kit)
+    kit["deliver"].fail = True
+    R.organise(made["id"], "reference", now=NOW, **kit)
+    R.done(made["id"], now=NOW + HOUR, **kit)
+    assert kit["store"][made["id"]].armed
+    kit["deliver"].fail = False
+    R.reopen(made["id"], now=NOW + 2 * HOUR, **kit)
+    assert _said(kit)[-1] == "cancel" and not kit["store"][made["id"]].armed
+
+
+def test_a_time_seconds_away_is_dropped_rather_than_pushed():
+    kit = _kit()
+    made = R.remind("x", in_="5h", now=NOW, **kit)
+    R.done(made["id"], now=NOW + HOUR, **kit)
+    row = R.reopen(made["id"], now=NOW + 5 * HOUR - timedelta(seconds=5), **kit)
+    assert "now" not in _said(kit) and row["remind_at"] is None
+    assert "its time has passed" in row["echo"]
+
+
+@pytest.mark.parametrize("over", [True, False])
+def test_the_issue_it_waits_on_is_kept_only_while_open(over):
+    kit = _kit()
+    made = R.remind("x", issue="acme/w#1", is_closed=lambda ref: False, now=NOW, **kit)
+    R.done(made["id"], now=NOW + HOUR, **kit)
+    R.reopen(made["id"], is_closed=lambda ref: over, now=NOW + 2 * HOUR, **kit)
+    R.tick(now=NOW + 4 * HOUR, is_closed=lambda ref: over, **kit)
+    loop = kit["store"][made["id"]]
+    assert loop.open and bool(loop.done_when) is not over
+
+
+def test_one_loop_per_task_holds():
+    kit = _kit()
+    issue = dict(issue="acme/w#1", is_closed=lambda ref: False)
+    first = R.remind("x", now=NOW, **issue, **kit)
+    R.done(first["id"], now=NOW, **kit)
+    second = R.remind("y", now=NOW, **issue, **kit)
+    with pytest.raises(ValueError, match=second["id"]):
+        R.reopen(first["id"], is_closed=lambda ref: False, now=NOW, **kit)
+    assert not kit["store"][first["id"]].open
+
+
+def test_a_damaged_repeat_is_reopened_without_a_time():
+    kit = _kit()
+    made = R.remind("x", until_done=True, now=NOW, **kit)
+    R.done(made["id"], now=NOW, **kit)
+    loop = kit["store"][made["id"]]
+    kit["store"][made["id"]] = replace(loop, repeat={**loop.repeat, "at": "nine"})
+    row = R.reopen(made["id"], now=NOW + 48 * HOUR, **kit)
+    assert row["state"] == "submitted" and row["last_event"] == "repeat-failed"
+
+
 def test_a_manual_task_is_not_reopened_here():
-    with pytest.raises(SystemExit, match="GitHub"):
-        cli.reopen("acme/widget#12")
+    for verb in (cli.reopen, tools.reopen):
+        with pytest.raises(ValueError, match="GitHub"):
+            verb("acme/widget#12")
     assert tools.reopen in tools._dispatch_funcs

@@ -372,9 +372,11 @@ def reopen(
 ) -> Loop:
     """A closed loop, open again, on the list it was on. Refused on a loop that is open.
 
-    A reminder still ahead comes back as it was. A time that has passed is dropped, so
-    that reopening never sets off a late push: the loop is listed, and :func:`snooze`
-    gives it a new time. What was dropped, and what closed it, stay in the log.
+    A reminder still ahead comes back as it was. A time that has passed (or is too close
+    to schedule) is dropped, so that reopening never sets off a push there and then: the
+    loop is listed, and :func:`snooze` gives it a new time. What was dropped, and what
+    closed it, stay in the log. ``armed`` is left alone: a closed loop that still has it
+    is one whose cancel failed, and :func:`evaluate` needs it to cancel that copy.
 
     >>> now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
     >>> done = complete(new_loop("x", now=now, id="l"), now)
@@ -386,7 +388,7 @@ def reopen(
         raise ValueError(f"{loop.id} is already open")
     detail = {"was": loop.state}
     remind_at = loop.remind_at
-    if remind_at and to_utc(remind_at) <= to_utc(now):
+    if remind_at and to_utc(remind_at) <= to_utc(now) + MIN_SCHEDULE_LEAD:
         detail["dropped"] = remind_at
         remind_at = None
     return mark(
@@ -397,7 +399,6 @@ def reopen(
         detail=detail,
         state="submitted",
         remind_at=remind_at,
-        armed=None,
         note=note,
     )
 

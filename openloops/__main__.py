@@ -2045,8 +2045,6 @@ def reopen(
     passed is only listed (`ol snooze REF WHEN` gives it a new time). `--only-source NAME`
     as for `ol done`. A manual task (owner/repo#N) is reopened on GitHub, not here.
     """
-    if tools.is_task_ref(ref):
-        raise SystemExit(f"{ref} is a manual task: reopen its issue on GitHub")
     row = tools.reopen(ref, note=note, by=by, only_source=only_source)
     if json_out:
         return json.dumps(row, indent=1)

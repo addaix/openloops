@@ -81,10 +81,14 @@ Confirmation: `tests/test_rearm.py`.
 
 Until now nothing left a closed state, so a loop closed by mistake had to be made again, without its history. A program that closes loops on evidence will sometimes be wrong, and its undo must exist before it closes anything. `loops.reopen` is that undo: closed to `submitted`, on the list the loop was on, refused on a loop already open, with one `reopened` entry in the log that says what it `was`.
 
-- **Reopening never pushes.** A reminder still ahead is scheduled again. One whose time has passed loses that time (the log keeps it as `dropped`), since keeping it would send a late push at once; `ol snooze` gives it a new one. A reminder that repeats until done takes its next time.
-- **It counts as the owner's word.** `reopened` is one of `OWNER_EVENTS`, so earlier pushes no longer count towards the re-arming cap, and a tap made on the board before the reopening no longer applies.
+- **Reopening never pushes there and then.** A reminder still ahead is scheduled again. One whose time has passed, or is seconds away, loses that time (the log keeps it as `dropped`), since keeping it would send a push at once; the command says so, and `ol snooze` gives it a new one. A reminder that repeats until done takes its next time.
+- **A copy the channel still holds is not forgotten.** `armed` on a closed loop means the cancel failed; it is kept, so the next evaluation cancels or replaces that copy.
+- **The issue a loop waits on.** If it is closed by now, the loop stops waiting on it, or the next tick would close the loop again. If another open loop already brings that issue back, the reopening is refused: one loop per task.
+- **It is a filing.** `reopened` is one of `OWNER_EVENTS`, whoever did it: earlier pushes no longer count towards the re-arming cap, and a tap made on the board before the reopening no longer applies.
 - **A program that closes must read the log first**: a loop with a `reopened` entry was already closed once and wanted back.
 - **Not for manual tasks.** Their state is the issue's, on GitHub.
+
+Known limits: a Done tapped on a push (not on the board) and read only after the reopening still closes the loop, because a channel's reply carries no time; and a reopened loop whose time was dropped is in `ol loops` but in neither `ol needs-me` nor the review until it has a new time.
 
 Surfaces: `ol reopen`, `tools.reopen` (on the dispatch list, with `only_source` as for `done`).
 

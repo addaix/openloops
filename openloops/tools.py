@@ -1184,6 +1184,8 @@ def reopen(
     ``only_source`` as for :func:`done`. Not for a manual task, whose issue is reopened
     on GitHub.
     """
+    if is_task_ref(ref):
+        raise ValueError(f"{ref} is a manual task: reopen its issue on GitHub")
     return _remind_module().reopen(
         ref, note=note, by=_acting_as(by), only_source=only_source
     )
