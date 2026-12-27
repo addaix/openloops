@@ -931,7 +931,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_moved_since</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">_loops</span><span class="o">.</span><span class="n">Loop</span><span class="p">,</span> <span class="n">made</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether somebody gave the loop another time after *made*. An earlier tap counts from</span>
+<span class="w">    </span><span class="sd">"""Whether somebody gave the loop another time, or reopened it, after *made*. An earlier tap counts from</span>
 <span class="sd">    when it was made, not from when it was applied; what was answered on a push has no time</span>
 <span class="sd">    to compare, nor has a tap applied before that time was kept."""</span>
     <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">:</span>
@@ -939,7 +939,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">said</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tapped"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="s2">"reply"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">elif</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"snoozed"</span><span class="p">,</span> <span class="s2">"until-done"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"when"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="p">(</span>
+            <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"snoozed"</span><span class="p">,</span> <span class="s2">"until-done"</span><span class="p">,</span> <span class="s2">"reopened"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="s2">"when"</span> <span class="ow">in</span> <span class="n">entry</span>
+        <span class="p">):</span>
             <span class="n">said</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>  <span class="c1"># made, armed, pushed, or filed elsewhere at the same time</span>
             <span class="k">continue</span>

@@ -42,6 +42,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`loop_link`](#openloops.tools.loop_link)(ref[, links])                            | Give open loop `ref` the addresses it lacks (`links`, and those its title mentions); the reminders already out change their words, with no new alert.                                                                                                                                          |
 | [`relink`](#openloops.tools.relink)()                                           | [`loop_link()`](#openloops.tools.loop_link) for every open loop, from its own title and source.                                                                                                                                                                               |
 | [`done`](#openloops.tools.done)(ref, \*[, note, only_source])                 | Close a loop (by id or a unique prefix) as done, cancelling its scheduled push.                                                                                                                                                                                                                |
+| [`restore`](#openloops.tools.restore)(ref, \*[, note, by, only_source])          | Open a closed loop again (by id or a unique prefix): the undo of [`done()`](#openloops.tools.done) and [`cancel()`](#openloops.tools.cancel).                                                                                                        |
 | [`snooze`](#openloops.tools.snooze)(ref, \*, when[, only_source, max_days])     | Bring a loop back at `when` (a duration or a time, as for [`remind()`](#openloops.tools.remind)); re-arms its push.                                                                                                                                                        |
 | [`until_done`](#openloops.tools.until_done)(ref, \*[, issue])                       | Make open loop `ref` come back until it is done or `issue` closes.                                                                                                                                                                                                                             |
 | [`remind_tick`](#openloops.tools.remind_tick)()                                      | Arm loops that came within three days, record those that fired, deliver late any missed one.                                                                                                                                                                                                   |
@@ -443,6 +444,19 @@ at that has no address.
 ### openloops.tools.remind_tick()
 
 Arm loops that came within three days, record those that fired, deliver late any missed one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.restore(ref, `*`, note=None, by=None, only_source=None)
+
+Open a closed loop again (by id or a unique prefix): the undo of [`done()`](#openloops.tools.done) and
+[`cancel()`](#openloops.tools.cancel). Pushes nothing now; a reminder still ahead is scheduled again.
+Not named `reopen`: that is a word for an issue, and no verb here is named for a
+write on GitHub (ADR-012).
+
+`only_source` as for [`done()`](#openloops.tools.done). Not for a manual task, whose issue is reopened
+on GitHub.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

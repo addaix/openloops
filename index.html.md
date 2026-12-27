@@ -677,6 +677,7 @@ ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop, by the metho
 ol capture "Book the dentist" --by my-agent          # an agent's capture: a proposal on In, never pushed
 ol organise <id> next --accept                       # accept a proposal (your yes)
 ol cancel <id>                                       # trash: withdrawn, not done
+ol restore <id>                                      # undo a done or a cancel; pushes nothing now
 ol review                                            # the weekly review as exceptions: in, overdue, to chase, stalled projects, someday
 ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
 ```

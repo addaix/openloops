@@ -41,7 +41,7 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 
 | [`STATES`](#openloops.loops.STATES)            | The lifecycle, in A2A's names (the same as equerry's desk Item).                                        |
 |--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
-| [`TERMINAL`](#openloops.loops.TERMINAL)          | Nothing leaves these.                                                                                   |
+| [`TERMINAL`](#openloops.loops.TERMINAL)          | only [`reopen()`](#openloops.loops.reopen) leaves these.                            |
 | [`MAX_HORIZON`](#openloops.loops.MAX_HORIZON)       | How far ahead a reminder is handed to the delivery channel's own scheduler.                             |
 | [`MIN_SCHEDULE_LEAD`](#openloops.loops.MIN_SCHEDULE_LEAD) | Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.                      |
 | [`OWNER_EVENTS`](#openloops.loops.OWNER_EVENTS)      | a re-arm count starts again after one of them, and a fired loop they touched is no longer "unanswered". |
@@ -52,6 +52,7 @@ returns the actions a runner should take ([`openloops.remind`](openloops.remind.
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`evaluate`](#openloops.loops.evaluate)(loops, now, \*[, horizon, rearm])           | What a runner should do now, as data.                                                                                                                                               |
 | [`complete`](#openloops.loops.complete)(loop, now, \*[, by, note, detail])          | Done.                                                                                                                                                                               |
+| [`reopen`](#openloops.loops.reopen)(loop, now, \*[, by, note])                    | A closed loop, open again, on the list it was on.                                                                                                                                   |
 | [`snooze`](#openloops.loops.snooze)(loop, until, now, \*[, by, late, detail])     | Bring it back at `until`: scheduled again, one more snooze counted.                                                                                                                 |
 | [`cancel`](#openloops.loops.cancel)(loop, now, \*[, by, note])                    | Withdrawn: it will not fire.                                                                                                                                                        |
 | [`mark`](#openloops.loops.mark)(loop, now, event, \*[, by, detail])             | A copy with `changes` applied and one log entry appended (`detail` adds keys to it).                                                                                                |
@@ -125,7 +126,7 @@ that runs ahead of the server’s.
 
 Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.
 
-### openloops.loops.OWNER_EVENTS *= frozenset({'created', 'organised', 'snoozed', 'until-done'})*
+### openloops.loops.OWNER_EVENTS *= frozenset({'created', 'organised', 'reopened', 'snoozed', 'until-done'})*
 
 a re-arm count starts
 again after one of them, and a fired loop they touched is no longer “unanswered”.
@@ -177,7 +178,10 @@ The lifecycle, in A2A’s names (the same as equerry’s desk Item).
 
 ### openloops.loops.TERMINAL *= frozenset({'canceled', 'completed', 'failed', 'rejected'})*
 
-Nothing leaves these.
+only [`reopen()`](#openloops.loops.reopen) leaves these.
+
+* **Type:**
+  Closed
 
 ### openloops.loops.cancel(loop, now, `*`, by='owner', note=None)
 
@@ -293,6 +297,27 @@ How many times the tick brought it back since someone last filed it.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### openloops.loops.reopen(loop, now, `*`, by='owner', note=None)
+
+A closed loop, open again, on the list it was on. Refused on a loop that is open.
+
+A reminder still ahead comes back as it was. A time that has passed (or is too close
+to schedule) is dropped, so that reopening never sets off a push there and then: the
+loop is listed, and [`snooze()`](#openloops.loops.snooze) gives it a new time. What was dropped, and what
+closed it, stay in the log. `armed` is left alone: a closed loop that still has it
+is one whose cancel failed, and [`evaluate()`](#openloops.loops.evaluate) needs it to cancel that copy.
+
+```pycon
+>>> now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
+>>> done = complete(new_loop("x", now=now, id="l"), now)
+>>> back = reopen(done, now)
+>>> back.state, back.log[-1]["event"], back.log[-1]["was"]
+('submitted', 'reopened', 'completed')
+```
+
+* **Return type:**
+  [`Loop`](#openloops.loops.Loop)
 
 ### openloops.loops.repeat_gap_days(repeat, `*`, since_start)
 

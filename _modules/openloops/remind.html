@@ -2554,6 +2554,74 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">reopen</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">only_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">is_closed</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Loop</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">deliver</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Open a closed loop again (:func:`openloops.loops.reopen`): nothing is pushed now.</span>
+
+<span class="sd">    A reminder still ahead is armed again. A repeating one whose time has passed takes</span>
+<span class="sd">    its next one; any other is listed without a time. One that waits on an</span>
+<span class="sd">    issue stops waiting when that issue is closed already, or the next tick would close</span>
+<span class="sd">    the loop again. Refused when another open loop already brings that issue back.</span>
+<span class="sd">    """</span>
+    <span class="c1"># GitHub is asked before the loops are held, as in :func:`remind`.</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">loops_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">_issue_of</span><span class="p">(</span><span class="n">find</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">only_source</span><span class="o">=</span><span class="n">only_source</span><span class="p">))</span>
+    <span class="n">over</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_asked_closed</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">is_closed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_reopen</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">over</span><span class="o">=</span><span class="n">over</span><span class="p">,</span>
+        <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span>
+        <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+        <span class="n">only_source</span><span class="o">=</span><span class="n">only_source</span><span class="p">,</span>
+        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+        <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
+        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@_serialised</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reopen</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">over</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">only_source</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">now</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">""":func:`reopen`, once it is known whether the loop's issue is ``over`` (closed)."""</span>
+    <span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">only_source</span><span class="o">=</span><span class="n">only_source</span><span class="p">)</span>
+    <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">reopen</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
+    <span class="n">issue</span> <span class="o">=</span> <span class="n">_issue_of</span><span class="p">(</span><span class="n">before</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">issue</span> <span class="ow">and</span> <span class="p">(</span><span class="n">twin</span> <span class="o">:=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">_task_loops</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">issue</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">twin</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> is open and already brings back </span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">over</span><span class="p">:</span>
+        <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2"> is closed: this loop no longer waits on it"</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"condition-dropped"</span><span class="p">,</span> <span class="n">done_when</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">why</span><span class="p">)</span>
+    <span class="n">dropped</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">)</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"reopened"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">repeat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"dropped"</span> <span class="ow">in</span> <span class="n">dropped</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">_next_repeat</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">settings</span><span class="p">))</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">remind_at</span><span class="o">=</span><span class="n">at</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># a record too damaged to repeat is still reopened</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"cannot repeat: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">loop</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"repeat-failed"</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"tick"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">why</span><span class="p">)</span>
+    <span class="n">loop</span> <span class="o">=</span> <span class="n">_settle</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="n">echo</span> <span class="o">=</span> <span class="n">_echo</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"dropped"</span> <span class="ow">in</span> <span class="n">dropped</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">:</span>
+        <span class="n">echo</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"; its time has passed, `ol snooze </span><span class="si">{</span><span class="n">_short_id</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span><span class="si">}</span><span class="s2"> WHEN` sets another"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">_summary</span><span class="p">(</span><span class="n">loop</span><span class="p">),</span> <span class="s2">"echo"</span><span class="p">:</span> <span class="n">echo</span><span class="p">}</span>
+
+
 <div class="viewcode-block" id="snooze">
 <a class="viewcode-back" href="../../_autosummary/openloops.remind.html#openloops.remind.snooze">[docs]</a>
 <span class="nd">@_serialised</span>

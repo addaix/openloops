@@ -21,6 +21,7 @@ openloops.loops
       new_loop
       evaluate
       complete
+      reopen
       snooze
       cancel
       mark

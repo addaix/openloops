@@ -37,6 +37,7 @@ openloops.tools
       loop_link
       relink
       done
+      restore
       snooze
       until_done
       remind_tick

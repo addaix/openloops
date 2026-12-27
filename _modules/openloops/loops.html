@@ -767,6 +767,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"new_loop"</span><span class="p">,</span>
     <span class="s2">"evaluate"</span><span class="p">,</span>
     <span class="s2">"complete"</span><span class="p">,</span>
+    <span class="s2">"reopen"</span><span class="p">,</span>
     <span class="s2">"snooze"</span><span class="p">,</span>
     <span class="s2">"cancel"</span><span class="p">,</span>
     <span class="s2">"mark"</span><span class="p">,</span>
@@ -791,7 +792,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"canceled"</span><span class="p">,</span>
     <span class="s2">"rejected"</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="c1">#: Nothing leaves these.</span>
+<span class="c1">#: Closed: only :func:`reopen` leaves these.</span>
 <span class="n">TERMINAL</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"completed"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"canceled"</span><span class="p">,</span> <span class="s2">"rejected"</span><span class="p">})</span>
 <span class="c1">#: How far ahead a reminder is handed to the delivery channel's own scheduler. ntfy</span>
 <span class="c1">#: holds a scheduled message for at most three days; an hour's margin absorbs a clock</span>
@@ -1107,6 +1108,45 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="reopen">
+<a class="viewcode-back" href="../../_autosummary/openloops.loops.html#openloops.loops.reopen">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">reopen</span><span class="p">(</span>
+    <span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span> <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Loop</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A closed loop, open again, on the list it was on. Refused on a loop that is open.</span>
+
+<span class="sd">    A reminder still ahead comes back as it was. A time that has passed (or is too close</span>
+<span class="sd">    to schedule) is dropped, so that reopening never sets off a push there and then: the</span>
+<span class="sd">    loop is listed, and :func:`snooze` gives it a new time. What was dropped, and what</span>
+<span class="sd">    closed it, stay in the log. ``armed`` is left alone: a closed loop that still has it</span>
+<span class="sd">    is one whose cancel failed, and :func:`evaluate` needs it to cancel that copy.</span>
+
+<span class="sd">    &gt;&gt;&gt; now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)</span>
+<span class="sd">    &gt;&gt;&gt; done = complete(new_loop("x", now=now, id="l"), now)</span>
+<span class="sd">    &gt;&gt;&gt; back = reopen(done, now)</span>
+<span class="sd">    &gt;&gt;&gt; back.state, back.log[-1]["event"], back.log[-1]["was"]</span>
+<span class="sd">    ('submitted', 'reopened', 'completed')</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">loop</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> is already open"</span><span class="p">)</span>
+    <span class="n">detail</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"was"</span><span class="p">:</span> <span class="n">loop</span><span class="o">.</span><span class="n">state</span><span class="p">}</span>
+    <span class="n">remind_at</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span>
+    <span class="k">if</span> <span class="n">remind_at</span> <span class="ow">and</span> <span class="n">to_utc</span><span class="p">(</span><span class="n">remind_at</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">to_utc</span><span class="p">(</span><span class="n">now</span><span class="p">)</span> <span class="o">+</span> <span class="n">MIN_SCHEDULE_LEAD</span><span class="p">:</span>
+        <span class="n">detail</span><span class="p">[</span><span class="s2">"dropped"</span><span class="p">]</span> <span class="o">=</span> <span class="n">remind_at</span>
+        <span class="n">remind_at</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">mark</span><span class="p">(</span>
+        <span class="n">loop</span><span class="p">,</span>
+        <span class="n">now</span><span class="p">,</span>
+        <span class="s2">"reopened"</span><span class="p">,</span>
+        <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+        <span class="n">detail</span><span class="o">=</span><span class="n">detail</span><span class="p">,</span>
+        <span class="n">state</span><span class="o">=</span><span class="s2">"submitted"</span><span class="p">,</span>
+        <span class="n">remind_at</span><span class="o">=</span><span class="n">remind_at</span><span class="p">,</span>
+        <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="snooze">
 <a class="viewcode-back" href="../../_autosummary/openloops.loops.html#openloops.loops.snooze">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">snooze</span><span class="p">(</span>
@@ -1161,7 +1201,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: Log events that are someone filing the loop (not the tick): a re-arm count starts</span>
 <span class="c1">#: again after one of them, and a fired loop they touched is no longer "unanswered".</span>
-<span class="n">OWNER_EVENTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"created"</span><span class="p">,</span> <span class="s2">"snoozed"</span><span class="p">,</span> <span class="s2">"organised"</span><span class="p">,</span> <span class="s2">"until-done"</span><span class="p">})</span>
+<span class="n">OWNER_EVENTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"created"</span><span class="p">,</span> <span class="s2">"snoozed"</span><span class="p">,</span> <span class="s2">"organised"</span><span class="p">,</span> <span class="s2">"until-done"</span><span class="p">,</span> <span class="s2">"reopened"</span><span class="p">})</span>
 
 
 <div class="viewcode-block" id="Rearm">
