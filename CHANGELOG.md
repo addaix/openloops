@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- `ol task-lint` warns (`expected-cost-missing`) when a task asks a person to rotate, revoke, purge or harden something and does not say what is at stake: the chance in a year, the worst loss and its cap, whether it would be noticed, and what acting now costs against later. It never refuses a filing; `**Expected cost:** none: <reason>` answers it in one line. The filing rules (`openloops-needs-human`) say when such a chore is worth asking for at all.
 - `ol triage owner/repo#N` tells what was judged of one item: each value with its reason, the pass, the date and the version of the rule, and which no longer count. The board's card shows it too, folded (ADR-033).
 - `triage.copy` in the settings file: a command that is given the triage record, at most once a day and only when it changed, by the hourly `ol needs-me --write-board`. For a second machine that reads it.
 - `ol triage-import` ends with an error when its input is empty.

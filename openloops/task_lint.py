@@ -45,6 +45,11 @@ What is checked, by code:
   text that says "button" is not browser work.
 - ``run-line-inline``: the runbook command sits inline on the Run it line (the older
   form), not alone in a ``text`` block the owner can copy in one tap.
+- ``expected-cost-missing``: the Ask or a step in a list asks to rotate, revoke, purge or
+  harden something, and the body lacks one of the four lines that say what is at stake
+  (:mod:`openloops.security_chore`). Always a warning: it never stops a filing. The escape
+  hatch is ``**Expected cost:** none: <reason>``. The four lines themselves are no steps:
+  no check here reads an ask in them.
 - ``marker-not-last``, ``labels-differ`` (auto when the body gives a label the issue
   lacks: ``closer.repair_body`` adds it, and takes ``do/run`` off when the body gives
   ``do/hands``; any other task label the body does not give is the owner's to keep or
@@ -92,6 +97,7 @@ from openloops.browser_text import (
     prompt_line as _prompt_line,
     prose_lines as _prose_lines,
 )
+from openloops.security_chore import chore_of, missing_lines, without_cost_lines
 
 __all__ = [
     "AUTO_REPAIRS",
@@ -374,7 +380,7 @@ def browser_steps(body: str) -> tuple[BrowserStep, ...]:
     ()
     """
     steps = []
-    for i, line in _prose_lines(body):
+    for i, line in _prose_lines(without_cost_lines(body)):
         ask = _ASK.match(line)
         item = _LIST_ITEM.match(line)
         text = ask.group("text") if ask else item.group("text") if item else ""
@@ -521,7 +527,7 @@ def _current_lines(body: str) -> list[str]:
     out: list[str] = []
     record_level = 0  # 0: not in a record
     in_decision = False
-    for _, line in _prose_lines(body):
+    for _, line in _prose_lines(without_cost_lines(body)):
         if not record_level and (field := _DECISION_FIELD.match(line)):
             # an Options list is the choices; a Recommendation's steps are still asks
             in_decision = field.group("field").lower().startswith("options")
@@ -695,7 +701,7 @@ def _browser_findings(body: str, ref: str | None) -> list[Finding]:
     steps = browser_steps(body)
     out = []
     if not steps and state in ("absent", "empty"):
-        read = browser_ask(body, place="issue")
+        read = browser_ask(without_cost_lines(body), place="issue")
         if (
             read.decision == "ask"
         ):  # a warning: a hook that denies on errors keeps its reach
@@ -839,6 +845,37 @@ def _due_findings(body: str) -> list[Finding]:
     return []
 
 
+#: A step already ticked off.
+_TICKED = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[xX]\]")
+
+
+def _cost_findings(body: str) -> list[Finding]:
+    """A security chore asked with no word on what is at stake."""
+    asked = []
+    for line in _current_lines(body):
+        step = _ASK.match(line) or _LIST_ITEM.match(line)
+        if not step or _TICKED.match(line):
+            continue
+        text = step.group("text")
+        if _AGENT_SUBJECT.match(text) or _EVIDENCE_LABEL.match(text):
+            continue
+        if chore := chore_of(text):
+            asked.append((chore, line))
+    if not asked or not (missing := missing_lines(body)):
+        return []
+    return [
+        Finding(
+            "expected-cost-missing",
+            "warning",
+            f'"{asked[0][0]}" is asked without its expected cost; missing: '
+            f"{', '.join(missing)} (one line each, as `**{missing[0]}:** ...`, or "
+            "`**Expected cost:** none: <reason>`)",
+            "author",
+            _ev(*(line for _, line in asked)),
+        )
+    ]
+
+
 def check_task(
     body: str, *, ref: str | None = None, labels: Iterable[str] | None = None
 ) -> tuple[Finding, ...]:
@@ -863,6 +900,7 @@ def check_task(
         *_inline_findings(body),
         *_browser_findings(body, ref),
         *_due_findings(body),
+        *_cost_findings(body),
         *_marker_findings(body),
         *(_label_findings(body, labels) if labels is not None else []),
     ]
@@ -882,7 +920,7 @@ def _draft_steps(body: str) -> list[BrowserStep]:
     hits = {s.line for s in browser_steps(body) if s.source == "list"}
     items = [
         (i, m.group("text"))
-        for i, ln in _prose_lines(body)
+        for i, ln in _prose_lines(without_cost_lines(body))
         if (m := _LIST_ITEM.match(ln))
     ]
     groups, current, last = [], [], -1
