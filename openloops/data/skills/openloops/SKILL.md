@@ -284,6 +284,14 @@ Two more lines on the same header deserve a glance:
 
 When the owner asks to triage, sort or cut down the backlog, never start again from nothing: `ol triage` says what no pass has judged yet, or what changed since, and where the judged items go.
 
+1. `ol triage-batches FOLDER` (a new folder outside any repository) writes only what is left, one file per reader, each with its instructions. Hand each file to a reader subagent, which writes its answers in that same folder. They hold private text: once imported, the folder goes in the bin.
+2. `ol triage-import ANSWERS --batch FILE --by "PASS NAME" --model MODEL` keeps the answers. Refused lines are named with the reason: give those back to the reader.
+3. `ol triage` again: what goes to `owner` is the owner's list. Never write a judgement `by` "owner" unless they said it.
+
+## Sorting a long list, once
+
+When the owner asks to triage, sort or cut down the backlog, never start again from nothing: `ol triage` says what no pass has judged yet, or what changed since, and where the judged items go.
+
 1. `ol triage-batches FOLDER` (a new folder outside any repository) writes only what is left, one file per reader, each with its instructions. Hand each file to a reader subagent.
 2. `ol triage-import ANSWERS --batch FILE --by "PASS NAME" --model MODEL` keeps the answers. Refused lines are named with the reason: give those back to the reader.
 3. `ol triage` again: what goes to `owner` is the owner's list. Never write a judgement `by` "owner" unless they said it.

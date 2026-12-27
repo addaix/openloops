@@ -3618,6 +3618,8 @@ def triage_import(
         out = tools.triage_import(text, batch=batch, by=by, model=model, dry_run=dry_run)
     except OSError as exc:
         raise ValueError(f"{exc.filename}: {exc.strerror}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{path} is not text") from None
     lines = [
         f"{'would add' if dry_run else 'added'} {out['added']}, already there "
         f"{out['already']}, changed since they were read {out['changed']}, refused "

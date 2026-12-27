@@ -202,14 +202,15 @@ _FIELDS = (
 )
 
 
-def _query(refs: Sequence[str], fields: str, *, pulls: bool) -> str:
+def _query(refs: Sequence[str], fields: str, pull_fields: str | None) -> str:
     parts = []
     for n, ref in enumerate(refs):
         owner, repo, number = parse_ref(ref)
         node = (
             f"issueOrPullRequest(number: {int(number)}) "
-            f"{{ ... on Issue {{ {fields} }} ... on PullRequest {{ {fields} }} }}"
-            if pulls
+            f"{{ ... on Issue {{ {fields} }} "
+            f"... on PullRequest {{ {fields} {pull_fields} }} }}"
+            if pull_fields is not None
             else f"issue(number: {int(number)}) {{ {fields} }}"
         )
         parts.append(
@@ -227,13 +228,13 @@ def read_nodes(
     refs: Iterable[str],
     *,
     fields: str = _FIELDS,
-    pulls: bool = False,
+    pull_fields: str | None = None,
     at_once: int = 1,
     gh: Callable[..., tuple[int, str]] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """What GitHub's GraphQL gives of each of *refs*: ``(read, why not)``, every ref in one of
     them. One call for up to :data:`PER_CALL`, and a few more to find one that cannot be had.
-    *pulls*: pull requests too. *at_once*: calls made at the same time (keep it small)."""
+    *pull_fields*: read pull requests too, with these fields besides. *at_once*: calls made at the same time (keep it small)."""
     from openloops.closer import _gh_cli
 
     run = gh or _gh_cli
@@ -246,7 +247,7 @@ def read_nodes(
         nodes: list[Any] = [None] * len(part)
         try:
             status, out = run(
-                ["api", "graphql", "-f", f"query={_query(part, fields, pulls=pulls)}"]
+                ["api", "graphql", "-f", f"query={_query(part, fields, pull_fields)}"]
             )
             if status and any(s in out for s in _ONE_IS_MISSING) and len(part) > 1:
                 half = len(part) // 2
@@ -257,7 +258,7 @@ def read_nodes(
                 why = " ".join(out.split())[:160] or why
             else:
                 data = json.loads(out)["data"]
-                name = "issueOrPullRequest" if pulls else "issue"
+                name = "issue" if pull_fields is None else "issueOrPullRequest"
                 nodes = [
                     (data.get(f"i{n}") or {}).get(name) for n in range(len(part))
                 ]

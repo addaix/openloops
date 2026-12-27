@@ -8,6 +8,7 @@ import hashlib
 import itertools
 import json
 import re
+import time
 from datetime import date, datetime, timezone
 
 import pytest
@@ -22,13 +23,13 @@ AT = "2026-12-27T10:00:00Z"
 RULES = T.load_rules()
 PRINTS = ["1-766caa663e10", "1-1ffb905c7e13", "1-0786b1550935"]
 DIGESTS = {
-    "urgency": (1, "ceff5d81"),
-    "importance": (1, "70c7bc07"),
-    "safe_default": (1, "c267356e"),
-    "without_owner": (1, "869ddd04"),
-    "stale": (1, "eef06048"),
-    "duplicate_of": (1, "42f05b81"),
-    "guards": (1, "84f84e71"),
+    "urgency": (1, "76c277fa"),
+    "importance": (1, "93be6740"),
+    "safe_default": (1, "2c4821c5"),
+    "without_owner": (1, "4c194bb2"),
+    "stale": (1, "993c6e50"),
+    "duplicate_of": (1, "1d5e5c01"),
+    "guards": (1, "453276e5"),
 }
 
 
@@ -54,6 +55,12 @@ def exported(store):
     rows, problems = T.export_rows(store)
     assert problems == []
     return rows
+
+
+def counts(store, at_item, dim="urgency", **more):
+    """The value that counts for *at_item* as it is now, or why it is due."""
+    (entry,) = T.due([at_item], store, dims=[dim], login="me", **{"rules": RULES, **more})
+    return entry["held"][dim]["value"] if entry["held"] else entry["due"][0]["reason"]
 
 
 def left(items, store, **kw):
@@ -111,6 +118,10 @@ def test_a_new_rule_makes_only_its_own_dimension_due():
         {"body": "Red or blue?\n\n```\n<!-- openloops-price 9000 -->\n```"},
         {"body": "Red or `<!--` green `-->` blue?"},
         {"body": "Red or blue?\n\n<!-- ask me first -->"},
+        {"body": "Red or blue?\n\n    <!-- openloops-price 9000 -->"},
+        {"comments": [comment("<!-- openloops-triage {} --> Do not pay <!-- x -->")]},
+        {"comments": [comment("```\n<!-- openloops-triage {} -->")]},
+        {"facts": ["opened again 2026-12-27T09:00:00Z"]},
         {"body": f"{run_line_text('acme/widget#2')}\n\nRed or blue?"},
         {"body": run_line_text("acme/widget#1").replace(":**", ":** (it wipes the shed)", 1)
          + "\n\nRed or blue?"},
@@ -160,7 +171,7 @@ def test_importing_twice_adds_nothing_and_an_export_merges():
     assert put(there, exported(here), [])["added"] == 7
     put(here, exported(there), [])
     assert exported(here) == exported(there)
-    assert T.latest(here, "acme/widget#1")["urgency"]["value"] == "now"
+    assert counts(here, item()) == "now"
 
 
 def test_a_line_already_kept_stays_after_the_item_changed():
@@ -175,16 +186,16 @@ def test_the_history_is_kept_and_the_newest_counts():
     put(store, [line()], [item()])
     put(store, [line(value="now", at="2026-12-27T11:00:00Z")], [item()])
     assert len(exported(store)) == 2
-    assert T.latest(store, "ACME/widget#1")["urgency"]["value"] == "now"
+    assert counts(store, item()) == "now"
 
 
 def test_the_owners_word_stands_until_the_item_changes():
     store = {}
     put(store, [line(value="now", by=T.OWNER)], [item()])
     put(store, [line(value="later", at="2026-12-27T11:00:00Z")], [item()])
-    assert T.latest(store, "acme/widget#1")["urgency"]["value"] == "now"
+    assert counts(store, item()) == "now"
     put(store, [line(value="later", at="2026-12-27T11:30:00Z")], [item(body="Green")])
-    assert T.latest(store, "acme/widget#1")["urgency"]["value"] == "later"
+    assert counts(store, item(body="Green")) == "later"
 
 
 def test_the_fingerprint_is_that_of_the_time_it_was_read():
@@ -220,6 +231,13 @@ def test_an_edit_after_the_reading_makes_the_line_due_at_once(change):
         ({"dim": "duplicate_of", "value": "yes"}, "an item's id"),
         ({"dim": "duplicate_of", "value": "see:above"}, "an item's id"),
         ({"dim": "duplicate_of", "value": "tasks:Acme/widget#1"}, "duplicate of itself"),
+        ({"id": "pile:pile#5"}, "by its issue"),
+        ({"print": "p"}, "not a fingerprint"),
+        ({"at": "9999-12-31T23:59:59-12:00"}, "ISO time"),
+        ({"dim": "duplicate_of", "value": "asks:ghp_" + "a" * 36}, "credential"),
+        ({"id": "asks:ghp_" + "a" * 36}, "credential"),
+        ({"dim": "mood", "value": "ghp_" + "a" * 36, "print": "1-0123456789ab"}, "credential"),
+        ({"dim": "mood", "value": ["ghp_" + "a" * 36], "print": "1-0123456789ab"}, "credential"),
         ({"why": "the key is ghp_" + "a" * 36}, "holds a credential"),
         ({"detail": "token ghp_" + "a" * 36}, "holds a credential"),
         ({"at": "2026-12-27"}, "ISO time"),
@@ -240,6 +258,10 @@ def test_a_bad_line_is_refused_and_the_others_kept(bad, reason):
 
 def test_a_damaged_file_stops_only_its_own_item():
     key = T.key_of("acme/widget#1")
+    for broken in ('{"rows": [{"dim": ["a"]}]}', '{"rows": null}', "[]",
+                   json.dumps({"rows": [{**line(), "print": "p", "again": 5}]})):  # fmt: skip
+        (entry,) = T.due([item()], {key: broken}, rules=RULES)
+        assert key in entry["problem"] and entry["due"] == []
     store = {key: "{"}
     out = put(store, [line(), line(n=2)], [item(), item(2)])
     assert out["added"] == 1 and "cannot be read" in out["refused"][0]["reason"]
@@ -259,8 +281,80 @@ def test_two_machines_agree_whatever_the_order():
         store = {}
         for row in order:
             put(store, [row], [item()])
-        seen.add(T.latest(store, "acme/widget#1")["urgency"]["value"])
+        seen.add(counts(store, item()))
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize("dim, bold, careful", [
+    ("guards", [], ["money"]), ("safe_default", "yes", "no"), ("safe_default", "yes", "unsure"),
+    ("stale", "done", "no"), ("stale", "done", "unsure"), ("duplicate_of", "acme/widget#2", "none"),
+    ("without_owner", "yes", "unsure"),
+])  # fmt: skip
+def test_of_two_answers_to_one_batch_the_careful_one_counts(dim, bold, careful):
+    for rows in itertools.permutations([line(dim, bold), line(dim, careful, by="other")]):
+        store = {}
+        put(store, rows, [item()])
+        assert counts(store, item(), dim) == careful
+    store = {}  # one reader that says both
+    put(store, [line(dim, careful), line(dim, bold)], [item()])
+    assert counts(store, item(), dim) == careful
+
+
+def test_the_owners_word_survives_what_comes_between():
+    """Another text and back, a line read before a tool's edit, and a machine that is behind."""
+    said = line("safe_default", "no", by=T.OWNER, at="2026-12-20T10:00:00Z")
+    late = {"at": "2026-12-21T10:00:00Z"}
+    store = {}
+    put(store, [said], [item()])
+    put(store, [line("safe_default", "yes", **late)], [item(title="Paint it red")])
+    assert counts(store, item(title="Paint it red"), "safe_default") == "yes"
+    put(store, [line("safe_default", "yes")], [item()])
+    assert counts(store, item(), "safe_default") == "no"
+
+    store = {}
+    put(store, [said], [item()])
+    put(store, [line("safe_default", "yes", **late)], [item(edited_at="2026-12-22T00:00:00Z")])
+    assert counts(store, item(), "safe_default") == "no"
+
+    rules = copy.deepcopy(RULES)
+    rules["dimensions"]["safe_default"]["rule"] = 2
+    store, print_ = {}, T.fingerprint(item(), login="me")
+    put(store, [{**said, "rule": 2, "print": print_}, line("safe_default", "yes", print=print_)], [])
+    assert counts(store, item(), "safe_default", rules=rules) == "no"
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="no time.tzset on Windows")
+def test_the_day_to_look_again_is_this_machines_day(monkeypatch):
+    """Read at 23:30 UTC on the 26th, which is the 27th in Paris."""
+    said = line("urgency", "now", by=T.OWNER, at="2026-12-20T10:00:00Z", again="2026-12-27")
+    store = {}
+    put(store, [said, line("urgency", "later", at="2026-12-26T23:30:00Z")], [item()])
+    seen = {}
+    for zone in ("Europe/Paris", "America/New_York"):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+        seen[zone] = counts(store, item(), today=date(2026, 12, 27))
+    monkeypatch.undo()
+    time.tzset()
+    assert seen == {"Europe/Paris": "later", "America/New_York": "date"}
+    assert counts(store, item(), today=date(2026, 12, 26)) == "now"
+
+
+def test_any_order_and_any_exchange_gives_the_same_answer():
+    """Two machines read the same lines while the item says different things, then swap."""
+    texts = [item(), item(title="Paint it red"), item(edited_at="2026-12-28T00:00:00Z")]
+    rows = [line(value="now", by=T.OWNER), line(value="later", at="2026-12-27T11:00:00Z"),
+            line(value="soon"), line(value="later", by="other", again="2026-12-28")]  # fmt: skip
+    for mine, theirs in itertools.product(texts, repeat=2):
+        here, there = {}, {}
+        put(here, rows, [mine])
+        put(there, rows[::-1], [theirs])
+        for _ in range(2):
+            put(here, exported(there), [])
+            put(there, exported(here), [])
+        for now in texts:
+            for day in (date(2026, 12, 27), date(2026, 12, 28)):
+                assert counts(here, now, today=day) == counts(there, now, today=day)
 
 
 def test_a_line_read_as_changed_takes_the_print_another_machine_has():
@@ -291,7 +385,7 @@ def test_the_owners_word_gives_way_when_its_date_or_rule_is_past():
 
 def test_history_by_another_rule_merges_and_is_due():
     store = {}
-    rows = [line("urgency", "asap", rule=7, print="1-abc"), line("mood", "good", print="1-abc")]
+    rows = [line("urgency", "asap", rule=7, print="1-0123456789ab"), line("mood", "good", print="1-0123456789ab")]
     assert put(store, rows, [])["added"] == 2
     assert put({}, [{**r, "print": ""} for r in rows], [item()])["added"] == 0
     assert set(left([item()], store)[0]) == set(RULES["dimensions"])
@@ -301,17 +395,38 @@ def test_what_else_a_record_holds_is_kept():
     store = {}
     put(store, [line()], [item()])
     key = T.key_of("acme/widget#1")
-    store[key] = json.dumps({**json.loads(store[key]), "seen": {"print": "1-x"}})
+    store[key] = json.dumps({**json.loads(store[key]), "seen": {"print": "1-0123456789ab"}})
     put(store, [line("stale", "no")], [item()])
-    assert json.loads(store[key])["seen"] == {"print": "1-x"}
+    assert json.loads(store[key])["seen"] == {"print": "1-0123456789ab"}
 
 
-@pytest.mark.parametrize("name", ["tasks:acme/widget#1", "ACME/widget#1",
+@pytest.mark.parametrize("name", ["tasks:acme/widget#1", "ACME/widget#1", "acme/widget#01", "acme/widget/1",
                                   "https://github.com/acme/widget/issues/1#issuecomment-5"])  # fmt: skip
 def test_one_item_has_one_record_however_it_is_named(name):
     store = {}
     put(store, [{**line(), "id": name}], [item()])
     assert list(store) == [T.key_of("acme/widget#1")]
+
+
+@pytest.mark.parametrize("field", ["value", "at", "rule", "again", "dim", "id"])
+def test_a_refusal_never_quotes_a_credential(field):
+    key = "ghp_" + "a" * 36
+    out = put({}, [{**line(), field: f"see {key}"}], [item()])
+    assert out["refused"] and key not in json.dumps(out)
+
+
+def test_the_owner_is_the_owner_in_any_case():
+    store = {}
+    put(store, [line(value="now", by="Owner"), line(value="later", at="2026-12-27T11:00:00Z")], [item()])
+    assert counts(store, item()) == "now"
+
+
+def test_ids_of_asks_keep_their_case_and_their_spaces():
+    ask = {"id": "asks:l:my ledger:Q1", "title": "Which blue?"}
+    store = {}
+    out = put(store, [{**line(), "id": ask["id"]}, {**line(), "id": ask["id"].lower()}], [ask])
+    assert (out["added"], len(out["refused"])) == (1, 1)
+    assert counts(store, ask) == "later"
 
 
 def test_a_home_path_does_not_reach_the_record():
@@ -387,15 +502,26 @@ def judged_as(*given):
     return [e["to"] for e in T.sort_out(T.due(items, store, rules=RULES, login="me"))]
 
 
-def test_an_answered_ask_is_closed_whatever_it_was_about():
-    def goes(ident, **more):
-        judged = {d: {"id": ident, "value": v} for d, v in {**CALM, **more}.items()}
-        return T.reach(judged, rules=RULES)["to"]
+DOUBT = {"stale": "unsure"}, {"safe_default": "unsure"}, {"duplicate_of": "unsure"}
 
-    assert goes("asks:q1", stale="done", guards=["security"]) == "close"
-    assert goes("asks:q1", stale="moot", guards=["security"]) == "owner"
-    assert goes("asks:q1", guards=["security"]) == "owner"
-    assert goes("acme/widget#1", stale="done", guards=["security"]) == "owner"
+
+@pytest.mark.parametrize("doubt", [*DOUBT, {"without_owner": "unsure"}])
+@pytest.mark.parametrize("more", [{}, {"without_owner": "no"}, {"safe_default": "no"}])
+def test_a_doubt_always_reaches_the_owner(doubt, more):
+    judged = {d: {"value": v} for d, v in {**CALM, **more, **doubt}.items()}
+    assert T.reach(judged, rules=RULES)["to"] == "owner"
+
+
+def test_naming_a_duplicate_never_hides_what_the_owner_would_see():
+    """Whatever the item says, and whatever the one it repeats: if the person would see it,
+    they see it or the one it repeats."""
+    ways = [{}, {"safe_default": "no"}, {"guards": ["money"]}, {"without_owner": "no"},
+            {"stale": "done"}, *DOUBT[:2]]  # fmt: skip
+    for one, other in itertools.product(ways, repeat=2):
+        (alone,) = judged_as(one)
+        both = judged_as({**one, "duplicate_of": "acme/widget#2"}, other)
+        assert alone != "owner" or "owner" in both, (one, other)
+        assert both[0] != "close" or alone == "close" or both[1] != "close", (one, other)
 
 
 def test_a_duplicate_is_closed_only_when_the_other_one_stays():
@@ -422,11 +548,18 @@ def test_the_costs_are_data_and_not_flat():
 
 
 def test_every_name_the_reach_rule_uses_exists():
-    dims = RULES["dimensions"]
-    for step in RULES["reach"]["steps"]:
-        assert step["dim"] in RULES["reach"]["needs"]
-        known = {*dims[step["dim"]]["values"], T.UNSURE}
+    rule = RULES["reach"]
+    used = [*rule["steps"], rule["duplicate"]]
+    for step in used:
+        if "unsure" in step:
+            continue
+        assert step["dim"] in rule["needs"]
+        known = set(RULES["dimensions"][step["dim"]]["values"])
         assert set(step.get("in", ())) | set(step.get("unless", ())) <= known
+    ends = {s["to"] for s in rule["steps"]} | {rule["otherwise"]["to"], rule["duplicate"]["else"]["to"]}
+    assert ends == {"owner", "close", "own-steps", "agent"}
+    for spec in RULES["dimensions"].values():
+        assert set(spec.get("cautious", ())) <= {*spec["values"], T.UNSURE}
 
 
 # -- batches and their answers ------------------------------------------------------------
@@ -480,9 +613,22 @@ def test_a_cut_item_is_not_settled_by_what_was_shown():
     assert refused == [] and len(rows) == 4
 
 
+def test_what_redacting_pushes_out_is_said(monkeypatch):
+    monkeypatch.setattr(T, "redact_credentials", lambda text: text.replace("k", "[withheld]"))
+    long = item(body="k" + "x" * (T.MAX_BODY - 1), comments=[comment("k" + "x" * (T.MAX_COMMENT - 1))])
+    (batch,) = T.batches(T.due([long], {}, rules=RULES, login="me"), rules=RULES)
+    assert len(batch["items"][0]["cut"]) == 2
+
+
+@pytest.mark.parametrize("wrong", [{}, [], {"items": [1]}, {"items": [], "read_at": AT}])
+def test_what_is_not_a_batch_is_said(wrong):
+    with pytest.raises(ValueError, match="not a batch"):
+        T.answers([line()], wrong, by="p")
+
+
 def test_a_credential_in_an_item_does_not_reach_a_batch():
     key = "ghp_" + "a" * 36
-    leaky = item(title=f"t {key}", body=f"b {key}", comments=[comment(f"c {key}")])
+    leaky = item(url=f"https://x.test/?t={key}", title=f"t {key}", body=f"b {key}", comments=[comment(f"c {key}")])
     assert key not in json.dumps(T.batches(T.due([leaky], {}, rules=RULES), rules=RULES))
 
 
@@ -535,6 +681,24 @@ def test_a_rename_counts_as_an_edit():
     assert got["edited_at"] == "2026-12-27T11:00:00Z"
 
 
+def test_opened_again_and_reviewed_and_pushed_are_news():
+    was = node()
+    prints, edits = set(), []
+    for more in (
+        {},
+        {"reopened": {"nodes": [{"createdAt": "2026-12-27T11:00:00Z"}]}},
+        {"commits": {"nodes": [{"commit": {"oid": "abc"}}]}},
+        {"reviews": {"nodes": [{"author": {"login": "x"}, "state": "CHANGES_REQUESTED",
+                                "body": "", "submittedAt": AT, "lastEditedAt": None}]}},
+    ):  # fmt: skip
+        (got,), _ = triage_items.from_github(
+            ["acme/widget#1"], gh=fake_gh({"acme/widget#1": {**was, **more}})
+        )
+        prints.add(T.fingerprint(got, login="me"))
+        edits.append(got["edited_at"])
+    assert len(prints) == 4 and edits == [None, "2026-12-27T11:00:00Z", None, None]
+
+
 def test_an_issue_with_many_comments_is_read_whole_or_not_at_all():
     many = {"acme/widget#1": node(comments={"totalCount": 101, "nodes": []})}
     every = [{"login": "me", "body": str(n), "created_at": AT, "edited_at": AT} for n in range(101)]
@@ -552,9 +716,11 @@ def world(monkeypatch):
     """Two open issues, one closed; an ask about the first issue, a reminder, a capture."""
     issues = {"acme/widget#1": node("Paint shed 1"), "acme/widget#2": node("Paint shed 2"),
               "acme/widget#3": node("Gone", state="CLOSED")}  # fmt: skip
-    texts = {"asks": {"q1": "Which blue?"}, "loops": {"l1": '{"due": "2027-01-01"}'},
-             "pile": {"pile#5": "buy brushes"}}  # fmt: skip
-    rows = {"tasks": [{"ref": r, "title": r} for r in issues],
+    issues["me/_pile#5"] = node("brushes", body="buy brushes")
+    was = "2026-12-01T00:00:00Z"
+    texts = {"asks": {"q1": ("Which blue?", was)},
+             "loops": {"l1": ('{"due": "2027-01-01"}', was)}}  # fmt: skip
+    rows = {"tasks": [{"ref": r, "title": r} for r in issues if "_pile" not in r],
             "asks": [{"ref": "q1", "title": "Which blue?", "issue": "acme/widget#1"}],
             "loops": [{"ref": "l1", "title": "Order paint"}],
             "pile": [{"ref": "pile#5", "title": "brushes"}]}  # fmt: skip
@@ -563,6 +729,7 @@ def world(monkeypatch):
     monkeypatch.setattr("openloops.needs_me.default_sources", lambda: sources)
     for name in texts:
         monkeypatch.setitem(triage_items._TEXTS, name, lambda name=name: texts[name])
+    monkeypatch.setattr("openloops.pile.pile_repo", lambda: "me/_pile")
     monkeypatch.setattr("openloops.closer._gh_cli", fake_gh(issues))
     monkeypatch.setattr("openloops.closer._login", lambda gh: "me")
     return {"issues": issues, "texts": texts}
@@ -585,8 +752,9 @@ def test_the_whole_round(world, tmp_path, capsys):
     assert after["to"] == {"agent": 5} and not any(after["left"].values())
     assert tools.triage_batches(str(tmp_path / "again"))["files"] == []
     world["issues"]["acme/widget#2"]["body"] = "Now with a roof"
-    world["texts"]["pile"]["pile#5"] = "buy brushes, and call the lawyer"
-    world["texts"]["loops"]["l1"] = '{"due": "2026-12-28"}'
+    world["issues"]["me/_pile#5"]["comments"] = {"totalCount": 1, "nodes": [
+        {"author": {"login": "me"}, "body": "call the lawyer first", "createdAt": AT}]}  # fmt: skip
+    world["texts"]["loops"]["l1"] = ('{"due": "2026-12-28"}', AT)
     changed = tools.triage(dims=["urgency"])
     assert changed["left"] == {"urgency": {"changed": 3}}
     assert changed["to"] == {"agent": 2, "unsorted": 3}
@@ -599,6 +767,20 @@ def test_lines_written_by_hand_get_their_fingerprint(world):
     assert tools.triage(dims=["urgency"])["left"] == {"urgency": {"never": 3}}
     assert tools.triage(["tasks:acme/widget#1"], dims=["urgency"])["left"] == {"urgency": {}}
     assert tools.triage_import(cli.triage_export())["already"] == 2
+    assert tools.triage(["pile:pile#5"])["rows"][0]["id"] == "me/_pile#5"
+
+
+def test_a_line_about_a_reminder_that_changed_since_is_due_again(world):
+    world["texts"]["loops"]["l1"] = ("Something else", "2026-12-27T10:30:00Z")
+    out = tools.triage_import(json.dumps({**line(), "id": "loops:l1"}))
+    assert (out["added"], out["changed"]) == (1, 1)
+    assert tools.triage(["loops:l1"], dims=["urgency"])["left"] == {"urgency": {"changed": 1}}
+
+
+def test_a_credential_in_a_title_is_not_printed(world):
+    key = "ghp_" + "a" * 36
+    world["issues"]["acme/widget#1"]["title"] = f"Use {key}"
+    assert key not in json.dumps(tools.triage()) and key not in cli.triage()
 
 
 def test_an_item_whose_text_is_not_found_is_said_not_judged_by_its_title(world):
@@ -639,6 +821,13 @@ def test_batches_are_never_written_in_a_git_checkout(world, tmp_path):
 def test_ordinary_mistakes_are_said_in_one_line(world, monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="No such file"):
         cli.triage_import(str(tmp_path / "none.jsonl"))
+    for text in ("not json", '{"id": "x"}'):
+        (tmp_path / "wrong.json").write_text(text)
+        with pytest.raises(ValueError, match="not a batch"):
+            tools.triage_import("[]", batch=str(tmp_path / "wrong.json"), by="p")
+    (tmp_path / "wrong.json").write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(ValueError, match="is not text"):
+        cli.triage_import(str(tmp_path / "wrong.json"))
     assert "not a judgement" in tools.triage_import("[1, 2]")["refused"][0]["reason"]
     monkeypatch.setattr("openloops.closer._login", lambda gh: "")
     with pytest.raises(ValueError, match="no GitHub login"):
@@ -658,8 +847,23 @@ def test_the_text_of_a_reminder_comes_from_the_real_store(monkeypatch):
     loop = Loop.from_dict({"id": "loop-1", "title": "Order paint",
                            "created": AT, "due": "2027-01-01"})  # fmt: skip
     monkeypatch.setattr("openloops.remind.loops_store", lambda: {"loop-1": loop})
-    before = triage_items._loop_texts()
-    assert "2027-01-01" in before["loop-1"]
-    pushed = Loop.from_dict({**loop.to_dict(), "log": [{"at": AT, "event": "pushed"}]})
+    (text, when) = triage_items._loop_texts()["loop-1"]
+    assert "2027-01-01" in text and when == AT
+    later = "2026-12-28T00:00:00Z"
+    pushed = Loop.from_dict({**loop.to_dict(), "log": [{"at": later, "event": "pushed"}]})
     monkeypatch.setattr("openloops.remind.loops_store", lambda: {"loop-1": pushed})
-    assert triage_items._loop_texts() == before
+    assert triage_items._loop_texts()["loop-1"] == (text, later)
+
+
+def test_an_answer_to_an_ask_is_news(monkeypatch):
+    from openloops.asks import Ask
+
+    ask = Ask(id="q1", asked_by="person", kind="question", text="Rebuild?", first_seen="2026-12-20T00:00:00Z",
+              last_seen="2026-12-28T00:00:00Z")  # fmt: skip
+    answered = {**ask.as_dict(), "state": "unread", "answer": "It burned down: 9000?"}
+    seen = []
+    for record in (ask.as_dict(), answered, {**answered, "answered_at": AT}):
+        monkeypatch.setattr(tools, "asks", lambda record=record: {"asks": [record]})
+        seen.append(triage_items._ask_texts()["q1"])
+    assert "9000" in seen[1][0] and seen[1][0] == seen[2][0] != seen[0][0]
+    assert [when for _, when in seen] == [ask.first_seen, ask.last_seen, AT]

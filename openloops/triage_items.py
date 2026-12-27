@@ -3,8 +3,8 @@
 :func:`collect` takes the rows of Needs me source by source, **before** they are merged: a
 session's ask about an issue and that issue are two things to judge, and judging one must
 never settle the other. An issue's text comes from GitHub as it stands now
-(:func:`openloops.issue_now.read_nodes`); a reminder, a capture and an ask bring theirs from
-the records on this machine, whole, so that a change in any of it shows.
+(:func:`openloops.issue_now.read_nodes`), and a capture is an issue of the pile; a reminder
+and an ask bring theirs from the records on this machine, whole, with when they last changed.
 
 Left out on purpose: drafts, replies, and what other people owe. They hold other people's
 words, and a triage hands its items to readers.
@@ -29,16 +29,29 @@ SOURCES = ("loops", "tasks", "pile", "asks")
 AT_ONCE = 4
 #: The comments one call gives of an issue; one with more is read again, whole.
 COMMENTS = 100
+#: Opened again and renamed are edits that GitHub does not date as one.
 _FIELDS = (
     "title body url state lastEditedAt "
     "timelineItems(last: 1, itemTypes: [RENAMED_TITLE_EVENT]) "
     "{ nodes { ... on RenamedTitleEvent { createdAt } } } "
+    "reopened: timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) "
+    "{ nodes { ... on ReopenedEvent { createdAt } } } "
     f"comments(last: {COMMENTS}) "
     "{ totalCount nodes { author { login } body createdAt lastEditedAt } }"
 )
+#: What else a pull request says: its last commit and its reviews (not their line comments).
+_PULL_FIELDS = (
+    "commits(last: 1) { nodes { commit { oid } } } "
+    f"reviews(last: {COMMENTS}) "
+    "{ nodes { author { login } state body submittedAt lastEditedAt } }"
+)
 #: What a reminder says: not how often it pushed or when it comes back, which change alone.
 _LOOP_SAYS = ("list", "due", "waiting", "done_when", "available_when", "project", "area",
-              "proposed_by", "links")  # fmt: skip
+              "proposed_by", "links", "repeat")  # fmt: skip
+#: Of a ``repeat``, what the person set; the rest counts pushes.
+_REPEAT_SAYS = ("at", "every_days", "after_days", "then_every_days")
+#: What an ask says besides its words: an answer to it is news.
+_ASK_SAYS = ("asked_by", "kind", "state", "answer")
 
 Gh = Callable[..., tuple[int, str]]
 
@@ -77,8 +90,21 @@ def _item(ref: str, node: Mapping[str, Any], gh: Gh) -> dict[str, Any] | None:
              "created_at": c.get("createdAt"), "edited_at": c.get("lastEditedAt")}
             for c in comments["nodes"]
         ]  # fmt: skip
+    said += [
+        {"login": (v.get("author") or {}).get("login") or "",
+         "body": f"{v.get('state')}: {v.get('body') or ''}",
+         "created_at": v.get("submittedAt"), "edited_at": v.get("lastEditedAt")}
+        for v in (node.get("reviews") or {}).get("nodes") or ()
+        if v.get("submittedAt")
+    ]  # fmt: skip
+    said.sort(key=lambda c: str(c["created_at"]))
+    reopened = [n["createdAt"] for n in (node.get("reopened") or {}).get("nodes") or () if n]
     renames = (node.get("timelineItems") or {}).get("nodes") or ()
-    edits = [node.get("lastEditedAt"), *((n or {}).get("createdAt") for n in renames)]
+    edits = [node.get("lastEditedAt"), *reopened,
+             *((n or {}).get("createdAt") for n in renames)]  # fmt: skip
+    commits = (node.get("commits") or {}).get("nodes") or ()
+    facts = [f"opened again {t}" for t in reopened]
+    facts += [f"last commit {c['commit']['oid']}" for c in commits]
     return {
         "id": ref,
         "url": node.get("url"),
@@ -87,6 +113,7 @@ def _item(ref: str, node: Mapping[str, Any], gh: Gh) -> dict[str, Any] | None:
         "state": node.get("state") or "",
         "edited_at": max(filter(None, edits), default=None),  # all GitHub's own UTC form
         "comments": said,
+        "facts": facts,
     }
 
 
@@ -100,7 +127,7 @@ def from_github(
 
     run = gh or _gh_cli
     refs = list(dict.fromkeys(refs))
-    read, failed = read_nodes(refs, fields=_FIELDS, pulls=True, at_once=AT_ONCE, gh=run)
+    read, failed = read_nodes(refs, fields=_FIELDS, pull_fields=_PULL_FIELDS, at_once=AT_ONCE, gh=run)
     items, problems = [], []
     for ref in refs:
         if ref in failed:
@@ -117,7 +144,14 @@ def from_github(
 # -- the records on this machine ----------------------------------------------------------
 
 
-def _loop_texts() -> dict[str, str]:
+Text = tuple[str, Any]
+
+
+def _json(says: Mapping[str, Any]) -> str:
+    return json.dumps(says, sort_keys=True, ensure_ascii=False, indent=1)
+
+
+def _loop_texts() -> dict[str, Text]:
     from openloops import remind
 
     loops, _ = remind._load(remind.loops_store())
@@ -125,32 +159,42 @@ def _loop_texts() -> dict[str, str]:
     for loop in loops:
         record = loop.to_dict()
         says = {k: record[k] for k in _LOOP_SAYS if record.get(k)}
-        texts[loop.id] = json.dumps(says, sort_keys=True, ensure_ascii=False)
+        if says.get("repeat"):
+            says["repeat"] = {k: v for k, v in says["repeat"].items() if k in _REPEAT_SAYS}
+        if quote := (record.get("source") or {}).get("quote"):
+            says["quote"] = quote
+        times = [e.get("at") for e in record.get("log") or ()] + [record["created"]]
+        texts[loop.id] = _json(says), max(map(str, filter(None, times)))
     return texts
 
 
-def _pile_texts() -> dict[str, str]:
-    from openloops import pile
-    from openloops.needs_me import _read_json, board_work
-
-    path = board_work() / "board" / "pile.json"
-    found = (_read_json(path).get("items") or []) if path.exists() else []
-    if not found:
-        found = [i.as_dict() for i in pile.items(repo=pile.pile_repo())]
-    return {f"pile#{i['number']}": i.get("words") or i.get("said") or "" for i in found}
-
-
-def _ask_texts() -> dict[str, str]:
+def _ask_texts() -> dict[str, Text]:
     from openloops import tools
 
-    return {a["id"]: a.get("text") or "" for a in tools.asks()["asks"]}
+    texts = {}
+    for ask in tools.asks()["asks"]:
+        says = {k: ask[k] for k in _ASK_SAYS if ask.get(k)}
+        when = ask.get("answered_at") or ask.get("first_seen")
+        if ask.get("answer") and not ask.get("answered_at"):
+            when = ask.get("last_seen")  # when it was answered is not known: the latest it can be
+        texts[ask["id"]] = f"{ask.get('text') or ''}\n\n{_json(says)}", when
+    return texts
 
 
-_TEXTS: dict[str, Callable[[], Mapping[str, str]]] = {
+#: The text of each record of a source kept on this machine, and when it last changed.
+_TEXTS: dict[str, Callable[[], Mapping[str, Text]]] = {
     "loops": _loop_texts,
-    "pile": _pile_texts,
     "asks": _ask_texts,
 }
+
+
+def _capture_ref(ident: str) -> str:
+    """A capture's row id (``pile:pile#7``) as the issue it is; anything else as it is."""
+    if not ident.startswith("pile:"):
+        return ident
+    from openloops.pile import pile_repo
+
+    return f"{pile_repo()}#{ident.rpartition('#')[2]}"
 
 
 def _rows(problems: list[str]) -> list[dict[str, Any]]:
@@ -181,7 +225,7 @@ def _local_items(
 ) -> list[dict[str, Any]]:
     """*rows* of the sources kept on this machine as items with their text. One whose text
     is not found is left out and said: judged by its title, a change in it would not show."""
-    texts: dict[str, Mapping[str, str]] = {}
+    texts: dict[str, Mapping[str, Text]] = {}
     items = []
     for row in rows:
         source = row["source"]
@@ -195,7 +239,9 @@ def _local_items(
         if text is None:
             problems.append(f"{row['id']}: its text could not be read")
             continue
-        items.append({"id": row["id"], "title": row["title"], "url": row.get("url"), "body": text})  # fmt: skip
+        body, edited = text
+        items.append({"id": row["id"], "title": row["title"], "url": row.get("url"),
+                      "body": body, "edited_at": edited})  # fmt: skip
     return items
 
 
@@ -214,13 +260,13 @@ def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]
     if not login:
         raise ValueError("no GitHub login: run `gh auth login`")
     problems: list[str] = []
-    wanted = [item_id(r) for r in refs]
+    wanted = [item_id(_capture_ref(str(r))) for r in refs]
     issues = [r for r in wanted if is_issue(r)]
     others = {r for r in wanted if not is_issue(r)}
     rows = _rows(problems) if others or not refs else []
     local = []
     for row in rows:
-        ident = item_id(row["id"])
+        ident = item_id(_capture_ref(row["id"]))
         if is_issue(ident):
             if not refs:
                 issues.append(ident)

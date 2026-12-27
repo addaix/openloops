@@ -59,12 +59,12 @@ __all__ = [
     "due",
     "export_rows",
     "fingerprint",
+    "holding",
     "import_rows",
     "is_issue",
     "item_id",
     "judgement",
     "key_of",
-    "latest",
     "load_dims",
     "load_rules",
     "parse_rows",
@@ -99,9 +99,10 @@ MAX_DETAIL = 1000
 MAX_BODY = 20_000
 MAX_COMMENT = 4000
 LAST_COMMENTS = 10
+_PRINT = re.compile(r"^(?:\d+-[0-9a-f]{12}|changed)$")
 _REF = re.compile(r"^([\w.-]+)/([\w.-]+)#(\d+)$")
-#: An item of another source: a row's id in Needs me.
-_ROW_ID = re.compile(r"^(?:loops|pile|asks):\S+$")
+#: A reminder or an ask: its row's id in Needs me. A capture is an issue, named as one.
+_ROW_ID = re.compile(r"^(?:loops|asks):\S(?:[^\n]{0,200}\S)?$")
 
 Rules = Mapping[str, Any]
 Item = Mapping[str, Any]
@@ -143,21 +144,30 @@ def is_issue(ident: str) -> bool:
 
 
 def item_id(ident: str) -> str:
-    """The one name of an item, from any way of naming it: an issue's reference or address,
-    or a row's id in Needs me (a task's row is its issue).
+    """The one name of an item, from any way of naming it: an issue by reference or address
+    (a task's row is its issue), a reminder or an ask by its row's id in Needs me.
 
-    >>> item_id('tasks:acme/widget#7'), item_id('https://github.com/acme/widget/pull/7')
+    >>> item_id('tasks:acme/widget#07'), item_id('https://github.com/acme/widget/pull/7')
     ('acme/widget#7', 'acme/widget#7')
-    >>> item_id('loops:loop-1')
-    'loops:loop-1'
+    >>> item_id('acme/widget/7'), item_id('loops:loop-1')
+    ('acme/widget#7', 'loops:loop-1')
     """
-    text = str(ident or "").strip()
-    text = text.removeprefix("tasks:")
-    if match := re.match(
-        r"^https://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)(?:[/?#].*)?$", text
-    ):
-        return f"{match[1]}#{match[2]}"
+    text = str(ident or "").strip().removeprefix("tasks:")
+    if match := (_ADDRESS.match(text) or _NUMBERED.match(text)):
+        return f"{match[1]}#{int(match[2])}"
     return text
+
+
+_ADDRESS = re.compile(
+    r"^https://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d{1,12})(?:[/?#].*)?$"
+)
+_NUMBERED = re.compile(r"^([\w.-]+/[\w.-]+)[#/](\d{1,12})$")
+
+
+def _name(ident: str) -> str:
+    """What two names of one item share: GitHub does not tell case apart, other ids do."""
+    ident = item_id(ident)
+    return ident.lower() if is_issue(ident) else ident
 
 
 def parse_rows(text: str) -> list[Any]:
@@ -185,9 +195,15 @@ def _time(value: Any) -> datetime | None:
     """An ISO time with its zone, in UTC; ``None`` for anything else."""
     try:
         when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
+        return when.astimezone(timezone.utc) if when.tzinfo else None
+    except (ValueError, OverflowError):
         return None
-    return when.astimezone(timezone.utc) if when.tzinfo else None
+
+
+def _local_day(value: Any) -> str:
+    """The day of an ISO time on this machine's clock, as ``again`` means one."""
+    when = _time(value)
+    return when.astimezone().date().isoformat() if when else ""
 
 
 def _stamp(when: datetime) -> str:
@@ -200,15 +216,23 @@ def _own_mark(comment: Mapping[str, Any], login: str) -> bool:
     can write a mark, so nobody else's comment is ever left out."""
     if not login or comment.get("login") != login:
         return False
+    from openloops.obligations import fence_mask
+
     lines = str(comment.get("body") or "").rstrip().splitlines()
-    last = lines[-1].strip() if lines else ""
+    if not lines or fence_mask(lines)[-1] or not _HIDDEN.match(lines[-1]):
+        return False
+    last = lines[-1].strip()
     if (check := checks.parse_marker(last)) and check["verdict"] == "still-needed":
         return True
-    return any(re.match(rf"<!--\s*{re.escape(m)}\b.*-->$", last) for m in OWN_MARKS)
+    return any(re.match(rf"<!--\s*{re.escape(m)}\b", last) for m in OWN_MARKS)
 
 
+#: One hidden comment alone on its line: not text after it, not the four spaces of a code block.
+_HIDDEN = re.compile(r"^ {0,3}<!--(?:(?!-->).)*-->\s*$")
 #: A hidden line a tool writes, alone on its line.
-_TOOL_LINE = re.compile(r"^\s*<!--\s*(?:needs-human|openloops-[a-z]+)\b[^<>]*-->\s*$")
+_TOOL_LINE = re.compile(
+    r"^ {0,3}<!--\s*(?:needs-human|openloops-[a-z]+)\b[^<>]*-->\s*$"
+)
 
 
 def _plain_body(body: str, ref: str) -> str:
@@ -243,7 +267,7 @@ def fingerprint(item: Item, *, at: datetime | None = None, login: str = "") -> s
     """A short name for what *item* says: its title, body and comments.
 
     *item* is ``{id?, title, body?, comments?: [{login, body, created_at, edited_at?}],
-    edited_at?}``. Left out: what tools add to a body (the ``Run it`` section
+    edited_at?, facts?: [text]}``. Left out: what tools add to a body (the ``Run it`` section
     they write, their hidden lines, spacing) and *login*'s own comments that say nothing new
     (:data:`OWN_MARKS`).
 
@@ -273,6 +297,7 @@ def fingerprint(item: Item, *, at: datetime | None = None, login: str = "") -> s
     parts = [
         _spaced(item.get("title")),
         _plain_body(str(item.get("body") or ""), str(item.get("id") or "")),
+        *(item.get("facts") or ()),
         *said,
     ]
     digest = hashlib.sha256("\x00".join(parts).encode("utf-8")).hexdigest()
@@ -291,35 +316,47 @@ def _line(text: Any, limit: int) -> str:
     return out if len(out) <= limit else out[: limit - 1] + "…"
 
 
+def _quoted(value: Any) -> str:
+    """The start of a refused text, for an error: never a credential."""
+    text = redact_credentials(str(value))
+    return repr(text if len(text) <= 40 else text[:39] + "…")
+
+
 def _value(dim: str, value: Any, spec: Mapping[str, Any], *, ident: str) -> Any:
     allowed = list(spec["values"])
     if spec.get("several"):
         if not isinstance(value, (list, tuple)):
-            raise ValueError(f"{dim} takes a list, not {value!r}")
+            raise ValueError(f"{dim} takes a list, not {_quoted(value)}")
         if bad := [v for v in value if v not in allowed]:
-            raise ValueError(f"{dim}: {bad[0]!r} is not one of {', '.join(allowed)}")
+            raise ValueError(
+                f"{dim}: {_quoted(bad[0])} is not one of {', '.join(allowed)}"
+            )
         return sorted(set(value), key=allowed.index)
-    if value in allowed or value == UNSURE:
+    if isinstance(value, str) and (value in allowed or value == UNSURE):
         return value
     if spec.get("item") and isinstance(value, str):
         other = item_id(value)
-        if other.lower() == ident.lower():
+        if _name(other) == _name(ident):
             raise ValueError(f"{dim}: an item is not a duplicate of itself")
-        if _REF.match(other) or _ROW_ID.match(other):
-            return other
+        if _is_item(other):
+            return _line(other, 260)
     more = " or an item's id" if spec.get("item") else ""
     raise ValueError(
-        f"{dim}: {value!r} is not one of {', '.join([*allowed, UNSURE])}{more}"
+        f"{dim}: {_quoted(value)} is not one of {', '.join([*allowed, UNSURE])}{more}"
     )
+
+
+def _is_item(ident: str) -> bool:
+    return bool(_REF.match(ident) or _ROW_ID.match(ident))
 
 
 def _kept_value(value: Any) -> Any:
     """A value judged by another version of the rule: history, kept as it is if it is small."""
-    if isinstance(value, str) and len(value) <= 200:
-        return value
+    if isinstance(value, str) and len(value) <= 260:
+        return _line(value, 260)
     if isinstance(value, list) and len(value) <= 20:
         if all(isinstance(v, str) and len(v) <= 80 for v in value):
-            return value
+            return [_line(v, 80) for v in value]
     raise ValueError("a value is a short text, or a short list of them")
 
 
@@ -340,24 +377,28 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
     if not isinstance(row, Mapping):
         raise ValueError("not a judgement: each line is one JSON object")
     ident, dim = item_id(row.get("id")), str(row.get("dim") or "")
-    if not (_REF.match(ident) or _ROW_ID.match(ident)):
-        raise ValueError(f"no item is called {ident[:80]!r}")
+    if ident.startswith("pile:"):
+        raise ValueError("name a capture by its issue (owner/repo#number)")
+    if not _is_item(ident):
+        raise ValueError(f"no item is called {_quoted(ident)}")
+    _line(ident, 260)  # refused with a credential in it
     by = _line(row.get("by"), 80)
+    by = OWNER if by.casefold() == OWNER else by
     if not by:
         raise ValueError("no by: which pass, or whose word, this is")
     at = _time(row.get("at"))
     if at is None:
-        raise ValueError(f"at is an ISO time with its zone, not {row.get('at')!r}")
+        raise ValueError(f"at is an ISO time with its zone, not {_quoted(row.get('at'))}")
     rule = row.get("rule")
     if not isinstance(rule, int) or isinstance(rule, bool):
-        raise ValueError(f"rule is a number, not {rule!r}")
+        raise ValueError(f"rule is a number, not {_quoted(rule)}")
     spec = rules["dimensions"].get(dim)
     if history and (spec is None or spec["rule"] != rule):
         if not re.fullmatch(r"\w{1,40}", dim):
-            raise ValueError(f"no such dimension: {dim[:40]!r}")
+            raise ValueError(f"no such dimension: {_quoted(dim)}")
         value = _kept_value(row.get("value"))
     elif spec is None:
-        raise ValueError(f"no such dimension: {dim[:40]!r}")
+        raise ValueError(f"no such dimension: {_quoted(dim)}")
     else:
         value = _value(dim, row.get("value"), spec, ident=ident)
     again = str(row.get("again") or "")
@@ -365,8 +406,11 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
         try:
             again = date.fromisoformat(again).isoformat()
         except ValueError:
-            raise ValueError(f"again is a date (YYYY-MM-DD), not {again!r}") from None
+            raise ValueError(f"again is a date (YYYY-MM-DD), not {_quoted(again)}") from None
     brief = row.get("brief") or 0
+    print_ = str(row.get("print") or "")
+    if print_ and not _PRINT.match(print_):
+        raise ValueError("print is not a fingerprint: leave it out, and it is computed")
     return {
         "id": ident,
         "dim": dim,
@@ -379,7 +423,7 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
         "rule": rule,
         "at": _stamp(at),
         "again": again,
-        "print": str(row.get("print") or "")[:40],
+        "print": print_,
     }
 
 
@@ -415,53 +459,73 @@ def _record_at(store: Mapping[str, str], key: str) -> dict[str, Any]:
         text = store[key]
     except KeyError:
         return {}
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     try:
         record = json.loads(text)
-        if not all(isinstance(r, dict) and r.get("dim") for r in record["rows"]):
-            raise ValueError("not judgements")
+        if not all(map(_is_row, record["rows"])):
+            raise ValueError("a line of it is not a judgement")
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     return record
 
 
-def _order(row: Mapping[str, Any]) -> tuple[str, bool, str]:
-    """A total order, so that two machines with the same lines agree on the newest one: the
-    time, then a line whose item had not changed, then its text."""
+def _is_row(row: Any) -> bool:
     return (
-        str(row.get("at") or ""),
-        row.get("print") != CHANGED,
-        json.dumps([row.get(k) for k in ROW_FIELDS], sort_keys=True),
-    )
+        isinstance(row, Mapping)
+        and all(isinstance(row.get(k), str) for k in ("id", "dim", "by", "at", "again", "print"))
+        and isinstance(row.get("rule"), int)
+        and isinstance(row.get("value"), (str, list))
+        and _time(row["at"]) is not None
+    )  # fmt: skip
 
 
-def _stands(owner: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
-    """Whether the person's own word holds against a pass's later *row*: they read the same
-    item by the same rule, before the day the person asked to look at it again."""
-    again = owner.get("again")
-    return (
-        owner.get("print") == row.get("print")
-        and owner.get("rule") == row.get("rule")
-        and not (again and again <= str(row.get("at"))[:10])
-    )
+def _caution(row: Mapping[str, Any], spec: Mapping[str, Any]) -> tuple[int, str]:
+    """The lower, the more likely the person sees the item: more guards, or an earlier value
+    in the dimension's ``cautious``."""
+    value, order = row["value"], spec.get("cautious") or ()
+    if isinstance(value, list):
+        return -len(value), json.dumps(value)
+    return order.index(value) if value in order else len(order), value
 
 
-def latest(store: Mapping[str, str], ident: str) -> dict[str, Row]:
-    """The line that counts for each dimension of item *ident*: the newest, except that the
-    person's own word stands against a pass that read the very same item.
+def holding(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    print_: str,
+    spec: Mapping[str, Any],
+    today: date,
+) -> Mapping[str, Any] | None:
+    """The line that counts among *rows*, all of one item and dimension: read when the item
+    said what it says now (*print_*), by today's rule. The person's own word comes before any
+    pass's; then the newest; and of two read at the same time, the more cautious.
 
-    >>> r = {'id': 'a/b#1', 'dim': 'urgency', 'rule': 1, 'print': 'p'}
-    >>> rows = [{**r, 'by': 'owner', 'value': 'now', 'at': '2026-12-01T00:00:00Z'},
-    ...         {**r, 'by': 'pass', 'value': 'later', 'at': '2026-12-02T00:00:00Z'}]
-    >>> latest({key_of('a/b#1'): json.dumps({'rows': rows})}, 'a/b#1')['urgency']['value']
+    When that line's ``again`` day has come, only what was read since that day still counts.
+    It depends on the lines alone, not on their order, so every machine with the same lines
+    picks the same one.
+
+    >>> spec = {'rule': 1, 'cautious': ['now', 'later']}
+    >>> r = {'rule': 1, 'print': 'p', 'again': ''}
+    >>> rows = [{**r, 'by': 'owner', 'value': 'now', 'at': '2026-12-01T09:00:00Z'},
+    ...         {**r, 'by': 'pass', 'value': 'later', 'at': '2026-12-02T09:00:00Z'}]
+    >>> holding(rows, print_='p', spec=spec, today=date(2026, 12, 3))['value']
     'now'
+    >>> holding(rows, print_='q', spec=spec, today=date(2026, 12, 3))
     """
-    out: dict[str, Row] = {}
-    for row in sorted(_record_at(store, key_of(ident)).get("rows", ()), key=_order):
-        now = out.get(row["dim"])
-        if now and now.get("by") == OWNER != row.get("by") and _stands(now, row):
-            continue
-        out[row["dim"]] = row
-    return out
+    left = [r for r in rows if r["print"] == print_ and r["rule"] == spec["rule"]]
+    while left:
+        said = [r for r in left if r["by"] == OWNER] or left
+        newest = max(r["at"] for r in said)
+        best = min(
+            (r for r in said if r["at"] == newest),
+            key=lambda r: (*_caution(r, spec), r["again"] or "9", json.dumps(r, sort_keys=True)),
+        )  # fmt: skip
+        if not best["again"] or best["again"] > today.isoformat():
+            return best
+        left = [
+            r for r in left if r is not best and _local_day(r["at"]) >= best["again"]
+        ]
+    return None
 
 
 def export_rows(store: Mapping[str, str]) -> tuple[list[Row], list[str]]:
@@ -473,7 +537,7 @@ def export_rows(store: Mapping[str, str]) -> tuple[list[Row], list[str]]:
             rows += _record_at(store, key)["rows"]
         except ValueError as exc:
             problems.append(str(exc))
-    return sorted(rows, key=lambda r: (_order(r)[0], str(r.get("id")), _order(r))), problems
+    return sorted(rows, key=lambda r: (r["at"], json.dumps(r, sort_keys=True))), problems
 
 
 def import_rows(
@@ -497,7 +561,7 @@ def import_rows(
     """
     rules = rules or load_rules()
     now = now or datetime.now(timezone.utc)
-    by_id = {item_id(i.get("id")).lower(): i for i in items}
+    by_id = {_name(i.get("id")): i for i in items}
     out: dict[str, Any] = {"added": 0, "already": 0, "changed": 0, "refused": []}
     records: dict[str, dict[str, Any]] = {}
     touched: dict[str, str] = {}
@@ -509,7 +573,7 @@ def import_rows(
             if at > now:
                 raise ValueError(f"read in the future ({row['at']})")
             if not own_print:
-                item = by_id.get(row["id"].lower())
+                item = by_id.get(_name(row["id"]))
                 if item is None:
                     raise ValueError("the item could not be read, so it has no fingerprint")
                 try:
@@ -524,8 +588,9 @@ def import_rows(
             continue
         kept = records[key].setdefault("rows", [])
         twins = [r for r in kept if _same(r) == _same(row)]
-        # A twin whose item had changed when it was read says less than one that names it.
-        if twins and (row["print"] == CHANGED or any(t["print"] != CHANGED for t in twins)):
+        # `changed` says less than a twin that names what was read; two that name different
+        # texts are both kept, as on the machine they came from.
+        if twins and (row["print"] == CHANGED or any(t["print"] == row["print"] for t in twins)):
             out["already"] += 1
             continue
         kept.append(row)
@@ -543,8 +608,8 @@ def _refused(number: int, raw: Any, reason: str) -> dict[str, Any]:
     raw = raw if isinstance(raw, Mapping) else {}
     return {
         "line": number,
-        "id": str(raw.get("id") or "")[:120],
-        "dim": str(raw.get("dim") or "")[:40],
+        "id": redact_credentials(str(raw.get("id") or ""))[:120],
+        "dim": redact_credentials(str(raw.get("dim") or ""))[:40],
         "reason": reason,
     }
 
@@ -559,17 +624,15 @@ def _same(row: Mapping[str, Any]) -> str:
 
 
 def _why_due(
-    row: Row | None, *, spec: Mapping[str, Any], print_: str, today: date
+    rows: Sequence[Mapping[str, Any]], *, print_: str, spec: Mapping[str, Any]
 ) -> str:
-    if row is None:
+    """Why none of *rows* holds."""
+    if not rows:
         return "never"
-    if row.get("print") != print_:
+    same = [r for r in rows if r["print"] == print_]
+    if not same:
         return "changed"
-    if row.get("rule") != spec["rule"]:
-        return "rule"
-    if row.get("again") and row["again"] <= today.isoformat():
-        return "date"
-    return ""
+    return "date" if any(r["rule"] == spec["rule"] for r in same) else "rule"
 
 
 def due(
@@ -585,8 +648,9 @@ def due(
     were ``never`` judged, were judged before the item ``changed``, by another version of the
     ``rule``, or whose ``again`` ``date`` has come.
 
-    Returns ``{item, print, due: [{dim, reason}], latest, problem}`` for every item given,
-    in order; ``due`` is empty when nothing is left. ``problem``: its record cannot be read
+    Returns ``{item, print, due: [{dim, reason}], held: {dim: line}, problem}`` for every
+    item given, in order; ``held`` has the lines that count (:func:`holding`), and ``due``
+    is empty when nothing is left. ``problem``: its record cannot be read
     (nothing is asked for it, since no answer could be kept)."""
     rules = rules or load_rules()
     wanted = load_dims(rules, dims)
@@ -595,17 +659,19 @@ def due(
     for item in items:
         print_, problem = fingerprint(item, login=login), ""
         try:
-            have = latest(store, str(item["id"]))
+            rows = _record_at(store, key_of(str(item["id"]))).get("rows", ())
         except ValueError as exc:  # said, and the item shows as not sorted
-            have, problem = {}, str(exc)
-        left = []
+            rows, problem = (), str(exc)
+        left, held = [], {}
         for dim in wanted:
-            why = _why_due(
-                have.get(dim), spec=rules["dimensions"][dim], print_=print_, today=today
-            )
-            if why and not problem:
-                left.append({"dim": dim, "reason": why})
-        out.append({"item": item, "print": print_, "due": left, "latest": have,
+            spec = rules["dimensions"][dim]
+            own = [r for r in rows if r["dim"] == dim]
+            if line := holding(own, print_=print_, spec=spec, today=today):
+                held[dim] = line
+            elif not problem:
+                reason = _why_due(own, print_=print_, spec=spec)
+                left.append({"dim": dim, "reason": reason})
+        out.append({"item": item, "print": print_, "due": left, "held": held,
                     "problem": problem})  # fmt: skip
     return out
 
@@ -621,79 +687,88 @@ def reach(
 ) -> dict[str, str]:
     """Where an item goes: ``{to, why}`` with ``to`` one of ``owner``, ``close``, ``agent``,
     ``own-steps`` (only the person can do it, by hand, and it can wait) or ``unsorted``, when
-    a dimension the rule needs is missing from *judged* (pass only the ones that still hold).
-    The first step of the rules' ``reach`` that fits decides, and a doubt about any dimension
-    it needs goes to the person.
+    a dimension the rule needs is missing from *judged* (pass only the lines that count).
+    The first step of the rules' ``reach`` that fits decides.
 
-    *kept*: for a duplicate, where the item it repeats goes (``None``: not on the list). A
-    duplicate is closed only when that one stays; one with a guard, only when the person
-    sees that one.
+    A duplicate is first sorted as if it were none. One the person would see is closed only
+    when they see the item it repeats; any other, only when that item stays on a list.
+    *kept* says where that item goes (``None``: not on the list, or a duplicate itself).
 
     >>> v = lambda **k: {d: {'value': x} for d, x in k.items()}
     >>> calm = dict(duplicate_of='none', guards=[], stale='no', safe_default='yes',
     ...             without_owner='yes')
     >>> reach(v(**calm))['to'], reach(v(**{**calm, 'guards': ['money']}))
     ('agent', {'to': 'owner', 'why': 'about money'})
-    >>> reach(v(**{**calm, 'stale': 'unsure'})), reach(v(guards=[]))['to']
-    ({'to': 'owner', 'why': 'not sure: stale'}, 'unsorted')
+    >>> reach(v(**{**calm, 'stale': 'unsure', 'without_owner': 'no'}))
+    {'to': 'owner', 'why': 'not sure: stale'}
+    >>> reach(v(guards=[]))['to']
+    'unsorted'
     >>> twin = v(**{**calm, 'duplicate_of': 'a/b#2'})
     >>> reach(twin, kept='agent')['to'], reach(twin)['to'], reach(twin, kept='close')['to']
     ('close', 'owner', 'owner')
+    >>> reach({**twin, 'safe_default': {'value': 'no'}}, kept='agent')['to']
+    'owner'
     """
     rule = (rules or load_rules())["reach"]
     if missing := [d for d in rule["needs"] if d not in judged]:
         return {"to": "unsorted", "why": f"not judged: {', '.join(missing)}"}
+    alone = _alone(judged, rule)
+    other = judged[rule["duplicate"]["dim"]]["value"]
+    if other in (*rule["duplicate"]["unless"], UNSURE) or alone["to"] == "close":
+        return alone
+    if alone["to"] == OWNER != kept:
+        return alone
+    if kept in _STAYS:
+        return {"to": "close", "why": f"{rule['duplicate']['why']} {other}"}
+    return dict(rule["duplicate"]["else"])
+
+
+def _alone(judged: Mapping[str, Mapping[str, Any]], rule: Rules) -> dict[str, str]:
     for step in rule["steps"]:
-        dim, value = step["dim"], judged[step["dim"]].get("value")
-        if (source := step.get("source")) and not str(
-            judged[dim].get("id") or ""
-        ).startswith(f"{source}:"):
-            continue
-        if isinstance(value, (list, tuple)):
-            if hit := [v for v in value if v not in step.get("unless", ())]:
-                return {"to": step["to"], "why": f"{step['why']} {', '.join(hit)}"}
-        elif value in step["in"] if "in" in step else value not in step["unless"]:
-            if dim != "duplicate_of":
-                return {"to": step["to"], "why": step["why"]}
-            guarded = bool(judged["guards"].get("value"))
-            stays = kept == "owner" if guarded else kept in _STAYS
-            if stays:
-                return {"to": step["to"], "why": f"{step['why']} {value}"}
-            return dict(rule["duplicate"])
-    if doubts := [d for d in rule["needs"] if judged[d].get("value") == UNSURE]:
-        doubt = rule["unsure"]
-        return {"to": doubt["to"], "why": f"{doubt['why']}: {', '.join(doubts)}"}
+        if "unsure" in step:
+            hit = [d for d in rule["needs"] if judged[d]["value"] == UNSURE]
+        else:
+            value = judged[step["dim"]]["value"]
+            if isinstance(value, list):
+                hit = value
+            else:
+                fits = value in step["in"] if "in" in step else value not in step["unless"]
+                if fits:
+                    return {"to": step["to"], "why": step["why"]}
+                continue
+        if hit:
+            return {"to": step["to"], "why": f"{step['why']} {', '.join(hit)}"}
     return dict(rule["otherwise"])
 
 
 #: Where an item goes and is still open, on a list somebody reads.
-_STAYS = frozenset({"owner", "agent", "own-steps", "unsorted"})
+_STAYS = frozenset({OWNER, "agent", "own-steps", "unsorted"})
 
 
 def sort_out(
     entries: Iterable[Mapping[str, Any]], *, rules: Rules | None = None
 ) -> list[dict[str, Any]]:
-    """Each of :func:`due`'s entries (made with every dimension) with ``held``, the lines that
-    still hold, and ``to`` and ``why`` (:func:`reach`) from those alone. Give it the whole
-    list: a duplicate is judged with the item it repeats."""
+    """Each of :func:`due`'s entries (made with every dimension) with ``to`` and ``why``
+    (:func:`reach`). Give it the whole list: a duplicate is judged with the item it repeats."""
     rules = rules or load_rules()
     entries = list(entries)
-    held = []
-    for entry in entries:
-        left = {d["dim"] for d in entry["due"]}
-        held.append({d: row for d, row in entry["latest"].items() if d not in left})
+    dim = rules["reach"]["duplicate"]["dim"]
+
+    def twin(entry: Mapping[str, Any]) -> str:
+        value = str((entry["held"].get(dim) or {}).get("value") or "")
+        return "" if value in (*rules["reach"]["duplicate"]["unless"], UNSURE) else value
+
     goes = {
-        item_id(e["item"]["id"]).lower(): reach(h, rules=rules)["to"]
-        for e, h in zip(entries, held)
-        if (h.get("duplicate_of") or {}).get("value") in (None, "none", UNSURE)
+        _name(e["item"]["id"]): reach(e["held"], rules=rules)["to"]
+        for e in entries
+        if not twin(e)
     }  # what repeats another item is not one to keep
     out = []
-    for entry, lines in zip(entries, held):
-        twin = str((lines.get("duplicate_of") or {}).get("value") or "").lower()
-        place = reach(lines, rules=rules, kept=goes.get(twin))
+    for entry in entries:
+        place = reach(entry["held"], rules=rules, kept=goes.get(_name(twin(entry))))
         if entry.get("problem"):
             place = {"to": "unsorted", "why": entry["problem"]}
-        out.append({**entry, "held": lines, **place})
+        out.append({**entry, **place})
     return out
 
 
@@ -733,27 +808,29 @@ def batches(
 
 def _for_reader(entry: Mapping[str, Any]) -> dict[str, Any]:
     item = entry["item"]
-    body, comments = str(item.get("body") or ""), list(item.get("comments") or ())
+    # Redacted before it is measured: redacting can make a text longer.
+    body = redact_credentials(str(item.get("body") or ""))
+    comments = [
+        {"login": c.get("login"), "body": redact_credentials(str(c.get("body") or ""))}
+        for c in item.get("comments") or ()
+    ]
     shown, cut = comments[-LAST_COMMENTS:], []
     if len(body) > MAX_BODY:
         cut.append(f"the body after {MAX_BODY} characters")
     if len(comments) > len(shown):
         cut.append(f"the first {len(comments) - len(shown)} comments")
-    if any(len(str(c.get("body") or "")) > MAX_COMMENT for c in shown):
+    if any(len(c["body"]) > MAX_COMMENT for c in shown):
         cut.append(f"comments after {MAX_COMMENT} characters")
     out = {
         "id": item["id"],
-        "url": item.get("url"),
+        "url": redact_credentials(str(item.get("url") or "")),
         "title": redact_credentials(str(item.get("title") or "")),
-        "body": redact_credentials(body)[:MAX_BODY],
-        "comments": [
-            {"login": c.get("login"),
-             "body": redact_credentials(str(c.get("body") or ""))[:MAX_COMMENT]}
-            for c in shown
-        ],
+        "body": body[:MAX_BODY],
+        "facts": list(item.get("facts") or ()),
+        "comments": [{**c, "body": c["body"][:MAX_COMMENT]} for c in shown],
         "judge": [d["dim"] for d in entry["due"]],
         "print": entry["print"],
-    }  # fmt: skip
+    }
     return {**out, "cut": cut} if cut else out
 
 
@@ -775,11 +852,16 @@ def answers(
             f"name the pass that judged this, not {by!r}: only the person's own word is "
             f"{OWNER!r}, written as a line of its own"
         )
-    asked = {item_id(i["id"]).lower(): i for i in batch["items"]}
+    try:
+        asked = {_name(i["id"]): i for i in batch["items"] if i["judge"] and i["print"]}
+        read_at, brief = batch["read_at"], batch["brief"]["version"]
+        versions = {d: spec["rule"] for d, spec in batch["dimensions"].items()}
+    except (KeyError, TypeError, AttributeError):
+        raise ValueError("that is not a batch written by `ol triage-batches`") from None
     good, refused = [], []
     for number, raw in enumerate(rows, start=1):
         row = raw if isinstance(raw, Mapping) else {}
-        item = asked.get(item_id(row.get("id")).lower())
+        item = asked.get(_name(row.get("id")))
         dim = row.get("dim")
         if item is None or dim not in item["judge"]:
             refused.append(_refused(number, raw, "not asked for"))
@@ -793,7 +875,7 @@ def answers(
             refused.append(_refused(number, raw, reason))
         else:
             good.append({**row, "id": item["id"], "by": by, "model": model,
-                         "brief": batch["brief"]["version"],
-                         "rule": batch["dimensions"][dim]["rule"],
-                         "at": batch["read_at"], "print": item["print"]})  # fmt: skip
+                         "brief": brief,
+                         "rule": versions[dim],
+                         "at": read_at, "print": item["print"]})  # fmt: skip
     return good, refused

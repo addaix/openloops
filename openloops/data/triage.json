@@ -14,7 +14,13 @@
         "soon": "waiting costs something",
         "later": "waiting costs nothing"
       },
-      "note": "Tied to a date: give again, the day to look at it once more."
+      "note": "Tied to a date: give again, the day to look at it once more.",
+      "cautious": [
+        "now",
+        "unsure",
+        "soon",
+        "later"
+      ]
     },
     "importance": {
       "rule": 1,
@@ -23,7 +29,13 @@
         "high": "something that matters is lost or stays broken",
         "medium": "a real but bearable loss",
         "low": "hardly anything"
-      }
+      },
+      "cautious": [
+        "high",
+        "unsure",
+        "medium",
+        "low"
+      ]
     },
     "safe_default": {
       "rule": 1,
@@ -32,7 +44,12 @@
         "yes": "one choice is clearly best, can be undone in one step, binds nobody and publishes nothing",
         "no": "anything else"
       },
-      "note": "detail: the default, and how to undo it. For a step only the person can do by hand (never for a decision): yes when leaving it loses nothing for now, with again, the day to look at it once more."
+      "note": "detail: the default, and how to undo it. For a step only the person can do by hand (never for a decision): yes when leaving it loses nothing for now, with again, the day to look at it once more.",
+      "cautious": [
+        "no",
+        "unsure",
+        "yes"
+      ]
     },
     "without_owner": {
       "rule": 1,
@@ -41,7 +58,13 @@
         "yes": "all of it",
         "partly": "some of it",
         "no": "none of it"
-      }
+      },
+      "cautious": [
+        "unsure",
+        "no",
+        "partly",
+        "yes"
+      ]
     },
     "stale": {
       "rule": 1,
@@ -50,7 +73,14 @@
         "no": "still wanted",
         "done": "the work exists",
         "moot": "nobody needs it now"
-      }
+      },
+      "cautious": [
+        "unsure",
+        "no",
+        "moot",
+        "done"
+      ],
+      "note": "A question is done when it was answered and the person has seen the answer: one that is answered but not read (unread) is still wanted."
     },
     "duplicate_of": {
       "rule": 1,
@@ -59,7 +89,11 @@
         "none": "no"
       },
       "item": true,
-      "note": "Otherwise the id of the one to keep."
+      "note": "Otherwise the id of the one to keep.",
+      "cautious": [
+        "unsure",
+        "none"
+      ]
     },
     "guards": {
       "rule": 1,
@@ -72,7 +106,7 @@
         "deletion": "data would be deleted",
         "messages": "a message to another person"
       },
-      "note": "An empty list when none. In doubt, list it."
+      "note": "Judge what is still to settle, not the topic: an empty list when nothing is, as for a question that was answered. In doubt, list it."
     }
   },
   "reach": {
@@ -85,26 +119,7 @@
     ],
     "steps": [
       {
-        "dim": "stale",
-        "source": "asks",
-        "in": [
-          "done"
-        ],
-        "to": "close",
-        "why": "a question that was answered"
-      },
-      {
-        "dim": "duplicate_of",
-        "unless": [
-          "none",
-          "unsure"
-        ],
-        "to": "close",
-        "why": "a duplicate of"
-      },
-      {
         "dim": "guards",
-        "unless": [],
         "to": "owner",
         "why": "about"
       },
@@ -116,6 +131,11 @@
         ],
         "to": "close",
         "why": "no longer open work"
+      },
+      {
+        "unsure": true,
+        "to": "owner",
+        "why": "not sure:"
       },
       {
         "dim": "safe_default",
@@ -134,17 +154,20 @@
         "why": "only the person can do it, and it can wait"
       }
     ],
+    "duplicate": {
+      "dim": "duplicate_of",
+      "unless": [
+        "none"
+      ],
+      "why": "a duplicate of",
+      "else": {
+        "to": "owner",
+        "why": "a duplicate of an item that would not be shown"
+      }
+    },
     "otherwise": {
       "to": "agent",
       "why": "has a safe default"
-    },
-    "unsure": {
-      "to": "owner",
-      "why": "not sure"
-    },
-    "duplicate": {
-      "to": "owner",
-      "why": "a duplicate of an item that would not be shown"
     }
   },
   "costs": {

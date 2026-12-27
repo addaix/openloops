@@ -3062,6 +3062,7 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
     ``{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}``; ``left``
     counts, per dimension, the reasons; ``to`` counts the destinations."""
     from openloops import triage as _triage
+    from openloops.egress import redact_credentials
     from openloops.triage_items import collect
 
     rules = _triage.load_rules()
@@ -3081,7 +3082,8 @@ def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, A
         to[entry["to"]] = to.get(entry["to"], 0) + 1
         for d in due:
             left[d["dim"]][d["reason"]] = left[d["dim"]].get(d["reason"], 0) + 1
-        rows.append({"id": item["id"], "url": item.get("url"), "title": item["title"],
+        rows.append({"id": item["id"], "url": item.get("url"),
+                     "title": redact_credentials(item["title"]),
                      "due": due, "to": entry["to"], "why": entry["why"],
                      "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
     problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
@@ -3136,7 +3138,10 @@ def triage_import(
 
     rows, refused = _triage.parse_rows(text), []
     if batch:
-        given = json.loads(Path(batch).expanduser().read_text(encoding="utf-8"))
+        try:
+            given = json.loads(Path(batch).expanduser().read_text(encoding="utf-8"))
+        except ValueError:
+            raise ValueError(f"{batch} is not a batch written by `ol triage-batches`") from None
         rows, refused = _triage.answers(rows, given, by=by, model=model)
     bare = [str(r.get("id") or "") for r in rows
             if isinstance(r, Mapping) and not r.get("print")]  # fmt: skip
