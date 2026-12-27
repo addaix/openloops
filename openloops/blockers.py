@@ -245,6 +245,8 @@ class Blocker:
     state: str = ""
     url: str = ""
     closed_at: str = ""
+    #: It asked the owner something and was closed by voice, which answers nothing (ADR-020).
+    unanswered: bool = False
 
     @property
     def ref(self) -> str:
@@ -472,6 +474,8 @@ def _blockers_from(edges: Iterable[Mapping[str, Any]]) -> tuple[Blocker, ...]:
     ...                  'repository': {'full_name': 'acme/engine'}}])[0].ref
     'acme/engine#15 [closed]'
     """
+    from openloops.word_close import closed_unanswered
+
     blockers = []
     for edge in edges:
         if not isinstance(edge, Mapping):
@@ -484,6 +488,7 @@ def _blockers_from(edges: Iterable[Mapping[str, Any]]) -> tuple[Blocker, ...]:
                 state=state if state in (_OPEN, _CLOSED) else "",
                 url=str(edge.get("html_url") or ""),
                 closed_at=str(edge.get("closed_at") or ""),
+                unanswered=closed_unanswered(edge),
             )
         )
     return tuple(blockers)
@@ -498,7 +503,8 @@ def _verdict(blockers: Sequence[Blocker]) -> tuple[str, str]:
 
     Read it as a sequence of refusals: an unreadable blocker state is never rounded to
     either answer; one blocker still open is enough to keep the row blocked; only *all*
-    of them closed makes a row free.
+    of them closed makes a row free, and not when one was a decision closed by voice: the
+    work that waits on its answer still has none.
 
     >>> _verdict([Blocker('acme/engine', 15, 'closed')])
     ('unblocked', 'every blocker is closed: acme/engine#15 [closed]')
@@ -521,6 +527,12 @@ def _verdict(blockers: Sequence[Blocker]) -> tuple[str, str]:
         return BLOCKED, _evidence(
             f"{len(still_open)} of {len(blockers)} blockers still open:",
             _refs(still_open),
+        )
+    if unanswered := [b for b in blockers if b.unanswered]:
+        return UNKNOWN, _evidence(
+            "a decision closed by voice without an answer (answer it, then take its "
+            "label closed-by-voice off):",
+            _refs(unanswered),
         )
     return UNBLOCKED, _evidence("every blocker is closed:", _refs(blockers))
 

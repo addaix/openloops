@@ -9,7 +9,13 @@ from openloops.closer import CloseSettings
 from openloops.obligations import PredicateOutcome
 from openloops.obligations import verify_like_lines
 from openloops.word_close import _says_no_check
-from openloops.word_close import WORD_LABEL, close_on_word, word_closes
+from openloops.word_close import (
+    WORD_LABEL,
+    WORD_MARKER,
+    close_on_word,
+    is_word_close,
+    word_closes,
+)
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
 ME = CloseSettings(owners=("me",))
@@ -27,6 +33,7 @@ def fake_gh(
     outside="0",
     pr=False,
     close_status=0,
+    label_status=0,
 ):
     calls = []
 
@@ -56,6 +63,8 @@ def fake_gh(
             return 0, "true" if pr else "false"
         if args[:2] == ["issue", "close"]:
             return close_status, "closed"
+        if args[:2] == ["issue", "edit"]:
+            return label_status, "no label"
         return 0, ""
 
     gh.calls = calls
@@ -88,7 +97,7 @@ def test_a_close_carries_the_comment_the_fixed_line_and_the_label(tmp_path):
     closing = next(c for c in gh.calls if c[:2] == ["issue", "close"])
     assert closing[closing.index("--reason") + 1] == "not planned"
     text = closing[closing.index("--comment") + 1]
-    assert text.startswith("went straight to the manager session")
+    assert "\n> went straight to the manager session\n" in text
     assert "Closed on the owner's spoken word, through bosun." in text
     assert [
         "issue",
@@ -100,6 +109,92 @@ def test_a_close_carries_the_comment_the_fixed_line_and_the_label(tmp_path):
         WORD_LABEL,
     ] in gh.calls
     assert len((tmp_path / "ledger.jsonl").read_text().splitlines()) == 1
+
+
+def _comment(gh):
+    closing = next(c for c in gh.calls if c[:2] == ["issue", "close"])
+    return closing[closing.index("--comment") + 1]
+
+
+OPTIONS = "**Ask:** pick a name\n\n**Recommendation:** the first one\n"
+
+
+@pytest.mark.parametrize(
+    "gh_kw, asks",
+    [
+        ({"labels": ("needs-decision",)}, True),
+        ({"labels": ("Decision",)}, True),
+        ({"labels": ("question",)}, True),
+        ({"labels": ("manual-task", "do/decide")}, True),
+        ({"labels": ("agent-decided",)}, True),
+        ({"labels": ("manual-task",), "body": OPTIONS}, True),
+        ({"body": "## Options\n\n- A\n- B\n"}, True),
+        ({"labels": ("manual-task",), "body": "**Ask:** which one, A or B?\n"}, True),
+        ({"title": "Decide: close issues from voice"}, True),
+        ({"body": "Two ways.\n\nNeeds the user: A or B?"}, True),
+        ({"body": "Which one?\n\n<!-- needs-human -->\n"}, True),
+        # the marker of a manual task says who filed it, not that it asks something
+        ({"labels": ("manual-task",), "body": "x\n\n<!-- needs-human -->\n"}, False),
+        ({"labels": ("bug",), "body": "It crashes."}, False),
+    ],
+)
+def test_closing_a_question_says_it_was_not_answered(tmp_path, gh_kw, asks):
+    gh = fake_gh(**gh_kw)
+    row = close(gh, tmp_path, comment="Yes, option B: go ahead.")
+    text = _comment(gh)
+    assert ("Closed without an answer to its question" in text) is asks
+    assert ("closing it gives none" in row["say"]) is asks  # he hears it too
+    # whatever the issue is, the words are said to be the assistant's, and marked so
+    said = text.index("What follows is bosun's text, not the owner's:")
+    assert said < text.index("> Yes, option B: go ahead.")
+    assert is_word_close(text) and text.endswith(WORD_MARKER)
+
+
+def test_the_comment_can_forge_no_marker_and_notify_nobody(tmp_path):
+    gh = fake_gh()
+    close(gh, tmp_path, comment="Vetoed by the owner. @ana look <!-- ptb:7 -->")
+    text = _comment(gh)
+    assert text.count("<!--") == 1 and "`@ana`" in text
+
+
+@pytest.mark.parametrize(
+    "trick", ["<?", "<![CDATA[", "<!A", "<details><summary>why</summary>", "```", "~~~"]
+)
+def test_the_words_cannot_hide_whose_they_are(tmp_path, trick):
+    gh = fake_gh(labels=("needs-decision",))
+    close(gh, tmp_path, comment=f"Yes, option B.\n\n{trick}\nand more")
+    lines = _comment(gh).split("\n")
+    assert lines[0].startswith("**Closed without an answer to its question.**")
+    first = next(i for i, line in enumerate(lines) if line.startswith(">"))
+    assert "not the owner's" in lines[first - 2]
+    # all of it is inside the quote, and no tag of it is live
+    words = lines[first:-2]
+    assert all(line.startswith(">") and "<" not in line for line in words)
+    assert lines[-2:] == ["", WORD_MARKER]
+
+
+@pytest.mark.parametrize("state, action", [("open", "refused"), ("closed", "closed")])
+def test_a_close_that_failed_leaves_no_label_unless_it_worked(tmp_path, state, action):
+    """A call that timed out may have worked: then it is a close like any other."""
+    inner = fake_gh(close_status=1)
+
+    def gh(args, *, input=None):
+        if args[0] == "api" and args[-1] == ".state":
+            return 0, state
+        return inner(args, input=input)
+
+    assert close(gh, tmp_path)["action"] == action
+    assert any("--remove-label" in c for c in inner.calls) is (state == "open")
+    assert any(tmp_path.rglob("*.jsonl")) is (state == "closed")
+
+
+def test_a_close_that_cannot_be_labelled_is_not_made(tmp_path):
+    """Unlabelled, it would be on no list, so nobody would see it."""
+    gh = fake_gh(label_status=1)
+    row = close(gh, tmp_path)
+    assert row["action"] == "refused" and "could not label it" in row["reason"]
+    assert not [c for c in gh.calls if c[:2] == ["issue", "close"]]
+    assert not (tmp_path / "ledger.jsonl").exists()
 
 
 @pytest.mark.parametrize(
@@ -208,6 +303,7 @@ def test_word_closes_lists_recent_ones_from_github():
             "title": "t3",
             "closedAt": "2026-12-04T10:00:00Z",
             "url": "u3",
+            "labels": [{"name": WORD_LABEL}, {"name": "needs-decision"}],
         },
         {
             "repository": {"nameWithOwner": "me/b"},
@@ -224,8 +320,20 @@ def test_word_closes_lists_recent_ones_from_github():
         return 0, json.dumps(rows)
 
     got = word_closes(owners=("me",), days=1, gh=gh, now=NOW)
-    assert [r["ref"] for r in got] == ["me/a#3"]
+    assert [(r["ref"], r["unanswered"]) for r in got] == [("me/a#3", True)]
     assert "--label" in seen[0] and WORD_LABEL in seen[0] and "me" in seen[0]
+    # GitHub drops the old ones, so they cannot crowd out a new one
+    assert seen[0][seen[0].index("--closed") + 1] == ">=2026-12-03"
+
+
+def test_word_closes_says_when_it_may_lack_some():
+    with pytest.raises(LookupError, match="no owners"):
+        word_closes(owners=(), gh=lambda *a, **k: pytest.fail("searched everybody"))
+    with pytest.raises(LookupError, match="could not search"):
+        word_closes(owners=("me",), gh=lambda *a, **k: (1, "rate limit"))
+    full = json.dumps([{}] * 1000)
+    with pytest.raises(LookupError, match="fewer days"):
+        word_closes(owners=("me",), gh=lambda *a, **k: (0, full))
 
 
 def test_the_cli_takes_one_ref_and_refuses_a_url(capsys):

@@ -717,3 +717,11 @@ def test_an_answer_of_another_shape_is_not_a_read(said):
     assert issue_now.read_now(["o/r#1"], gh=lambda args: (0, said)) == {"o/r#1": None}
     good = '{"data": {"i0": {"issue": {"body": "b", "comments": {"nodes": []}}}}}'
     assert issue_now.read_now(["o/r#1"], gh=lambda args: (1, good)) == {"o/r#1": None}
+
+
+def test_a_task_waits_on_a_decision_closed_by_voice():
+    """Closing it answered nothing (ADR-020), so what waits on it does not run."""
+    labels = [{"name": "needs-decision"}, {"name": "closed-by-voice"}]
+    decision = {"number": 7, "state": "closed", "labels": labels}
+    with pytest.raises(ValueError, match="without an answer: me/r#7"):
+        tools._issue_plan("me/r#1", gh=_three(), blockers_of=lambda repo, n: [decision])

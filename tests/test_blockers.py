@@ -812,3 +812,75 @@ def test_a_search_only_candidate_with_no_edges_is_still_merely_counted():
     assert result["counts"]["without_edges"] == 1
     assert result["counts"]["unknown"] == 0
     assert result["rows"] == []
+
+
+def _voice_closed(labels, **more):
+    names = [{"name": n} for n in (*labels, "closed-by-voice")]
+    return {
+        "number": 7,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "repository": {"full_name": "a/b"},
+        "labels": names,
+        **more,
+    }
+
+
+def test_a_decision_closed_by_voice_does_not_free_what_waited_on_it():
+    from openloops.blockers import _blockers_from
+
+    edge = _voice_closed(["needs-decision"])
+    state, evidence = _verdict(_blockers_from([edge]))
+    assert state == UNKNOWN and "without an answer" in evidence
+    # closed as completed, but nothing could check that the decision was made
+    judged = _voice_closed(
+        ["manual-task"],
+        state_reason="completed",
+        body="**Verify:** none possible\n\n**Recommendation:** yes",
+    )
+    assert _verdict(_blockers_from([judged]))[0] == UNKNOWN
+    # no label, but its title says so (and with a repository in front)
+    for title in ("Decide: keep the free tier", "[a/b] Decide the name"):
+        asked = _voice_closed([], title=title)
+        assert _verdict(_blockers_from([asked]))[0] == UNKNOWN
+    answered = {**edge, "labels": [{"name": "needs-decision"}]}
+    assert _verdict(_blockers_from([answered]))[0] == UNBLOCKED
+
+
+@pytest.mark.parametrize(
+    "edge",
+    [
+        _voice_closed([], title="Pick up the parcel"),
+        _voice_closed([], title="Why does build fail?"),
+        _voice_closed(["manual-task"], body="**Ask:** open x.org/manage/?next=1"),
+        _voice_closed(
+            ["manual-task", "do/decide"],
+            state_reason="completed",
+            body="**Ask:** publish\n\n**Verify:** `true`\n\n**Recommendation:** yes",
+        ),
+    ],
+)
+def test_a_chore_closed_by_voice_frees_what_waited_on_it(edge):
+    from openloops.blockers import _blockers_from
+
+    assert _verdict(_blockers_from([edge]))[0] == UNBLOCKED
+
+
+def test_unblocks_counts_a_decision_closed_by_voice_as_a_blocker():
+    from openloops.unblocks import unblocks
+
+    decision = _voice_closed(["needs-decision"])
+    waiting = {"number": 9, "state": "open", "repository": {"full_name": "a/b"}}
+    kw = {"loops_source": list, "blocked_by_source": lambda repo, n: [decision]}
+    by_edge = unblocks("a/b#7", blocking_source=lambda repo, n: [waiting], **kw)
+    issues = {
+        "a/b#7": {**decision, "body": "**Blocks:** #9"},
+        "a/b#9": {"state": "open", "body": ""},
+    }
+    kw["blocked_by_source"] = lambda repo, n: []
+    by_line = unblocks(
+        "a/b#7", blocking_source=lambda r, n: [], issue_source=issues.get, **kw
+    )
+    for plan in (by_edge, by_line):
+        assert plan["free"] == []
+        assert plan["blocked"][0]["other_blockers"] == ["a/b#7"]
