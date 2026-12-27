@@ -86,6 +86,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.332] - 2026-12-27
+
+- exchanges() gives each text of a turn its record's id and its time ([#586](https://github.com/addaix/openloops/pull/586))
+
 ## [0.1.330] - 2026-12-27
 
 - A triage that remembers: judgements kept per item and dimension (ADR-033) ([#579](https://github.com/addaix/openloops/pull/579))
