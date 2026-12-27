@@ -78,6 +78,7 @@
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default transcript_source: a direct reader of Claude Code’s on-disk state.
 - [openloops.triage](_autosummary/openloops.triage.html.md): A triage that remembers: what was judged about each open item, by whom, and when (ADR-033).
+- [openloops.triage_copy](_autosummary/openloops.triage_copy.html.md): The triage record, copied to another machine by the pass that already runs (ADR-033).
 - [openloops.triage_items](_autosummary/openloops.triage_items.html.md): The items a triage judges, with their whole text (openloops.triage, ADR-033).
 - [openloops.triage_places](_autosummary/openloops.triage_places.html.md): Where the last full triage sent each row of Needs me (ADR-033, ADR-026).
 - [openloops.unblocks](_autosummary/openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
@@ -88,7 +89,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 14:18 UTC from commit 83c3e48 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 14:48 UTC from commit edc3f1e on branch main, for openloo...
 
 ## Optional
 

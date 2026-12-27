@@ -29,14 +29,14 @@ repeat what it was given.
 
 ### Classes
 
-| [`Heard`](#openloops.owner_command.Heard)([text, problem, cut])   | What a command answered: its `text`, or `problem`, why there is none.   |
-|--------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`Heard`](#openloops.owner_command.Heard)([text, problem, cut, took_all])   | What a command answered: its `text`, or `problem`, why there is none.   |
+|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 
 ### openloops.owner_command.DFLT_TIMEOUT *= 20.0*
 
 Seconds a command has to answer.
 
-### *class* openloops.owner_command.Heard(text='', problem='', cut=False)
+### *class* openloops.owner_command.Heard(text='', problem='', cut=False, took_all=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -45,6 +45,10 @@ What a command answered: its `text`, or `problem`, why there is none.
 #### cut *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
 more was said than was kept
+
+#### took_all *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+all of its input was taken from us (a pipe holds some 64 KB)
 
 ### openloops.owner_command.hear(command, `*`, text='', timeout=20.0, max_bytes=1048576, codes=(0,))
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=80276822"></script>
+    <script src="_static/documentation_options.js?v=245fec3b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -599,6 +599,7 @@ ol<span class="w"> </span>triage-export<span class="w"> </span><span class="p">|
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span> <span class="pre">--write-board</span></code>, run on a timer, then reads the items again and keeps where each one goes. From that moment <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span></code> lists what is left for you and only counts the rest, ten rows at a time (<code class="docutils literal notranslate"><span class="pre">--limit</span> <span class="pre">0</span></code> for all of them, <code class="docutils literal notranslate"><span class="pre">--all</span></code> to see what the triage left out too). When that reading failed, or is older than six hours, nothing is left out and the list says why.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">triage</span> <span class="pre">owner/repo#N</span></code> tells what was judged of one item: each value with its reason, the pass that gave it, its date and the version of the rule. The board shows it on the card too. To keep a copy on another machine, name a command in <code class="docutils literal notranslate"><span class="pre">~/.config/openloops/config.json</span></code>: <code class="docutils literal notranslate"><span class="pre">{&quot;triage&quot;:</span> <span class="pre">{&quot;copy&quot;:</span> <span class="pre">[&quot;ssh&quot;,</span> <span class="pre">&quot;other&quot;,</span> <span class="pre">&quot;ol&quot;,</span> <span class="pre">&quot;triage-import&quot;,</span> <span class="pre">&quot;-&quot;]}}</span></code>. The hourly pass gives it the record at most once a day, when it changed; the command should end with an error when it could not keep the lines.</p>
 <p>openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The batches and the export hold the text and the reasons of private items: keep them out of any repository, keep the answers in the folder of the batches, and put that folder in the bin once they are imported.</p>
 </section>
 <section id="means-nothing-was-checked-read-this-once">
@@ -1290,7 +1291,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-27 14:18 UTC from <a href="https://github.com/addaix/openloops/commit/83c3e48f7692aa6192620011b33b4c8cfb5f468c">83c3e48</a> (main) · openloops 0.1.332 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-27 14:48 UTC from <a href="https://github.com/addaix/openloops/commit/edc3f1e60251c09abf312c84b139a858b47a049a">edc3f1e</a> (main) · openloops 0.1.333 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

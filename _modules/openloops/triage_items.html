@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=80276822"></script>
+    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -946,9 +946,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">i</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s1">'#'</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_rows</span><span class="p">(</span>
-    <span class="n">problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_rows</span><span class="p">(</span><span class="n">problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">work_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Each covered source's own rows, not merged with another's."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.needs_me</span><span class="w"> </span><span class="kn">import</span> <span class="n">SourceMissing</span><span class="p">,</span> <span class="n">default_sources</span>
 
@@ -1030,8 +1028,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">issues</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">is_issue</span><span class="p">(</span><span class="n">r</span><span class="p">)]</span>
     <span class="n">others</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_issue</span><span class="p">(</span><span class="n">r</span><span class="p">)}</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">_rows</span><span class="p">(</span><span class="n">problems</span><span class="p">,</span> <span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">others</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">refs</span> <span class="k">else</span> <span class="p">[]</span>
-    <span class="n">captures</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">refs</span> <span class="k">else</span> <span class="n">_captures_as_issues</span><span class="p">(</span>
-        <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span> <span class="n">problems</span><span class="p">,</span> <span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span>
+    <span class="n">captures</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">refs</span>
+        <span class="k">else</span> <span class="n">_captures_as_issues</span><span class="p">([</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span> <span class="n">problems</span><span class="p">,</span> <span class="n">work_dir</span><span class="o">=</span><span class="n">work_dir</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">local</span><span class="p">,</span> <span class="n">about</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>

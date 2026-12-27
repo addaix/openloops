@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=80276822"></script>
+    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1558,6 +1558,42 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_SEEN</span> <span class="o">=</span> <span class="p">{</span><span class="n">OWNER</span><span class="p">:</span> <span class="p">(</span><span class="n">OWNER</span><span class="p">,),</span> <span class="s2">"own-steps"</span><span class="p">:</span> <span class="p">(</span><span class="n">OWNER</span><span class="p">,</span> <span class="s2">"own-steps"</span><span class="p">)}</span>
 <span class="c1">#: Where an item goes and is still open, on a list somebody reads.</span>
 <span class="n">_STAYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="n">OWNER</span><span class="p">,</span> <span class="s2">"agent"</span><span class="p">,</span> <span class="s2">"own-steps"</span><span class="p">,</span> <span class="s2">"unsorted"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">told</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""What was judged of one of :func:`due`'s entries, for a person or an agent to read:</span>
+<span class="sd">    per dimension the line that counts, else with ``left`` why none does, and the newest</span>
+<span class="sd">    line that is the reason for (the person's own word first). A dimension nobody judged is not in it.</span>
+
+<span class="sd">    Each is ``{dim, value, why, detail, by, at, rule, left}``."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">_record_at</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">key_of</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"item"</span><span class="p">][</span><span class="s2">"id"</span><span class="p">])))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="p">())</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># `due` says it, in the entry's problem</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="p">[</span><span class="s2">"dim"</span><span class="p">]:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"due"</span><span class="p">]}</span>
+    <span class="n">dims</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">entry</span><span class="p">[</span><span class="s2">"held"</span><span class="p">],</span> <span class="o">*</span><span class="n">left</span><span class="p">]))</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">dim</span> <span class="ow">in</span> <span class="n">dims</span><span class="p">:</span>
+        <span class="n">line</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>  <span class="c1"># the newest, of those that gave the reason</span>
+            <span class="n">own</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"dim"</span><span class="p">]</span> <span class="o">==</span> <span class="n">dim</span><span class="p">]</span>
+            <span class="n">same</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">own</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"print"</span><span class="p">]</span> <span class="o">==</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"print"</span><span class="p">]]</span>
+            <span class="n">some</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"date"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">same</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"again"</span><span class="p">]],</span> <span class="s2">"rule"</span><span class="p">:</span> <span class="n">same</span><span class="p">}</span>
+            <span class="n">line</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">some</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">left</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span> <span class="ow">or</span> <span class="n">own</span><span class="p">,</span>
+                       <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]</span> <span class="o">==</span> <span class="n">OWNER</span><span class="p">,</span> <span class="n">r</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">if</span> <span class="n">line</span><span class="p">:</span>
+            <span class="n">says</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">line</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dim"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">,</span> <span class="s2">"detail"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">,</span> <span class="s2">"rule"</span><span class="p">)}</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">says</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="n">line</span><span class="p">[</span><span class="s2">"value"</span><span class="p">],</span> <span class="s2">"left"</span><span class="p">:</span> <span class="n">left</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="s2">""</span><span class="p">)})</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">said</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A judged value as words.</span>
+
+<span class="sd">    &gt;&gt;&gt; said(["money", "privacy"]), said([]), said("later")</span>
+<span class="sd">    ('money, privacy', 'none', 'later')</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"none"</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="sort_out">

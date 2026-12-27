@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=80276822"></script>
+    <script src="../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -391,6 +391,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_copy.html">openloops.triage_copy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
@@ -504,7 +505,7 @@ repeat what it was given.</p>
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.owner_command.Heard" title="openloops.owner_command.Heard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Heard</span></code></a>([text, problem, cut])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.owner_command.Heard" title="openloops.owner_command.Heard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Heard</span></code></a>([text, problem, cut, took_all])</p></td>
 <td><p>What a command answered: its <code class="docutils literal notranslate"><span class="pre">text</span></code>, or <code class="docutils literal notranslate"><span class="pre">problem</span></code>, why there is none.</p></td>
 </tr>
 </tbody>
@@ -518,7 +519,7 @@ repeat what it was given.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="openloops.owner_command.Heard">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.owner_command.</span></span><span class="sig-name descname"><span class="pre">Heard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cut</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/owner_command.html#Heard"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.owner_command.Heard" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">openloops.owner_command.</span></span><span class="sig-name descname"><span class="pre">Heard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cut</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">took_all</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/owner_command.html#Heard"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.owner_command.Heard" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What a command answered: its <code class="docutils literal notranslate"><span class="pre">text</span></code>, or <code class="docutils literal notranslate"><span class="pre">problem</span></code>, why there is none.</p>
 <dl class="field-list simple">
@@ -527,6 +528,12 @@ repeat what it was given.</p>
 <dt class="sig sig-object py" id="openloops.owner_command.Heard.cut">
 <span class="sig-name descname"><span class="pre">cut</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#openloops.owner_command.Heard.cut" title="Link to this definition">#</a></dt>
 <dd><p>more was said than was kept</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="openloops.owner_command.Heard.took_all">
+<span class="sig-name descname"><span class="pre">took_all</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#openloops.owner_command.Heard.took_all" title="Link to this definition">#</a></dt>
+<dd><p>all of its input was taken from us (a pipe holds some 64 KB)</p>
 </dd></dl>
 
 </dd></dl>
@@ -612,6 +619,7 @@ list of words; <code class="docutils literal notranslate"><span class="pre">[]</
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.owner_command.DFLT_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DFLT_TIMEOUT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.owner_command.Heard"><code class="docutils literal notranslate"><span class="pre">Heard</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.owner_command.Heard.cut"><code class="docutils literal notranslate"><span class="pre">Heard.cut</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.owner_command.Heard.took_all"><code class="docutils literal notranslate"><span class="pre">Heard.took_all</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.owner_command.hear"><code class="docutils literal notranslate"><span class="pre">hear()</span></code></a></li>

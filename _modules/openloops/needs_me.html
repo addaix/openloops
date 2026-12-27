@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=80276822"></script>
+    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1198,7 +1198,16 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: What the board's record of a task says that its row does not show.</span>
-<span class="n">_TASK_SAYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">,</span> <span class="s2">"need"</span><span class="p">,</span> <span class="s2">"decision"</span><span class="p">,</span> <span class="s2">"due"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">)</span>
+<span class="n">_TASK_SAYS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"ask"</span><span class="p">,</span>
+    <span class="s2">"impact"</span><span class="p">,</span>
+    <span class="s2">"task_labels"</span><span class="p">,</span>
+    <span class="s2">"need"</span><span class="p">,</span>
+    <span class="s2">"decision"</span><span class="p">,</span>
+    <span class="s2">"due"</span><span class="p">,</span>
+    <span class="s2">"command"</span><span class="p">,</span>
+    <span class="s2">"run"</span><span class="p">,</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_says</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1701,13 +1710,27 @@ window.runMermaid = runMermaid;</script>
     <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">board_dir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
     <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">NEEDS_ME_FILE</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">_scrubbed_record</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">scrub</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">_scrubbed_record</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">scrub</span><span class="p">)</span>
+    <span class="n">needs</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"needs_me"</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"judged"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span> <span class="ow">and</span> <span class="p">(</span><span class="n">judged</span> <span class="o">:=</span> <span class="n">_judged_there</span><span class="p">(</span><span class="n">path</span><span class="p">)):</span>
+        <span class="n">needs</span><span class="p">[</span><span class="s2">"judged"</span><span class="p">]</span> <span class="o">=</span> <span class="n">judged</span>  <span class="c1"># the weekly review does not read the triage again</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json.tmp"</span><span class="p">)</span>
     <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
     <span class="n">tmp</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="mo">0o644</span><span class="p">)</span>
     <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">path</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_judged_there</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What the board's file already tells its cards of a triage, scrubbed when it was</span>
+<span class="sd">    written."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">there</span> <span class="o">=</span> <span class="n">_read_json</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">there</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"needs_me"</span><span class="p">,</span> <span class="n">there</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"judged"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{}</span>
 
 
 <div class="viewcode-block" id="scrubbed">
@@ -1744,11 +1767,20 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">kept</span>
 
         <span class="n">rows</span><span class="p">,</span> <span class="n">coming</span> <span class="o">=</span> <span class="n">each</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">),</span> <span class="n">each</span><span class="p">(</span><span class="s2">"coming"</span><span class="p">)</span>
-        <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="s2">"coming"</span><span class="p">)}</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rows"</span><span class="p">,</span> <span class="s2">"coming"</span><span class="p">,</span> <span class="s2">"judged"</span><span class="p">)}</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">rest</span> <span class="o">=</span> <span class="n">_scrubbed</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="n">scrub</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rest</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"sources"</span><span class="p">,</span> <span class="s2">"settled_note"</span><span class="p">)}</span>
+            <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rest</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"sources"</span><span class="p">,</span> <span class="s2">"settled_note"</span><span class="p">)</span>
+            <span class="p">}</span>
+        <span class="n">judged</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">ref</span><span class="p">,</span> <span class="n">said</span> <span class="ow">in</span> <span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"judged"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">judged</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="n">_scrubbed</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="n">scrub</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># held back and counted, like a row</span>
+                <span class="n">held</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">rest</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"judged"</span><span class="p">:</span> <span class="n">judged</span><span class="p">}</span> <span class="k">if</span> <span class="n">judged</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">rest</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"coming"</span><span class="p">:</span> <span class="n">coming</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">}</span>
 
     <span class="k">if</span> <span class="s2">"needs_me"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>

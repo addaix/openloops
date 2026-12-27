@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=80276822"></script>
+    <script src="../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -391,6 +391,7 @@
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_copy.html">openloops.triage_copy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
@@ -1184,8 +1185,9 @@ reminders tied to it that wait past tomorrow 09:00 come back then.</p>
 (<a class="reference internal" href="openloops.triage.html#module-openloops.triage" title="openloops.triage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.triage</span></code></a>, ADR-033). Reads GitHub and the local record; writes nothing.</p>
 <p><code class="docutils literal notranslate"><span class="pre">refs</span></code>: only these items (default: every reminder, task, capture and ask of Needs me).
 <code class="docutils literal notranslate"><span class="pre">dims</span></code>: only these dimensions. Returns <code class="docutils literal notranslate"><span class="pre">{items,</span> <span class="pre">rows,</span> <span class="pre">left,</span> <span class="pre">to,</span> <span class="pre">problems}</span></code>: a row is
-<code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">url,</span> <span class="pre">title,</span> <span class="pre">due:</span> <span class="pre">[{dim,</span> <span class="pre">reason}],</span> <span class="pre">to,</span> <span class="pre">why,</span> <span class="pre">judged:</span> <span class="pre">{dim:</span> <span class="pre">value}}</span></code>; <code class="docutils literal notranslate"><span class="pre">left</span></code>
-counts, per dimension, the reasons; <code class="docutils literal notranslate"><span class="pre">to</span></code> counts the destinations.</p>
+<code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">url,</span> <span class="pre">title,</span> <span class="pre">due:</span> <span class="pre">[{dim,</span> <span class="pre">reason}],</span> <span class="pre">to,</span> <span class="pre">why,</span> <span class="pre">judged:</span> <span class="pre">{dim:</span> <span class="pre">value}}</span></code>, with <code class="docutils literal notranslate"><span class="pre">told</span></code>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.told()</span></code>: each value, why, by which pass and when) for <code class="docutils literal notranslate"><span class="pre">refs</span></code>;
+<code class="docutils literal notranslate"><span class="pre">left</span></code> counts, per dimension, the reasons; <code class="docutils literal notranslate"><span class="pre">to</span></code> counts the destinations.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=80276822"></script>
+    <script src="../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -391,6 +391,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_copy.html">openloops.triage_copy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
@@ -492,22 +493,25 @@ the <a class="reference internal" href="#openloops.triage_places.print_of" title
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.forget" title="openloops.triage_places.forget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">forget</span></code></a>(items, *, store)</p></td>
 <td><p>Drop the places of <em>items</em> on every board: judged anew, they are listed until the next full triage.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.keep" title="openloops.triage_places.keep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep</span></code></a>(places, *, board, store, at[, note])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.judged_tasks" title="openloops.triage_places.judged_tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judged_tasks</span></code></a>(places)</p></td>
+<td><p>What was judged of each task, by its id, for its card on the board: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why,</span> <span class="pre">passes}</span></code>, a pass being <code class="docutils literal notranslate"><span class="pre">{by,</span> <span class="pre">at,</span> <span class="pre">says:</span> <span class="pre">[[dimension,</span> <span class="pre">value,</span> <span class="pre">why,</span> <span class="pre">detail]]}</span></code>, newest first.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.keep" title="openloops.triage_places.keep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep</span></code></a>(places, *, board, store, at[, note])</p></td>
 <td><p>Keep the <em>places</em> of the rows of <em>board</em>, read at <em>at</em> (before the first item was read).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.place_of" title="openloops.triage_places.place_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">place_of</span></code></a>(row, *, item, sorted_)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.place_of" title="openloops.triage_places.place_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">place_of</span></code></a>(row, *, item, sorted_[, told])</p></td>
 <td><p>The place of <em>row</em>, which is about <em>item</em>, from what <a class="reference internal" href="openloops.triage.html#openloops.triage.sort_out" title="openloops.triage.sort_out"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.sort_out()</span></code></a> says of that item.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.places_store" title="openloops.triage_places.places_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">places_store</span></code></a>([rootdir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.places_store" title="openloops.triage_places.places_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">places_store</span></code></a>([rootdir])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/triage-places/</span></code>: one file per board, written over by each full triage.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.print_of" title="openloops.triage_places.print_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_of</span></code></a>(row)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.print_of" title="openloops.triage_places.print_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_of</span></code></a>(row)</p></td>
 <td><p>A short digest of what <em>row</em> says, the same from one hour to the next.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.recent" title="openloops.triage_places.recent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recent</span></code></a>(store, *, board[, now, max_age])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.recent" title="openloops.triage_places.recent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recent</span></code></a>(store, *, board[, now, max_age])</p></td>
 <td><p>The places of the last full triage of <em>board</em>, and a note: why they are not used, or what that pass could not do.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_places.writing" title="openloops.triage_places.writing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writing</span></code></a>(store, *[, patience])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_places.writing" title="openloops.triage_places.writing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writing</span></code></a>(store, *[, patience])</p></td>
 <td><p>Hold the <em>store</em> while its files are changed, waiting up to <em>patience</em> seconds: an import made during a pass must not have its <a class="reference internal" href="#openloops.triage_places.forget" title="openloops.triage_places.forget"><code class="xref py py-func docutils literal notranslate"><span class="pre">forget()</span></code></a> written over.</p></td>
 </tr>
 </tbody>
@@ -543,6 +547,24 @@ next full triage. A file that cannot be read is left alone: it is not used eithe
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.triage_places.judged_tasks">
+<span class="sig-prename descclassname"><span class="pre">openloops.triage_places.</span></span><span class="sig-name descname"><span class="pre">judged_tasks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">places</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_places.html#judged_tasks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_places.judged_tasks" title="Link to this definition">#</a></dt>
+<dd><p>What was judged of each task, by its id, for its card on the board: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why,</span>
+<span class="pre">passes}</span></code>, a pass being <code class="docutils literal notranslate"><span class="pre">{by,</span> <span class="pre">at,</span> <span class="pre">says:</span> <span class="pre">[[dimension,</span> <span class="pre">value,</span> <span class="pre">why,</span> <span class="pre">detail]]}</span></code>, newest first.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">line</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="s1">'stale'</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="s1">'no'</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s1">'asked'</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s1">'p'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-01T09:00:00Z'</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="s1">''</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">judged_tasks</span><span class="p">({</span><span class="s1">'tasks:a/b#1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'to'</span><span class="p">:</span> <span class="s1">'agent'</span><span class="p">,</span> <span class="s1">'why'</span><span class="p">:</span> <span class="s1">'w'</span><span class="p">,</span> <span class="s1">'told'</span><span class="p">:</span> <span class="p">[</span><span class="n">line</span><span class="p">]}})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">found</span><span class="p">[</span><span class="s1">'a/b#1'</span><span class="p">][</span><span class="s1">'passes'</span><span class="p">]</span>
+<span class="go">[{'by': 'p', 'at': '2026-12-01T09:00:00Z', 'says': [['stale', 'no', 'asked', '']]}]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.triage_places.keep">
 <span class="sig-prename descclassname"><span class="pre">openloops.triage_places.</span></span><span class="sig-name descname"><span class="pre">keep</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">places</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_places.html#keep"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_places.keep" title="Link to this definition">#</a></dt>
 <dd><p>Keep the <em>places</em> of the rows of <em>board</em>, read at <em>at</em> (before the first item was
@@ -556,10 +578,11 @@ read). <em>note</em>: what the pass could not do, for whoever shows the list.</p
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.triage_places.place_of">
-<span class="sig-prename descclassname"><span class="pre">openloops.triage_places.</span></span><span class="sig-name descname"><span class="pre">place_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">item</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sorted_</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_places.html#place_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_places.place_of" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.triage_places.</span></span><span class="sig-name descname"><span class="pre">place_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">item</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sorted_</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">told</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_places.html#place_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_places.place_of" title="Link to this definition">#</a></dt>
 <dd><p>The place of <em>row</em>, which is about <em>item</em>, from what
 <a class="reference internal" href="openloops.triage.html#openloops.triage.sort_out" title="openloops.triage.sort_out"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.sort_out()</span></code></a> says of that item. <code class="docutils literal notranslate"><span class="pre">repeats</span></code> names the item it is a
-duplicate of, when that is why it goes to the closing list.</p>
+duplicate of, when that is why it goes to the closing list; <code class="docutils literal notranslate"><span class="pre">told</span></code>, what was judged
+of it (<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.told()</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -669,6 +692,7 @@ import made during a pass must not have its <a class="reference internal" href="
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.DFLT_MAX_AGE"><code class="docutils literal notranslate"><span class="pre">DFLT_MAX_AGE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.drop"><code class="docutils literal notranslate"><span class="pre">drop()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.forget"><code class="docutils literal notranslate"><span class="pre">forget()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.judged_tasks"><code class="docutils literal notranslate"><span class="pre">judged_tasks()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.keep"><code class="docutils literal notranslate"><span class="pre">keep()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.place_of"><code class="docutils literal notranslate"><span class="pre">place_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.triage_places.places_store"><code class="docutils literal notranslate"><span class="pre">places_store()</span></code></a></li>

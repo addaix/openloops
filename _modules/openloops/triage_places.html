@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=80276822"></script>
+    <script src="../../_static/documentation_options.js?v=245fec3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.332" />
+  <meta name="docsearch:version" content="0.1.333" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,19 +727,20 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">one_pass_at_a_time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.triage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_name</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">openloops.triage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_name</span><span class="p">,</span> <span class="n">said</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"DFLT_MAX_AGE"</span><span class="p">,</span>
     <span class="s2">"drop"</span><span class="p">,</span>
     <span class="s2">"forget"</span><span class="p">,</span>
+    <span class="s2">"judged_tasks"</span><span class="p">,</span>
     <span class="s2">"keep"</span><span class="p">,</span>
     <span class="s2">"place_of"</span><span class="p">,</span>
     <span class="s2">"places_store"</span><span class="p">,</span>
@@ -815,10 +816,17 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="place_of">
 <a class="viewcode-back" href="../../_autosummary/openloops.triage_places.html#openloops.triage_places.place_of">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">place_of</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sorted_</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Place</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">place_of</span><span class="p">(</span>
+    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">item</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">sorted_</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">told</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Place</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The place of *row*, which is about *item*, from what</span>
 <span class="sd">    :func:`openloops.triage.sort_out` says of that item. ``repeats`` names the item it is a</span>
-<span class="sd">    duplicate of, when that is why it goes to the closing list."""</span>
+<span class="sd">    duplicate of, when that is why it goes to the closing list; ``told``, what was judged</span>
+<span class="sd">    of it (:func:`openloops.triage.told`)."""</span>
     <span class="n">repeats</span> <span class="o">=</span> <span class="n">sorted_</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repeats"</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"item"</span><span class="p">:</span> <span class="n">_name</span><span class="p">(</span><span class="n">item</span><span class="p">),</span>
@@ -827,7 +835,38 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"why"</span><span class="p">:</span> <span class="n">sorted_</span><span class="p">[</span><span class="s2">"why"</span><span class="p">],</span>
         <span class="s2">"urgency"</span><span class="p">:</span> <span class="p">(</span><span class="n">sorted_</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"urgency"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span>
         <span class="s2">"repeats"</span><span class="p">:</span> <span class="n">_name</span><span class="p">(</span><span class="n">repeats</span><span class="p">)</span> <span class="k">if</span> <span class="n">repeats</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"told"</span><span class="p">:</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">told</span><span class="p">],</span>
     <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="judged_tasks">
+<a class="viewcode-back" href="../../_autosummary/openloops.triage_places.html#openloops.triage_places.judged_tasks">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">judged_tasks</span><span class="p">(</span><span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Place</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""What was judged of each task, by its id, for its card on the board: ``{to, why,</span>
+<span class="sd">    passes}``, a pass being ``{by, at, says: [[dimension, value, why, detail]]}``, newest first.</span>
+
+<span class="sd">    &gt;&gt;&gt; line = dict(dim='stale', value='no', why='asked', detail='', by='p', at='2026-12-01T09:00:00Z', left='')</span>
+<span class="sd">    &gt;&gt;&gt; found = judged_tasks({'tasks:a/b#1': {'to': 'agent', 'why': 'w', 'told': [line]}})</span>
+<span class="sd">    &gt;&gt;&gt; found['a/b#1']['passes']</span>
+<span class="sd">    [{'by': 'p', 'at': '2026-12-01T09:00:00Z', 'says': [['stale', 'no', 'asked', '']]}]</span>
+<span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">row_id</span><span class="p">,</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">places</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">source</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">row_id</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">source</span> <span class="o">!=</span> <span class="s2">"tasks"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"told"</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">passes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">place</span><span class="p">[</span><span class="s2">"told"</span><span class="p">]:</span>
+            <span class="n">old</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (to judge again: </span><span class="si">{</span><span class="n">line</span><span class="p">[</span><span class="s1">'left'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">line</span><span class="p">[</span><span class="s2">"left"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="n">passes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">line</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">line</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">[</span><span class="n">line</span><span class="p">[</span><span class="s2">"dim"</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">),</span> <span class="n">said</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="s2">"value"</span><span class="p">])</span> <span class="o">+</span> <span class="n">old</span><span class="p">,</span> <span class="n">line</span><span class="p">[</span><span class="s2">"why"</span><span class="p">],</span>
+                 <span class="n">line</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">]]</span>
+            <span class="p">)</span>
+        <span class="n">found</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"to"</span><span class="p">:</span> <span class="n">place</span><span class="p">[</span><span class="s2">"to"</span><span class="p">],</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">place</span><span class="p">[</span><span class="s2">"why"</span><span class="p">],</span>
+                      <span class="s2">"passes"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"by"</span><span class="p">:</span> <span class="n">by</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"says"</span><span class="p">:</span> <span class="n">says</span><span class="p">}</span>
+                                 <span class="k">for</span> <span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">by</span><span class="p">),</span> <span class="n">says</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">passes</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)]}</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">return</span> <span class="n">found</span></div>
 
 
 

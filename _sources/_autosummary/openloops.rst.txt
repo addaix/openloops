@@ -141,6 +141,7 @@
    tools
    transcripts
    triage
+   triage_copy
    triage_items
    triage_places
    unblocks

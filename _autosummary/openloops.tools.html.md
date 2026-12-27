@@ -543,8 +543,9 @@ What a triage still has to judge, per dimension, and where the judged items go
 
 `refs`: only these items (default: every reminder, task, capture and ask of Needs me).
 `dims`: only these dimensions. Returns `{items, rows, left, to, problems}`: a row is
-`{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}`; `left`
-counts, per dimension, the reasons; `to` counts the destinations.
+`{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}`, with `told`
+(`openloops.triage.told()`: each value, why, by which pass and when) for `refs`;
+`left` counts, per dimension, the reasons; `to` counts the destinations.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

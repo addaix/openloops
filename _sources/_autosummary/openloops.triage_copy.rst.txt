@@ -1,0 +1,21 @@
+openloops.triage\_copy
+======================
+
+.. automodule:: openloops.triage_copy
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_EVERY
+      DFLT_TIMEOUT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      command
+      copy
+      copies_store
+   
