@@ -43,7 +43,8 @@ _FIELDS = (
 _PULL_FIELDS = (
     "commits(last: 1) { nodes { commit { oid } } } "
     f"reviews(last: {COMMENTS}) "
-    "{ nodes { author { login } state body submittedAt lastEditedAt } }"
+    "{ nodes { author { login } state body submittedAt lastEditedAt } } "
+    "updatedAt"
 )
 #: What a reminder says: not how often it pushed or when it comes back, which change alone.
 _LOOP_SAYS = ("list", "due", "waiting", "done_when", "available_when", "project", "area",
@@ -102,6 +103,9 @@ def _item(ref: str, node: Mapping[str, Any], gh: Gh) -> dict[str, Any] | None:
     renames = (node.get("timelineItems") or {}).get("nodes") or ()
     edits = [node.get("lastEditedAt"), *reopened,
              *((n or {}).get("createdAt") for n in renames)]  # fmt: skip
+    # GitHub does not say when a commit was pushed or a review dismissed: a pull request is
+    # taken to have changed at its last activity, which costs a line written by hand only.
+    edits.append(node.get("updatedAt"))
     commits = (node.get("commits") or {}).get("nodes") or ()
     facts = [f"opened again {t}" for t in reopened]
     facts += [f"last commit {c['commit']['oid']}" for c in commits]
@@ -174,9 +178,9 @@ def _ask_texts() -> dict[str, Text]:
     texts = {}
     for ask in tools.asks()["asks"]:
         says = {k: ask[k] for k in _ASK_SAYS if ask.get(k)}
-        when = ask.get("answered_at") or ask.get("first_seen")
-        if ask.get("answer") and not ask.get("answered_at"):
-            when = ask.get("last_seen")  # when it was answered is not known: the latest it can be
+        when = ask.get("first_seen")
+        if ask.get("answer") or ask.get("state") != "open":  # the latest it can have changed
+            when = ask.get("answered_at") or ask.get("last_seen")
         texts[ask["id"]] = f"{ask.get('text') or ''}\n\n{_json(says)}", when
     return texts
 
@@ -188,13 +192,27 @@ _TEXTS: dict[str, Callable[[], Mapping[str, Text]]] = {
 }
 
 
-def _capture_ref(ident: str) -> str:
-    """A capture's row id (``pile:pile#7``) as the issue it is; anything else as it is."""
-    if not ident.startswith("pile:"):
-        return ident
+def _pile_repo() -> str:
+    """The pile the rows were made from: the board's ``pile.json`` names it, else the setting."""
+    from openloops.needs_me import _read_json, board_work
     from openloops.pile import pile_repo
 
-    return f"{pile_repo()}#{ident.rpartition('#')[2]}"
+    path = board_work() / "board" / "pile.json"
+    return (_read_json(path).get("repo") if path.exists() else "") or pile_repo()
+
+
+def _captures_as_issues(idents: Iterable[str], problems: list[str]) -> dict[str, str]:
+    """Each capture's row id (``pile:pile#7``) among *idents* and the issue it is; none, and
+    said, when the pile's repository is not known."""
+    wanted = [i for i in idents if i.startswith("pile:")]
+    if not wanted:
+        return {}
+    try:
+        repo = _pile_repo()
+    except Exception as exc:
+        problems.append(f"pile: {type(exc).__name__}: {exc}")
+        return {}
+    return {i: f"{repo}#{i.rpartition('#')[2]}" for i in wanted}
 
 
 def _rows(problems: list[str]) -> list[dict[str, Any]]:
@@ -240,8 +258,11 @@ def _local_items(
             problems.append(f"{row['id']}: its text could not be read")
             continue
         body, edited = text
-        items.append({"id": row["id"], "title": row["title"], "url": row.get("url"),
-                      "body": body, "edited_at": edited})  # fmt: skip
+        item = {"id": row["id"], "title": row["title"], "url": row.get("url"),
+                "body": body, "edited_at": edited}  # fmt: skip
+        if source == "asks" and '…"' in body:  # openloops.asks keeps the start of an answer
+            item["cut"] = ["the end of the answer"]
+        items.append(item)
     return items
 
 
@@ -260,13 +281,16 @@ def collect(refs: Sequence[str] = (), *, gh: Gh | None = None) -> dict[str, Any]
     if not login:
         raise ValueError("no GitHub login: run `gh auth login`")
     problems: list[str] = []
-    wanted = [item_id(_capture_ref(str(r))) for r in refs]
+    refs = [str(r) for r in refs]
+    captures = _captures_as_issues(refs, problems)
+    wanted = [item_id(captures.get(r, r)) for r in refs]
     issues = [r for r in wanted if is_issue(r)]
     others = {r for r in wanted if not is_issue(r)}
     rows = _rows(problems) if others or not refs else []
+    captures = {} if refs else _captures_as_issues([r["id"] for r in rows], problems)
     local = []
     for row in rows:
-        ident = item_id(_capture_ref(row["id"]))
+        ident = item_id(captures.get(row["id"], row["id"]))
         if is_issue(ident):
             if not refs:
                 issues.append(ident)

@@ -256,11 +256,17 @@ def _plain_body(body: str, ref: str) -> str:
             span = range(section["start"], section["end"])
             if _spaced("\n".join(lines[i] for i in span)) in written:
                 drop.update(span)
-    return _spaced("\n".join(ln for i, ln in enumerate(lines) if i not in drop))
+    return _lines("\n".join(ln for i, ln in enumerate(lines) if i not in drop))
 
 
 def _spaced(text: Any) -> str:
     return " ".join(str(text or "").split())
+
+
+def _lines(text: Any) -> str:
+    """*text* without blank lines or extra spaces. Where a line ends still counts: in a
+    command it changes what runs."""
+    return "\n".join(filter(None, map(_spaced, str(text or "").splitlines())))
 
 
 def fingerprint(item: Item, *, at: datetime | None = None, login: str = "") -> str:
@@ -283,8 +289,10 @@ def fingerprint(item: Item, *, at: datetime | None = None, login: str = "") -> s
     False
     """
     said = []
-    if at and (edited := _time(item.get("edited_at"))) and edited > at:
-        raise Changed(f"edited at {_stamp(edited)}")
+    if at and item.get("edited_at"):
+        edited = _time(item["edited_at"])
+        if edited is None or edited > at:  # a time that cannot be read may be any time
+            raise Changed(f"edited at {item['edited_at']}")
     for comment in item.get("comments") or ():
         if _own_mark(comment, login):
             continue
@@ -293,7 +301,7 @@ def fingerprint(item: Item, *, at: datetime | None = None, login: str = "") -> s
             continue
         if at and (edited := _time(comment.get("edited_at"))) and edited > at:
             raise Changed(f"a comment was edited at {_stamp(edited)}")
-        said.append(_spaced(comment.get("body")))
+        said.append(_lines(comment.get("body")))
     parts = [
         _spaced(item.get("title")),
         _plain_body(str(item.get("body") or ""), str(item.get("id") or "")),
@@ -327,7 +335,7 @@ def _value(dim: str, value: Any, spec: Mapping[str, Any], *, ident: str) -> Any:
     if spec.get("several"):
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{dim} takes a list, not {_quoted(value)}")
-        if bad := [v for v in value if v not in allowed]:
+        if bad := [v for v in value if not isinstance(v, str) or v not in allowed]:
             raise ValueError(
                 f"{dim}: {_quoted(bad[0])} is not one of {', '.join(allowed)}"
             )
@@ -407,6 +415,8 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
             again = date.fromisoformat(again).isoformat()
         except ValueError:
             raise ValueError(f"again is a date (YYYY-MM-DD), not {_quoted(again)}") from None
+        if again <= _stamp(at)[:10]:
+            raise ValueError(f"again is a day after the reading, not {again}")
     brief = row.get("brief") or 0
     print_ = str(row.get("print") or "")
     if print_ and not _PRINT.match(print_):
@@ -452,9 +462,12 @@ def key_of(ident: str) -> str:
     return f"other/{hashlib.sha256(ident.encode('utf-8')).hexdigest()[:24]}.json"
 
 
-def _record_at(store: Mapping[str, str], key: str) -> dict[str, Any]:
+def _record_at(
+    store: Mapping[str, str], key: str, *, rules: Rules | None = None
+) -> dict[str, Any]:
     """The record kept at *key* (empty when there is none). A file that cannot be read
-    raises: taken for an empty one, it would be written over and its history lost."""
+    raises: taken for an empty one, it would be written over and its history lost. With
+    *rules*, so does a value they do not allow: read as another, it could hide the item."""
     try:
         text = store[key]
     except KeyError:
@@ -463,8 +476,12 @@ def _record_at(store: Mapping[str, str], key: str) -> dict[str, Any]:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     try:
         record = json.loads(text)
-        if not all(map(_is_row, record["rows"])):
+        if not isinstance(record["rows"], list) or not all(map(_is_row, record["rows"])):
             raise ValueError("a line of it is not a judgement")
+        for row in record["rows"] if rules else ():
+            spec = rules["dimensions"].get(row["dim"])
+            if spec and spec["rule"] == row["rule"]:
+                _value(row["dim"], row["value"], spec, ident=row["id"])
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     return record
@@ -502,7 +519,8 @@ def holding(
 
     When that line's ``again`` day has come, only what was read since that day still counts.
     It depends on the lines alone, not on their order, so every machine with the same lines
-    picks the same one.
+    picks the same one. (That day is the machine's own: for a line read within hours of its
+    start, two time zones can differ, and one of them asks once more.)
 
     >>> spec = {'rule': 1, 'cautious': ['now', 'later']}
     >>> r = {'rule': 1, 'print': 'p', 'again': ''}
@@ -522,8 +540,11 @@ def holding(
         )  # fmt: skip
         if not best["again"] or best["again"] > today.isoformat():
             return best
+        # Only a later reading, on that day or after, answers "look at it again".
         left = [
-            r for r in left if r is not best and _local_day(r["at"]) >= best["again"]
+            r
+            for r in left
+            if r["at"] > best["at"] and _local_day(r["at"]) >= best["again"]
         ]
     return None
 
@@ -582,7 +603,7 @@ def import_rows(
                     row["print"] = CHANGED
             key = key_of(row["id"])
             if key not in records:
-                records[key] = _record_at(store, key)
+                records[key] = _record_at(store, key, rules=rules)
         except ValueError as exc:
             out["refused"].append(_refused(number, raw, str(exc)))
             continue
@@ -659,7 +680,7 @@ def due(
     for item in items:
         print_, problem = fingerprint(item, login=login), ""
         try:
-            rows = _record_at(store, key_of(str(item["id"]))).get("rows", ())
+            rows = _record_at(store, key_of(str(item["id"])), rules=rules).get("rows", ())
         except ValueError as exc:  # said, and the item shows as not sorted
             rows, problem = (), str(exc)
         left, held = [], {}
@@ -690,8 +711,9 @@ def reach(
     a dimension the rule needs is missing from *judged* (pass only the lines that count).
     The first step of the rules' ``reach`` that fits decides.
 
-    A duplicate is first sorted as if it were none. One the person would see is closed only
-    when they see the item it repeats; any other, only when that item stays on a list.
+    A duplicate is first sorted as if it were none. One the person would see (or do by
+    hand) is closed only when they see the item it repeats; any other, only when that item
+    stays on a list.
     *kept* says where that item goes (``None``: not on the list, or a duplicate itself).
 
     >>> v = lambda **k: {d: {'value': x} for d, x in k.items()}
@@ -716,7 +738,7 @@ def reach(
     other = judged[rule["duplicate"]["dim"]]["value"]
     if other in (*rule["duplicate"]["unless"], UNSURE) or alone["to"] == "close":
         return alone
-    if alone["to"] == OWNER != kept:
+    if alone["to"] in _SEEN and kept not in _SEEN[alone["to"]]:
         return alone
     if kept in _STAYS:
         return {"to": "close", "why": f"{rule['duplicate']['why']} {other}"}
@@ -741,6 +763,8 @@ def _alone(judged: Mapping[str, Mapping[str, Any]], rule: Rules) -> dict[str, st
     return dict(rule["otherwise"])
 
 
+#: What the person would see, and where the item it repeats must be for them to see that one.
+_SEEN = {OWNER: (OWNER,), "own-steps": (OWNER, "own-steps")}
 #: Where an item goes and is still open, on a list somebody reads.
 _STAYS = frozenset({OWNER, "agent", "own-steps", "unsorted"})
 
@@ -814,7 +838,7 @@ def _for_reader(entry: Mapping[str, Any]) -> dict[str, Any]:
         {"login": c.get("login"), "body": redact_credentials(str(c.get("body") or ""))}
         for c in item.get("comments") or ()
     ]
-    shown, cut = comments[-LAST_COMMENTS:], []
+    shown, cut = comments[-LAST_COMMENTS:], list(item.get("cut") or ())
     if len(body) > MAX_BODY:
         cut.append(f"the body after {MAX_BODY} characters")
     if len(comments) > len(shown):

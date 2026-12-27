@@ -14,7 +14,7 @@
         "soon": "waiting costs something",
         "later": "waiting costs nothing"
       },
-      "note": "Tied to a date: give again, the day to look at it once more.",
+      "note": "Tied to a date: give again, a later day to look at it once more.",
       "cautious": [
         "now",
         "unsure",
