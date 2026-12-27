@@ -3141,7 +3141,9 @@ def triage_import(
         try:
             given = json.loads(Path(batch).expanduser().read_text(encoding="utf-8"))
         except ValueError:
-            raise ValueError(f"{batch} is not a batch written by `ol triage-batches`") from None
+            raise ValueError(
+                f"{batch} is not a batch written by `ol triage-batches`"
+            ) from None
         rows, refused = _triage.answers(rows, given, by=by, model=model)
     bare = [str(r.get("id") or "") for r in rows
             if isinstance(r, Mapping) and not r.get("print")]  # fmt: skip

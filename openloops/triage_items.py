@@ -99,7 +99,9 @@ def _item(ref: str, node: Mapping[str, Any], gh: Gh) -> dict[str, Any] | None:
         if v.get("submittedAt")
     ]  # fmt: skip
     said.sort(key=lambda c: str(c["created_at"]))
-    reopened = [n["createdAt"] for n in (node.get("reopened") or {}).get("nodes") or () if n]
+    reopened = [
+        n["createdAt"] for n in (node.get("reopened") or {}).get("nodes") or () if n
+    ]
     renames = (node.get("timelineItems") or {}).get("nodes") or ()
     edits = [node.get("lastEditedAt"), *reopened,
              *((n or {}).get("createdAt") for n in renames)]  # fmt: skip
@@ -115,7 +117,9 @@ def _item(ref: str, node: Mapping[str, Any], gh: Gh) -> dict[str, Any] | None:
         "title": node.get("title") or "",
         "body": node.get("body") or "",
         "state": node.get("state") or "",
-        "edited_at": max(filter(None, edits), default=None),  # all GitHub's own UTC form
+        "edited_at": max(
+            filter(None, edits), default=None
+        ),  # all GitHub's own UTC form
         "comments": said,
         "facts": facts,
     }
@@ -131,7 +135,9 @@ def from_github(
 
     run = gh or _gh_cli
     refs = list(dict.fromkeys(refs))
-    read, failed = read_nodes(refs, fields=_FIELDS, pull_fields=_PULL_FIELDS, at_once=AT_ONCE, gh=run)
+    read, failed = read_nodes(
+        refs, fields=_FIELDS, pull_fields=_PULL_FIELDS, at_once=AT_ONCE, gh=run
+    )
     items, problems = [], []
     for ref in refs:
         if ref in failed:
@@ -164,7 +170,9 @@ def _loop_texts() -> dict[str, Text]:
         record = loop.to_dict()
         says = {k: record[k] for k in _LOOP_SAYS if record.get(k)}
         if says.get("repeat"):
-            says["repeat"] = {k: v for k, v in says["repeat"].items() if k in _REPEAT_SAYS}
+            says["repeat"] = {
+                k: v for k, v in says["repeat"].items() if k in _REPEAT_SAYS
+            }
         if quote := (record.get("source") or {}).get("quote"):
             says["quote"] = quote
         times = [e.get("at") for e in record.get("log") or ()] + [record["created"]]
@@ -179,7 +187,9 @@ def _ask_texts() -> dict[str, Text]:
     for ask in tools.asks()["asks"]:
         says = {k: ask[k] for k in _ASK_SAYS if ask.get(k)}
         when = ask.get("first_seen")
-        if ask.get("answer") or ask.get("state") != "open":  # the latest it can have changed
+        if (
+            ask.get("answer") or ask.get("state") != "open"
+        ):  # the latest it can have changed
             when = ask.get("answered_at") or ask.get("last_seen")
         texts[ask["id"]] = f"{ask.get('text') or ''}\n\n{_json(says)}", when
     return texts
@@ -235,7 +245,9 @@ def _rows(problems: list[str]) -> list[dict[str, Any]]:
             rows += [dict(r) for r in got]
         except SourceMissing:
             continue
-        except Exception as exc:  # said, as `needs_me` does: the other sources still show
+        except (
+            Exception
+        ) as exc:  # said, as `needs_me` does: the other sources still show
             problems.append(f"{name}: {type(exc).__name__}: {exc}")
     return rows
 
@@ -262,7 +274,9 @@ def _local_items(
         body, edited = text
         item = {"id": row["id"], "title": row["title"], "url": row.get("url"),
                 "body": body, "edited_at": edited}  # fmt: skip
-        if source == "asks" and '…"' in body:  # openloops.asks keeps the start of an answer
+        if (
+            source == "asks" and '…"' in body
+        ):  # openloops.asks keeps the start of an answer
             item["cut"] = ["the end of the answer"]
         items.append(item)
     return items
