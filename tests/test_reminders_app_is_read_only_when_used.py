@@ -1,4 +1,4 @@
-"""A tick opens the Reminders app only to look at a reminder it put there.
+"""A tick reads the Reminders app only while a reminder it put there is out.
 
 The whole path runs for real (openloops' tick, the notices delivery, its Apple Reminders
 channel); only the last step, starting ``osascript``, is a stand-in that counts its calls."""
@@ -22,10 +22,11 @@ MINUTE, HOUR = timedelta(minutes=1), timedelta(hours=1)
 
 
 class RemindersApp:
-    """The app behind ``osascript``: ``items`` is its list, ``{id: ticked}``."""
+    """The app behind ``osascript``: ``items`` is its list, ``{id: ticked}``. A script it
+    does not know is kept in ``unknown`` (notices would catch an error raised here)."""
 
     def __init__(self):
-        self.items, self.opened = {}, 0
+        self.items, self.opened, self.unknown = {}, 0, []
 
     def __call__(self, cmd, *, input=None, timeout=None):
         assert cmd[0] == "osascript"
@@ -33,12 +34,14 @@ class RemindersApp:
         if "make new reminder" in input:
             self.items[f"r{len(self.items) + 1}"] = False
             return list(self.items)[-1]
-        if "set completed of r to true" in input:
-            self.items[re.search(r'reminder id "(\w+)"', input)[1]] = True
-            return "ok"
+        if change := re.search(r"set completed of r to (true|false)", input):
+            item = re.search(r'reminder id "(\w+)"', input)[1]
+            self.items[item] = change[1] == "true"
+            return item
         if "completed of reminders" in input:
             return "\n".join(f"{i}\t{str(t).lower()}" for i, t in self.items.items())
-        raise AssertionError(f"a script this stand-in does not know:\n{input}")
+        self.unknown.append(input)
+        raise ValueError("a script this stand-in does not know")
 
 
 @pytest.fixture
@@ -47,9 +50,11 @@ def world(monkeypatch):
     (``todo``); both are set up either way."""
     # a real channel is left alone in a test run unless this is set; the app is a stand-in
     monkeypatch.setenv("NOTICES_ALLOW_UNDER_TEST", "1")
+    apps = []
 
     def world(channel):
         app, clock = RemindersApp(), [START]
+        apps.append(app)
         channels = [RecordingChannel("rec"), AppleRemindersChannel("todo", run=app)]
         notifier = Notifier(
             {"default": [channel]},
@@ -69,7 +74,8 @@ def world(monkeypatch):
 
         return app, tick, kit
 
-    return world
+    yield world
+    assert not [script for app in apps for script in app.unknown]
 
 
 def test_the_app_is_never_opened_when_no_reminder_was_put_there(world):
@@ -78,7 +84,7 @@ def test_the_app_is_never_opened_when_no_reminder_was_put_there(world):
     lid = R.remind("Call the bank", in_="30m", now=START, **kit)["id"]
     for _ in range(48):  # waiting, then pushed, then unanswered for a day
         tick(HOUR / 2)
-    assert kit["store"][lid].log[-1]["event"] in ("fired", "armed")
+    assert "woke" in [entry["event"] for entry in kit["store"][lid].log]
     R.done(lid, now=START + 25 * HOUR, **kit)
     tick(HOUR)
     assert app.opened == 0
