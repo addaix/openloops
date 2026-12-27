@@ -77,6 +77,7 @@
 - [openloops.transcripts](openloops.transcripts.html.md): The default transcript_source: a direct reader of Claude Code’s on-disk state.
 - [openloops.triage](openloops.triage.html.md): A triage that remembers: what was judged about each open item, by whom, and when (ADR-033).
 - [openloops.triage_items](openloops.triage_items.html.md): The items a triage judges, with their whole text (openloops.triage, ADR-033).
+- [openloops.triage_places](openloops.triage_places.html.md): Where the last full triage sent each row of Needs me (ADR-033, ADR-026).
 - [openloops.unblocks](openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
 - [openloops.vacuous](openloops.vacuous.html.md): Checks that cannot fail: a &#42;&#42;Verify:&#42;&#42; command whose exit status says nothing (#400).
 - [openloops.vetoes](openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).

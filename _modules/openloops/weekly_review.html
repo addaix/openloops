@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b7dfe248"></script>
+    <script src="../../_static/documentation_options.js?v=80276822"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.331" />
+  <meta name="docsearch:version" content="0.1.332" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -920,6 +920,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"&lt;p class=more&gt;… and </span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2"> more on the board's Needs me view.&lt;/p&gt;"</span>
         <span class="p">)</span>
+    <span class="k">for</span> <span class="n">said</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_nm</span><span class="o">.</span><span class="n">settled_text</span><span class="p">(</span><span class="n">needs</span><span class="p">),</span> <span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled_note"</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">said</span><span class="p">:</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&lt;p class=more&gt;</span><span class="si">{</span><span class="n">_e</span><span class="p">(</span><span class="n">said</span><span class="p">)</span><span class="si">}</span><span class="s2">.&lt;/p&gt;"</span><span class="p">)</span>
     <span class="n">review</span> <span class="o">=</span> <span class="n">packet</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="n">shown</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">review</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sections"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">shown</span><span class="p">:</span>

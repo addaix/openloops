@@ -26,7 +26,10 @@ openloops.needs\_me
       pile_rows
       ask_rows
       default_sources
+      weekly_sources
       scrubbed
+      settle
+      settled_text
       board_work
       needs_me
       write_board

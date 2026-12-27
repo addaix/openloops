@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b7dfe248"></script>
+    <script src="../_static/documentation_options.js?v=80276822"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.331" />
+  <meta name="docsearch:version" content="0.1.332" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -392,6 +392,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -1224,7 +1225,8 @@ with its instructions. Hand each to a reader, then give its answers to
 <dd><p>Add judgements to the record: <code class="docutils literal notranslate"><span class="pre">text</span></code> is JSON lines, or one JSON array. With
 <code class="docutils literal notranslate"><span class="pre">batch</span></code> (a file <a class="reference internal" href="#openloops.tools.triage_batches" title="openloops.tools.triage_batches"><code class="xref py py-func docutils literal notranslate"><span class="pre">triage_batches()</span></code></a> wrote), they are a reader’s answers to it,
 <code class="docutils literal notranslate"><span class="pre">by</span></code> names the pass and <code class="docutils literal notranslate"><span class="pre">model</span></code> the reader. Lines without a fingerprint have their
-item read again. Nothing is ever replaced. Returns
+item read again. Nothing is ever replaced. Needs me lists the items judged here until
+the next full triage (<code class="xref py py-func docutils literal notranslate"><span class="pre">triage_places()</span></code>). Returns
 <a class="reference internal" href="openloops.triage.html#openloops.triage.import_rows" title="openloops.triage.import_rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.import_rows()</span></code></a>’s counts, and <code class="docutils literal notranslate"><span class="pre">problems</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>

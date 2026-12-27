@@ -20,18 +20,20 @@ Reads only. What could not be read is in `problems`, never taken for unchanged.
 
 ### Functions
 
-| [`collect`](#openloops.triage_items.collect)([refs, gh])         | The items to triage: *refs* (any way of naming one), or every row of Needs me's [`SOURCES`](#openloops.triage_items.SOURCES).   |
-|------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| [`from_github`](#openloops.triage_items.from_github)(refs, \*[, gh]) | The open issues and pull requests among *refs* as items, in order, and what is not there to judge: closed, or not read.                     |
+| [`collect`](#openloops.triage_items.collect)([refs, gh, work_dir])   | The items to triage: *refs* (any way of naming one), or every row of Needs me's [`SOURCES`](#openloops.triage_items.SOURCES).   |
+|----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| [`from_github`](#openloops.triage_items.from_github)(refs, \*[, gh])     | The open issues and pull requests among *refs* as items, in order, and what is not there to judge: closed, or not read.                     |
 
 ### openloops.triage_items.SOURCES *= ('loops', 'tasks', 'pile', 'asks')*
 
 The sources of Needs me that a triage covers.
 
-### openloops.triage_items.collect(refs=(), `*`, gh=None)
+### openloops.triage_items.collect(refs=(), `*`, gh=None, work_dir=None)
 
 The items to triage: *refs* (any way of naming one), or every row of Needs me’s
-[`SOURCES`](#openloops.triage_items.SOURCES). Returns `{items, login, problems}`.
+[`SOURCES`](#openloops.triage_items.SOURCES). Returns `{items, about, login, problems}`: `about` gives, by
+its id, each of those rows and the `item` it is about. *work_dir*: another board’s
+work folder.
 
 Raises `ValueError` without a GitHub login: every comment a tool left would then read
 as news, and everything would be due again.

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b7dfe248"></script>
+    <script src="../_static/documentation_options.js?v=80276822"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.331" />
+  <meta name="docsearch:version" content="0.1.332" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -392,6 +392,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.triage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -562,7 +563,7 @@ to readers, and <a class="reference internal" href="#openloops.triage.import_row
 <td><p>JSON lines, or one JSON array, as a list; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> names the line that is neither.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage.reach" title="openloops.triage.reach"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reach</span></code></a>(judged, *[, rules, kept])</p></td>
-<td><p>Where an item goes: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why}</span></code> with <code class="docutils literal notranslate"><span class="pre">to</span></code> one of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code>, <code class="docutils literal notranslate"><span class="pre">agent</span></code>, <code class="docutils literal notranslate"><span class="pre">own-steps</span></code> (only the person can do it, by hand, and it can wait) or <code class="docutils literal notranslate"><span class="pre">unsorted</span></code>, when a dimension the rule needs is missing from <em>judged</em> (pass only the lines that count).</p></td>
+<td><p>Where an item goes: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why}</span></code> (and <code class="docutils literal notranslate"><span class="pre">repeats</span></code>, the item it is a duplicate of, when that is why) with <code class="docutils literal notranslate"><span class="pre">to</span></code> one of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code>, <code class="docutils literal notranslate"><span class="pre">agent</span></code>, <code class="docutils literal notranslate"><span class="pre">own-steps</span></code> (only the person can do it, by hand, and it can wait) or <code class="docutils literal notranslate"><span class="pre">unsorted</span></code>, when a dimension the rule needs is missing from <em>judged</em> (pass only the lines that count).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage.sort_out" title="openloops.triage.sort_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_out</span></code></a>(entries, *[, rules])</p></td>
 <td><p>Each of <a class="reference internal" href="#openloops.triage.due" title="openloops.triage.due"><code class="xref py py-func docutils literal notranslate"><span class="pre">due()</span></code></a>'s entries (made with every dimension) with <code class="docutils literal notranslate"><span class="pre">to</span></code> and <code class="docutils literal notranslate"><span class="pre">why</span></code> (<a class="reference internal" href="#openloops.triage.reach" title="openloops.triage.reach"><code class="xref py py-func docutils literal notranslate"><span class="pre">reach()</span></code></a>).</p></td>
@@ -865,7 +866,8 @@ rules do not have is taken as it is: another machine’s record merges whole.</p
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.triage.reach">
 <span class="sig-prename descclassname"><span class="pre">openloops.triage.</span></span><span class="sig-name descname"><span class="pre">reach</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">judged</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">rules</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kept</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage.html#reach"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage.reach" title="Link to this definition">#</a></dt>
-<dd><p>Where an item goes: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why}</span></code> with <code class="docutils literal notranslate"><span class="pre">to</span></code> one of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code>, <code class="docutils literal notranslate"><span class="pre">agent</span></code>,
+<dd><p>Where an item goes: <code class="docutils literal notranslate"><span class="pre">{to,</span> <span class="pre">why}</span></code> (and <code class="docutils literal notranslate"><span class="pre">repeats</span></code>, the item it is a duplicate of,
+when that is why) with <code class="docutils literal notranslate"><span class="pre">to</span></code> one of <code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">close</span></code>, <code class="docutils literal notranslate"><span class="pre">agent</span></code>,
 <code class="docutils literal notranslate"><span class="pre">own-steps</span></code> (only the person can do it, by hand, and it can wait) or <code class="docutils literal notranslate"><span class="pre">unsorted</span></code>, when
 a dimension the rule needs is missing from <em>judged</em> (pass only the lines that count).
 The first step of the rules’ <code class="docutils literal notranslate"><span class="pre">reach</span></code> that fits decides.</p>

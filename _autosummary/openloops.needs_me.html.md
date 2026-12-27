@@ -19,7 +19,7 @@ when it has needed you, ISO), and `act` (the one command or tap that answers it,
 `""`).
 
 The order is the tiers first, then severity, then the oldest: escalations (a deadline
-passed, a reminder that stopped pushing) above decisions, above reminders that came back,
+passed, a reminder that stopped pushing) above what a triage judged urgent, above decisions, above reminders that came back,
 above manual tasks that free other work, above what sessions asked (an ask never outranks
 an escalation, or the asks fill the top), above the other open manual tasks, above
 captures not yet sorted.
@@ -55,9 +55,12 @@ captures not yet sorted.
 | [`pile_rows`](#openloops.needs_me.pile_rows)(items, now, \*[, repo, stale_after])   | Open captures on the pile (`pile.json`'s items, or [`openloops.pile.items()`](openloops.pile.html.md#openloops.pile.items)): each is a capture to sort, and one older than `stale_after` rises to medium.                                                                                                                                                                                                                                                                                                                                                                                             |
 | [`ask_rows`](#openloops.needs_me.ask_rows)(asks)                                   | Questions and asks from sessions (`tools.asks()` records, #386) as rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [`default_sources`](#openloops.needs_me.default_sources)(\*[, work_dir, board_only, ...]) | The sources [`needs_me()`](#openloops.needs_me.needs_me) reads by default: reminders (the loops store), tasks (the board's `tasks.json`, else the open manual tasks), the pile (the board's `pile.json`, else the pile repository), sessions' asks (`tools.asks`, when this openloops has it), correspond's unsent drafts that need the person ([`openloops.drafts`](openloops.drafts.html.md#module-openloops.drafts)), and the replies owed, asked for and awaited in acquaint's ledger ([`openloops.replies`](openloops.replies.html.md#module-openloops.replies)). |
+| [`weekly_sources`](#openloops.needs_me.weekly_sources)(\*\*kwargs)                       | [`default_sources()`](#openloops.needs_me.default_sources), and the icebox's due revisits, which only the weekly pass brings back (ADR-027).                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | [`scrubbed`](#openloops.needs_me.scrubbed)(data)                                   | `data` (a [`needs_me()`](#openloops.needs_me.needs_me) result or a [`review_packet()`](#openloops.needs_me.review_packet)) as it may leave the machine: every text through [`openloops.egress.scrub()`](openloops.egress.html.md#openloops.egress.scrub), a row holding a credential held back and counted in `held`.                                                                                                                                                                                                                                                          |
+| [`settle`](#openloops.needs_me.settle)(rows, places)                             | *rows* as `(kept, settled)`: a settled one says where a triage sent it, in its own `settled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [`settled_text`](#openloops.needs_me.settled_text)(needs)                              | One line on what a triage left out of the list, `""` when nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [`board_work`](#openloops.needs_me.board_work)([work_dir])                           | The board's work folder: `work_dir`, else `OPENLOOPS_BOARD_WORK`, else `~/.local/share/openloops/board-work`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| [`needs_me`](#openloops.needs_me.needs_me)(\*[, sources, now, limit, tiers])       | Every source's rows, ranked, with what each source did.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [`needs_me`](#openloops.needs_me.needs_me)(\*[, sources, now, limit, tiers, ...])  | Every source's rows, ranked, with what each source did.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`write_board`](#openloops.needs_me.write_board)(board_dir, data)                     | Write `data` (a [`needs_me()`](#openloops.needs_me.needs_me) result, or a [`review_packet()`](#openloops.needs_me.review_packet)) as the board's `needs-me.json`, atomically, mode 0644 like the board's other files (the publisher keeps modes, and the host's web server reads it).                                                                                                                                                                                                                                                                                                             |
 | [`review_packet`](#openloops.needs_me.review_packet)(\*[, needs, review, now, ...])     | The weekly review: what needs you ([`needs_me()`](#openloops.needs_me.needs_me)) and the method's review of the reminders ([`openloops.remind.review()`](openloops.remind.html.md#openloops.remind.review): In to clarify, Waiting For to chase, Someday to keep or drop), in one record.                                                                                                                                                                                                                                                                                                |
 | [`render_text`](#openloops.needs_me.render_text)(data, \*[, limit])                   | Plain text of a [`needs_me()`](#openloops.needs_me.needs_me) result or a [`review_packet()`](#openloops.needs_me.review_packet), for a terminal.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -86,11 +89,11 @@ Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#Lookup
 A source this install does not have (or a board that does not carry it): reported
 as `missing`, and it does not make the list “not listed”. Any other error does.
 
-### openloops.needs_me.TIERS *= ('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture')*
+### openloops.needs_me.TIERS *= ('escalated', 'now', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture')*
 
 The tiers, most urgent first. A row’s tier is set by its source.
 
-### openloops.needs_me.TIER_LABELS *= {'asks': 'Asked in sessions', 'capture': 'Captures to sort', 'decide': 'Decisions', 'escalated': 'Past due or stopped reminding', 'fired': 'Reminders that came back', 'task': 'Other tasks', 'unblock': 'Tasks that free other work'}*
+### openloops.needs_me.TIER_LABELS *= {'asks': 'Asked in sessions', 'capture': 'Captures to sort', 'decide': 'Decisions', 'escalated': 'Past due or stopped reminding', 'fired': 'Reminders that came back', 'now': 'Judged urgent', 'task': 'Other tasks', 'unblock': 'Tasks that free other work'}*
 
 What each tier is called on a page.
 
@@ -174,11 +177,16 @@ escalation: nothing else will bring it back.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.needs_me(`*`, sources=None, now=None, limit=None, tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
+### openloops.needs_me.needs_me(`*`, sources=None, now=None, limit=None, tiers=('escalated', 'now', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'), places=None, everything=False)
 
 Every source’s rows, ranked, with what each source did.
 
-Returns `{at, rows, total, shown, counts, sources, listed, coming}`: `rows` the
+`places` (where the last triage sent each row) leaves out what is settled, counted in
+`settled` by destination ([`settle()`](#openloops.needs_me.settle)). It is done before rows about one issue are
+merged: a settled ask must not take its issue along. With `everything` they are listed
+too, each with where it was sent in its `settled`.
+
+Returns `{at, rows, total, shown, counts, settled, sources, listed, coming}`: `rows` the
 ranked rows (the first `limit` when given), `counts` per tier over all of them,
 `coming` the reminders still to come that a source gave besides (not counted),
 `sources` per source `{ok, rows, error}`, and `listed` false when a source
@@ -199,7 +207,7 @@ A row links to its issue only when the item carries a `url`: the board’s
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.rank(rows, `*`, tiers=('escalated', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
+### openloops.needs_me.rank(rows, `*`, tiers=('escalated', 'now', 'decide', 'fired', 'unblock', 'asks', 'task', 'capture'))
 
 The rows in order, an issue named by two rows kept once (in its higher tier), each
 numbered `rank` from 1. Pure.
@@ -211,7 +219,7 @@ and the merged row keeps the others’ title and why under `merged`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### openloops.needs_me.render_text(data, `*`, limit=20)
+### openloops.needs_me.render_text(data, `*`, limit=10)
 
 Plain text of a [`needs_me()`](#openloops.needs_me.needs_me) result or a [`review_packet()`](#openloops.needs_me.review_packet), for a terminal.
 
@@ -238,17 +246,64 @@ credential held back and counted in `held`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### openloops.needs_me.settle(rows, places)
+
+*rows* as `(kept, settled)`: a settled one says where a triage sent it, in its own
+`settled`. Pure.
+
+*places* gives a row id its place ([`openloops.triage_places`](openloops.triage_places.html.md#module-openloops.triage_places)); a row without one,
+or that says something else than when it was judged, stays as it is. Of what the person
+is to see, one judged `now` has its own tier, below what is past due, and the judged
+urgency sets the severity of the others, but never lowers a `high` one. Never
+settled: a reminder, which the person set; anything past due; the person’s own step
+when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an
+urgent one, not among those kept.
+
+```pycon
+>>> from openloops.triage_places import print_of
+>>> rows = [{'id': i, 'source': 'tasks', 'tier': 'task'} for i in 'abc']
+>>> place = lambda i, **k: {'item': i, 'print': print_of(rows[0]), **k}
+>>> kept, settled = settle(rows, {'a': place('a', to='agent'),
+...                               'b': place('b', to='owner', urgency='now')})
+>>> [(r['id'], r['tier']) for r in kept], [(r['id'], r['settled']) for r in settled]
+([('b', 'now'), ('c', 'task')], [('a', 'agent')])
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
+
+### openloops.needs_me.settled_text(needs)
+
+One line on what a triage left out of the list, `""` when nothing.
+
+```pycon
+>>> settled_text({'settled': {'agent': 2, 'own-steps': 30}})
+'Not shown, sorted by a triage: 30 your own steps that can wait, 2 for agents'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### openloops.needs_me.task_rows(tasks, now, `*`, stale_after=datetime.timedelta(days=14))
 
 The board’s task records (`tasks.json`, [`openloops.tasks.Task`](openloops.tasks.html.md#openloops.tasks.Task)) as rows.
 
 Left out: what the board leaves out (`not-for-user`, `likely-done`, `stale`) and
-what waits on another open issue (`blocked_by`). A decision is `decide`; a manual
+what waits on another open issue (`blocked_by`). One past its `due` is
+`escalated`. A decision is `decide`; a manual
 task that frees other issues is `unblock`; any other manual task is `task`, and
 says when it was last checked. Pure.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### openloops.needs_me.weekly_sources(\*\*kwargs)
+
+[`default_sources()`](#openloops.needs_me.default_sources), and the icebox’s due revisits, which only the weekly pass
+brings back (ADR-027).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
 
 ### openloops.needs_me.write_board(board_dir, data)
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=b7dfe248"></script>
+    <script src="../_static/documentation_options.js?v=80276822"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="openloops.unblocks" href="openloops.unblocks.html" />
+    <link rel="next" title="openloops.triage_places" href="openloops.triage_places.html" />
     <link rel="prev" title="openloops.triage" href="openloops.triage.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.331" />
+  <meta name="docsearch:version" content="0.1.332" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -392,6 +392,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.triage_items</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -487,7 +488,7 @@ words, and a triage hands its items to readers.</p>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_items.collect" title="openloops.triage_items.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a>([refs, gh])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.triage_items.collect" title="openloops.triage_items.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect</span></code></a>([refs, gh, work_dir])</p></td>
 <td><p>The items to triage: <em>refs</em> (any way of naming one), or every row of Needs me's <a class="reference internal" href="#openloops.triage_items.SOURCES" title="openloops.triage_items.SOURCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SOURCES</span></code></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.triage_items.from_github" title="openloops.triage_items.from_github"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_github</span></code></a>(refs, *[, gh])</p></td>
@@ -504,9 +505,11 @@ words, and a triage hands its items to readers.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.triage_items.collect">
-<span class="sig-prename descclassname"><span class="pre">openloops.triage_items.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_items.html#collect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_items.collect" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.triage_items.</span></span><span class="sig-name descname"><span class="pre">collect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">work_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/triage_items.html#collect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.triage_items.collect" title="Link to this definition">#</a></dt>
 <dd><p>The items to triage: <em>refs</em> (any way of naming one), or every row of Needs me’s
-<a class="reference internal" href="#openloops.triage_items.SOURCES" title="openloops.triage_items.SOURCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SOURCES</span></code></a>. Returns <code class="docutils literal notranslate"><span class="pre">{items,</span> <span class="pre">login,</span> <span class="pre">problems}</span></code>.</p>
+<a class="reference internal" href="#openloops.triage_items.SOURCES" title="openloops.triage_items.SOURCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SOURCES</span></code></a>. Returns <code class="docutils literal notranslate"><span class="pre">{items,</span> <span class="pre">about,</span> <span class="pre">login,</span> <span class="pre">problems}</span></code>: <code class="docutils literal notranslate"><span class="pre">about</span></code> gives, by
+its id, each of those rows and the <code class="docutils literal notranslate"><span class="pre">item</span></code> it is about. <em>work_dir</em>: another board’s
+work folder.</p>
 <p>Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> without a GitHub login: every comment a tool left would then read
 as news, and everything would be due again.</p>
 <dl class="field-list simple">
@@ -550,11 +553,11 @@ there to judge: closed, or not read.</p>
       </div>
     </a>
     <a class="right-next"
-       href="openloops.unblocks.html"
+       href="openloops.triage_places.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">openloops.unblocks</p>
+        <p class="prev-next-title">openloops.triage_places</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

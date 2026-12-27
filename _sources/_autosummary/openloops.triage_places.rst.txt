@@ -1,0 +1,25 @@
+openloops.triage\_places
+========================
+
+.. automodule:: openloops.triage_places
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_MAX_AGE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      drop
+      forget
+      keep
+      place_of
+      places_store
+      print_of
+      recent
+      writing
+   

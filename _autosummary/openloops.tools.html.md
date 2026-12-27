@@ -572,7 +572,8 @@ problems}`, oldest first, `problems` naming the files that could not be read.
 Add judgements to the record: `text` is JSON lines, or one JSON array. With
 `batch` (a file [`triage_batches()`](#openloops.tools.triage_batches) wrote), they are a reader’s answers to it,
 `by` names the pass and `model` the reader. Lines without a fingerprint have their
-item read again. Nothing is ever replaced. Returns
+item read again. Nothing is ever replaced. Needs me lists the items judged here until
+the next full triage (`triage_places()`). Returns
 [`openloops.triage.import_rows()`](openloops.triage.html.md#openloops.triage.import_rows)’s counts, and `problems`.
 
 * **Return type:**

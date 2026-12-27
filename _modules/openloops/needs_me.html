@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b7dfe248"></script>
+    <script src="../../_static/documentation_options.js?v=80276822"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.331" />
+  <meta name="docsearch:version" content="0.1.332" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -731,7 +731,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``""``).</span>
 
 <span class="sd">The order is the tiers first, then severity, then the oldest: escalations (a deadline</span>
-<span class="sd">passed, a reminder that stopped pushing) above decisions, above reminders that came back,</span>
+<span class="sd">passed, a reminder that stopped pushing) above what a triage judged urgent, above decisions, above reminders that came back,</span>
 <span class="sd">above manual tasks that free other work, above what sessions asked (an ask never outranks</span>
 <span class="sd">an escalation, or the asks fill the top), above the other open manual tasks, above</span>
 <span class="sd">captures not yet sorted.</span>
@@ -751,6 +751,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -773,8 +774,11 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"pile_rows"</span><span class="p">,</span>
     <span class="s2">"ask_rows"</span><span class="p">,</span>
     <span class="s2">"default_sources"</span><span class="p">,</span>
+    <span class="s2">"weekly_sources"</span><span class="p">,</span>
     <span class="s2">"SourceMissing"</span><span class="p">,</span>
     <span class="s2">"scrubbed"</span><span class="p">,</span>
+    <span class="s2">"settle"</span><span class="p">,</span>
+    <span class="s2">"settled_text"</span><span class="p">,</span>
     <span class="s2">"board_work"</span><span class="p">,</span>
     <span class="s2">"needs_me"</span><span class="p">,</span>
     <span class="s2">"write_board"</span><span class="p">,</span>
@@ -783,10 +787,11 @@ window.runMermaid = runMermaid;</script>
 <span class="p">]</span>
 
 <span class="c1">#: The tiers, most urgent first. A row's tier is set by its source.</span>
-<span class="n">TIERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"escalated"</span><span class="p">,</span> <span class="s2">"decide"</span><span class="p">,</span> <span class="s2">"fired"</span><span class="p">,</span> <span class="s2">"unblock"</span><span class="p">,</span> <span class="s2">"asks"</span><span class="p">,</span> <span class="s2">"task"</span><span class="p">,</span> <span class="s2">"capture"</span><span class="p">)</span>
+<span class="n">TIERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"escalated"</span><span class="p">,</span> <span class="s2">"now"</span><span class="p">,</span> <span class="s2">"decide"</span><span class="p">,</span> <span class="s2">"fired"</span><span class="p">,</span> <span class="s2">"unblock"</span><span class="p">,</span> <span class="s2">"asks"</span><span class="p">,</span> <span class="s2">"task"</span><span class="p">,</span> <span class="s2">"capture"</span><span class="p">)</span>
 <span class="c1">#: What each tier is called on a page.</span>
 <span class="n">TIER_LABELS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"escalated"</span><span class="p">:</span> <span class="s2">"Past due or stopped reminding"</span><span class="p">,</span>
+    <span class="s2">"now"</span><span class="p">:</span> <span class="s2">"Judged urgent"</span><span class="p">,</span>
     <span class="s2">"decide"</span><span class="p">:</span> <span class="s2">"Decisions"</span><span class="p">,</span>
     <span class="s2">"fired"</span><span class="p">:</span> <span class="s2">"Reminders that came back"</span><span class="p">,</span>
     <span class="s2">"unblock"</span><span class="p">:</span> <span class="s2">"Tasks that free other work"</span><span class="p">,</span>
@@ -795,6 +800,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"capture"</span><span class="p">:</span> <span class="s2">"Captures to sort"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">SEVERITIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"high"</span><span class="p">,</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"low"</span><span class="p">)</span>
+<span class="c1">#: Where a triage sends what the person need not see now (:func:`openloops.triage.reach`).</span>
+<span class="n">SETTLED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"agent"</span><span class="p">,</span> <span class="s2">"own-steps"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
+<span class="c1">#: The severity of an item a triage sent to the person, by the urgency it judged.</span>
+<span class="n">_SEVERITY_OF</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"soon"</span><span class="p">:</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"later"</span><span class="p">:</span> <span class="s2">"low"</span><span class="p">}</span>
 <span class="c1">#: The file the board's Needs me view reads, beside ``tasks.json``.</span>
 <span class="n">NEEDS_ME_FILE</span> <span class="o">=</span> <span class="s2">"needs-me.json"</span>
 <span class="c1">#: A manual task with no check for this long says so ("not checked for 3 weeks").</span>
@@ -921,6 +930,82 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="settle">
+<a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.settle">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">settle</span><span class="p">(</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Row</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Row</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""*rows* as ``(kept, settled)``: a settled one says where a triage sent it, in its own</span>
+<span class="sd">    ``settled``. Pure.</span>
+
+<span class="sd">    *places* gives a row id its place (:mod:`openloops.triage_places`); a row without one,</span>
+<span class="sd">    or that says something else than when it was judged, stays as it is. Of what the person</span>
+<span class="sd">    is to see, one judged ``now`` has its own tier, below what is past due, and the judged</span>
+<span class="sd">    urgency sets the severity of the others, but never lowers a ``high`` one. Never</span>
+<span class="sd">    settled: a reminder, which the person set; anything past due; the person's own step</span>
+<span class="sd">    when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an</span>
+<span class="sd">    urgent one, not among those kept.</span>
+
+<span class="sd">    &gt;&gt;&gt; from openloops.triage_places import print_of</span>
+<span class="sd">    &gt;&gt;&gt; rows = [{'id': i, 'source': 'tasks', 'tier': 'task'} for i in 'abc']</span>
+<span class="sd">    &gt;&gt;&gt; place = lambda i, **k: {'item': i, 'print': print_of(rows[0]), **k}</span>
+<span class="sd">    &gt;&gt;&gt; kept, settled = settle(rows, {'a': place('a', to='agent'),</span>
+<span class="sd">    ...                               'b': place('b', to='owner', urgency='now')})</span>
+<span class="sd">    &gt;&gt;&gt; [(r['id'], r['tier']) for r in kept], [(r['id'], r['settled']) for r in settled]</span>
+<span class="sd">    ([('b', 'now'), ('c', 'task')], [('a', 'agent')])</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.triage_places</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_of</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">place_of</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">place</span> <span class="o">=</span> <span class="n">places</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)))</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"loops"</span> <span class="ow">or</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tier"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"escalated"</span>
+        <span class="k">return</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">own</span> <span class="ow">or</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"print"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">print_of</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">else</span> <span class="n">place</span>
+
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+    <span class="n">here</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="p">[</span><span class="s2">"item"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">:=</span> <span class="n">places</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))))}</span>
+    <span class="n">settled_ids</span><span class="p">,</span> <span class="n">shown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">place_of</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repeats"</span><span class="p">))):</span>
+        <span class="n">place</span> <span class="o">=</span> <span class="n">place_of</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>  <span class="c1"># what repeats another item is looked at after that item</span>
+        <span class="n">to</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">),</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"urgency"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"now"</span>
+        <span class="k">if</span> <span class="n">repeats</span> <span class="o">:=</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repeats"</span><span class="p">):</span>
+            <span class="n">settled</span> <span class="o">=</span> <span class="n">repeats</span> <span class="ow">in</span> <span class="p">(</span><span class="n">shown</span> <span class="k">if</span> <span class="n">now</span> <span class="k">else</span> <span class="n">here</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">settled</span> <span class="o">=</span> <span class="n">to</span> <span class="ow">in</span> <span class="n">SETTLED</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">to</span> <span class="o">==</span> <span class="s2">"own-steps"</span> <span class="ow">and</span> <span class="n">now</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">settled</span><span class="p">:</span>
+            <span class="n">settled_ids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">known</span> <span class="o">:=</span> <span class="n">places</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))):</span>
+            <span class="n">shown</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">known</span><span class="p">[</span><span class="s2">"item"</span><span class="p">])</span>
+    <span class="n">kept</span><span class="p">,</span> <span class="n">left</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">place</span> <span class="o">=</span> <span class="n">place_of</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="ow">in</span> <span class="n">settled_ids</span><span class="p">:</span>
+            <span class="n">left</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"settled"</span><span class="p">:</span> <span class="n">place</span><span class="p">[</span><span class="s2">"to"</span><span class="p">]})</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"urgency"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"now"</span><span class="p">:</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"now"</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">:</span> <span class="s2">"high"</span><span class="p">}</span>
+        <span class="k">elif</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"owner"</span> <span class="ow">and</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"severity"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"high"</span><span class="p">:</span>
+            <span class="n">urgency</span> <span class="o">=</span> <span class="n">place</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"urgency"</span><span class="p">)</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">:</span> <span class="n">_SEVERITY_OF</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">urgency</span><span class="p">,</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"severity"</span><span class="p">))}</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">kept</span><span class="p">,</span> <span class="n">left</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_untagged</span><span class="p">(</span>
+    <span class="n">whole</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">kept</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Row</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*whole* (kept and settled rows, ranked), where a settled row that took in one of</span>
+<span class="sd">    *kept* says ``settled`` no more: a part of it is for the person."""</span>
+    <span class="n">whole</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">]</span>
+    <span class="n">apart</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">}</span>
+    <span class="n">taken</span> <span class="o">=</span> <span class="p">{</span><span class="n">_issue_key</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issue"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">))</span>
+             <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">kept</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">apart</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"also"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_issue_key</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"issue"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">))</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">:</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"settled"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">whole</span>
+
+
 <span class="c1"># -- sources (pure over their records) -----------------------------------------------</span>
 
 
@@ -1045,7 +1130,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The board's task records (``tasks.json``, :class:`openloops.tasks.Task`) as rows.</span>
 
 <span class="sd">    Left out: what the board leaves out (``not-for-user``, ``likely-done``, ``stale``) and</span>
-<span class="sd">    what waits on another open issue (``blocked_by``). A decision is ``decide``; a manual</span>
+<span class="sd">    what waits on another open issue (``blocked_by``). One past its ``due`` is</span>
+<span class="sd">    ``escalated``. A decision is ``decide``; a manual</span>
 <span class="sd">    task that frees other issues is ``unblock``; any other manual task is ``task``, and</span>
 <span class="sd">    says when it was last checked. Pure.</span>
 <span class="sd">    """</span>
@@ -1065,6 +1151,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">since</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">))</span>
         <span class="n">common</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">ref</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span> <span class="n">at</span><span class="o">=</span><span class="n">since</span><span class="p">,</span>
                       <span class="n">severity</span><span class="o">=</span><span class="n">severity</span><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">common</span><span class="p">[</span><span class="s2">"says"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_says</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_TASK_SAYS</span><span class="p">})</span>
+        <span class="n">late</span> <span class="o">=</span> <span class="n">_late</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"due"</span><span class="p">),</span> <span class="n">now</span><span class="p">)</span>
         <span class="n">decision</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"need"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_DECIDE_NEEDS</span> <span class="ow">or</span> <span class="s2">"do/decide"</span> <span class="ow">in</span> <span class="n">labels</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">):</span>
             <span class="n">rec</span> <span class="o">=</span> <span class="n">decision</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recommendation"</span><span class="p">)</span>
@@ -1073,8 +1161,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">rec</span>
                 <span class="k">else</span> <span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ask"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"a decision only you can make"</span><span class="p">)</span>
             <span class="p">)</span>
-            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"decision"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"decide"</span><span class="p">,</span>
-                             <span class="n">why</span><span class="o">=</span><span class="n">_clip</span><span class="p">(</span><span class="n">why</span><span class="p">),</span> <span class="n">act</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_overdue</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"decision"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"decide"</span><span class="p">,</span>
+                                      <span class="n">why</span><span class="o">=</span><span class="n">_clip</span><span class="p">(</span><span class="n">why</span><span class="p">),</span> <span class="n">act</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span> <span class="n">late</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"manual_task"</span><span class="p">):</span>
             <span class="k">continue</span>
@@ -1096,17 +1184,57 @@ window.runMermaid = runMermaid;</script>
             <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"frees </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">frees</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">frees</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span>
                 <span class="s2">"…"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">frees</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="k">else</span> <span class="s2">""</span>
             <span class="p">)</span>
-            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"unblock"</span><span class="p">,</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_overdue</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"unblock"</span><span class="p">,</span>
                              <span class="n">why</span><span class="o">=</span><span class="n">why</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">check_note</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">check_note</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
-                             <span class="n">act</span><span class="o">=</span><span class="n">act</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+                             <span class="n">act</span><span class="o">=</span><span class="n">act</span><span class="p">,</span> <span class="o">**</span><span class="n">common</span><span class="p">),</span> <span class="n">late</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">age</span> <span class="o">=</span> <span class="n">_ago</span><span class="p">(</span><span class="n">_days</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">since</span><span class="p">))</span>
             <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"open since </span><span class="si">{</span><span class="n">age</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">age</span> <span class="k">else</span> <span class="s2">"open"</span>
-            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_overdue</span><span class="p">(</span><span class="n">_row</span><span class="p">(</span><span class="s2">"tasks"</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span> <span class="n">tier</span><span class="o">=</span><span class="s2">"task"</span><span class="p">,</span>
                              <span class="n">why</span><span class="o">=</span><span class="n">why</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">check_note</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">check_note</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
-                             <span class="n">act</span><span class="o">=</span><span class="n">act</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">common</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">:</span> <span class="s2">"low"</span> <span class="k">if</span> <span class="n">severity</span> <span class="o">==</span> <span class="s2">"medium"</span> <span class="k">else</span> <span class="n">severity</span><span class="p">}))</span>  <span class="c1"># fmt: skip</span>
+                             <span class="n">act</span><span class="o">=</span><span class="n">act</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">common</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">:</span> <span class="s2">"low"</span> <span class="k">if</span> <span class="n">severity</span> <span class="o">==</span> <span class="s2">"medium"</span> <span class="k">else</span> <span class="n">severity</span><span class="p">}),</span> <span class="n">late</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
     <span class="k">return</span> <span class="n">rows</span></div>
 
+
+
+<span class="c1">#: What the board's record of a task says that its row does not show.</span>
+<span class="n">_TASK_SAYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ask"</span><span class="p">,</span> <span class="s2">"impact"</span><span class="p">,</span> <span class="s2">"task_labels"</span><span class="p">,</span> <span class="s2">"need"</span><span class="p">,</span> <span class="s2">"decision"</span><span class="p">,</span> <span class="s2">"due"</span><span class="p">,</span> <span class="s2">"command"</span><span class="p">,</span> <span class="s2">"run"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_says</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A digest of *record*, for :func:`openloops.triage_places.print_of`: words the row</span>
+<span class="sd">    does not show, a longer text or an answer. Taken out of what :func:`needs_me` returns."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_late</span><span class="p">(</span><span class="n">due</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How many days past *due* it is, ``None`` when it is not, or *due* is no date. A bare</span>
+<span class="sd">    day is past once it is over.</span>
+
+<span class="sd">    &gt;&gt;&gt; now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)</span>
+<span class="sd">    &gt;&gt;&gt; _late('2026-12-09', now), _late('2026-12-10T09:00:00Z', now)</span>
+<span class="sd">    (1, 0)</span>
+<span class="sd">    &gt;&gt;&gt; [_late(d, now) for d in ('2026-12-10', '9999-12-31', 'soon', 7, None)]</span>
+<span class="sd">    [None, None, None, None, None]</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">due</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">_loops</span><span class="o">.</span><span class="n">to_utc</span><span class="p">(</span><span class="n">_iso</span><span class="p">(</span><span class="n">due</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">days</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="o">-</span> <span class="n">at</span><span class="o">.</span><span class="n">date</span><span class="p">())</span><span class="o">.</span><span class="n">days</span>
+    <span class="n">past</span> <span class="o">=</span> <span class="n">days</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">due</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="o">==</span> <span class="mi">10</span> <span class="k">else</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">now</span>
+    <span class="k">return</span> <span class="n">days</span> <span class="k">if</span> <span class="n">past</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_overdue</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Row</span><span class="p">,</span> <span class="n">late</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Row</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*row*, escalated when it is *late* days past its due date."""</span>
+    <span class="k">if</span> <span class="n">late</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">row</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"tier"</span><span class="p">:</span> <span class="s2">"escalated"</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">:</span> <span class="s2">"high"</span><span class="p">,</span>
+            <span class="s2">"why"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"was due </span><span class="si">{</span><span class="n">_ago</span><span class="p">(</span><span class="n">late</span><span class="p">)</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'why'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_strings</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1121,6 +1249,10 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_clip</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">160</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">text</span><span class="p">[:</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span>
+
+
+<span class="c1">#: What a capture says that its row may show cut short, or not at all.</span>
+<span class="n">_CAPTURE_SAYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">,</span> <span class="s2">"said"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="pile_rows">
@@ -1151,9 +1283,14 @@ window.runMermaid = runMermaid;</script>
                          <span class="n">severity</span><span class="o">=</span><span class="s2">"medium"</span> <span class="k">if</span> <span class="n">stale</span> <span class="k">else</span> <span class="s2">"low"</span><span class="p">,</span>
                          <span class="n">title</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"words"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"pile #</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                          <span class="n">why</span><span class="o">=</span><span class="sa">f</span><span class="s2">"captured </span><span class="si">{</span><span class="n">_ago</span><span class="p">(</span><span class="n">days</span><span class="p">)</span><span class="si">}</span><span class="s2">, not sorted"</span> <span class="k">if</span> <span class="n">days</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"captured, not sorted"</span><span class="p">,</span>
+                         <span class="n">says</span><span class="o">=</span><span class="n">_says</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_CAPTURE_SAYS</span><span class="p">}),</span>
                          <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">act</span><span class="o">=</span><span class="s2">"ol pile"</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
     <span class="k">return</span> <span class="n">rows</span></div>
 
+
+
+<span class="c1">#: What an ask says that its row does not show, or shows cut short.</span>
+<span class="n">_ASK_SAYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"asked_by"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ask_rows">
@@ -1198,7 +1335,7 @@ window.runMermaid = runMermaid;</script>
                          <span class="n">title</span><span class="o">=</span><span class="n">_clip</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="mi">200</span><span class="p">),</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span>
                          <span class="n">url</span><span class="o">=</span><span class="n">links</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"turn"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">links</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span>
                          <span class="n">at</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"said_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"first_seen"</span><span class="p">)),</span>
-                         <span class="n">asked_by</span><span class="o">=</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asked_by"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"session"</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+                         <span class="n">says</span><span class="o">=</span><span class="n">_says</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_ASK_SAYS</span><span class="p">}),</span> <span class="n">asked_by</span><span class="o">=</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asked_by"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"session"</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
     <span class="k">return</span> <span class="n">rows</span></div>
 
 
@@ -1450,6 +1587,15 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="weekly_sources">
+<a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.weekly_sources">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">weekly_sources</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Source</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">""":func:`default_sources`, and the icebox's due revisits, which only the weekly pass</span>
+<span class="sd">    brings back (ADR-027)."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">default_sources</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">),</span> <span class="s2">"icebox"</span><span class="p">:</span> <span class="n">_icebox_source</span><span class="p">()}</span></div>
+
+
+
 <span class="c1"># -- the list -------------------------------------------------------------------------</span>
 
 
@@ -1461,10 +1607,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tiers</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">TIERS</span><span class="p">,</span>
+    <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">everything</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Every source's rows, ranked, with what each source did.</span>
 
-<span class="sd">    Returns ``{at, rows, total, shown, counts, sources, listed, coming}``: ``rows`` the</span>
+<span class="sd">    ``places`` (where the last triage sent each row) leaves out what is settled, counted in</span>
+<span class="sd">    ``settled`` by destination (:func:`settle`). It is done before rows about one issue are</span>
+<span class="sd">    merged: a settled ask must not take its issue along. With ``everything`` they are listed</span>
+<span class="sd">    too, each with where it was sent in its ``settled``.</span>
+
+<span class="sd">    Returns ``{at, rows, total, shown, counts, settled, sources, listed, coming}``: ``rows`` the</span>
 <span class="sd">    ranked rows (the first ``limit`` when given), ``counts`` per tier over all of them,</span>
 <span class="sd">    ``coming`` the reminders still to come that a source gave besides (not counted),</span>
 <span class="sd">    ``sources`` per source ``{ok, rows, error}``, and ``listed`` false when a source</span>
@@ -1501,7 +1654,15 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">report</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">partial</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">got</span><span class="p">),</span> <span class="s2">"error"</span><span class="p">:</span> <span class="n">partial</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">}</span>
         <span class="n">all_rows</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">got</span><span class="p">)</span>
-    <span class="n">ranked</span> <span class="o">=</span> <span class="n">rank</span><span class="p">(</span><span class="n">all_rows</span><span class="p">,</span> <span class="n">tiers</span><span class="o">=</span><span class="n">tiers</span><span class="p">)</span>
+    <span class="n">all_rows</span><span class="p">,</span> <span class="n">settled</span> <span class="o">=</span> <span class="n">settle</span><span class="p">(</span><span class="n">all_rows</span><span class="p">,</span> <span class="n">places</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="n">whole</span> <span class="o">=</span> <span class="n">rank</span><span class="p">([</span><span class="o">*</span><span class="n">all_rows</span><span class="p">,</span> <span class="o">*</span><span class="n">settled</span><span class="p">],</span> <span class="n">tiers</span><span class="o">=</span><span class="n">tiers</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">everything</span><span class="p">:</span>
+        <span class="n">ranked</span><span class="p">,</span> <span class="n">left_out</span> <span class="o">=</span> <span class="n">_untagged</span><span class="p">(</span><span class="n">whole</span><span class="p">,</span> <span class="n">all_rows</span><span class="p">),</span> <span class="p">[]</span>
+    <span class="k">else</span><span class="p">:</span>  <span class="c1"># counted as `everything` would list them</span>
+        <span class="n">ranked</span> <span class="o">=</span> <span class="n">rank</span><span class="p">(</span><span class="n">all_rows</span><span class="p">,</span> <span class="n">tiers</span><span class="o">=</span><span class="n">tiers</span><span class="p">)</span>
+        <span class="n">left_out</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">whole</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled"</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">:</span>
+        <span class="n">row</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"says"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">:</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tiers</span><span class="p">}</span>
     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">:</span>
         <span class="n">tier</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tier"</span><span class="p">)</span>
@@ -1513,6 +1674,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"total"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranked</span><span class="p">),</span>
         <span class="s2">"shown"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown</span><span class="p">),</span>
         <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span>
+        <span class="s2">"settled"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">Counter</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"settled"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">left_out</span><span class="p">)),</span>
         <span class="s2">"labels"</span><span class="p">:</span> <span class="p">{</span><span class="n">t</span><span class="p">:</span> <span class="n">TIER_LABELS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tiers</span><span class="p">},</span>
         <span class="s2">"sources"</span><span class="p">:</span> <span class="n">report</span><span class="p">,</span>
         <span class="s2">"listed"</span><span class="p">:</span> <span class="nb">all</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"missing"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
@@ -1586,7 +1748,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">rest</span> <span class="o">=</span> <span class="n">_scrubbed</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="n">scrub</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rest</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"sources"</span><span class="p">}</span>
+            <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">rest</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"sources"</span><span class="p">,</span> <span class="s2">"settled_note"</span><span class="p">)}</span>
         <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">rest</span><span class="p">,</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"coming"</span><span class="p">:</span> <span class="n">coming</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="n">held</span><span class="p">}</span>
 
     <span class="k">if</span> <span class="s2">"needs_me"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
@@ -1656,9 +1818,8 @@ window.runMermaid = runMermaid;</script>
         <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.outside</span><span class="w"> </span><span class="kn">import</span> <span class="n">gather</span>
 
         <span class="n">outside</span> <span class="o">=</span> <span class="n">gather</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">published_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">needs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the weekly pass also brings back the icebox's due revisits</span>
-        <span class="n">sources</span> <span class="o">=</span> <span class="n">default_sources</span><span class="p">(</span><span class="n">board_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="n">outside</span><span class="p">)</span>
-        <span class="n">sources</span><span class="p">[</span><span class="s2">"icebox"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_icebox_source</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">needs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="n">weekly_sources</span><span class="p">(</span><span class="n">board_only</span><span class="o">=</span><span class="n">board_only</span><span class="p">,</span> <span class="n">outside</span><span class="o">=</span><span class="n">outside</span><span class="p">)</span>
         <span class="n">needs</span> <span class="o">=</span> <span class="n">needs_me</span><span class="p">(</span><span class="n">sources</span><span class="o">=</span><span class="n">sources</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">review</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">remind</span> <span class="k">as</span> <span class="n">_remind</span>
@@ -1671,9 +1832,31 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: What each destination of a triage is called.</span>
+<span class="n">SETTLED_LABELS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"agent"</span><span class="p">:</span> <span class="s2">"for agents"</span><span class="p">,</span> <span class="s2">"own-steps"</span><span class="p">:</span> <span class="s2">"your own steps that can wait"</span><span class="p">,</span>
+                  <span class="s2">"close"</span><span class="p">:</span> <span class="s2">"to close"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+
+
+<div class="viewcode-block" id="settled_text">
+<a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.settled_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">settled_text</span><span class="p">(</span><span class="n">needs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One line on what a triage left out of the list, ``""`` when nothing.</span>
+
+<span class="sd">    &gt;&gt;&gt; settled_text({'settled': {'agent': 2, 'own-steps': 30}})</span>
+<span class="sd">    'Not shown, sorted by a triage: 30 your own steps that can wait, 2 for agents'</span>
+<span class="sd">    """</span>
+    <span class="n">settled</span> <span class="o">=</span> <span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">SETTLED_LABELS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">to</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">settled</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"Not shown, sorted by a triage: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">said</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="s2">""</span></div>
+
+
+
 <div class="viewcode-block" id="render_text">
 <a class="viewcode-back" href="../../_autosummary/openloops.needs_me.html#openloops.needs_me.render_text">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">render_text</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">render_text</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Plain text of a :func:`needs_me` result or a :func:`review_packet`, for a terminal."""</span>
     <span class="n">needs</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"needs_me"</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"Needs you: </span><span class="si">{</span><span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'total'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'at'</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">]</span>
@@ -1687,13 +1870,19 @@ window.runMermaid = runMermaid;</script>
             <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">TIER_LABELS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">tier</span><span class="p">,</span><span class="w"> </span><span class="n">tier</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">needs</span><span class="p">[</span><span class="s1">'counts'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">tier</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'rank'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;3</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'title'</span><span class="p">]</span><span class="si">}</span><span class="s2">  [</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
+        <span class="n">sent</span> <span class="o">=</span> <span class="n">SETTLED_LABELS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled"</span><span class="p">))</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'rank'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;3</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'title'</span><span class="p">]</span><span class="si">}</span><span class="s2">  [</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">]"</span>
+                     <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"  (</span><span class="si">{</span><span class="n">sent</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">sent</span> <span class="k">else</span> <span class="s2">""</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"       </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'why'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'url'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="p">)</span>
     <span class="n">more</span> <span class="o">=</span> <span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"total"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-</span> <span class="nb">min</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rows"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]))</span>
     <span class="k">if</span> <span class="n">more</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">… and </span><span class="si">{</span><span class="n">more</span><span class="si">}</span><span class="s2"> more"</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">… and </span><span class="si">{</span><span class="n">more</span><span class="si">}</span><span class="s2"> more (ol needs-me --limit 0)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">said</span> <span class="o">:=</span> <span class="n">settled_text</span><span class="p">(</span><span class="n">needs</span><span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2"> (ol needs-me --all)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">needs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled_note"</span><span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">needs</span><span class="p">[</span><span class="s1">'settled_note'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
     <span class="n">review</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">review</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Weekly review of your reminders"</span><span class="p">)</span>
