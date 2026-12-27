@@ -10,10 +10,11 @@ label, and only when all five conditions hold (:func:`refusal`):
    the config file, :func:`close_settings`; ``OPENLOOPS_CLOSE_OWNERS`` overrides it for one
    run; neither set means the ``gh`` login alone);
 4. it was filed under the person's own ``gh`` login;
-5. its repository is not shared: nobody but the person is among those with access to it
-   (:func:`other_readers`: an organisation's members and owners count, as outside
-   collaborators do), unless the person listed it under ``closer.shared_repos``. When that
-   cannot be read, it counts as shared.
+5. its repository is not shared: it has no outside collaborators (a client's or a team's
+   repository inside a trusted organisation), unless the person listed it under
+   ``closer.shared_repos``. When the collaborators cannot be read, it counts as shared.
+   (A close on the person's spoken word counts everyone with access:
+   :func:`other_readers`.)
 
 A close needs a **passing check**: a read-only command (``write_effect`` finds nothing)
 whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner
@@ -226,11 +227,11 @@ def _login(gh: Gh) -> str:
 class CloseSettings:
     """Where the closer may write. ``owners`` empty means the ``gh`` login alone.
 
-    ``shared_repos`` (``owner/name``) are repositories other people can read that the
-    person still lets it close issues in; every other shared repository is refused.
-    ``voice_shared_repos`` is the same list for a close on the person's spoken word
-    (:mod:`openloops.word_close`), which asks for less evidence: neither list opens a
-    repository to the other kind of close.
+    ``shared_repos`` (``owner/name``) are repositories with outside collaborators that
+    the person still lets it close issues in; every other shared repository is refused.
+    ``voice_shared_repos`` are those anybody else has access to (:func:`other_readers`)
+    where an issue may still close on the person's spoken word
+    (:mod:`openloops.word_close`): neither list opens a repository to the other kind.
     """
 
     owners: tuple[str, ...] = ()
@@ -318,6 +319,11 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
     cannot be read (no right to list them, no login to leave out, a list with nobody in
     it, not even the person): a caller takes that as shared.
 
+    It decides where the least evidence is asked for, a close on the person's spoken word
+    (:mod:`openloops.word_close`), and where the person's own words are shown (the
+    icebox's reason). The writers here need a passing check, or write a comment, a label
+    or missing lines, and count outside collaborators (:func:`refusal`).
+
     >>> other_readers('me/r', login='me', gh=lambda args: (0, '2\\n1\\n'))  # two pages
     3
     >>> other_readers('me/r', login='me', gh=lambda args: (1, 'HTTP 403')) is None
@@ -342,16 +348,6 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
         return None
 
 
-def _others(count: int | None, *, unknown: str = "unknown number of") -> str:
-    """The words for a count of :func:`other_readers` in a refusal.
-
-    >>> _others(1), _others(2), _others(None)
-    ('1 other with access', '2 others with access', 'unknown number of others with access')
-    """
-    n = unknown if count is None else count
-    return f"{n} other{'' if count == 1 else 's'} with access"
-
-
 def read_issue(
     ref: str, *, gh: Gh = _gh_cli, login: str | None = None
 ) -> dict[str, Any]:
@@ -360,9 +356,6 @@ def read_issue(
     Only each comment's last line is read (where the marker lives), never whole
     comments: they are other people's text. With ``login``, only that login's comments
     count: anyone who can comment could otherwise post a marker and silence a report.
-
-    ``outside_collaborators`` is the count of :func:`other_readers`: everyone with access
-    but the person (``login``, else the ``gh`` login), whatever the key's name says.
     """
     owner, repo, number = parse_ref(ref)
     if login and not _LOGIN.match(login):
@@ -400,9 +393,16 @@ def read_issue(
         + ["--json", "visibility", "-q", ".visibility"]
     )
     issue["private"] = status == 0 and out.strip().upper() == "PRIVATE"
-    issue["outside_collaborators"] = other_readers(
-        issue["ref"].split("#")[0], login=login or _login(gh), gh=gh
+    status, out = gh(
+        ["api", f"repos/{issue['ref'].split('#')[0]}/collaborators?affiliation=outside"]
+        + ["--paginate", "--jq", "length"]
     )
+    # None (unreadable, e.g. no admin right on the repository) counts as shared.
+    try:
+        outside = sum(int(n) for n in out.split()) if status == 0 else None
+    except ValueError:
+        outside = None
+    issue["outside_collaborators"] = outside
     return issue
 
 
@@ -433,7 +433,7 @@ def refusal(
     >>> refusal({**ok, 'author': {'login': 'someone'}}, owners=('me',), login='me')
     "filed by 'someone', not by the person's own login 'me'"
     >>> refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me')
-    'me/r is shared (2 others with access): add it to closer.shared_repos to allow'
+    'me/r is shared (2 outside collaborators): add it to closer.shared_repos to allow'
     >>> refusal({**ok, 'outside_collaborators': 2}, owners=('me',), login='me',
     ...         shared_repos=('me/r',))
     ''
@@ -473,10 +473,11 @@ def _not_filed_by(issue: Mapping[str, Any], login: str) -> str:
 
 def _shared(issue: Mapping[str, Any], shared_repos: Sequence[str]) -> str:
     repo = str(issue.get("ref", "")).split("#", 1)[0]
-    others = issue.get("outside_collaborators", 0)
-    if others != 0 and repo not in shared_repos:
+    outside = issue.get("outside_collaborators", 0)
+    if outside != 0 and repo not in shared_repos:
+        n = "unknown" if outside is None else str(outside)
         return (
-            f"{repo} is shared ({_others(others)}): "
+            f"{repo} is shared ({n} outside collaborators): "
             "add it to closer.shared_repos to allow"
         )
     return ""
@@ -1085,7 +1086,7 @@ def decision_refusal(
     >>> decision_refusal({**ok, 'state': 'CLOSED'}, owners=('me',))
     'the issue is not open'
     >>> decision_refusal({**ok, 'outside_collaborators': None}, owners=('me',))
-    'me/r is shared (unknown number of others with access): add it to closer.shared_repos to allow'
+    'me/r is shared (unknown outside collaborators): add it to closer.shared_repos to allow'
     """
     return (
         _not_open(issue)
@@ -1620,7 +1621,8 @@ def icebox_issue(
         return result
     result["until"] = str(until_date) if until_date else None
     private = bool(issue.get("private"))
-    shown = bool(why) and private and issue["outside_collaborators"] == 0
+    home = issue["ref"].split("#")[0]
+    shown = bool(why) and private and other_readers(home, login=login, gh=gh) == 0
     result["why_shown"] = shown
     body = _icebox_comment(
         until=until_date, at=at, why=why, thawed=thaw, private=private,

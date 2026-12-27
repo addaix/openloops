@@ -733,8 +733,6 @@ def _github_facts(
     repo: str, *, run: Callable[[list[str]], tuple[int, str]]
 ) -> list[str]:
     """Who else can write *repo*, and who can read it: what decides "the owner's own"."""
-    from openloops.closer import _others, other_readers
-
     rows = []
     status, out = run(
         ["gh", "repo", "view", repo, "--json", "visibility", "-q", ".visibility"]
@@ -754,13 +752,6 @@ def _github_facts(
         f"{repo} has {out.strip()} outside collaborators"
         if status == 0 and out.strip().isdigit()
         else f"{repo}: its outside collaborators could not be read"
-    )
-    status, out = run(["gh", "api", "user", "--jq", ".login"])
-    login = out.strip() if status == 0 else ""
-    others = other_readers(repo, login=login, gh=lambda args: run(["gh", *args]))
-    rows.append(
-        f"{repo} has {_others(others, unknown='an unknown number of')}, "
-        "an organisation's members included"
     )
     return rows
 

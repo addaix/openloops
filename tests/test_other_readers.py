@@ -1,5 +1,5 @@
-"""A repository is the person's own when nobody else has access to it: an organisation's
-members count as outside collaborators do, and an answer that cannot be read is a no."""
+"""A close on the person's spoken word, and the icebox's reason, stay where nobody else has
+access: an organisation's members count, and an answer that cannot be read is a no."""
 
 import json
 import re
@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 import pytest
 
 from openloops import closer
-from openloops import runbook_issue as ri
 from openloops.closer import CloseSettings
 from openloops.word_close import close_on_word
 
@@ -23,23 +22,20 @@ COUNTED = re.compile(
 
 
 class Org:
-    """A fake ``gh`` over one repository: who has access to it, by affiliation. It counts
-    as the real one does, from the query it is given, so a wrong query gives a wrong count.
-    """
+    """A fake ``gh`` over one issue: who has access to its repository, by affiliation. It
+    counts as the real one does, from the query it is given, so a wrong query gives a wrong
+    count. ``alone``: repositories only the person has access to, whoever is here."""
 
-    def __init__(
-        self, *, members=("Me",), outside=(), login="me", listed=True, url=REF
-    ):
+    def __init__(self, *, members=("Me",), outside=(), listed=True, url=REF, alone=()):
         self.members, self.outside = list(members), list(outside)
-        self.login, self.listed = login, listed
-        self.url = url
+        self.listed, self.url, self.alone = listed, url, alone
         self.calls = []
 
     def __call__(self, args, *, input=None):
         args = list(args)
         self.calls.append(args)
         if args[:2] == ["api", "user"]:
-            return (0, f"{self.login}\n") if self.login else (1, "HTTP 401")
+            return 0, "me\n"
         if args[:2] == ["repo", "view"]:
             return 0, "PRIVATE\n"
         if args[:2] == ["issue", "view"]:
@@ -61,13 +57,15 @@ class Org:
         return 0, ""
 
     def _collaborators(self, args):
-        if not self.listed:
+        everyone = "affiliation=all" in args[1]
+        if everyone and not self.listed:
             return (
                 1,
                 "HTTP 403: Must have push access to view repository collaborators.",
             )
-        everyone = "affiliation=all" in args[1]
         people = self.outside + (self.members if everyone else [])
+        if any(args[1].startswith(f"repos/{repo}/") for repo in self.alone):
+            people = ["Me"] if everyone else []
         jq = args[args.index("--jq") + 1]
         if jq != "length":
             me = COUNTED.fullmatch(jq)[1]
@@ -102,59 +100,89 @@ def _report(gh, **kw):
     return closer.report(REF, attempt="a", gh=gh, run_check=passes, **kw)
 
 
-SHARED = [
-    (dict(members=("Me", "ana")), "(1 other with access)"),
-    (dict(members=("Me", "ana", "bo")), "(2 others with access)"),
-    (dict(outside=("client",)), "(1 other with access)"),
-    (dict(members=("Me", "ana"), outside=("client",)), "(2 others with access)"),
-    (dict(members=()), "unknown number of others with access)"),
-    (dict(listed=False), "unknown number of others with access)"),
-]
+def _icebox(gh, **kw):
+    kw = {"owners": ("org",), "login": "me", "shared_repos": (), "now": NOW, **kw}
+    return closer.icebox_issue(REF, until="90d", why="the budget", gh=gh, **kw)
 
 
-@pytest.mark.parametrize("who, said", SHARED)
-def test_a_repository_somebody_else_has_access_to_is_refused(tmp_path, who, said):
-    for close in (lambda gh: _by_voice(gh, tmp_path), _report):
-        gh = Org(**who)
-        row = close(gh)
-        assert row["action"] == "refused" and said in row["reason"], row
-        assert "is shared (" in row["reason"] and gh.writes == []
-    issue = closer.read_issue(REF, gh=Org(**who))
-    assert said in closer.decision_refusal(issue, owners=("org",))
+@pytest.mark.parametrize(
+    "who, said",
+    [
+        (dict(members=("Me", "ana")), "(1 other with access)"),
+        (dict(members=("Me", "ana", "bo")), "(2 others with access)"),
+        (dict(outside=("client",)), "(1 other with access)"),
+        (dict(members=("Me", "ana"), outside=("client",)), "(2 others with access)"),
+        (dict(members=()), "(an unknown number of others with access)"),
+        (dict(listed=False), "(an unknown number of others with access)"),
+    ],
+)
+def test_no_spoken_close_where_somebody_else_has_access(tmp_path, who, said):
+    gh = Org(**who)
+    row = _by_voice(gh, tmp_path)
+    assert row["action"] == "refused", row
+    assert row["reason"] == f"{REPO} is shared {said}" and gh.writes == []
 
 
-def test_an_organisations_repository_only_the_person_reads_is_their_own(tmp_path):
-    """The login itself is not another reader, however its letters are cased."""
+def test_a_spoken_close_where_only_the_person_has_access(tmp_path):
+    """The login itself is not another one, however its letters are cased."""
     assert _by_voice(Org(), tmp_path)["action"] == "closed"
-    assert _report(Org())["action"] == "closed"
 
 
-def test_each_list_opens_a_shared_repository_to_its_own_kind_of_close(tmp_path):
-    who = dict(members=("Me", "ana"))
-    assert _report(Org(**who), shared_repos=(REPO,))["action"] == "closed"
-    allowed = _by_voice(Org(**who), tmp_path, voice_shared_repos=(REPO,))
-    assert allowed["action"] == "closed"
+def test_only_the_voice_list_opens_a_shared_repository_to_a_spoken_close(tmp_path):
+    who = dict(members=("Me", "ana"), outside=("client",))
+    listed = _by_voice(Org(**who), tmp_path, voice_shared_repos=(REPO,))
+    assert listed["action"] == "closed"
     gh = Org(**who)
     assert _by_voice(gh, tmp_path, shared_repos=(REPO,))["action"] == "refused"
     assert gh.writes == []
 
 
 def test_a_moved_issue_is_judged_by_the_repository_it_lives_in(tmp_path):
-    """The list names the repository people can read now, not the one it was asked by."""
-    gh = Org(members=("Me", "ana"), url="org/team#3")
+    """Who is counted, and what the list names, is where people can read it now, not the
+    repository it was asked by."""
+    moved = dict(members=("Me", "ana"), url="org/team#3")
+    gh = Org(**moved, alone=(REPO,))
     row = _by_voice(gh, tmp_path, voice_shared_repos=(REPO,))
     assert row["action"] == "refused" and "org/team is shared" in row["reason"]
+    assert gh.writes == []
+    assert _by_voice(Org(**moved, alone=("org/team",)), tmp_path)["action"] == "closed"
 
 
-def test_without_a_login_to_leave_out_nothing_is_counted_and_it_is_shared():
-    gh = Org(login="")
-    assert closer.read_issue(REF, gh=gh)["outside_collaborators"] is None
-    assert not any("/collaborators?" in " ".join(c) for c in gh.calls)
+def test_the_writers_that_ask_for_more_count_outside_collaborators():
+    """A passing check closes in an organisation's repository; an outside collaborator
+    still has it refused."""
+    assert _report(Org(members=("Me", "ana")))["action"] == "closed"
+    gh = Org(outside=("client",))
+    assert _report(gh)["action"] == "refused" and gh.writes == []
+    issue = closer.read_issue(REF, gh=Org(members=("Me", "ana"), outside=("client",)))
+    assert issue["outside_collaborators"] == 1
 
 
-@pytest.mark.parametrize("answer", [(0, ""), (0, "\n"), (0, "null\n"), (1, "0\n")])
+@pytest.mark.parametrize(
+    "who, shown",
+    [
+        (dict(), True),
+        (dict(members=("Me", "ana")), False),
+        (dict(listed=False), False),
+        (dict(members=()), False),
+    ],
+)
+def test_the_icebox_shows_its_reason_only_where_nobody_else_has_access(who, shown):
+    gh = Org(**who)
+    row = _icebox(gh)
+    assert row["action"] == "iceboxed" and row["why_shown"] is shown
+    said = _icebox(Org(**who), dry_run=True)["comment"]
+    assert ("the budget" in said) is shown
+
+
+@pytest.mark.parametrize("answer", [(0, ""), (0, "\n"), (0, "nobody\n"), (1, "0\n")])
 def test_an_answer_that_is_not_a_count_is_unreadable(answer):
     assert closer.other_readers(REPO, login="me", gh=lambda args: answer) is None
+
+
+def test_without_a_login_to_leave_out_nothing_is_asked():
+    gh = Org()
+    assert closer.other_readers(REPO, login="", gh=gh) is None and gh.calls == []
 
 
 def test_the_voice_list_is_read_from_the_config_file(tmp_path):
@@ -162,15 +190,3 @@ def test_the_voice_list_is_read_from_the_config_file(tmp_path):
     path.write_text(json.dumps({"closer": {"voice_shared_repos": [REPO]}}))
     got = closer.close_settings(environ={}, path=path)
     assert got == CloseSettings(voice_shared_repos=(REPO,))
-
-
-def test_the_reviewer_is_told_how_many_others_read_the_repository():
-    gh = Org(members=("Me", "ana", "bo"))
-    rows = ri._github_facts(REPO, run=lambda argv: gh(argv[1:]))
-    assert f"{REPO} has 0 outside collaborators" in rows
-    assert (
-        f"{REPO} has 2 others with access, an organisation's members included" in rows
-    )
-    gh = Org(listed=False)
-    rows = ri._github_facts(REPO, run=lambda argv: gh(argv[1:]))
-    assert any(f"{REPO} has an unknown number of others" in row for row in rows)

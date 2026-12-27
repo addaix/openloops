@@ -7,8 +7,10 @@ not in the assistant's promise, and every close is visible afterwards.
 
 For one issue per call, :func:`close_on_word` refuses unless all of these hold:
 
-1. the repository is PRIVATE, has no outside collaborators (unreadable counts as shared),
-   and its owner is a trusted one (``closer.owners``, :func:`openloops.closer.close_settings`);
+1. the repository is PRIVATE, nobody but the person has access to it (an organisation's
+   members count; unreadable counts as shared) unless it is listed in
+   ``closer.voice_shared_repos``, and its owner is a trusted one (``closer.owners``,
+   :func:`openloops.closer.close_settings`);
 2. the number is an open issue, not a pull request, filed under the person's own login;
 3. ``expect_title`` (a few words of the title the assistant read back) is in the title,
    compared without case, punctuation or extra spaces: a misheard number fails here;
@@ -46,9 +48,9 @@ from openloops.closer import (
     CloseSettings,
     _gh_cli,
     _label_names,
-    _others,
     _safe,
     close_settings,
+    other_readers,
     read_issue,
     who,
 )
@@ -308,11 +310,13 @@ def close_on_word(
     author = (issue.get("author") or {}).get("login", "")
     if not login or author != login:
         return _refuse(ref, f"filed by {author!r}, not by the owner's login")
-    others = issue.get("outside_collaborators", None)
     home = issue["ref"].split("#")[0]  # a moved issue: where it lives now
+    others = other_readers(home, login=login, gh=gh)
     if others != 0 and home not in settings.voice_shared_repos:
-        n = _others(others, unknown="an unknown number of")
-        return _refuse(ref, f"{home} is shared ({n}): close it at the terminal")
+        n = "an unknown number of" if others is None else others
+        return _refuse(
+            ref, f"{home} is shared ({n} other{'' if others == 1 else 's'} with access)"
+        )
     if not title_matches(expect_title, title):
         return {
             **_refuse(

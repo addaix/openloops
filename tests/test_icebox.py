@@ -37,7 +37,7 @@ class SoleReader(FakeGh):
 
     def __call__(self, args, *, input=None):
         if args[0] == "api" and "affiliation=all" in args[1]:
-            return 0, f"{self.shared.get('me/r', self.readers - 1)}\n"  # the others
+            return 0, f"{self.readers - 1}\n"  # asked for everyone but the login
         return super().__call__(args, input=input)
 
 
@@ -148,7 +148,7 @@ def test_on_a_public_repository_the_comment_is_neutral_and_keeps_the_reason_back
 
 def test_the_reason_is_kept_back_where_others_read_the_repository():
     gh = _gh(readers=6, labels=())  # an organisation's private repository
-    row = _box(gh, until="90d", why="the client's budget", shared_repos=("me/r",))
+    row = _box(gh, until="90d", why="the client's budget")
     assert "budget" not in gh.issues[REF]["comments"][-1] and not row["why_shown"]
 
 
