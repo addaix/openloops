@@ -259,9 +259,7 @@ def read_nodes(
             else:
                 data = json.loads(out)["data"]
                 name = "issue" if pull_fields is None else "issueOrPullRequest"
-                nodes = [
-                    (data.get(f"i{n}") or {}).get(name) for n in range(len(part))
-                ]
+                nodes = [(data.get(f"i{n}") or {}).get(name) for n in range(len(part))]
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             nodes = [None] * len(part)
         for ref, node in zip(part, nodes):

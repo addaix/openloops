@@ -3587,7 +3587,9 @@ def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) 
         else:
             due = ", ".join(f"{d['dim']} ({d['reason']})" for d in row["due"])
         lines.append(f"{row['id']}  {row['title'][:80]}")
-        lines.append(f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else ""))
+        lines.append(
+            f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else "")
+        )
     if len(rows) > max(limit, 0):
         lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
     lines += [f"({p})" for p in out["problems"]]
@@ -3614,8 +3616,14 @@ def triage_import(
     Nothing kept is ever replaced, so importing twice, or another machine's export, is
     safe. Exit 1 when a line was refused (the others are kept)."""
     try:
-        text = sys.stdin.read() if path == "-" else Path(path).expanduser().read_text("utf-8")
-        out = tools.triage_import(text, batch=batch, by=by, model=model, dry_run=dry_run)
+        text = (
+            sys.stdin.read()
+            if path == "-"
+            else Path(path).expanduser().read_text("utf-8")
+        )
+        out = tools.triage_import(
+            text, batch=batch, by=by, model=model, dry_run=dry_run
+        )
     except OSError as exc:
         raise ValueError(f"{exc.filename}: {exc.strerror}") from None
     except UnicodeDecodeError:
@@ -3625,7 +3633,10 @@ def triage_import(
         f"{out['already']}, changed since they were read {out['changed']}, refused "
         f"{len(out['refused'])}"
     ]
-    lines += [f"  line {r['line']} {r['id']} {r['dim']}: {r['reason']}" for r in out["refused"]]
+    lines += [
+        f"  line {r['line']} {r['id']} {r['dim']}: {r['reason']}"
+        for r in out["refused"]
+    ]
     lines += [f"({p})" for p in out["problems"]]
     if out["refused"]:
         print("\n".join(lines))

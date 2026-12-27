@@ -398,7 +398,9 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
         raise ValueError("no by: which pass, or whose word, this is")
     at = _time(row.get("at"))
     if at is None:
-        raise ValueError(f"at is an ISO time with its zone, not {_quoted(row.get('at'))}")
+        raise ValueError(
+            f"at is an ISO time with its zone, not {_quoted(row.get('at'))}"
+        )
     rule = row.get("rule")
     if not isinstance(rule, int) or isinstance(rule, bool):
         raise ValueError(f"rule is a number, not {_quoted(rule)}")
@@ -416,7 +418,9 @@ def judgement(row: Any, *, rules: Rules, history: bool = False) -> Row:
         try:
             again = date.fromisoformat(again).isoformat()
         except ValueError:
-            raise ValueError(f"again is a date (YYYY-MM-DD), not {_quoted(again)}") from None
+            raise ValueError(
+                f"again is a date (YYYY-MM-DD), not {_quoted(again)}"
+            ) from None
         if again <= _stamp(at)[:10]:
             raise ValueError(f"again is a day after the reading, not {again}")
     brief = row.get("brief") or 0
@@ -475,7 +479,9 @@ def _record_at(store: Mapping[str, str], key: str) -> dict[str, Any]:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
     try:
         record = json.loads(text)
-        if not isinstance(record["rows"], list) or not all(map(_is_row, record["rows"])):
+        if not isinstance(record["rows"], list) or not all(
+            map(_is_row, record["rows"])
+        ):
             raise ValueError("a line of it is not a judgement")
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"the triage record {key} cannot be read: {exc}") from exc
@@ -564,7 +570,9 @@ def export_rows(store: Mapping[str, str]) -> tuple[list[Row], list[str]]:
             rows += _record_at(store, key)["rows"]
         except ValueError as exc:
             problems.append(str(exc))
-    return sorted(rows, key=lambda r: (r["at"], json.dumps(r, sort_keys=True))), problems
+    return sorted(
+        rows, key=lambda r: (r["at"], json.dumps(r, sort_keys=True))
+    ), problems
 
 
 def import_rows(
@@ -602,7 +610,9 @@ def import_rows(
             if not own_print:
                 item = by_id.get(_name(row["id"]))
                 if item is None:
-                    raise ValueError("the item could not be read, so it has no fingerprint")
+                    raise ValueError(
+                        "the item could not be read, so it has no fingerprint"
+                    )
                 try:
                     row["print"] = fingerprint(item, at=at, login=login)
                 except Changed:
@@ -617,7 +627,9 @@ def import_rows(
         twins = [r for r in kept if _same(r) == _same(row)]
         # `changed` says less than a twin that names what was read; two that name different
         # texts are both kept, as on the machine they came from.
-        if twins and (row["print"] == CHANGED or any(t["print"] == row["print"] for t in twins)):
+        if twins and (
+            row["print"] == CHANGED or any(t["print"] == row["print"] for t in twins)
+        ):
             out["already"] += 1
             continue
         kept.append(row)
@@ -764,9 +776,13 @@ def _alone(judged: Mapping[str, Mapping[str, Any]], rule: Rules) -> dict[str, st
             if isinstance(value, list):
                 hit = value
             elif value == UNSURE and "in" not in step and "unless" not in step:
-                hit = ["something, not sure what"]  # a guard, perhaps: as one that applies
+                hit = [
+                    "something, not sure what"
+                ]  # a guard, perhaps: as one that applies
             else:
-                fits = value in step["in"] if "in" in step else value not in step["unless"]
+                fits = (
+                    value in step["in"] if "in" in step else value not in step["unless"]
+                )
                 if fits:
                     return {"to": step["to"], "why": step["why"]}
                 continue
@@ -792,7 +808,9 @@ def sort_out(
 
     def twin(entry: Mapping[str, Any]) -> str:
         value = str((entry["held"].get(dim) or {}).get("value") or "")
-        return "" if value in (*rules["reach"]["duplicate"]["unless"], UNSURE) else value
+        return (
+            "" if value in (*rules["reach"]["duplicate"]["unless"], UNSURE) else value
+        )
 
     goes = {
         _name(e["item"]["id"]): reach(e["held"], rules=rules)["to"]
