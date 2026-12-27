@@ -142,20 +142,24 @@ def is_word_close(body: str | None) -> bool:
 #: A title or an ask that is a question or a choice; a line that hands one over; a heading
 #: over a list of options.
 _ASKS = re.compile(r"\?|\b(?:decide|choose|pick)\b", re.IGNORECASE)
+_DECIDE = re.compile(r"\W*(?:\[[^\]]*\]\s*)?decide\b", re.IGNORECASE)
 _NEEDS = re.compile(
     r"^\W*needs the (?:user|owner|human)\b", re.IGNORECASE | re.MULTILINE
 )
 _OPTIONS = re.compile(r"^#{1,6}\s*(?:the\s+)?options\b", re.IGNORECASE | re.MULTILINE)
 
 
-def _is_a_decision(names: set[str], body: str) -> bool:
-    """The plain signs: a label, the marker of a filed question, options, a recommendation."""
-    if names & {*ASK_LABELS, AGENT_DECIDED_LABEL}:
+def _is_a_decision(names: set[str], body: str, title: str) -> bool:
+    """The plain signs: a label, a title that starts with "Decide", the marker of a filed
+    question or a line that hands one over, options, a recommendation."""
+    if names & {*ASK_LABELS, AGENT_DECIDED_LABEL} or _DECIDE.match(title):
         return True
     if NEEDS_HUMAN_MARKER in body and MANUAL_TASK_LABEL not in names:
         return True
     record = parse_task_body(body)
-    return bool(record.options or record.recommendation or _OPTIONS.search(body))
+    if record.options or record.recommendation:
+        return True
+    return bool(_OPTIONS.search(body) or _NEEDS.search(body))
 
 
 def asks_for_an_answer(
@@ -176,10 +180,10 @@ def asks_for_an_answer(
     True
     """
     body = body or ""
-    if _is_a_decision({str(label).lower() for label in labels}, body):
+    if _is_a_decision({str(label).lower() for label in labels}, body, title):
         return True
     record = parse_task_body(body)
-    if record.default or record.confidence or _NEEDS.search(body):
+    if record.default or record.confidence:
         return True
     return bool(_ASKS.search(f"{title}\n{record.ask}"))
 
@@ -204,7 +208,7 @@ def closed_unanswered(row: Mapping[str, Any]) -> bool:
     checked = MANUAL_TASK_LABEL in names and row.get("state_reason") == "completed"
     if checked and parse_verify(body)[0]:
         return False
-    return _is_a_decision(names, body)
+    return _is_a_decision(names, body, str(row.get("title") or ""))
 
 
 def _norm(text: str) -> str:
@@ -367,7 +371,8 @@ def _closing_comment(comment: str, *, by: str, unanswered: bool) -> str:
 
 def _closed_after_all(ref: str, gh: Gh) -> bool:
     """After a close that failed: whether it worked all the same (a call that timed out may
-    have). If the issue is still open, its label comes off."""
+    have). If the issue is still open, its label comes off; if its state cannot be read, the
+    label stays, so that a close that did work is on the lists."""
     repo, number = ref.split("#")
     status, out = gh(["api", f"repos/{repo}/issues/{number}", "--jq", ".state"])
     if status == 0 and out.strip().lower() == "open":

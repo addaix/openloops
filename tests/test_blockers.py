@@ -839,6 +839,10 @@ def test_a_decision_closed_by_voice_does_not_free_what_waited_on_it():
         body="**Verify:** none possible\n\n**Recommendation:** yes",
     )
     assert _verdict(_blockers_from([judged]))[0] == UNKNOWN
+    # no label, but its title says so (and with a repository in front)
+    for title in ("Decide: keep the free tier", "[a/b] Decide the name"):
+        asked = _voice_closed([], title=title)
+        assert _verdict(_blockers_from([asked]))[0] == UNKNOWN
     answered = {**edge, "labels": [{"name": "needs-decision"}]}
     assert _verdict(_blockers_from([answered]))[0] == UNBLOCKED
 
