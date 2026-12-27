@@ -2031,6 +2031,28 @@ def do(
     return None
 
 
+def reopen(
+    ref: str,
+    *,
+    note: str = None,
+    by: str = None,
+    only_source: str = None,
+    json_out: bool = False,
+) -> str:
+    """Open closed loop REF again (an id or a unique prefix): the undo of `ol done` and `ol cancel`.
+
+    Pushes nothing now: a reminder still ahead is scheduled again, one whose time has
+    passed is only listed (`ol snooze REF WHEN` gives it a new time). `--only-source NAME`
+    as for `ol done`. A manual task (owner/repo#N) is reopened on GitHub, not here.
+    """
+    if tools.is_task_ref(ref):
+        raise SystemExit(f"{ref} is a manual task: reopen its issue on GitHub")
+    row = tools.reopen(ref, note=note, by=by, only_source=only_source)
+    if json_out:
+        return json.dumps(row, indent=1)
+    return f"reopened: {row['id']} {row['title']}\n  {row['echo']}"
+
+
 def snooze(
     ref: str,
     when: str,
@@ -3679,6 +3701,7 @@ _commands = [
     loop_link,
     done,
     do,
+    reopen,
     snooze,
     unblocks,
     sweep_close,

@@ -84,6 +84,7 @@ __all__ = [
     "loop_link",
     "relink",
     "done",
+    "reopen",
     "snooze",
     "until_done",
     "remind_tick",
@@ -1168,6 +1169,24 @@ def done(
     A manual task is reported with :func:`task_done`, which no surface reaches but ``ol``.
     """
     return _remind_module().done(ref, note=note, only_source=only_source)
+
+
+def reopen(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    only_source: str | None = None,
+) -> dict[str, Any]:
+    """Open a closed loop again (by id or a unique prefix): the undo of :func:`done` and
+    :func:`cancel`. Pushes nothing now; a reminder still ahead is scheduled again.
+
+    ``only_source`` as for :func:`done`. Not for a manual task, whose issue is reopened
+    on GitHub.
+    """
+    return _remind_module().reopen(
+        ref, note=note, by=_acting_as(by), only_source=only_source
+    )
 
 
 def snooze(
@@ -3050,6 +3069,7 @@ _dispatch_funcs = [
     loops,
     loop_returned,
     done,
+    reopen,
     snooze,
     until_done,
     remind_tick,

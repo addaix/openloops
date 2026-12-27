@@ -1754,6 +1754,34 @@ def done(
 
 
 @_serialised
+def reopen(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str = "owner",
+    only_source: str | None = None,
+    store: MutableMapping[str, Loop] | None = None,
+    deliver: Any = None,
+    settings: RemindSettings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Open a closed loop again (:func:`openloops.loops.reopen`): nothing is pushed now.
+
+    A reminder still ahead is armed again. A repeating one whose time has passed takes
+    its next one; any other is listed without a time.
+    """
+    store, deliver, settings = _resolve(store, deliver, settings)
+    now = _loops.to_utc(now or datetime.now(timezone.utc))
+    loop = _loops.reopen(
+        find(store, ref, only_source=only_source), now, by=by, note=note
+    )
+    if loop.repeat is not None and not loop.remind_at:
+        loop = replace(loop, remind_at=_loops.iso(_next_repeat(loop, now, settings)))
+    loop = _settle(loop, store=store, deliver=deliver, settings=settings, now=now)
+    return {**_summary(loop), "echo": _echo(loop, settings, now)}
+
+
+@_serialised
 def snooze(
     ref: str,
     *,

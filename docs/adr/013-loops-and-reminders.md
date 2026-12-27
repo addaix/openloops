@@ -76,3 +76,16 @@ A reminder pushed once and left unanswered used to wait as `input-required` with
 Known limit: between a re-arm and its push, `ol loops --state input-required` does not list the loop (its state is `submitted`); `ol review` and `ol engage` do.
 
 Confirmation: `tests/test_rearm.py`.
+
+## Amendment (2026-12-27): a closed loop can be opened again
+
+Until now nothing left a closed state, so a loop closed by mistake had to be made again, without its history. A program that closes loops on evidence will sometimes be wrong, and its undo must exist before it closes anything. `loops.reopen` is that undo: closed to `submitted`, on the list the loop was on, refused on a loop already open, with one `reopened` entry in the log that says what it `was`.
+
+- **Reopening never pushes.** A reminder still ahead is scheduled again. One whose time has passed loses that time (the log keeps it as `dropped`), since keeping it would send a late push at once; `ol snooze` gives it a new one. A reminder that repeats until done takes its next time.
+- **It counts as the owner's word.** `reopened` is one of `OWNER_EVENTS`, so earlier pushes no longer count towards the re-arming cap, and a tap made on the board before the reopening no longer applies.
+- **A program that closes must read the log first**: a loop with a `reopened` entry was already closed once and wanted back.
+- **Not for manual tasks.** Their state is the issue's, on GitHub.
+
+Surfaces: `ol reopen`, `tools.reopen` (on the dispatch list, with `only_source` as for `done`).
+
+Confirmation: `tests/test_reopen.py`.

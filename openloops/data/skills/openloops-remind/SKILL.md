@@ -58,6 +58,7 @@ A one-off reminder that fired and was not answered comes back by itself the next
 ol loops                  # open loops, soonest first; --state all|closed|completed
 ol snooze <id> 1h         # or a time: ol snooze <id> 18:00
 ol done <id> --note "sent"
+ol reopen <id>            # the undo of done and cancel: listed again, nothing pushed now; a time still ahead is kept
 ol loop-link <id> "The recording=https://..."   # what it is about, added to a reminder already out; --every does all open loops from their titles
 ```
 
