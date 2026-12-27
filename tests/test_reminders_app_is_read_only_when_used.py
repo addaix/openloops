@@ -1,4 +1,4 @@
-"""A tick reads the Reminders app only while a reminder it put there is out.
+"""A tick reads the Reminders app only while there is a live receipt for a reminder in it.
 
 The whole path runs for real (openloops' tick, the notices delivery, its Apple Reminders
 channel); only the last step, starting ``osascript``, is a stand-in that counts its calls."""
@@ -102,6 +102,7 @@ def test_a_reminder_put_there_is_read_and_its_tick_marks_the_loop_done(world):
 
 
 def test_the_app_is_left_alone_again_once_its_last_reminder_is_answered(world):
+    # Answered before its push. Closed right after a re-arm, the receipt stays live: #576.
     app, tick, kit = world("todo")
     R.remind("Water the plants", in_="30m", now=START, **kit)
     app.items["r1"] = True
