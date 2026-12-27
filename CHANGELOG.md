@@ -10,6 +10,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 ### Added
 
 - A close by voice (`ol close-issue`) is not an answer. Its comment opens by saying whose words follow, quotes them, and ends with a hidden marker (`word_close.is_word_close`); on an issue that asks for a decision it says that the question was not answered. `ol blocked`, `ol unblocks` and `ol runbook-issue` do not call work free that waited on such a decision, until the label `closed-by-voice` is taken off. The label `closed-by-voice` goes on first, and without it nothing is closed; `ol voice-log` shows which ones asked for an answer, and says so when its list may lack some (ADR-020, #577).
+- `ol triage`: a triage that remembers. It shows what nobody has judged yet, or what changed since, per dimension, and where the judged items go: to you, to be closed, to your own steps, to agents. `ol triage-batches` writes only what is left as files for readers, `ol triage-import` keeps their answers, `ol triage-export` carries the record to another machine. The dimensions and the rule are data (ADR-033).
 - A saved plan does not run once a command or a Verify line was changed in an issue it still has to do, in the body or by a later comment that carries a shell block or a Verify line: the whole plan stops, before its first step or half way, names the issue and gives the line for a fresh plan. An issue that cannot be read is asked about, and with nobody to ask the plan stops. `ol runbook-approve` says it too (#569).
 - `ol runbook-read REF...`: the text of issues for an agent to write a run plan from, with the `taken` its plan keeps. `ol runbook-save` refuses a plan when the body of an issue was edited since, and warns of a plan that does not say what it read. A run asks the owner about either, and stops when a shell block or the Verify line of the body was changed (#569).
 - `ol runbook-issue` refuses an issue when a comment gives a Verify line its body does not, or was edited since to give a command, as it does for a new comment with a command (#569).
@@ -83,6 +84,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   form of that withholding — is replaced by one that checks what is still true: no
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
+
+## [0.1.329] - 2026-12-27
+
+- ol close-issue counts everyone with access to the repository ([#581](https://github.com/addaix/openloops/pull/581))
 
 ## [0.1.328] - 2026-12-27
 

@@ -46,6 +46,7 @@ __all__ = [
     "reading",
     "unread",
     "read_now",
+    "read_nodes",
 ]
 
 CHANGED = "changed"
@@ -201,15 +202,84 @@ _FIELDS = (
 )
 
 
-def _query(refs: Sequence[str]) -> str:
+def _query(refs: Sequence[str], fields: str, pull_fields: str | None) -> str:
     parts = []
     for n, ref in enumerate(refs):
         owner, repo, number = parse_ref(ref)
+        node = (
+            f"issueOrPullRequest(number: {int(number)}) "
+            f"{{ ... on Issue {{ {fields} }} "
+            f"... on PullRequest {{ {fields} {pull_fields} }} }}"
+            if pull_fields is not None
+            else f"issue(number: {int(number)}) {{ {fields} }}"
+        )
         parts.append(
             f"i{n}: repository(owner: {json.dumps(owner)}, name: {json.dumps(repo)}) "
-            f"{{ issue(number: {int(number)}) {{ {_FIELDS} }} }}"
+            f"{{ {node} }}"
         )
     return "query { " + " ".join(parts) + " }"
+
+
+#: What ``gh`` says when one issue of a call cannot be had, which fails the whole call.
+_ONE_IS_MISSING = ("Could not resolve", "SAML")
+
+
+def read_nodes(
+    refs: Iterable[str],
+    *,
+    fields: str = _FIELDS,
+    pull_fields: str | None = None,
+    at_once: int = 1,
+    gh: Callable[..., tuple[int, str]] | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """What GitHub's GraphQL gives of each of *refs*: ``(read, why not)``, every ref in one of
+    them. One call for up to :data:`PER_CALL`, and a few more to find one that cannot be had.
+    *pull_fields*: read pull requests too, with these fields besides. *at_once*: calls made at the same time (keep it small)."""
+    from openloops.closer import _gh_cli
+
+    run = gh or _gh_cli
+    refs = list(dict.fromkeys(refs))
+    read: dict[str, dict[str, Any]] = {}
+    failed: dict[str, str] = {}
+
+    def ask(part: Sequence[str]) -> None:
+        why = "GitHub gave no usable answer"
+        nodes: list[Any] = [None] * len(part)
+        try:
+            status, out = run(
+                ["api", "graphql", "-f", f"query={_query(part, fields, pull_fields)}"]
+            )
+            if status and any(s in out for s in _ONE_IS_MISSING) and len(part) > 1:
+                half = len(part) // 2
+                ask(part[:half])
+                ask(part[half:])
+                return
+            if status:
+                why = " ".join(out.split())[:160] or why
+            else:
+                data = json.loads(out)["data"]
+                name = "issue" if pull_fields is None else "issueOrPullRequest"
+                nodes = [
+                    (data.get(f"i{n}") or {}).get(name) for n in range(len(part))
+                ]
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            nodes = [None] * len(part)
+        for ref, node in zip(part, nodes):
+            if _is_an_issue(node):
+                read[ref] = node
+            else:
+                failed[ref] = why
+
+    parts = [refs[at : at + PER_CALL] for at in range(0, len(refs), PER_CALL)]
+    if at_once > 1 and len(parts) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=at_once) as pool:
+            list(pool.map(ask, parts))
+    else:
+        for part in parts:
+            ask(part)
+    return read, failed
 
 
 def _is_an_issue(row: Any) -> bool:
@@ -236,23 +306,6 @@ def read_now(
     >>> read_now(["o/r#1"], gh=lambda args: (1, "no network"))
     {'o/r#1': None}
     """
-    from openloops.closer import _gh_cli
-
-    run = gh or _gh_cli
     refs = list(dict.fromkeys(refs))
-    found: dict[str, dict[str, Any] | None] = dict.fromkeys(refs)
-    parts = [refs[at : at + PER_CALL] for at in range(0, len(refs), PER_CALL)]
-    while parts:
-        part = parts.pop(0)
-        try:
-            status, out = run(["api", "graphql", "-f", f"query={_query(part)}"])
-            if status and "Could not resolve" in out and len(part) > 1:
-                half = len(part) // 2  # one of them does not exist: read the others
-                parts[:0] = [part[:half], part[half:]]
-                continue
-            data = json.loads(out)["data"] if status == 0 else {}
-            rows = [(data.get(f"i{n}") or {}).get("issue") for n in range(len(part))]
-        except (ValueError, KeyError, TypeError, AttributeError, OSError):
-            continue
-        found.update({ref: row for ref, row in zip(part, rows) if _is_an_issue(row)})
-    return found
+    read, _ = read_nodes(refs, gh=gh)
+    return {ref: read.get(ref) for ref in refs}

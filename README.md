@@ -261,6 +261,19 @@ Messages you still owe a send are listed too, when [correspond](https://github.c
 
 Replies are listed the same way, when [acquaint](https://github.com/addaix/acquaint) keeps your ledger of asks on this machine: what you owe an answer to (`owed`), what you asked with a date (`asked`), and what else you wait for (`awaited`). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person's own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too ([ADR-032](docs/adr/032-replies-come-from-the-asks-ledger-on-a-symptom.md)).
 
+## A triage that remembers
+
+Sorting a long list is work, and it should be done once. `ol triage` shows what nobody has judged yet, or what changed since, for each dimension on its own: urgency, importance, whether there is a safe default, whether an agent can do it alone, whether it is stale or a duplicate, and whether it is about money, privacy, security, deletion or a message to someone.
+
+```bash
+ol triage                                     # what is left, and where the judged items go
+ol triage-batches ~/triage-today              # only what is left, as files to hand to readers (private text)
+ol triage-import answers.json --batch ~/triage-today/batch-01.json --by "today's pass"
+ol triage-export | ssh other ol triage-import -   # the same record on another machine
+```
+
+openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The batches and the export hold the text and the reasons of private items: keep them out of any repository, keep the answers in the folder of the batches, and put that folder in the bin once they are imported.
+
 ## `?` means nothing was checked — read this once
 
 `ol owed` and `ol blocked` each report **three** states, never two, and the third is
