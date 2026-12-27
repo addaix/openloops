@@ -15,7 +15,7 @@ A close is reversible (reopen) and deletes nothing. Its real harm is quiet: an o
 
 A second writing module, `openloops/word_close.py`, behind one surface, `ol close-issue REPO NUMBER`, closes one issue per call when the person's own word is relayed, and only when every guard holds, in code:
 
-1. the repository is private, has no outside collaborators (unreadable counts as shared), and its owner is a trusted one (`closer.owners`);
+1. the repository is private, nobody but the person has access to it (an organisation's members count; unreadable counts as shared) unless it is listed in `closer.voice_shared_repos`, and its owner is a trusted one (`closer.owners`);
 2. the number is an open issue, not a pull request, filed under the person's login;
 3. `--expect-title`, words of the title the assistant read back to the person, is in the title, so a misheard number fails;
 4. at most five such closes a day (UTC), counted in a local ledger;

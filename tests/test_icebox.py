@@ -37,7 +37,7 @@ class SoleReader(FakeGh):
 
     def __call__(self, args, *, input=None):
         if args[0] == "api" and "affiliation=all" in args[1]:
-            return 0, f"{self.readers}\n"
+            return 0, f"{self.readers - 1}\n"  # asked for everyone but the login
         return super().__call__(args, input=input)
 
 
