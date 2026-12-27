@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=bce126d8"></script>
+    <script src="../../_static/documentation_options.js?v=54fb851a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.327" />
+  <meta name="docsearch:version" content="0.1.328" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,6 +727,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">5. its repository is not shared: it has no outside collaborators (a client's or a team's</span>
 <span class="sd">   repository inside a trusted organisation), unless the person listed it under</span>
 <span class="sd">   ``closer.shared_repos``. When the collaborators cannot be read, it counts as shared.</span>
+<span class="sd">   (A close on the person's spoken word counts everyone with access:</span>
+<span class="sd">   :func:`other_readers`.)</span>
 
 <span class="sd">A close needs a **passing check**: a read-only command (``write_effect`` finds nothing)</span>
 <span class="sd">whose exit status is 0. The check is the issue's ``**Verify:**`` field, or one the owner</span>
@@ -808,6 +810,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"repair_body"</span><span class="p">,</span>
     <span class="s2">"decision_refusal"</span><span class="p">,</span>
     <span class="s2">"icebox_issue"</span><span class="p">,</span>
+    <span class="s2">"other_readers"</span><span class="p">,</span>
     <span class="s2">"refusal"</span><span class="p">,</span>
     <span class="s2">"report"</span><span class="p">,</span>
     <span class="s2">"task_done"</span><span class="p">,</span>
@@ -975,10 +978,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    ``shared_repos`` (``owner/name``) are repositories with outside collaborators that</span>
 <span class="sd">    the person still lets it close issues in; every other shared repository is refused.</span>
+<span class="sd">    ``voice_shared_repos`` are those anybody else has access to (:func:`other_readers`)</span>
+<span class="sd">    where an issue may still close on the person's spoken word</span>
+<span class="sd">    (:mod:`openloops.word_close`): neither list opens a repository to the other kind.</span>
 <span class="sd">    """</span>
 
     <span class="n">owners</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-    <span class="n">shared_repos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+    <span class="n">shared_repos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">voice_shared_repos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
 
 
 
@@ -1001,7 +1008,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    &gt;&gt;&gt; close_settings(environ={'OPENLOOPS_CLOSE_OWNERS': 'acme, widgets'},</span>
 <span class="sd">    ...                path=Path('/nonexistent/c.json'))</span>
-<span class="sd">    CloseSettings(owners=('acme', 'widgets'), shared_repos=())</span>
+<span class="sd">    CloseSettings(owners=('acme', 'widgets'), shared_repos=(), voice_shared_repos=())</span>
 <span class="sd">    """</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">path</span> <span class="ow">or</span> <span class="n">config_path</span><span class="p">(</span><span class="n">environ</span><span class="o">=</span><span class="n">environ</span><span class="p">)</span>
     <span class="n">section</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1014,7 +1021,9 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="n">owners</span> <span class="o">=</span> <span class="n">_names</span><span class="p">(</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLOSE_OWNERS_ENV</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="ow">or</span> <span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owners"</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">CloseSettings</span><span class="p">(</span>
-        <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span> <span class="n">shared_repos</span><span class="o">=</span><span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shared_repos"</span><span class="p">))</span>
+        <span class="n">owners</span><span class="o">=</span><span class="n">owners</span><span class="p">,</span>
+        <span class="n">shared_repos</span><span class="o">=</span><span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shared_repos"</span><span class="p">)),</span>
+        <span class="n">voice_shared_repos</span><span class="o">=</span><span class="n">_names</span><span class="p">(</span><span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"voice_shared_repos"</span><span class="p">)),</span>
     <span class="p">)</span></div>
 
 
@@ -1059,6 +1068,46 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: A GitHub login, as it may appear inside a ``--jq`` string literal.</span>
 <span class="n">_LOGIN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="other_readers">
+<a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.other_readers">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">other_readers</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span> <span class="o">=</span> <span class="n">_gh_cli</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How many people besides *login* have access to *repo* (``owner/name``).</span>
+
+<span class="sd">    Every kind of access counts: an organisation's owners, its members (through a team or</span>
+<span class="sd">    the organisation's default permission) and outside collaborators. ``None`` when it</span>
+<span class="sd">    cannot be read (no right to list them, no login to leave out, a list with nobody in</span>
+<span class="sd">    it, not even the person): a caller takes that as shared.</span>
+
+<span class="sd">    It decides where the least evidence is asked for, a close on the person's spoken word</span>
+<span class="sd">    (:mod:`openloops.word_close`), and where the person's own words are shown (the</span>
+<span class="sd">    icebox's reason). The writers here need a passing check, or write a comment, a label</span>
+<span class="sd">    or missing lines, and count outside collaborators (:func:`refusal`).</span>
+
+<span class="sd">    &gt;&gt;&gt; other_readers('me/r', login='me', gh=lambda args: (0, '2\\n1\\n'))  # two pages</span>
+<span class="sd">    3</span>
+<span class="sd">    &gt;&gt;&gt; other_readers('me/r', login='me', gh=lambda args: (1, 'HTTP 403')) is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_LOGIN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">login</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">(</span>
+        <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/collaborators?affiliation=all&amp;per_page=100"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="p">[</span><span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">]</span>
+        <span class="o">+</span> <span class="p">[</span>
+            <span class="s1">'if length == 0 then "nobody" else '</span>
+            <span class="sa">f</span><span class="s1">'[.[] | select((.login | ascii_downcase) != "</span><span class="si">{</span><span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s1">")] | length end'</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">pages</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">pages</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">pages</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
 
 
 <div class="viewcode-block" id="read_issue">
@@ -2262,17 +2311,6 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">marker</span><span class="p">(</span><span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">thawed</span><span class="o">=</span><span class="n">thawed</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_readers</span><span class="p">(</span><span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""How many people can read the repository of ``ref`` (collaborators of every kind,</span>
-<span class="sd">    org members included); ``None`` when it cannot be read."""</span>
-    <span class="n">status</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">gh</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'#'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">/collaborators?affiliation=all"</span><span class="p">,</span>
-                      <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">"length"</span><span class="p">])</span>  <span class="c1"># fmt: skip</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span>
-
-
 <div class="viewcode-block" id="icebox_issue">
 <a class="viewcode-back" href="../../_autosummary/openloops.closer.html#openloops.closer.icebox_issue">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">icebox_issue</span><span class="p">(</span>
@@ -2371,7 +2409,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">until_date</span><span class="p">)</span> <span class="k">if</span> <span class="n">until_date</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
-    <span class="n">shown</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">why</span><span class="p">)</span> <span class="ow">and</span> <span class="n">private</span> <span class="ow">and</span> <span class="n">_readers</span><span class="p">(</span><span class="n">gh</span><span class="p">,</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span>
+    <span class="n">home</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">why</span><span class="p">)</span> <span class="ow">and</span> <span class="n">private</span> <span class="ow">and</span> <span class="n">other_readers</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"why_shown"</span><span class="p">]</span> <span class="o">=</span> <span class="n">shown</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_icebox_comment</span><span class="p">(</span>
         <span class="n">until</span><span class="o">=</span><span class="n">until_date</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">thawed</span><span class="o">=</span><span class="n">thaw</span><span class="p">,</span> <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>

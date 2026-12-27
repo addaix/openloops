@@ -27,13 +27,13 @@ but for reading that file.
 
 ### Functions
 
-| [`spec`](#openloops.stakes.spec)()                      | `data/stakes.json`: the dimensions, what the floor says of them, the rules.                                                                                                                                                                                                                             |
-|------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`read_step`](#openloops.stakes.read_step)(step)             | The stakes of one plan step (`command`, `level`, `review`): a value per dimension, `source` (judged, computed or unknown, per dimension), `disputes` (why the rules, or the reviewer's own words, read it worse than its `stakes` do), `look`, `why`, and `because`: the dimensions that gave the look. |
-| [`read_plan`](#openloops.stakes.read_plan)(steps)            | A plan's look: its gravest step's.                                                                                                                                                                                                                                                                      |
-| [`look_for`](#openloops.stakes.look_for)(read, \*[, rules]) | The look of a reading, and why: the first of the spec's `rules` that matches.                                                                                                                                                                                                                           |
-| [`expected_cost`](#openloops.stakes.expected_cost)(pairs)        | The mean cost of `(look deserved, look given)` pairs under the spec's `costs`: how two sets of rules are compared, never by how often they are right (the errors do not cost the same).                                                                                                                 |
-| [`budget_report`](#openloops.stakes.budget_report)(looks)        | How often each look was worn over *looks* (one per plan shown, newest first), and a warning for each strong look above its share in the spec's `budget`.                                                                                                                                                |
+| [`spec`](#openloops.stakes.spec)()                             | `data/stakes.json`: the dimensions, what the floor says of them, the rules.                                                                                                                                                                                                                             |
+|-------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`read_step`](#openloops.stakes.read_step)(step)                    | The stakes of one plan step (`command`, `level`, `review`): a value per dimension, `source` (judged, computed or unknown, per dimension), `disputes` (why the rules, or the reviewer's own words, read it worse than its `stakes` do), `look`, `why`, and `because`: the dimensions that gave the look. |
+| [`read_plan`](#openloops.stakes.read_plan)(steps)                   | A plan's look: its gravest step's.                                                                                                                                                                                                                                                                      |
+| [`look_for`](#openloops.stakes.look_for)(read, \*[, rules])        | The look of a reading, and why: the first of the spec's `rules` that matches.                                                                                                                                                                                                                           |
+| [`expected_cost`](#openloops.stakes.expected_cost)(pairs, \*[, matrix]) | The mean cost of `(look deserved, look given)` pairs under the spec's `costs`: how two sets of rules are compared, never by how often they are right (the errors do not cost the same).                                                                                                                 |
+| [`budget_report`](#openloops.stakes.budget_report)(looks)               | How often each look was worn over *looks* (one per plan shown, newest first), and a warning for each strong look above its share in the spec's `budget`.                                                                                                                                                |
 
 ### openloops.stakes.budget_report(looks)
 
@@ -49,11 +49,11 @@ say: no warning. Warnings change nothing: no step’s look is held down to fit.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.stakes.expected_cost(pairs)
+### openloops.stakes.expected_cost(pairs, `*`, matrix=None)
 
 The mean cost of `(look deserved, look given)` pairs under the spec’s `costs`:
 how two sets of rules are compared, never by how often they are right (the errors do not
-cost the same).
+cost the same). *matrix*: another component’s costs, truth then decision.
 
 ```pycon
 >>> expected_cost([('calm', 'calm')])

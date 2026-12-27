@@ -22,6 +22,10 @@ two surfaces is a sign that there are two implementations, and there is one here
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`thaw`](#openloops.tools.thaw)(ref, \*[, dry_run])                           | Take issue `ref` out of the icebox: the label goes, one comment says so, and the reminders tied to it that wait past tomorrow 09:00 come back then.                                                                                                                                            |
 | [`iceboxed`](#openloops.tools.iceboxed)(\*[, due_only, owners])                   | The open issues in the icebox (ADR-027) across the configured owners, each with its revisit date and whether it is due, soonest first, the board's excluded repositories left out.                                                                                                             |
+| [`triage`](#openloops.tools.triage)([refs, dims])                               | What a triage still has to judge, per dimension, and where the judged items go ([`openloops.triage`](openloops.triage.html.md#module-openloops.triage), ADR-033).                                                                                                           |
+| [`triage_batches`](#openloops.tools.triage_batches)(folder, \*[, dims, refs, size])     | Write what is left to judge to `folder` (new or empty, and not in a git checkout: the files hold the items' text, private ones included), one JSON batch per reader, each with its instructions.                                                                                               |
+| [`triage_import`](#openloops.tools.triage_import)(text, \*[, batch, by, model, ...])   | Add judgements to the record: `text` is JSON lines, or one JSON array.                                                                                                                                                                                                                         |
+| [`triage_export`](#openloops.tools.triage_export)()                                    | Every judgement kept, for another machine's [`triage_import()`](#openloops.tools.triage_import): `{rows, problems}`, oldest first, `problems` naming the files that could not be read.                                                                                            |
 | [`sync`](#openloops.tools.sync)(\*[, source, since_days, force, ...])         | Read what changed in the sessions and write the digests.                                                                                                                                                                                                                                       |
 | [`ls`](#openloops.tools.ls)(\*[, state, source, project, confidence, ...])  | The digests in the store, newest last-turn first.                                                                                                                                                                                                                                              |
 | [`show`](#openloops.tools.show)(session, \*[, source, digests_store])         | One digest in full, found by session id or by a unique prefix of one.                                                                                                                                                                                                                          |
@@ -528,6 +532,48 @@ the cache alone writes the fixture’s revisions into the caller’s real one.
 
 Take issue `ref` out of the icebox: the label goes, one comment says so, and the
 reminders tied to it that wait past tomorrow 09:00 come back then.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.triage(refs=(), `*`, dims=())
+
+What a triage still has to judge, per dimension, and where the judged items go
+([`openloops.triage`](openloops.triage.html.md#module-openloops.triage), ADR-033). Reads GitHub and the local record; writes nothing.
+
+`refs`: only these items (default: every reminder, task, capture and ask of Needs me).
+`dims`: only these dimensions. Returns `{items, rows, left, to, problems}`: a row is
+`{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}`; `left`
+counts, per dimension, the reasons; `to` counts the destinations.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.triage_batches(folder, `*`, dims=(), refs=(), size=25)
+
+Write what is left to judge to `folder` (new or empty, and not in a git checkout:
+the files hold the items’ text, private ones included), one JSON batch per reader, each
+with its instructions. Hand each to a reader, then give its answers to
+[`triage_import()`](#openloops.tools.triage_import). Returns `{files, items, problems}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.triage_export()
+
+Every judgement kept, for another machine’s [`triage_import()`](#openloops.tools.triage_import): `{rows,
+problems}`, oldest first, `problems` naming the files that could not be read.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.triage_import(text, `*`, batch='', by='', model='', dry_run=False)
+
+Add judgements to the record: `text` is JSON lines, or one JSON array. With
+`batch` (a file [`triage_batches()`](#openloops.tools.triage_batches) wrote), they are a reader’s answers to it,
+`by` names the pass and `model` the reader. Lines without a fingerprint have their
+item read again. Nothing is ever replaced. Returns
+[`openloops.triage.import_rows()`](openloops.triage.html.md#openloops.triage.import_rows)’s counts, and `problems`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

@@ -1,0 +1,19 @@
+openloops.triage\_items
+=======================
+
+.. automodule:: openloops.triage_items
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SOURCES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collect
+      from_github
+   

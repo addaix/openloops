@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=bce126d8"></script>
+    <script src="../_static/documentation_options.js?v=54fb851a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.327" />
+  <meta name="docsearch:version" content="0.1.328" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -390,6 +390,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -492,6 +494,18 @@ two surfaces is a sign that there are two implementations, and there is one here
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.iceboxed" title="openloops.tools.iceboxed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iceboxed</span></code></a>(*[, due_only, owners])</p></td>
 <td><p>The open issues in the icebox (ADR-027) across the configured owners, each with its revisit date and whether it is due, soonest first, the board's excluded repositories left out.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.triage" title="openloops.tools.triage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage</span></code></a>([refs, dims])</p></td>
+<td><p>What a triage still has to judge, per dimension, and where the judged items go (<a class="reference internal" href="openloops.triage.html#module-openloops.triage" title="openloops.triage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.triage</span></code></a>, ADR-033).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.triage_batches" title="openloops.tools.triage_batches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage_batches</span></code></a>(folder, *[, dims, refs, size])</p></td>
+<td><p>Write what is left to judge to <code class="docutils literal notranslate"><span class="pre">folder</span></code> (new or empty, and not in a git checkout: the files hold the items' text, private ones included), one JSON batch per reader, each with its instructions.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.triage_import" title="openloops.tools.triage_import"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage_import</span></code></a>(text, *[, batch, by, model, ...])</p></td>
+<td><p>Add judgements to the record: <code class="docutils literal notranslate"><span class="pre">text</span></code> is JSON lines, or one JSON array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.triage_export" title="openloops.tools.triage_export"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage_export</span></code></a>()</p></td>
+<td><p>Every judgement kept, for another machine's <a class="reference internal" href="#openloops.tools.triage_import" title="openloops.tools.triage_import"><code class="xref py py-func docutils literal notranslate"><span class="pre">triage_import()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">{rows,</span> <span class="pre">problems}</span></code>, oldest first, <code class="docutils literal notranslate"><span class="pre">problems</span></code> naming the files that could not be read.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.sync" title="openloops.tools.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>(*[, source, since_days, force, ...])</p></td>
 <td><p>Read what changed in the sessions and write the digests.</p></td>
@@ -1163,6 +1177,63 @@ reminders tied to it that wait past tomorrow 09:00 come back then.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.triage">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">triage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#triage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.triage" title="Link to this definition">#</a></dt>
+<dd><p>What a triage still has to judge, per dimension, and where the judged items go
+(<a class="reference internal" href="openloops.triage.html#module-openloops.triage" title="openloops.triage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.triage</span></code></a>, ADR-033). Reads GitHub and the local record; writes nothing.</p>
+<p><code class="docutils literal notranslate"><span class="pre">refs</span></code>: only these items (default: every reminder, task, capture and ask of Needs me).
+<code class="docutils literal notranslate"><span class="pre">dims</span></code>: only these dimensions. Returns <code class="docutils literal notranslate"><span class="pre">{items,</span> <span class="pre">rows,</span> <span class="pre">left,</span> <span class="pre">to,</span> <span class="pre">problems}</span></code>: a row is
+<code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">url,</span> <span class="pre">title,</span> <span class="pre">due:</span> <span class="pre">[{dim,</span> <span class="pre">reason}],</span> <span class="pre">to,</span> <span class="pre">why,</span> <span class="pre">judged:</span> <span class="pre">{dim:</span> <span class="pre">value}}</span></code>; <code class="docutils literal notranslate"><span class="pre">left</span></code>
+counts, per dimension, the reasons; <code class="docutils literal notranslate"><span class="pre">to</span></code> counts the destinations.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.triage_batches">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">triage_batches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">25</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#triage_batches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.triage_batches" title="Link to this definition">#</a></dt>
+<dd><p>Write what is left to judge to <code class="docutils literal notranslate"><span class="pre">folder</span></code> (new or empty, and not in a git checkout:
+the files hold the items’ text, private ones included), one JSON batch per reader, each
+with its instructions. Hand each to a reader, then give its answers to
+<a class="reference internal" href="#openloops.tools.triage_import" title="openloops.tools.triage_import"><code class="xref py py-func docutils literal notranslate"><span class="pre">triage_import()</span></code></a>. Returns <code class="docutils literal notranslate"><span class="pre">{files,</span> <span class="pre">items,</span> <span class="pre">problems}</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.triage_export">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">triage_export</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#triage_export"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.triage_export" title="Link to this definition">#</a></dt>
+<dd><p>Every judgement kept, for another machine’s <a class="reference internal" href="#openloops.tools.triage_import" title="openloops.tools.triage_import"><code class="xref py py-func docutils literal notranslate"><span class="pre">triage_import()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">{rows,</span>
+<span class="pre">problems}</span></code>, oldest first, <code class="docutils literal notranslate"><span class="pre">problems</span></code> naming the files that could not be read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.triage_import">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">triage_import</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#triage_import"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.triage_import" title="Link to this definition">#</a></dt>
+<dd><p>Add judgements to the record: <code class="docutils literal notranslate"><span class="pre">text</span></code> is JSON lines, or one JSON array. With
+<code class="docutils literal notranslate"><span class="pre">batch</span></code> (a file <a class="reference internal" href="#openloops.tools.triage_batches" title="openloops.tools.triage_batches"><code class="xref py py-func docutils literal notranslate"><span class="pre">triage_batches()</span></code></a> wrote), they are a reader’s answers to it,
+<code class="docutils literal notranslate"><span class="pre">by</span></code> names the pass and <code class="docutils literal notranslate"><span class="pre">model</span></code> the reader. Lines without a fingerprint have their
+item read again. Nothing is ever replaced. Returns
+<a class="reference internal" href="openloops.triage.html#openloops.triage.import_rows" title="openloops.triage.import_rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.triage.import_rows()</span></code></a>’s counts, and <code class="docutils literal notranslate"><span class="pre">problems</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.tools.until_done">
 <span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">until_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">issue</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#until_done"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.until_done" title="Link to this definition">#</a></dt>
 <dd><p>Make open loop <code class="docutils literal notranslate"><span class="pre">ref</span></code> come back until it is done or <code class="docutils literal notranslate"><span class="pre">issue</span></code> closes.</p>
@@ -1293,6 +1364,10 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.thaw"><code class="docutils literal notranslate"><span class="pre">thaw()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage"><code class="docutils literal notranslate"><span class="pre">triage()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage_batches"><code class="docutils literal notranslate"><span class="pre">triage_batches()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage_export"><code class="docutils literal notranslate"><span class="pre">triage_export()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage_import"><code class="docutils literal notranslate"><span class="pre">triage_import()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.until_done"><code class="docutils literal notranslate"><span class="pre">until_done()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.vetoes"><code class="docutils literal notranslate"><span class="pre">vetoes()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.who_made"><code class="docutils literal notranslate"><span class="pre">who_made()</span></code></a></li>

@@ -1,0 +1,44 @@
+openloops.triage
+================
+
+.. automodule:: openloops.triage
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ROW_FIELDS
+      UNSURE
+      OWNER
+      MARKER
+      OWN_MARKS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      answers
+      batches
+      due
+      export_rows
+      fingerprint
+      holding
+      import_rows
+      is_issue
+      item_id
+      judgement
+      key_of
+      load_dims
+      load_rules
+      parse_rows
+      reach
+      sort_out
+      triage_store
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      Changed
+   

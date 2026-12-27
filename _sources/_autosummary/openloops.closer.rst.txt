@@ -16,6 +16,7 @@ openloops.closer
       repair_body
       decision_refusal
       icebox_issue
+      other_readers
       refusal
       report
       task_done

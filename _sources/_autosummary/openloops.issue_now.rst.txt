@@ -14,6 +14,7 @@ openloops.issue\_now
       reading
       unread
       read_now
+      read_nodes
    
    .. rubric:: Classes
 

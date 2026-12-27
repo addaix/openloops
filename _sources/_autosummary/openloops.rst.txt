@@ -140,6 +140,8 @@
    tasks
    tools
    transcripts
+   triage
+   triage_items
    unblocks
    vacuous
    vetoes

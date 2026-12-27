@@ -17,6 +17,10 @@ openloops.tools
       icebox
       thaw
       iceboxed
+      triage
+      triage_batches
+      triage_import
+      triage_export
       sync
       ls
       show

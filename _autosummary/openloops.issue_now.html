@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=bce126d8"></script>
+    <script src="../_static/documentation_options.js?v=54fb851a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.327" />
+  <meta name="docsearch:version" content="0.1.328" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -390,6 +390,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -500,6 +502,9 @@ from: a plan without such a digest cannot tell, and says so.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.issue_now.read_now" title="openloops.issue_now.read_now"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_now</span></code></a>(refs, *[, gh])</p></td>
 <td><p>Each of <em>refs</em> as it stands on GitHub, <code class="docutils literal notranslate"><span class="pre">None</span></code> for one that could not be read: one call for up to <code class="xref py py-data docutils literal notranslate"><span class="pre">PER_CALL</span></code> of them, and a few more to find one that does not exist.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.issue_now.read_nodes" title="openloops.issue_now.read_nodes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_nodes</span></code></a>(refs, *[, fields, pull_fields, ...])</p></td>
+<td><p>What GitHub's GraphQL gives of each of <em>refs</em>: <code class="docutils literal notranslate"><span class="pre">(read,</span> <span class="pre">why</span> <span class="pre">not)</span></code>, every ref in one of them.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -573,6 +578,19 @@ body does not have: a correction that never reached the body.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.issue_now.read_nodes">
+<span class="sig-prename descclassname"><span class="pre">openloops.issue_now.</span></span><span class="sig-name descname"><span class="pre">read_nodes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'title</span> <span class="pre">state</span> <span class="pre">body</span> <span class="pre">createdAt</span> <span class="pre">lastEditedAt</span> <span class="pre">comments(last:</span> <span class="pre">100)</span> <span class="pre">{</span> <span class="pre">nodes</span> <span class="pre">{</span> <span class="pre">author</span> <span class="pre">{</span> <span class="pre">login</span> <span class="pre">}</span> <span class="pre">body</span> <span class="pre">createdAt</span> <span class="pre">lastEditedAt</span> <span class="pre">}</span> <span class="pre">}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at_once</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/issue_now.html#read_nodes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.issue_now.read_nodes" title="Link to this definition">#</a></dt>
+<dd><p>What GitHub’s GraphQL gives of each of <em>refs</em>: <code class="docutils literal notranslate"><span class="pre">(read,</span> <span class="pre">why</span> <span class="pre">not)</span></code>, every ref in one of
+them. One call for up to <code class="xref py py-data docutils literal notranslate"><span class="pre">PER_CALL</span></code>, and a few more to find one that cannot be had.
+<em>pull_fields</em>: read pull requests too, with these fields besides. <em>at_once</em>: calls made at the same time (keep it small).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -679,6 +697,7 @@ now than the plan says it read, and those of which it does not say what it read.
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.compared"><code class="docutils literal notranslate"><span class="pre">compared()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.digest_of"><code class="docutils literal notranslate"><span class="pre">digest_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.late"><code class="docutils literal notranslate"><span class="pre">late()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.read_nodes"><code class="docutils literal notranslate"><span class="pre">read_nodes()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.read_now"><code class="docutils literal notranslate"><span class="pre">read_now()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.reading"><code class="docutils literal notranslate"><span class="pre">reading()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.issue_now.unread"><code class="docutils literal notranslate"><span class="pre">unread()</span></code></a></li>

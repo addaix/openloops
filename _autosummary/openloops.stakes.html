@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=bce126d8"></script>
+    <script src="../_static/documentation_options.js?v=54fb851a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.327" />
+  <meta name="docsearch:version" content="0.1.328" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -390,6 +390,8 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
@@ -498,7 +500,7 @@ but for reading that file.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.stakes.look_for" title="openloops.stakes.look_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">look_for</span></code></a>(read, *[, rules])</p></td>
 <td><p>The look of a reading, and why: the first of the spec's <code class="docutils literal notranslate"><span class="pre">rules</span></code> that matches.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.stakes.expected_cost" title="openloops.stakes.expected_cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expected_cost</span></code></a>(pairs)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.stakes.expected_cost" title="openloops.stakes.expected_cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expected_cost</span></code></a>(pairs, *[, matrix])</p></td>
 <td><p>The mean cost of <code class="docutils literal notranslate"><span class="pre">(look</span> <span class="pre">deserved,</span> <span class="pre">look</span> <span class="pre">given)</span></code> pairs under the spec's <code class="docutils literal notranslate"><span class="pre">costs</span></code>: how two sets of rules are compared, never by how often they are right (the errors do not cost the same).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.stakes.budget_report" title="openloops.stakes.budget_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">budget_report</span></code></a>(looks)</p></td>
@@ -526,10 +528,10 @@ say: no warning. Warnings change nothing: no step’s look is held down to fit.<
 
 <dl class="py function">
 <dt class="sig sig-object py" id="openloops.stakes.expected_cost">
-<span class="sig-prename descclassname"><span class="pre">openloops.stakes.</span></span><span class="sig-name descname"><span class="pre">expected_cost</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pairs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/stakes.html#expected_cost"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.stakes.expected_cost" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">openloops.stakes.</span></span><span class="sig-name descname"><span class="pre">expected_cost</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pairs</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/stakes.html#expected_cost"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.stakes.expected_cost" title="Link to this definition">#</a></dt>
 <dd><p>The mean cost of <code class="docutils literal notranslate"><span class="pre">(look</span> <span class="pre">deserved,</span> <span class="pre">look</span> <span class="pre">given)</span></code> pairs under the spec’s <code class="docutils literal notranslate"><span class="pre">costs</span></code>:
 how two sets of rules are compared, never by how often they are right (the errors do not
-cost the same).</p>
+cost the same). <em>matrix</em>: another component’s costs, truth then decision.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">expected_cost</span><span class="p">([(</span><span class="s1">'calm'</span><span class="p">,</span> <span class="s1">'calm'</span><span class="p">)])</span>
 <span class="go">0.0</span>
 </pre></div>

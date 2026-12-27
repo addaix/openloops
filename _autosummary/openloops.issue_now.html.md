@@ -22,13 +22,14 @@ from: a plan without such a digest cannot tell, and says so.
 
 ### Functions
 
-| [`digest_of`](#openloops.issue_now.digest_of)(issue, \*[, whole])   | A digest of what a plan takes from *issue* (`{body, lastEditedAt, comments}`): its command blocks, its Verify line, and those that only a later comment gives.         |
-|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`late`](#openloops.issue_now.late)(issue)                     | Each command and Verify line that a comment gives since the body's last edit and the body does not have: a correction that never reached the body.                     |
-| [`compared`](#openloops.issue_now.compared)(plan, ref, now)        | Is the issue *ref* as it stands *now* (`None`: not read) what *plan* was made from?                                                                                    |
-| [`reading`](#openloops.issue_now.reading)(issues)                 | What an agent plans from: `issues` (the text of each), `taken` (what its plan keeps of them, as it is), and `unread`.                                                  |
-| [`unread`](#openloops.issue_now.unread)(plan, issues)            | Of the *issues* of a *plan* that is about to be saved: those that are another text by now than the plan says it read, and those of which it does not say what it read. |
-| [`read_now`](#openloops.issue_now.read_now)(refs, \*[, gh])        | Each of *refs* as it stands on GitHub, `None` for one that could not be read: one call for up to `PER_CALL` of them, and a few more to find one that does not exist.   |
+| [`digest_of`](#openloops.issue_now.digest_of)(issue, \*[, whole])                    | A digest of what a plan takes from *issue* (`{body, lastEditedAt, comments}`): its command blocks, its Verify line, and those that only a later comment gives.         |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`late`](#openloops.issue_now.late)(issue)                                      | Each command and Verify line that a comment gives since the body's last edit and the body does not have: a correction that never reached the body.                     |
+| [`compared`](#openloops.issue_now.compared)(plan, ref, now)                         | Is the issue *ref* as it stands *now* (`None`: not read) what *plan* was made from?                                                                                    |
+| [`reading`](#openloops.issue_now.reading)(issues)                                  | What an agent plans from: `issues` (the text of each), `taken` (what its plan keeps of them, as it is), and `unread`.                                                  |
+| [`unread`](#openloops.issue_now.unread)(plan, issues)                             | Of the *issues* of a *plan* that is about to be saved: those that are another text by now than the plan says it read, and those of which it does not say what it read. |
+| [`read_now`](#openloops.issue_now.read_now)(refs, \*[, gh])                         | Each of *refs* as it stands on GitHub, `None` for one that could not be read: one call for up to `PER_CALL` of them, and a few more to find one that does not exist.   |
+| [`read_nodes`](#openloops.issue_now.read_nodes)(refs, \*[, fields, pull_fields, ...]) | What GitHub's GraphQL gives of each of *refs*: `(read, why not)`, every ref in one of them.                                                                            |
 
 ### Classes
 
@@ -81,6 +82,15 @@ body does not have: a correction that never reached the body.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.issue_now.read_nodes(refs, `*`, fields='title state body createdAt lastEditedAt comments(last: 100) { nodes { author { login } body createdAt lastEditedAt } }', pull_fields=None, at_once=1, gh=None)
+
+What GitHub’s GraphQL gives of each of *refs*: `(read, why not)`, every ref in one of
+them. One call for up to `PER_CALL`, and a few more to find one that cannot be had.
+*pull_fields*: read pull requests too, with these fields besides. *at_once*: calls made at the same time (keep it small).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### openloops.issue_now.read_now(refs, `*`, gh=None)
 

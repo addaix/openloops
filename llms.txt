@@ -77,6 +77,8 @@
 - [openloops.tasks](_autosummary/openloops.tasks.html.md): Everything you could act on, as one list of task records: gather, classify, merge.
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default transcript_source: a direct reader of Claude Code’s on-disk state.
+- [openloops.triage](_autosummary/openloops.triage.html.md): A triage that remembers: what was judged about each open item, by whom, and when (ADR-033).
+- [openloops.triage_items](_autosummary/openloops.triage_items.html.md): The items a triage judges, with their whole text (openloops.triage, ADR-033).
 - [openloops.unblocks](_autosummary/openloops.unblocks.html.md): What a manual task’s closing frees up, as data (ADR-015 §5).
 - [openloops.vacuous](_autosummary/openloops.vacuous.html.md): Checks that cannot fail: a &#42;&#42;Verify:&#42;&#42; command whose exit status says nothing (#400).
 - [openloops.vetoes](_autosummary/openloops.vetoes.html.md): How the owner answered the decisions agents made on their own (ADR-010, #358).
@@ -85,7 +87,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 13:32 UTC from commit 01f120c on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 13:42 UTC from commit ce931a5 on branch main, for openloo...
 
 ## Optional
 

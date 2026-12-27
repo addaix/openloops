@@ -9,8 +9,10 @@ not in the assistant’s promise, and every close is visible afterwards.
 
 For one issue per call, [`close_on_word()`](#openloops.word_close.close_on_word) refuses unless all of these hold:
 
-1. the repository is PRIVATE, has no outside collaborators (unreadable counts as shared),
-   and its owner is a trusted one (`closer.owners`, [`openloops.closer.close_settings()`](openloops.closer.html.md#openloops.closer.close_settings));
+1. the repository is PRIVATE, nobody but the person has access to it (an organisation’s
+   members count; unreadable counts as shared) unless it is listed in
+   `closer.voice_shared_repos`, and its owner is a trusted one (`closer.owners`,
+   [`openloops.closer.close_settings()`](openloops.closer.html.md#openloops.closer.close_settings));
 2. the number is an open issue, not a pull request, filed under the person’s own login;
 3. `expect_title` (a few words of the title the assistant read back) is in the title,
    compared without case, punctuation or extra spaces: a misheard number fails here;
