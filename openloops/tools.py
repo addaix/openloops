@@ -12,6 +12,7 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
