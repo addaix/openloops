@@ -19,6 +19,7 @@ from test_closed_loop_copy import (
     _brought_back,
     _cancels,
     _kit,
+    _late,
     _pushed,
     _repeating,
     _tick,
@@ -111,7 +112,30 @@ def test_when_only_the_cancel_fails_the_answer_says_the_new_time_is_saved():
     lid, at = _brought_back(kit)
     kit["deliver"].fail = True
     said = R.snooze(lid, for_="20d", now=at, **kit)["echo"]
-    assert "saved; its old copy is still in the channel" in said
+    assert f"saved; {R.OLD_COPY_NOTE}" in said and "NOT scheduled" not in said
+    said = R.organise(lid, "reference", accepted=True, now=at, **kit)["echo"]
+    assert "never pushed" in said and R.OLD_COPY_NOTE in said
+
+
+def test_set_to_repeat_from_a_new_time_past_the_horizon_takes_the_copy_back():
+    kit = _kit()
+    lid, at = _late(kit)
+    kit["settings"] = replace(kit["settings"], horizon_hours=12)
+    R.until_done(lid, now=at, **kit)  # its time has passed: the next morning
+    assert _cancels(kit) == [("cancel", lid)]
+
+
+def test_a_loop_reopened_after_a_close_the_channel_missed_takes_the_copy_back():
+    kit = _kit()
+    lid, at = _repeating(kit)
+    far = L.iso(at + 3 * DAY)
+    loop = kit["store"][lid]
+    kit["store"][lid] = L.mark(loop, at, "repeated", remind_at=far, armed=None)
+    kit["deliver"].fail = True
+    R.done(lid, now=at, **kit)
+    kit["deliver"].fail = False
+    R.reopen(lid, now=at + MINUTE, is_closed=lambda issue: False, **kit)
+    assert kit["store"][lid].open and _cancels(kit) == [("cancel", lid)]
 
 
 def test_a_loop_the_tick_brings_back_past_the_horizon_keeps_its_copy():
