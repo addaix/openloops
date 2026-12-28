@@ -1176,7 +1176,9 @@ def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
     failed = loop.log and loop.log[-1].get("event") == "delivery-failed"
     if delta.total_seconds() <= 0 and not failed:
         return f"came back {shown:%a %d %b %H:%M %Z}; still open"
-    if failed:
+    if failed and str(loop.log[-1].get("note") or "").startswith("disarm:"):
+        how = "saved; its old copy is still in the channel (the next tick retries)"
+    elif failed:
         how = "NOT scheduled (the channel failed; the next tick retries)"
     elif loop.armed:
         how = f"push via {settings.channel_label}"
@@ -1684,6 +1686,9 @@ def until_done(
         now,
         "until-done",
         by=by,
+        detail={"when": changes["remind_at"]}
+        if changes["remind_at"] != before.remind_at
+        else None,
         note=f"comes back until {issue or 'done'} or dropped",
         **changes,
     )

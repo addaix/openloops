@@ -2,6 +2,7 @@
 old time in the channel, whether or not its next delivery was scheduled."""
 
 import re
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -19,6 +20,7 @@ from test_closed_loop_copy import (
     _cancels,
     _kit,
     _pushed,
+    _repeating,
     _tick,
 )
 from test_reminders_app_is_read_only_when_used import START, world  # noqa: F401
@@ -82,6 +84,34 @@ def test_a_pushed_loop_that_was_not_moved_keeps_its_copy():
     lid, at = _pushed(kit)
     R.organise(lid, "next", project="Garden", by="bosun", now=at, **kit)
     assert kit["store"][lid].state == "input-required" and _cancels(kit) == []
+
+
+@pytest.mark.parametrize("by", ["owner", "bosun"])
+@pytest.mark.parametrize("horizon", [71, 12])
+@pytest.mark.parametrize("moment", [_brought_back, _repeating])
+def test_filing_it_with_its_time_as_it_was_keeps_the_copy(moment, horizon, by):
+    """A repeating reminder in its second week comes back every three days, past the
+    horizon; filed meanwhile, the copy that waits for an answer stays."""
+    kit = _kit()
+    lid, at = moment(kit)
+    loop = kit["store"][lid]
+    far = L.iso(at + 3 * DAY)
+    loop = L.mark(loop, at, "repeated", state="submitted", remind_at=far, armed=None)
+    kit["store"][lid] = loop
+    kit["settings"] = replace(kit["settings"], horizon_hours=horizon)
+    R.organise(lid, "next", project="Garden", by=by, now=at, **kit)
+    R.until_done(lid, now=at, **kit)
+    assert kit["store"][lid].remind_at == far and _cancels(kit) == []
+    R.snooze(lid, for_="20d", now=at, **kit)
+    assert _cancels(kit) == [("cancel", lid)]
+
+
+def test_when_only_the_cancel_fails_the_answer_says_the_new_time_is_saved():
+    kit = _kit()
+    lid, at = _brought_back(kit)
+    kit["deliver"].fail = True
+    said = R.snooze(lid, for_="20d", now=at, **kit)["echo"]
+    assert "saved; its old copy is still in the channel" in said
 
 
 def test_a_loop_the_tick_brings_back_past_the_horizon_keeps_its_copy():

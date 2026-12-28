@@ -547,16 +547,26 @@ def fired_at(loop: Loop) -> datetime | None:
     return None
 
 
+def _was_closed(entry: Mapping[str, Any]) -> bool:
+    return entry.get("event") in TERMINAL
+
+
+def _was_moved(entry: Mapping[str, Any]) -> bool:
+    """Whether someone gave the loop another time, or none (``when`` is the new one): not
+    one filed elsewhere, or set to repeat, with its time as it was."""
+    return entry.get("event") in ("snoozed", "reopened") or "when" in entry
+
+
 def _copy_left(loop: Loop, now: datetime) -> bool:
-    """Whether a loop that was closed, or that is open and was filed again, may still have
-    the copy from before that in the channel, by its log: one was scheduled or pushed there
-    and not taken back since. ``armed`` alone cannot say: it is the *next* delivery, and a
-    loop that was just pushed or brought back has none yet. ``False`` for an open loop
-    whose copy came after it was last filed: that one is the reminder it waits on.
+    """Whether a loop that was closed, or that is open and was moved to another time, may
+    still have the copy from before that in the channel, by its log: one was scheduled or
+    pushed there and not taken back since. ``armed`` alone cannot say: it is the *next*
+    delivery, and a loop that was just pushed or brought back has none yet. ``False`` for an
+    open loop whose copy came after it was last moved: that one is the reminder it waits on.
 
     A send the channel failed may have arrived all the same (it timed out): that copy is
     asked for once, and a copy known to be there until the channel has taken it back.
-    ``False`` for a loop closed, or filed, longer than :data:`COPY_KEPT` ago.
+    ``False`` for a loop closed, or moved, longer than :data:`COPY_KEPT` ago.
 
     >>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
     >>> pushed = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
@@ -566,15 +576,8 @@ def _copy_left(loop: Loop, now: datetime) -> bool:
     >>> _copy_left(pushed, now), _copy_left(snooze(pushed, now + timedelta(days=9), now), now)
     (False, True)
     """
-    answers = OWNER_EVENTS if loop.open else TERMINAL
-    last = next(
-        (
-            i
-            for i, e in reversed(list(enumerate(loop.log)))
-            if e.get("event") in answers
-        ),
-        None,
-    )
+    ended = _was_moved if loop.open else _was_closed
+    last = max((i for i, entry in enumerate(loop.log) if ended(entry)), default=None)
     if last is None or not (at := loop.log[last].get("at")):
         return False
     if now - to_utc(at) > COPY_KEPT:
