@@ -1156,9 +1156,16 @@ def _settle(loop: Loop, *, store, deliver, settings, now: datetime) -> Loop:
     return loop
 
 
+#: Said when the channel failed to take back the copy of a time that no longer holds.
+OLD_COPY_NOTE = "the channel failed, so its old copy may still be there"
+
+
 def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
+    failed = loop.log and loop.log[-1].get("event") == "delivery-failed"
+    kept = failed and str(loop.log[-1].get("note") or "").startswith("disarm:")
     if not loop.remind_at:
-        return "no time set: listed by `ol loops`, never pushed"
+        echo = "no time set: listed by `ol loops`, never pushed"
+        return f"{echo}; {OLD_COPY_NOTE}" if kept else echo
     if loop.proposed_by and loop.open:
         place = "next" if loop.list == "in" else loop.list
         return (
@@ -1173,10 +1180,11 @@ def _echo(loop: Loop, settings: RemindSettings, now: datetime) -> str:
     ahead = (
         f"{days}d {hours}h" if days else (f"{hours}h {rest}m" if hours else f"{rest}m")
     )
-    failed = loop.log and loop.log[-1].get("event") == "delivery-failed"
     if delta.total_seconds() <= 0 and not failed:
         return f"came back {shown:%a %d %b %H:%M %Z}; still open"
-    if failed:
+    if kept:
+        how = f"saved; {OLD_COPY_NOTE}"
+    elif failed:
         how = "NOT scheduled (the channel failed; the next tick retries)"
     elif loop.armed:
         how = f"push via {settings.channel_label}"
@@ -1684,6 +1692,9 @@ def until_done(
         now,
         "until-done",
         by=by,
+        detail={"when": changes["remind_at"]}
+        if changes["remind_at"] != before.remind_at
+        else None,
         note=f"comes back until {issue or 'done'} or dropped",
         **changes,
     )
