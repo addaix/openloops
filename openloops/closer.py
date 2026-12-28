@@ -652,7 +652,8 @@ def _report_only(
     """A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written.
     The note and ``by`` stay in the result row, whether the comment shows them (``shown``)
     or not."""
-    left_out = "" if shown or not (note.strip() or by.strip()) else f"; {LEFT_OUT}"
+    said = f"{note or ''}{by or ''}".strip()
+    left_out = "" if shown or not said else f"; {LEFT_OUT}"
     result.update(
         action="reported",
         reason=f"reported {outcome}; nothing closed{left_out}",
@@ -1002,7 +1003,7 @@ def record_check(
     about an earlier state of it.
 
     Returns ``{ref, verdict, action, reason, title, proposal, proposal_text, commented,
-    note}`` (``proposal``: whether the verdict proposes something): ``action`` is
+    note, by}`` (``proposal``: whether the verdict proposes something): ``action`` is
     ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
     ``error`` (``gh`` failed: retry).
     """
@@ -1030,6 +1031,7 @@ def record_check(
         "proposal_text": proposal,
         "commented": False,
         "note": note,
+        "by": by,
     }
     deliver = deliver or GhDeliver(gh)
     login = _login(gh) if login is None else login
@@ -1073,7 +1075,7 @@ def record_check(
     body = _check_comment(
         verdict, at=at, by=by, note=note, proposal=proposal, shown=shown, ref=issue["ref"],
     )  # fmt: skip
-    said = note.strip() or (verdict in PROPOSALS and proposal.strip())
+    said = by or note.strip() or (verdict in PROPOSALS and proposal.strip())
     left_out = "" if shown or not said else f"; {LEFT_OUT}"
     if dry_run:
         result.update(action="would-record", reason=f"dry run{left_out}", comment=body)
@@ -1258,7 +1260,8 @@ def record_decisions(
         except ValueError as exc:
             row["reason"] = str(exc)
             continue
-        told = shown or _plain(item["decision"]) in body  # a caller's own template
+        own = isinstance(line := item.get("public"), str) and line.strip()
+        told = shown or ("{decision}" in template_public and not own)
         left_out = "" if told else f"; {LEFT_OUT}"
         row.update(decision=item["decision"], next=item.get("next") or "")
         if dry_run:
@@ -1657,7 +1660,7 @@ def icebox_issue(
     result["until"] = str(until_date) if until_date else None
     shown = _sole_reader(issue, login=login, gh=gh)
     result["why_shown"] = bool(why) and shown
-    left_out = f"; {LEFT_OUT}" if why.strip() and not shown else ""
+    left_out = f"; {LEFT_OUT}" if (why or "").strip() and not shown else ""
     body = _icebox_comment(
         until=until_date, at=at, why=why, thawed=thaw, shown=shown,
         ref=issue["ref"],

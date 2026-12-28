@@ -116,13 +116,27 @@ def test_the_icebox_keeps_the_reason_its_comment_leaves_out():
     row = _put_off(Desk(members=("Me", "ana")))
     assert row["why"] == "the budget" and closer.LEFT_OUT in row["reason"]
     assert closer.LEFT_OUT not in _put_off(Desk())["reason"]
+    gh = Desk(members=("Me", "ana"))
+    row = closer.icebox_issue(REF, until="90d", now=NOW, **_kw(gh))
+    assert closer.LEFT_OUT not in row["reason"]  # no reason was given
+
+
+def test_a_step_is_named_by_its_label_where_others_read():
+    gh = Desk(members=("Me", "ana"))
+    _ran(gh, ran_label="step s3 of run plan p")
+    assert "step s3 of run plan p" in gh.said[0]
 
 
 def test_who_reported_is_left_out_with_the_note():
     shared, alone = Desk(members=("Me", "ana")), Desk()
-    for gh in (shared, alone):
+    who = {shared: dict(members=("Me", "ana")), alone: {}}
+    for gh in who:
         row = closer.task_done(REF, outcome="needs-owner", by="ana-bot", now=NOW, **_kw(gh))
         assert row["by"] == "ana-bot"
+        assert (closer.LEFT_OUT in row["reason"]) is (gh is shared)
+        check = closer.record_check(REF, "done", by="ana-bot", now=NOW, **_kw(Desk(**who[gh])))
+        assert check["by"] == "ana-bot"
+        assert (closer.LEFT_OUT in check["reason"]) is (gh is shared)
     assert "ana-bot" not in shared.said[0] and "ana-bot" in alone.said[0]
 
 
@@ -133,6 +147,9 @@ def test_a_callers_own_template_that_names_the_decision_is_not_called_left_out()
         [item], batch="b", template_public="Settled: {decision}", **_kw(gh)
     )
     assert "sell the boat" in gh.said[0] and row["reason"] == "recorded"
+    # words of the neutral text itself: still said to be left out
+    row = _decided(Desk(members=("Me", "ana")), decision="elsewhere")
+    assert closer.LEFT_OUT in row["reason"]
 
 
 def test_a_check_with_nothing_to_leave_out_does_not_say_so():
