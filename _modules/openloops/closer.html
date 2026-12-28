@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=efd67cf6"></script>
+    <script src="../../_static/documentation_options.js?v=4baef8ef"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.334" />
+  <meta name="docsearch:version" content="0.1.335" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1081,9 +1081,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    it, not even the person): a caller takes that as shared.</span>
 
 <span class="sd">    It decides where the least evidence is asked for, a close on the person's spoken word</span>
-<span class="sd">    (:mod:`openloops.word_close`), and where the person's own words are shown (the</span>
-<span class="sd">    icebox's reason). The writers here need a passing check, or write a comment, a label</span>
-<span class="sd">    or missing lines, and count outside collaborators (:func:`refusal`).</span>
+<span class="sd">    (:mod:`openloops.word_close`), and where a comment shows the person's own words and</span>
+<span class="sd">    commands (:func:`_sole_reader`). Whether the writers here may write at all</span>
+<span class="sd">    counts outside collaborators (:func:`refusal`).</span>
 
 <span class="sd">    &gt;&gt;&gt; other_readers('me/r', login='me', gh=lambda args: (0, '2\\n1\\n'))  # two pages</span>
 <span class="sd">    3</span>
@@ -1108,6 +1108,26 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">login</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gh</span><span class="p">:</span> <span class="n">Gh</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a comment on *issue* (:func:`read_issue`) may carry the person's own words</span>
+<span class="sd">    and commands: its repository is private and nobody else has access to it</span>
+<span class="sd">    (:func:`other_readers`; unreadable counts as shared). Elsewhere the text is neutral.</span>
+
+<span class="sd">    &gt;&gt;&gt; issue = {'ref': 'me/r#1', 'private': True}</span>
+<span class="sd">    &gt;&gt;&gt; _sole_reader(issue, login='me', gh=lambda args: (0, '0\\n'))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _sole_reader(issue, login='me', gh=lambda args: (0, '4\\n'))</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">home</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span> <span class="ow">and</span> <span class="n">other_readers</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+
+
+<span class="c1">#: What stands in a comment for text left out of it, and what the result row adds then.</span>
+<span class="n">WITHHELD</span> <span class="o">=</span> <span class="s2">"(withheld: other people may read this repository)"</span>
+<span class="n">LEFT_OUT</span> <span class="o">=</span> <span class="s2">"the comment leaves the text out: other people may read this repository"</span>
 
 
 <div class="viewcode-block" id="read_issue">
@@ -1329,28 +1349,26 @@ window.runMermaid = runMermaid;</script>
     <span class="n">code</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-    <span class="n">shown_note</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">shown_note</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">vacuous</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">fault</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">CANNOT_FAIL</span><span class="p">,</span>
     <span class="n">two_commands</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The one comment. ``vacuous`` (a check whose pass says nothing, #400) says why the task</span>
-<span class="sd">    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown on a private</span>
-<span class="sd">    repository) formats the command and the check as Markdown code. ``by`` names who</span>
-<span class="sd">    reported; ``note`` is the reason a report-only outcome gives."""</span>
+<span class="sd">    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown where</span>
+<span class="sd">    nobody else reads the repository) formats the command and the check as Markdown code. ``by`` names who</span>
+<span class="sd">    reported; ``note`` is the reason a report-only outcome gives: ``shown_note`` shows both."""</span>
     <span class="n">show</span> <span class="o">=</span> <span class="n">_code</span> <span class="k">if</span> <span class="n">code</span> <span class="k">else</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">text</span><span class="p">:</span> <span class="n">text</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="n">REPORT_ONLY</span><span class="p">:</span>
-        <span class="n">who_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" by </span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">by</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_WHO</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">by</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">who_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" by </span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">by</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_WHO</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">by</span> <span class="ow">and</span> <span class="n">shown_note</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Reported **</span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">**</span><span class="si">{</span><span class="n">who_</span><span class="si">}</span><span class="s2">: this task could not be finished. "</span>
             <span class="s2">"Nothing was closed."</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">note</span> <span class="ow">and</span> <span class="n">_said</span><span class="p">(</span><span class="n">note</span><span class="p">,</span> <span class="n">MAX_NOTE</span><span class="p">):</span>
             <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Why: </span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">note</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_NOTE</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-                <span class="k">if</span> <span class="n">shown_note</span>
-                <span class="k">else</span> <span class="s2">"Why: (withheld: this repository is public)"</span>
+                <span class="sa">f</span><span class="s2">"Why: </span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">note</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_NOTE</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">shown_note</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"Why: </span><span class="si">{</span><span class="n">WITHHELD</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">_marker</span><span class="p">(</span><span class="n">attempt</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">by</span><span class="p">:</span>
@@ -1397,13 +1415,23 @@ window.runMermaid = runMermaid;</script>
     <span class="n">attempt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
     <span class="n">deliver</span><span class="p">:</span> <span class="n">Deliver</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">shown</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written."""</span>
-    <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"reported"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"reported </span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">; nothing closed"</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written.</span>
+<span class="sd">    The note and ``by`` stay in the result row, whether the comment shows them (``shown``)</span>
+<span class="sd">    or not."""</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">note</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}{</span><span class="n">by</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">shown</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">said</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">LEFT_OUT</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"reported"</span><span class="p">,</span>
+        <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"reported </span><span class="si">{</span><span class="n">outcome</span><span class="si">}</span><span class="s2">; nothing closed</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span>
+        <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">attempt</span> <span class="o">=</span> <span class="n">attempt</span><span class="p">(</span><span class="s2">"reported"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">attempt</span><span class="p">)</span> <span class="k">else</span> <span class="n">attempt</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_comment</span><span class="p">(</span>
         <span class="s2">""</span><span class="p">,</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
-        <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">shown_note</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">)),</span>
+        <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">shown_note</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"comment"</span><span class="p">]</span> <span class="o">=</span> <span class="n">body</span>
@@ -1446,8 +1474,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    nothing closes and no label is written: action ``reported``). ``by`` names who</span>
 <span class="sd">    reported (a person, a browser agent, a script). ``ran`` is a one-line description of what ran (it is</span>
 <span class="sd">    scrubbed before it is posted); ``ran_label`` names it without its text (``"step s3 of</span>
-<span class="sd">    run plan p (ab12cd34)"``), and is what a comment on a repository that is not private</span>
-<span class="sd">    says instead of the command and the check. ``check`` overrides the issue's own ``**Verify:**``</span>
+<span class="sd">    run plan p (ab12cd34)"``), and is what a comment says instead of the command and the</span>
+<span class="sd">    check unless the repository is private and nobody else has access to it. ``check`` overrides the issue's own ``**Verify:**``</span>
 <span class="sd">    command; ``check_source`` says where it came from (``"run plan &lt;hash8&gt;"``).</span>
 
 <span class="sd">    ``attempt`` is the id the comment's marker carries, or a function from the decided</span>
@@ -1494,6 +1522,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_report_only</span><span class="p">(</span>
             <span class="n">result</span><span class="p">,</span> <span class="n">issue</span><span class="p">,</span> <span class="n">outcome</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span><span class="p">,</span>
             <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">shown</span><span class="o">=</span><span class="n">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">),</span>
         <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="n">own_check</span><span class="p">,</span> <span class="n">own_text</span> <span class="o">=</span> <span class="n">parse_verify</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
     <span class="n">command</span> <span class="o">=</span> <span class="p">(</span><span class="n">check</span> <span class="ow">or</span> <span class="n">own_check</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
@@ -1538,9 +1567,9 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"the check passes"</span> <span class="k">if</span> <span class="n">passed</span> <span class="k">else</span> <span class="s2">"the check does not pass yet"</span>
         <span class="p">)</span>
 
-    <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">private</span><span class="p">:</span>
-        <span class="c1"># A public issue is public: say which step ran and what the check returned,</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">shown</span><span class="p">:</span>
+        <span class="c1"># Other people may read it: say which step ran and what the check returned,</span>
         <span class="c1"># never the text of either (it can carry hosts, paths and tokens).</span>
         <span class="n">ran</span> <span class="o">=</span> <span class="n">ran_label</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"an owner-approved command"</span> <span class="k">if</span> <span class="n">ran</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="n">shown_check</span> <span class="o">=</span> <span class="p">(</span>
@@ -1558,7 +1587,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">check</span><span class="o">=</span><span class="n">shown_check</span><span class="p">,</span>
         <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
         <span class="n">attempt</span><span class="o">=</span><span class="n">attempt</span><span class="p">,</span>
-        <span class="n">code</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
+        <span class="n">code</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span>
         <span class="n">vacuous</span><span class="o">=</span><span class="n">vacuous</span><span class="p">,</span>
         <span class="n">fault</span><span class="o">=</span><span class="n">fault</span><span class="p">,</span>
         <span class="n">two_commands</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"two_commands"</span><span class="p">)),</span>
@@ -1700,9 +1729,8 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">who_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" by `</span><span class="si">{</span><span class="n">by</span><span class="si">}</span><span class="s2">`"</span> <span class="k">if</span> <span class="n">by</span> <span class="ow">and</span> <span class="n">shown</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"Checked</span><span class="si">{</span><span class="n">who_</span><span class="si">}</span><span class="s2">: **</span><span class="si">{</span><span class="n">VERDICTS</span><span class="p">[</span><span class="n">verdict</span><span class="p">]</span><span class="si">}</span><span class="s2">**."</span><span class="p">]</span>
-    <span class="n">withheld</span> <span class="o">=</span> <span class="s2">"(withheld: this repository is public)"</span>
     <span class="k">if</span> <span class="n">note</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Why: </span><span class="si">{</span><span class="n">_checker_text</span><span class="p">(</span><span class="n">note</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_NOTE</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">withheld</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Why: </span><span class="si">{</span><span class="n">_checker_text</span><span class="p">(</span><span class="n">note</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_NOTE</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">WITHHELD</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">verdict</span> <span class="ow">in</span> <span class="n">PROPOSALS</span><span class="p">:</span>
         <span class="n">what</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"done"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"close it: `ol done </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">` closes it when its check passes"</span><span class="p">,</span>
@@ -1712,7 +1740,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proposed: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">proposal</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Proposal: </span><span class="si">{</span><span class="n">_checker_text</span><span class="p">(</span><span class="n">proposal</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_PROPOSAL</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">withheld</span><span class="si">}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"Proposal: </span><span class="si">{</span><span class="n">_checker_text</span><span class="p">(</span><span class="n">proposal</span><span class="p">,</span><span class="w"> </span><span class="n">MAX_PROPOSAL</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">WITHHELD</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Nothing was closed or edited: this is a proposal for you."</span><span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="n">note_digest</span><span class="p">(</span><span class="n">verdict</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">proposal</span><span class="p">)</span>
@@ -1741,16 +1769,17 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    It never closes, edits or labels: a ``done``, ``not-needed`` or ``needs-edit`` verdict</span>
 <span class="sd">    is written as a proposal. Every condition of :func:`refusal` holds, as for a report.</span>
-<span class="sd">    The note and the proposal are scrubbed, capped, put in inline code, and withheld on</span>
-<span class="sd">    a repository that is not private (the result row keeps them, for the person). ``by``</span>
-<span class="sd">    is a short name (letters, digits, ``.@-``), shown only on a private repository.</span>
+<span class="sd">    The note and the proposal are scrubbed, capped, put in inline code, and withheld</span>
+<span class="sd">    unless the repository is private and nobody else has access to it (the result row keeps</span>
+<span class="sd">    them, for the person). ``by`` is a short name (letters, digits, ``.@-``), shown only there.</span>
 <span class="sd">    Posting again when the newest check already says the same verdict, the same note, the</span>
 <span class="sd">    same UTC day, posts nothing (only the person's own comments are read, so nobody else</span>
 <span class="sd">    can silence or fake one); a different verdict or note in between is a new check, and</span>
 <span class="sd">    so is one after the issue changed (edited, renamed or reopened): the last one is then</span>
 <span class="sd">    about an earlier state of it.</span>
 
-<span class="sd">    Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is</span>
+<span class="sd">    Returns ``{ref, verdict, action, reason, title, proposal, proposal_text, commented,</span>
+<span class="sd">    note, by}`` (``proposal``: whether the verdict proposes something): ``action`` is</span>
 <span class="sd">    ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or</span>
 <span class="sd">    ``error`` (``gh`` failed: retry).</span>
 <span class="sd">    """</span>
@@ -1775,8 +1804,10 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
         <span class="s2">"title"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
         <span class="s2">"proposal"</span><span class="p">:</span> <span class="n">verdict</span> <span class="ow">in</span> <span class="n">PROPOSALS</span><span class="p">,</span>
+        <span class="s2">"proposal_text"</span><span class="p">:</span> <span class="n">proposal</span><span class="p">,</span>
         <span class="s2">"commented"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
         <span class="s2">"note"</span><span class="p">:</span> <span class="n">note</span><span class="p">,</span>
+        <span class="s2">"by"</span><span class="p">:</span> <span class="n">by</span><span class="p">,</span>
     <span class="p">}</span>
     <span class="n">deliver</span> <span class="o">=</span> <span class="n">deliver</span> <span class="ow">or</span> <span class="n">GhDeliver</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
@@ -1816,17 +1847,19 @@ window.runMermaid = runMermaid;</script>
             <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"already checked </span><span class="si">{</span><span class="n">verdict</span><span class="si">}</span><span class="s2"> today, with this note; nothing new posted"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_check_comment</span><span class="p">(</span>
-        <span class="n">verdict</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">proposal</span><span class="o">=</span><span class="n">proposal</span><span class="p">,</span>
-        <span class="n">shown</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">)),</span> <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
+        <span class="n">verdict</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">proposal</span><span class="o">=</span><span class="n">proposal</span><span class="p">,</span> <span class="n">shown</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">by</span> <span class="ow">or</span> <span class="n">note</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="p">(</span><span class="n">verdict</span> <span class="ow">in</span> <span class="n">PROPOSALS</span> <span class="ow">and</span> <span class="n">proposal</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">shown</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">said</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">LEFT_OUT</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-record"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-record"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"dry run</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"commented"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ok</span>
     <span class="k">if</span> <span class="n">ok</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"checked: </span><span class="si">{</span><span class="n">verdict</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"recorded"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"checked: </span><span class="si">{</span><span class="n">verdict</span><span class="si">}{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
@@ -1838,10 +1871,11 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: A batch's marker name: what makes posting it again a no-op.</span>
 <span class="n">_DECISION_BATCH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"</span><span class="p">)</span>
 <span class="n">DECISION_MARKER_PREFIX</span> <span class="o">=</span> <span class="s2">"openloops-decision "</span>
-<span class="c1">#: How a decision reads on a private repository (``{decision}``, ``{next}``).</span>
+<span class="c1">#: How a decision reads on a private repository nobody else has access to</span>
+<span class="c1">#: (``{decision}``, ``{next}``).</span>
 <span class="n">DFLT_DECISION_PRIVATE</span> <span class="o">=</span> <span class="s2">"**Decision recorded:** </span><span class="si">{decision}</span><span class="se">\n\n</span><span class="s2">**Next:** </span><span class="si">{next}</span><span class="s2">"</span>
 <span class="c1">#: How it reads on any other repository: a neutral line that names no decision and no</span>
-<span class="c1">#: rationale (a public tracker), unless the item brings its own ``public`` text. All</span>
+<span class="c1">#: rationale (other people read it), unless the item brings its own ``public`` text. All</span>
 <span class="c1">#: text passes through :func:`openloops.egress.scrub`; a credential withholds it.</span>
 <span class="n">DFLT_DECISION_PUBLIC</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"A decision on this issue was recorded; it is followed up elsewhere."</span>
@@ -1902,14 +1936,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_decision_comment</span><span class="p">(</span>
-    <span class="n">item</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">item</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">shown</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">decision</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"decision"</span><span class="p">))</span>
     <span class="n">after</span> <span class="o">=</span> <span class="n">_plain</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"nothing more on this issue"</span>
     <span class="n">own</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public"</span><span class="p">)</span>
     <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">_plain</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="n">private</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">own</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="n">shown</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">own</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
         <span class="k">else</span> <span class="n">template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">decision</span><span class="o">=</span><span class="n">decision</span><span class="p">,</span> <span class="nb">next</span><span class="o">=</span><span class="n">after</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1939,10 +1973,11 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Record each accepted decision on its issue: one comment, once per *batch* (#112).</span>
 
 <span class="sd">    *items* are ``{id: "owner/repo#N", decision, next, public?}`` (``decision_line`` is read</span>
-<span class="sd">    as ``decision``). ``public`` replaces the rendered text on a repository that is not</span>
-<span class="sd">    private. A comment by your own login ending with this batch's marker means it was</span>
+<span class="sd">    as ``decision``). ``template_private`` is for a private repository nobody else has</span>
+<span class="sd">    access to; anywhere else the text is ``template_public``, or the item's ``public``. A</span>
+<span class="sd">    comment by your own login ending with this batch's marker means it was</span>
 <span class="sd">    posted already: a retried batch posts nothing twice. Returns one row per item:</span>
-<span class="sd">    ``{id, action, reason, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,</span>
+<span class="sd">    ``{id, action, reason, decision?, next?, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,</span>
 <span class="sd">    with the text), ``skipped`` (closed, refused, already recorded, no decision) or</span>
 <span class="sd">    ``error`` (``gh`` failed: retry the batch).</span>
 <span class="sd">    """</span>
@@ -1996,24 +2031,28 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">marker</span> <span class="ow">in</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comment_last_lines"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
             <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"already recorded in this batch"</span>
             <span class="k">continue</span>
-        <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
+        <span class="n">shown</span> <span class="o">=</span> <span class="n">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">body</span> <span class="o">=</span> <span class="n">_decision_comment</span><span class="p">(</span>
                 <span class="n">item</span><span class="p">,</span>
                 <span class="n">batch</span><span class="o">=</span><span class="n">batch</span><span class="p">,</span>
-                <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
-                <span class="n">template</span><span class="o">=</span><span class="n">template_private</span> <span class="k">if</span> <span class="n">private</span> <span class="k">else</span> <span class="n">template_public</span><span class="p">,</span>
+                <span class="n">shown</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span>
+                <span class="n">template</span><span class="o">=</span><span class="n">template_private</span> <span class="k">if</span> <span class="n">shown</span> <span class="k">else</span> <span class="n">template_public</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="n">row</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
             <span class="k">continue</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">line</span> <span class="o">:=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"public"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">told</span> <span class="o">=</span> <span class="n">shown</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"</span><span class="si">{decision}</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">template_public</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">own</span><span class="p">)</span>
+        <span class="n">left_out</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">told</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">LEFT_OUT</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">decision</span><span class="o">=</span><span class="n">item</span><span class="p">[</span><span class="s2">"decision"</span><span class="p">],</span> <span class="nb">next</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-post"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
+            <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"would-post"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"dry run</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="n">ok</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">deliver</span><span class="o">.</span><span class="n">comment</span><span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">body</span><span class="p">)</span>
         <span class="n">row</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="n">action</span><span class="o">=</span><span class="s2">"posted"</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="s2">"error"</span><span class="p">,</span>
-            <span class="n">reason</span><span class="o">=</span><span class="s2">"recorded"</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"recorded</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">rows</span></div>
 
@@ -2284,17 +2323,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
     <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">thawed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="n">private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">shown</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The comment that puts an issue in the icebox (or takes it out), marker last.</span>
 
-<span class="sd">    On a repository that is not private the text is neutral (a date, nothing about the</span>
-<span class="sd">    person's tools); the reason is shown only when ``shown`` (nobody else reads it)."""</span>
+<span class="sd">    Unless ``shown`` (:func:`_sole_reader`) the text is neutral: a date, no reason</span>
+<span class="sd">    and nothing about the person's tools."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.icebox</span><span class="w"> </span><span class="kn">import</span> <span class="n">marker</span>
 
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">private</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">shown</span><span class="p">:</span>
         <span class="n">head</span> <span class="o">=</span> <span class="s2">"Thawed."</span> <span class="k">if</span> <span class="n">thawed</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"Put off until </span><span class="si">{</span><span class="n">until</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">; kept open."</span>
     <span class="k">elif</span> <span class="n">thawed</span><span class="p">:</span>
         <span class="n">head</span> <span class="o">=</span> <span class="s2">"**Thawed:** back in the lists (open loops, the board, Needs me)."</span>
@@ -2340,7 +2378,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    The reason (``why``) is written only on a private repository nobody but the person</span>
 <span class="sd">    can read (no other collaborator or member); elsewhere it stays in the result row.</span>
 
-<span class="sd">    Returns ``{ref, action, reason, title, until, was_until, why_shown}``: ``action`` is</span>
+<span class="sd">    Returns ``{ref, action, reason, title, until, was_until, why, why_shown}``: ``action`` is</span>
 <span class="sd">    ``iceboxed``, ``thawed``, ``already``, ``would-icebox``/``would-thaw`` (dry run),</span>
 <span class="sd">    ``refused`` or ``error``; ``was_until`` is the date the newest marker held."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.icebox</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -2355,7 +2393,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">at</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
     <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"refused"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-                              <span class="s2">"until"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"was_until"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"why_shown"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+                              <span class="s2">"until"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"was_until"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">,</span> <span class="s2">"why_shown"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
     <span class="n">deliver</span> <span class="o">=</span> <span class="n">deliver</span> <span class="ow">or</span> <span class="n">GhDeliver</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span>
     <span class="n">login</span> <span class="o">=</span> <span class="n">_login</span><span class="p">(</span><span class="n">gh</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">login</span>
     <span class="k">try</span><span class="p">:</span>  <span class="c1"># "today" is the person's own day, not UTC's</span>
@@ -2408,18 +2446,17 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="n">result</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">until_date</span><span class="p">)</span> <span class="k">if</span> <span class="n">until_date</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="n">private</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">issue</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">))</span>
-    <span class="n">home</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">shown</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">why</span><span class="p">)</span> <span class="ow">and</span> <span class="n">private</span> <span class="ow">and</span> <span class="n">other_readers</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
-    <span class="n">result</span><span class="p">[</span><span class="s2">"why_shown"</span><span class="p">]</span> <span class="o">=</span> <span class="n">shown</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">_sole_reader</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">login</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">gh</span><span class="o">=</span><span class="n">gh</span><span class="p">)</span>
+    <span class="n">result</span><span class="p">[</span><span class="s2">"why_shown"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">why</span><span class="p">)</span> <span class="ow">and</span> <span class="n">shown</span>
+    <span class="n">left_out</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">LEFT_OUT</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="p">(</span><span class="n">why</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">shown</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">_icebox_comment</span><span class="p">(</span>
-        <span class="n">until</span><span class="o">=</span><span class="n">until_date</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">thawed</span><span class="o">=</span><span class="n">thaw</span><span class="p">,</span> <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span>
-        <span class="n">shown</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
+        <span class="n">until</span><span class="o">=</span><span class="n">until_date</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">at</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">thawed</span><span class="o">=</span><span class="n">thaw</span><span class="p">,</span> <span class="n">shown</span><span class="o">=</span><span class="n">shown</span><span class="p">,</span>
+        <span class="n">ref</span><span class="o">=</span><span class="n">issue</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="n">action</span><span class="o">=</span><span class="s2">"would-thaw"</span> <span class="k">if</span> <span class="n">thaw</span> <span class="k">else</span> <span class="s2">"would-icebox"</span><span class="p">,</span>
-            <span class="n">reason</span><span class="o">=</span><span class="s2">"dry run"</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"dry run</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">comment</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
@@ -2449,9 +2486,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"the comment failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">if</span> <span class="n">thaw</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"thawed"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"back in the lists"</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"thawed"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"back in the lists</span><span class="si">{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="s2">"iceboxed"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"iceboxed until </span><span class="si">{</span><span class="n">until_date</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">action</span><span class="o">=</span><span class="s2">"iceboxed"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"iceboxed until </span><span class="si">{</span><span class="n">until_date</span><span class="si">}{</span><span class="n">left_out</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
 
 </pre></div>
