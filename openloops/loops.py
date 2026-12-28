@@ -548,22 +548,38 @@ def fired_at(loop: Loop) -> datetime | None:
 
 
 def _copy_left(loop: Loop, now: datetime) -> bool:
-    """Whether a closed loop may still have a copy in the channel, from its log: one was
-    scheduled or pushed there and not taken back since. ``armed`` alone cannot say: it is
-    the *next* delivery, and a loop that was just pushed or brought back has none yet.
+    """Whether a loop that was closed, or that is open and was filed again, may still have
+    the copy from before that in the channel, by its log: one was scheduled or pushed there
+    and not taken back since. ``armed`` alone cannot say: it is the *next* delivery, and a
+    loop that was just pushed or brought back has none yet. ``False`` for an open loop
+    whose copy came after it was last filed: that one is the reminder it waits on.
 
     A send the channel failed may have arrived all the same (it timed out): that copy is
     asked for once, and a copy known to be there until the channel has taken it back.
-    ``False`` for a loop closed longer than :data:`COPY_KEPT` ago.
+    ``False`` for a loop closed, or filed, longer than :data:`COPY_KEPT` ago.
 
     >>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
     >>> pushed = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
     >>> closed = complete(pushed, now)
     >>> _copy_left(closed, now), _copy_left(mark(closed, now, "disarmed"), now)
     (True, False)
+    >>> _copy_left(pushed, now), _copy_left(snooze(pushed, now + timedelta(days=9), now), now)
+    (False, True)
     """
-    closed = next((e for e in reversed(loop.log) if e.get("event") in TERMINAL), {})
-    if not closed.get("at") or now - to_utc(closed["at"]) > COPY_KEPT:
+    answers = OWNER_EVENTS if loop.open else TERMINAL
+    last = next(
+        (
+            i
+            for i, e in reversed(list(enumerate(loop.log)))
+            if e.get("event") in answers
+        ),
+        None,
+    )
+    if last is None or not (at := loop.log[last].get("at")):
+        return False
+    if now - to_utc(at) > COPY_KEPT:
+        return False
+    if loop.open and any(e.get("event") in ("armed", "woke") for e in loop.log[last:]):
         return False
     asked = False
     for entry in reversed(loop.log):
@@ -667,8 +683,8 @@ def evaluate(
     - ``woke``: due and armed, so the channel has delivered it; the loop now needs its
       owner (``input-required``).
     - ``disarm``: closed while the channel may hold a copy (scheduled, or pushed and not
-      taken back), or moved (snoozed) outside the horizon while armed at its old time:
-      cancel the channel's copy.
+      taken back), or moved outside the horizon, or left without a time, while the
+      channel may hold the copy for its old time: cancel the channel's copy.
     - ``rearm``: fired and still open, so it comes back at ``at`` (the next morning),
       under the ``rearm`` policy (:class:`Rearm`: a cap per loop, a budget per morning;
       ``None`` turns it off). A loop the policy will not bring back waits in the review.
@@ -694,16 +710,17 @@ def evaluate(
             if loop.armed or _copy_left(loop, now):
                 actions.append({"action": "disarm", "id": loop.id})
             continue
-        if loop.armed and not armed_here:
-            # Moved while armed: re-armed below if still inside the horizon, else cancelled.
-            if (
-                loop.proposed_by
-                or when is None
-                or loop.state != "submitted"
-                or when - now > horizon
-            ):
-                actions.append({"action": "disarm", "id": loop.id})
-                continue
+        # Moved while the channel holds the old copy: scheduled again below, in its place,
+        # if still inside the horizon, else cancelled.
+        away = when is None or when - now > horizon
+        if loop.armed:
+            unwanted = away or loop.proposed_by or loop.state != "submitted"
+            moved = not armed_here and unwanted
+        else:
+            moved = away and _copy_left(loop, now)
+        if moved:
+            actions.append({"action": "disarm", "id": loop.id})
+            continue
         if loop.proposed_by or when is None or loop.state != "submitted":
             continue
         if when <= now:
