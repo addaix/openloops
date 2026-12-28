@@ -320,9 +320,9 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
     it, not even the person): a caller takes that as shared.
 
     It decides where the least evidence is asked for, a close on the person's spoken word
-    (:mod:`openloops.word_close`), and where the person's own words are shown (the
-    icebox's reason). The writers here need a passing check, or write a comment, a label
-    or missing lines, and count outside collaborators (:func:`refusal`).
+    (:mod:`openloops.word_close`), and where a comment shows the person's own words and
+    commands (:func:`_sole_reader`). Whether the writers here may write at all
+    counts outside collaborators (:func:`refusal`).
 
     >>> other_readers('me/r', login='me', gh=lambda args: (0, '2\\n1\\n'))  # two pages
     3
@@ -346,6 +346,26 @@ def other_readers(repo: str, *, login: str, gh: Gh = _gh_cli) -> int | None:
         return sum(int(n) for n in pages)
     except ValueError:
         return None
+
+
+def _sole_reader(issue: Mapping[str, Any], *, login: str, gh: Gh) -> bool:
+    """Whether a comment on *issue* (:func:`read_issue`) may carry the person's own words
+    and commands: its repository is private and nobody else has access to it
+    (:func:`other_readers`; unreadable counts as shared). Elsewhere the text is neutral.
+
+    >>> issue = {'ref': 'me/r#1', 'private': True}
+    >>> _sole_reader(issue, login='me', gh=lambda args: (0, '0\\n'))
+    True
+    >>> _sole_reader(issue, login='me', gh=lambda args: (0, '4\\n'))
+    False
+    """
+    home = issue["ref"].split("#")[0]
+    return bool(issue.get("private")) and other_readers(home, login=login, gh=gh) == 0
+
+
+#: What stands in a comment for text left out of it, and what the result row adds then.
+WITHHELD = "(withheld: other people may read this repository)"
+LEFT_OUT = "the comment leaves the text out: other people may read this repository"
 
 
 def read_issue(
@@ -567,8 +587,8 @@ def _comment(
     two_commands: bool = False,
 ) -> str:
     """The one comment. ``vacuous`` (a check whose pass says nothing, #400) says why the task
-    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown on a private
-    repository) formats the command and the check as Markdown code. ``by`` names who
+    stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown where
+    nobody else reads the repository) formats the command and the check as Markdown code. ``by`` names who
     reported; ``note`` is the reason a report-only outcome gives."""
     show = _code if code else (lambda text: text)
     lines = []
@@ -580,9 +600,7 @@ def _comment(
         )
         if note and _said(note, MAX_NOTE):
             lines.append(
-                f"Why: {_said(note, MAX_NOTE)}"
-                if shown_note
-                else "Why: (withheld: this repository is public)"
+                f"Why: {_said(note, MAX_NOTE)}" if shown_note else f"Why: {WITHHELD}"
             )
         return "\n\n".join(lines) + "\n\n" + _marker(attempt) + "\n"
     if by:
@@ -629,13 +647,20 @@ def _report_only(
     attempt: str | Callable[[str], str],
     deliver: Deliver,
     dry_run: bool,
+    shown: bool,
 ) -> dict[str, Any]:
-    """A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written."""
-    result.update(action="reported", reason=f"reported {outcome}; nothing closed")
+    """A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written.
+    The note stays in the result row, whether the comment shows it (``shown``) or not."""
+    left_out = "" if shown or not note.strip() else f"; {LEFT_OUT}"
+    result.update(
+        action="reported",
+        reason=f"reported {outcome}; nothing closed{left_out}",
+        note=note,
+    )
     attempt = attempt("reported") if callable(attempt) else attempt
     body = _comment(
         "", outcome, source="", check="", status=None, attempt=attempt, by=by,
-        note=note, shown_note=bool(issue.get("private")),
+        note=note, shown_note=shown,
     )  # fmt: skip
     if dry_run:
         result["comment"] = body
@@ -676,8 +701,8 @@ def report(
     nothing closes and no label is written: action ``reported``). ``by`` names who
     reported (a person, a browser agent, a script). ``ran`` is a one-line description of what ran (it is
     scrubbed before it is posted); ``ran_label`` names it without its text (``"step s3 of
-    run plan p (ab12cd34)"``), and is what a comment on a repository that is not private
-    says instead of the command and the check. ``check`` overrides the issue's own ``**Verify:**``
+    run plan p (ab12cd34)"``), and is what a comment says instead of the command and the
+    check unless the repository is private and nobody else has access to it. ``check`` overrides the issue's own ``**Verify:**``
     command; ``check_source`` says where it came from (``"run plan <hash8>"``).
 
     ``attempt`` is the id the comment's marker carries, or a function from the decided
@@ -724,6 +749,7 @@ def report(
         return _report_only(
             result, issue, outcome, by=by, note=note, attempt=attempt,
             deliver=deliver, dry_run=dry_run,
+            shown=_sole_reader(issue, login=login, gh=gh),
         )  # fmt: skip
     own_check, own_text = parse_verify(issue.get("body") or "")
     command = (check or own_check or "").strip()
@@ -768,9 +794,9 @@ def report(
             "the check passes" if passed else "the check does not pass yet"
         )
 
-    private = bool(issue.get("private"))
-    if not private:
-        # A public issue is public: say which step ran and what the check returned,
+    shown = _sole_reader(issue, login=login, gh=gh)
+    if not shown:
+        # Other people may read it: say which step ran and what the check returned,
         # never the text of either (it can carry hosts, paths and tokens).
         ran = ran_label or ("an owner-approved command" if ran else "")
         shown_check = (
@@ -788,7 +814,7 @@ def report(
         check=shown_check,
         status=status,
         attempt=attempt,
-        code=private,
+        code=shown,
         vacuous=vacuous,
         fault=fault,
         two_commands=bool(result.get("two_commands")),
@@ -926,9 +952,8 @@ def _check_comment(
 
     who_ = f" by `{by}`" if by and shown else ""
     lines = [f"Checked{who_}: **{VERDICTS[verdict]}**."]
-    withheld = "(withheld: this repository is public)"
     if note.strip():
-        lines.append(f"Why: {_checker_text(note, MAX_NOTE) if shown else withheld}")
+        lines.append(f"Why: {_checker_text(note, MAX_NOTE) if shown else WITHHELD}")
     if verdict in PROPOSALS:
         what = {
             "done": f"close it: `ol done {ref}` closes it when its check passes",
@@ -938,7 +963,7 @@ def _check_comment(
         lines.append(f"Proposed: {what}.")
         if proposal.strip():
             lines.append(
-                f"Proposal: {_checker_text(proposal, MAX_PROPOSAL) if shown else withheld}"
+                f"Proposal: {_checker_text(proposal, MAX_PROPOSAL) if shown else WITHHELD}"
             )
         lines.append("Nothing was closed or edited: this is a proposal for you.")
     n = note_digest(verdict, note, proposal)
@@ -965,16 +990,17 @@ def record_check(
 
     It never closes, edits or labels: a ``done``, ``not-needed`` or ``needs-edit`` verdict
     is written as a proposal. Every condition of :func:`refusal` holds, as for a report.
-    The note and the proposal are scrubbed, capped, put in inline code, and withheld on
-    a repository that is not private (the result row keeps them, for the person). ``by``
-    is a short name (letters, digits, ``.@-``), shown only on a private repository.
+    The note and the proposal are scrubbed, capped, put in inline code, and withheld
+    unless the repository is private and nobody else has access to it (the result row keeps
+    them, for the person). ``by`` is a short name (letters, digits, ``.@-``), shown only there.
     Posting again when the newest check already says the same verdict, the same note, the
     same UTC day, posts nothing (only the person's own comments are read, so nobody else
     can silence or fake one); a different verdict or note in between is a new check, and
     so is one after the issue changed (edited, renamed or reopened): the last one is then
     about an earlier state of it.
 
-    Returns ``{ref, verdict, action, reason, title, proposal, commented, note}``: ``action`` is
+    Returns ``{ref, verdict, action, reason, title, proposal, proposal_text, commented,
+    note}`` (``proposal``: whether the verdict proposes something): ``action`` is
     ``recorded``, ``already-recorded``, ``would-record`` (dry run), ``refused`` or
     ``error`` (``gh`` failed: retry).
     """
@@ -999,6 +1025,7 @@ def record_check(
         "reason": "",
         "title": "",
         "proposal": verdict in PROPOSALS,
+        "proposal_text": proposal,
         "commented": False,
         "note": note,
     }
@@ -1040,17 +1067,19 @@ def record_check(
             reason=f"already checked {verdict} today, with this note; nothing new posted",
         )
         return result
+    shown = _sole_reader(issue, login=login, gh=gh)
     body = _check_comment(
-        verdict, at=at, by=by, note=note, proposal=proposal,
-        shown=bool(issue.get("private")), ref=issue["ref"],
+        verdict, at=at, by=by, note=note, proposal=proposal, shown=shown, ref=issue["ref"],
     )  # fmt: skip
+    said = note.strip() or (verdict in PROPOSALS and proposal.strip())
+    left_out = "" if shown or not said else f"; {LEFT_OUT}"
     if dry_run:
-        result.update(action="would-record", reason="dry run", comment=body)
+        result.update(action="would-record", reason=f"dry run{left_out}", comment=body)
         return result
     ok, detail = deliver.comment(issue["ref"], body)
     result["commented"] = ok
     if ok:
-        result.update(action="recorded", reason=f"checked: {verdict}")
+        result.update(action="recorded", reason=f"checked: {verdict}{left_out}")
     else:
         result.update(action="error", reason=f"the comment failed: {detail}")
     return result
@@ -1061,10 +1090,11 @@ def record_check(
 #: A batch's marker name: what makes posting it again a no-op.
 _DECISION_BATCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 DECISION_MARKER_PREFIX = "openloops-decision "
-#: How a decision reads on a private repository (``{decision}``, ``{next}``).
+#: How a decision reads on a private repository nobody else has access to
+#: (``{decision}``, ``{next}``).
 DFLT_DECISION_PRIVATE = "**Decision recorded:** {decision}\n\n**Next:** {next}"
 #: How it reads on any other repository: a neutral line that names no decision and no
-#: rationale (a public tracker), unless the item brings its own ``public`` text. All
+#: rationale (other people read it), unless the item brings its own ``public`` text. All
 #: text passes through :func:`openloops.egress.scrub`; a credential withholds it.
 DFLT_DECISION_PUBLIC = (
     "A decision on this issue was recorded; it is followed up elsewhere."
@@ -1122,14 +1152,14 @@ _MENTION = re.compile(r"(?<![\w`])(@[A-Za-z0-9][A-Za-z0-9-]*(?:/[\w.-]+)?)")
 
 
 def _decision_comment(
-    item: Mapping[str, Any], *, batch: str, private: bool, template: str
+    item: Mapping[str, Any], *, batch: str, shown: bool, template: str
 ) -> str:
     decision = _plain(item.get("decision"))
     after = _plain(item.get("next")) or "nothing more on this issue"
     own = item.get("public")
     text = (
         _plain(own, lines=True)
-        if (not private and isinstance(own, str) and own.strip())
+        if (not shown and isinstance(own, str) and own.strip())
         else template.format(decision=decision, next=after)
     )
     try:
@@ -1157,10 +1187,11 @@ def record_decisions(
     """Record each accepted decision on its issue: one comment, once per *batch* (#112).
 
     *items* are ``{id: "owner/repo#N", decision, next, public?}`` (``decision_line`` is read
-    as ``decision``). ``public`` replaces the rendered text on a repository that is not
-    private. A comment by your own login ending with this batch's marker means it was
+    as ``decision``). ``template_private`` is for a private repository nobody else has
+    access to; anywhere else the text is ``template_public``, or the item's ``public``. A
+    comment by your own login ending with this batch's marker means it was
     posted already: a retried batch posts nothing twice. Returns one row per item:
-    ``{id, action, reason, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,
+    ``{id, action, reason, decision?, next?, comment?}`` with ``action`` ``posted``, ``would-post`` (dry run,
     with the text), ``skipped`` (closed, refused, already recorded, no decision) or
     ``error`` (``gh`` failed: retry the batch).
     """
@@ -1214,24 +1245,26 @@ def record_decisions(
         if marker in (line.strip() for line in issue.get("comment_last_lines") or ()):
             row["reason"] = "already recorded in this batch"
             continue
-        private = bool(issue.get("private"))
+        shown = _sole_reader(issue, login=login, gh=gh)
         try:
             body = _decision_comment(
                 item,
                 batch=batch,
-                private=private,
-                template=template_private if private else template_public,
+                shown=shown,
+                template=template_private if shown else template_public,
             )
         except ValueError as exc:
             row["reason"] = str(exc)
             continue
+        left_out = "" if shown else f"; {LEFT_OUT}"
+        row.update(decision=item["decision"], next=item.get("next") or "")
         if dry_run:
-            row.update(action="would-post", reason="dry run", comment=body)
+            row.update(action="would-post", reason=f"dry run{left_out}", comment=body)
             continue
         ok, detail = deliver.comment(issue["ref"], body)
         row.update(
             action="posted" if ok else "error",
-            reason="recorded" if ok else f"the comment failed: {detail}",
+            reason=f"recorded{left_out}" if ok else f"the comment failed: {detail}",
         )
     return rows
 
@@ -1498,17 +1531,16 @@ def _icebox_comment(
     at: datetime,
     why: str,
     thawed: bool,
-    private: bool,
     shown: bool,
     ref: str,
 ) -> str:
     """The comment that puts an issue in the icebox (or takes it out), marker last.
 
-    On a repository that is not private the text is neutral (a date, nothing about the
-    person's tools); the reason is shown only when ``shown`` (nobody else reads it)."""
+    Unless ``shown`` (:func:`_sole_reader`) the text is neutral: a date, no reason
+    and nothing about the person's tools."""
     from openloops.icebox import marker
 
-    if not private:
+    if not shown:
         head = "Thawed." if thawed else f"Put off until {until.isoformat()}; kept open."
     elif thawed:
         head = "**Thawed:** back in the lists (open loops, the board, Needs me)."
@@ -1620,13 +1652,11 @@ def icebox_issue(
         )
         return result
     result["until"] = str(until_date) if until_date else None
-    private = bool(issue.get("private"))
-    home = issue["ref"].split("#")[0]
-    shown = bool(why) and private and other_readers(home, login=login, gh=gh) == 0
-    result["why_shown"] = shown
+    shown = _sole_reader(issue, login=login, gh=gh)
+    result["why_shown"] = bool(why) and shown
     body = _icebox_comment(
-        until=until_date, at=at, why=why, thawed=thaw, private=private,
-        shown=shown, ref=issue["ref"],
+        until=until_date, at=at, why=why, thawed=thaw, shown=shown,
+        ref=issue["ref"],
     )  # fmt: skip
     if dry_run:
         result.update(
