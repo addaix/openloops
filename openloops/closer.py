@@ -581,7 +581,7 @@ def _comment(
     code: bool = False,
     by: str = "",
     note: str = "",
-    shown_note: bool = True,
+    shown_note: bool = False,
     vacuous: str = "",
     fault: str = CANNOT_FAIL,
     two_commands: bool = False,
@@ -589,11 +589,11 @@ def _comment(
     """The one comment. ``vacuous`` (a check whose pass says nothing, #400) says why the task
     stays open instead of an exit status, after its ``fault``. ``code`` (the text is the real command, shown where
     nobody else reads the repository) formats the command and the check as Markdown code. ``by`` names who
-    reported; ``note`` is the reason a report-only outcome gives."""
+    reported; ``note`` is the reason a report-only outcome gives: ``shown_note`` shows both."""
     show = _code if code else (lambda text: text)
     lines = []
     if outcome in REPORT_ONLY:
-        who_ = f" by {_said(by, MAX_WHO)}" if by else ""
+        who_ = f" by {_said(by, MAX_WHO)}" if by and shown_note else ""
         lines.append(
             f"Reported **{outcome}**{who_}: this task could not be finished. "
             "Nothing was closed."
@@ -650,12 +650,14 @@ def _report_only(
     shown: bool,
 ) -> dict[str, Any]:
     """A ``blocked`` or ``needs-owner`` report: one comment, nothing else is written.
-    The note stays in the result row, whether the comment shows it (``shown``) or not."""
-    left_out = "" if shown or not note.strip() else f"; {LEFT_OUT}"
+    The note and ``by`` stay in the result row, whether the comment shows them (``shown``)
+    or not."""
+    left_out = "" if shown or not (note.strip() or by.strip()) else f"; {LEFT_OUT}"
     result.update(
         action="reported",
         reason=f"reported {outcome}; nothing closed{left_out}",
         note=note,
+        by=by,
     )
     attempt = attempt("reported") if callable(attempt) else attempt
     body = _comment(
@@ -1256,7 +1258,8 @@ def record_decisions(
         except ValueError as exc:
             row["reason"] = str(exc)
             continue
-        left_out = "" if shown else f"; {LEFT_OUT}"
+        told = shown or _plain(item["decision"]) in body  # a caller's own template
+        left_out = "" if told else f"; {LEFT_OUT}"
         row.update(decision=item["decision"], next=item.get("next") or "")
         if dry_run:
             row.update(action="would-post", reason=f"dry run{left_out}", comment=body)
@@ -1584,7 +1587,7 @@ def icebox_issue(
     The reason (``why``) is written only on a private repository nobody but the person
     can read (no other collaborator or member); elsewhere it stays in the result row.
 
-    Returns ``{ref, action, reason, title, until, was_until, why_shown}``: ``action`` is
+    Returns ``{ref, action, reason, title, until, was_until, why, why_shown}``: ``action`` is
     ``iceboxed``, ``thawed``, ``already``, ``would-icebox``/``would-thaw`` (dry run),
     ``refused`` or ``error``; ``was_until`` is the date the newest marker held."""
     from openloops.icebox import (
@@ -1599,7 +1602,7 @@ def icebox_issue(
 
     at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     result: dict[str, Any] = {"ref": ref, "action": "refused", "reason": "", "title": "",
-                              "until": None, "was_until": None, "why_shown": False}  # fmt: skip
+                              "until": None, "was_until": None, "why": why, "why_shown": False}  # fmt: skip
     deliver = deliver or GhDeliver(gh)
     login = _login(gh) if login is None else login
     try:  # "today" is the person's own day, not UTC's
@@ -1654,6 +1657,7 @@ def icebox_issue(
     result["until"] = str(until_date) if until_date else None
     shown = _sole_reader(issue, login=login, gh=gh)
     result["why_shown"] = bool(why) and shown
+    left_out = f"; {LEFT_OUT}" if why.strip() and not shown else ""
     body = _icebox_comment(
         until=until_date, at=at, why=why, thawed=thaw, shown=shown,
         ref=issue["ref"],
@@ -1661,7 +1665,7 @@ def icebox_issue(
     if dry_run:
         result.update(
             action="would-thaw" if thaw else "would-icebox",
-            reason="dry run",
+            reason=f"dry run{left_out}",
             comment=body,
         )
         return result
@@ -1691,7 +1695,9 @@ def icebox_issue(
         result.update(action="error", reason=f"the comment failed: {detail}")
         return result
     if thaw:
-        result.update(action="thawed", reason="back in the lists")
+        result.update(action="thawed", reason=f"back in the lists{left_out}")
     else:
-        result.update(action="iceboxed", reason=f"iceboxed until {until_date}")
+        result.update(
+            action="iceboxed", reason=f"iceboxed until {until_date}{left_out}"
+        )
     return result

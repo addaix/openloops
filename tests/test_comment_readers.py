@@ -51,7 +51,7 @@ def _failed(gh):
 
 
 def _stuck(gh):
-    return closer.task_done(REF, outcome="blocked", note="the budget", now=NOW, **_kw(gh))
+    return closer.task_done(REF, outcome="blocked", note="the budget", by="ana-bot", now=NOW, **_kw(gh))
 
 
 def _checked(gh, **kw):
@@ -110,6 +110,29 @@ def test_the_result_keeps_what_the_comment_leaves_out():
         assert closer.LEFT_OUT in row["reason"]
     for write in (_stuck, _checked, _decided):
         assert closer.LEFT_OUT not in write(Desk())["reason"]
+
+
+def test_the_icebox_keeps_the_reason_its_comment_leaves_out():
+    row = _put_off(Desk(members=("Me", "ana")))
+    assert row["why"] == "the budget" and closer.LEFT_OUT in row["reason"]
+    assert closer.LEFT_OUT not in _put_off(Desk())["reason"]
+
+
+def test_who_reported_is_left_out_with_the_note():
+    shared, alone = Desk(members=("Me", "ana")), Desk()
+    for gh in (shared, alone):
+        row = closer.task_done(REF, outcome="needs-owner", by="ana-bot", now=NOW, **_kw(gh))
+        assert row["by"] == "ana-bot"
+    assert "ana-bot" not in shared.said[0] and "ana-bot" in alone.said[0]
+
+
+def test_a_callers_own_template_that_names_the_decision_is_not_called_left_out():
+    gh = Desk(members=("Me", "ana"))
+    item = {"id": REF, "decision": "sell the boat"}
+    (row,) = closer.record_decisions(
+        [item], batch="b", template_public="Settled: {decision}", **_kw(gh)
+    )
+    assert "sell the boat" in gh.said[0] and row["reason"] == "recorded"
 
 
 def test_a_check_with_nothing_to_leave_out_does_not_say_so():
