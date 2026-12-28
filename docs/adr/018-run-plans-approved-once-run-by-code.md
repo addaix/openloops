@@ -58,7 +58,7 @@ A board approval is deferred. The board store is writable by whoever holds the b
 
 ### 7. What a comment says
 
-On a private repository the closer's comment names the command and the check. On any other (or when visibility cannot be read) it names only the step ids, the plan and its hash prefix, and the check's exit status: command text can carry hosts, paths and tokens the egress scrub does not know. The comment's marker carries the outcome, so a later passing run on a once-failed task posts its own closing comment.
+On a private repository nobody else has access to (an organisation's members count), the closer's comment names the command and the check. On any other (or when the visibility or who has access cannot be read) it names only the step ids, the plan and its hash prefix, and the check's exit status: command text can carry hosts, paths and tokens the egress scrub does not know. The comment's marker carries the outcome, so a later passing run on a once-failed task posts its own closing comment.
 
 ### 8. Words
 
@@ -148,7 +148,7 @@ A publish plan's checks read `./package.json` while `run_task` ran them in the c
 
 ## Amendment (2026-12-06): comment code formatting, checks-only plans
 
-On a private repository the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; public repositories still get no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
+On a private repository nobody else has access to, the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; any other repository gets no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
 
 ## Amendment (2026-12-06): untracked steps, a clean environment
 
