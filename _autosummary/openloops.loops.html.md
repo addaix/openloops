@@ -210,8 +210,8 @@ For each open, accepted loop with a `remind_at`:
 - `woke`: due and armed, so the channel has delivered it; the loop now needs its
   owner (`input-required`).
 - `disarm`: closed while the channel may hold a copy (scheduled, or pushed and not
-  taken back), or moved (snoozed) outside the horizon while armed at its old time:
-  cancel the channel’s copy.
+  taken back), or moved outside the horizon, or left without a time, while the
+  channel may hold the copy for its old time: cancel the channel’s copy.
 - `rearm`: fired and still open, so it comes back at `at` (the next morning),
   under the `rearm` policy ([`Rearm`](#openloops.loops.Rearm): a cap per loop, a budget per morning;
   `None` turns it off). A loop the policy will not bring back waits in the review.

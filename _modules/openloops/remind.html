@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=4baef8ef"></script>
+    <script src="../../_static/documentation_options.js?v=7c567285"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.335" />
+  <meta name="docsearch:version" content="0.1.336" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1936,9 +1936,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">loop</span>
 
 
+<span class="c1">#: Said when the channel failed to take back the copy of a time that no longer holds.</span>
+<span class="n">OLD_COPY_NOTE</span> <span class="o">=</span> <span class="s2">"the channel failed, so its old copy may still be there"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_echo</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">Loop</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">RemindSettings</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"delivery-failed"</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">failed</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"disarm:"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">loop</span><span class="o">.</span><span class="n">remind_at</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">"no time set: listed by `ol loops`, never pushed"</span>
+        <span class="n">echo</span> <span class="o">=</span> <span class="s2">"no time set: listed by `ol loops`, never pushed"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">echo</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">OLD_COPY_NOTE</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">kept</span> <span class="k">else</span> <span class="n">echo</span>
     <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">proposed_by</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">open</span><span class="p">:</span>
         <span class="n">place</span> <span class="o">=</span> <span class="s2">"next"</span> <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">list</span> <span class="o">==</span> <span class="s2">"in"</span> <span class="k">else</span> <span class="n">loop</span><span class="o">.</span><span class="n">list</span>
         <span class="k">return</span> <span class="p">(</span>
@@ -1953,10 +1960,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ahead</span> <span class="o">=</span> <span class="p">(</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">days</span><span class="si">}</span><span class="s2">d </span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2">h"</span> <span class="k">if</span> <span class="n">days</span> <span class="k">else</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2">h </span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2">m"</span> <span class="k">if</span> <span class="n">hours</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2">m"</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">failed</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">log</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"delivery-failed"</span>
     <span class="k">if</span> <span class="n">delta</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">failed</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"came back </span><span class="si">{</span><span class="n">shown</span><span class="si">:</span><span class="s2">%a %d %b %H:%M %Z</span><span class="si">}</span><span class="s2">; still open"</span>
-    <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">kept</span><span class="p">:</span>
+        <span class="n">how</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"saved; </span><span class="si">{</span><span class="n">OLD_COPY_NOTE</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">elif</span> <span class="n">failed</span><span class="p">:</span>
         <span class="n">how</span> <span class="o">=</span> <span class="s2">"NOT scheduled (the channel failed; the next tick retries)"</span>
     <span class="k">elif</span> <span class="n">loop</span><span class="o">.</span><span class="n">armed</span><span class="p">:</span>
         <span class="n">how</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"push via </span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">channel_label</span><span class="si">}</span><span class="s2">"</span>
@@ -2475,6 +2483,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">now</span><span class="p">,</span>
         <span class="s2">"until-done"</span><span class="p">,</span>
         <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span>
+        <span class="n">detail</span><span class="o">=</span><span class="p">{</span><span class="s2">"when"</span><span class="p">:</span> <span class="n">changes</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]}</span>
+        <span class="k">if</span> <span class="n">changes</span><span class="p">[</span><span class="s2">"remind_at"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">before</span><span class="o">.</span><span class="n">remind_at</span>
+        <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"comes back until </span><span class="si">{</span><span class="n">issue</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'done'</span><span class="si">}</span><span class="s2"> or dropped"</span><span class="p">,</span>
         <span class="o">**</span><span class="n">changes</span><span class="p">,</span>
     <span class="p">)</span>

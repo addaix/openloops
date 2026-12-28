@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=4baef8ef"></script>
+    <script src="../_static/documentation_options.js?v=7c567285"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.335" />
+  <meta name="docsearch:version" content="0.1.336" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -766,8 +766,8 @@ slept past the horizon). Sent now, saying how late.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">woke</span></code>: due and armed, so the channel has delivered it; the loop now needs its
 owner (<code class="docutils literal notranslate"><span class="pre">input-required</span></code>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">disarm</span></code>: closed while the channel may hold a copy (scheduled, or pushed and not
-taken back), or moved (snoozed) outside the horizon while armed at its old time:
-cancel the channel’s copy.</p></li>
+taken back), or moved outside the horizon, or left without a time, while the
+channel may hold the copy for its old time: cancel the channel’s copy.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">rearm</span></code>: fired and still open, so it comes back at <code class="docutils literal notranslate"><span class="pre">at</span></code> (the next morning),
 under the <code class="docutils literal notranslate"><span class="pre">rearm</span></code> policy (<a class="reference internal" href="#openloops.loops.Rearm" title="openloops.loops.Rearm"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rearm</span></code></a>: a cap per loop, a budget per morning;
 <code class="docutils literal notranslate"><span class="pre">None</span></code> turns it off). A loop the policy will not bring back waits in the review.</p></li>
