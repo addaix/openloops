@@ -152,7 +152,7 @@ is the documented answer):
 
 **Why:** <the reason, and where the recommendation came from: a URL or a repo-relative path>
 
-**Alternatives:** <the options you passed over, one line each>
+**Alternatives:** <the options you passed over, one line each; for one the owner could still want, the place that keeps it open, or why none does>
 
 **Reverse:** `git revert <sha>` (the commit on the default branch that carries it), or `none: nothing landed`. Nothing else: a veto worker runs this line only in one of those two forms.
 
@@ -205,6 +205,7 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **Several good options: say what stays open.** When another option is sensible too and the human could want it later, end the `**Recommendation:**` paragraph with: `Kept open: <Y>, through <the one place that lets it in: a setting, an argument, a field, the original kept>, at <what that costs now>.` Name the place ("can be added later" names none), and build only the recommended one. When no clean place exists, or the choice cannot be undone, write `Not kept open: <Y>, because <reason>.` instead: a design is never bent to keep an option. Leave the line out of a yes or no, a trivial choice, and one whose other options are simply worse.
 - **A security chore carries its expected cost.** Before you ask the human to rotate, revoke, purge or harden something, write the four lines of `**Expected cost:**` (step 4), as estimates: how likely in a year and from what (who can really read it now: check the setting or the log itself, not what another issue says of it), the worst loss (money, what breaks, what can be read or deleted) and what caps each, whether they would notice and how fast, and what acting now costs against acting only if it happens. When nobody who should not can reach it, no fault is known and no use is unrecognised, exposure is no reason to ask. Another reason still is (it expires, nothing uses it, somebody left), and so is a missing bound. Otherwise the first of these that fits; what you could not find out counts as the worse case:
   - it was public or a stranger could read it (even if it was removed since), or a use nobody recognises was seen: ask now, whatever the numbers (a secret is revoked); the four lines never delay it;
   - somebody who should not can reach it, or a known fault opened it, and others would pay or it cannot be undone: ask now. Revoking never waits; only a purge or a hardening that takes long may get a date, with the cheapest bound now;
