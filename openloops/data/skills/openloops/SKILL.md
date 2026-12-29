@@ -238,7 +238,9 @@ it", the issue goes in the **icebox** (ADR-027), never closed as not planned:
 days). It stays open with the `icebox` label and a dated comment, drops out of `ol owed`,
 the board and Needs me, and its reminders wait with it (from code: `tools.icebox`). The weekly review lists those
 whose date has come (`ol iceboxed --due`): thaw each (`ol thaw OWNER/REPO#N`) or close it.
-Like a close, this is a write: do it on the owner's word, not on your own reading. Any
+Like a close, this is a write: do it on the owner's word, not on your own reading. One
+exception: an issue you file yourself, in the same step, for an option left out for later
+(`openloops-needs-human`, "An option left out for later"). Any
 tool of yours that lists issues should search with `-label:icebox`.
 
 ## Setting up the fleet — a partial owner list is a partial count
