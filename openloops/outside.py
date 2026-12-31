@@ -114,26 +114,32 @@ def command_source(command: Sequence[str], *, timeout: float = DFLT_TIMEOUT) -> 
 
 
 def configured(
-    *, path: Path | None = None, published_only: bool = False
+    *,
+    path: Path | None = None,
+    published_only: bool = False,
+    setting: tuple[str, str] = ("loops", "sources"),
 ) -> dict[str, Source]:
     """The sources the settings file names under ``loops.sources``, by name; ``{}`` when
     it names none. ``published_only``: those that say ``"publish": true``, the others not
     even judged. A setting that cannot be read is a ``ValueError`` that says why; with
-    ``published_only`` it says nothing of a file that is no JSON but that."""
+    ``published_only`` it says nothing of a file that is no JSON but that. ``setting``:
+    another ``(section, key)`` of the file that names sources the same way."""
     from openloops.store import config_path
+
+    named = ".".join(setting)
 
     path = path or config_path()
     if not path.exists():
         return {}
     try:
-        section = json.loads(path.read_text(encoding="utf-8")).get("loops") or {}
-        entries = section.get("sources") or []
+        section = json.loads(path.read_text(encoding="utf-8")).get(setting[0]) or {}
+        entries = section.get(setting[1]) or []
         if published_only and isinstance(entries, list):
             entries = [e for e in entries if _is_published(e)]
     except (OSError, ValueError, AttributeError) as exc:
         if published_only:
             raise ValueError("the settings file cannot be read") from None
-        raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
+        raise ValueError(f"{path}: cannot read {named} ({exc})") from exc
     try:
         if not isinstance(entries, list):
             raise ValueError("it is a list")
@@ -144,7 +150,7 @@ def configured(
                 raise ValueError(f"two sources are named {name!r}")
             found[name] = read
     except ValueError as exc:
-        raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
+        raise ValueError(f"{path}: cannot read {named} ({exc})") from exc
     return found
 
 

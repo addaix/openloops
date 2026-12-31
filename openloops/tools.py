@@ -102,6 +102,11 @@ __all__ = [
     "cancel",
     "page",
     "who_made",
+    "to_try",
+    "to_try_add",
+    "to_try_tried",
+    "to_try_drop",
+    "to_try_back",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -1220,6 +1225,102 @@ def snooze(
         settings=settings,
         now=now,
     )
+
+
+# --------------------------------------------------------------------------------------
+# Built, to try (ADR-034): a list of its own, read by none of the others above
+
+
+def _to_try_module():
+    from openloops import to_try as _to_try
+
+    return _to_try
+
+
+#: How long an item stays in sight once it was tried.
+DFLT_TRIED_DAYS = 14
+
+
+def to_try(
+    ref: str | None = None,
+    *,
+    state: str = "listed",
+    tried_days: int = DFLT_TRIED_DAYS,
+    store: MutableMapping[str, str] | None = None,
+    usage: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """What was built for the person and not tried yet, newest first (:mod:`openloops.to_try`).
+
+    Reads what was used first, and marks an item tried when the person used its feature.
+    ``ref`` keeps one item (its id, or words of its title). ``state``: ``listed`` (to try,
+    and what was tried in the last ``tried_days``), ``all``, or one state. Returns
+    ``items``, ``to_try`` (how many wait) and ``problems``. Nothing here is owed.
+
+    >>> to_try(store={})["to_try"]
+    0
+    """
+    t = _to_try_module()
+    if state not in ("listed", "all", *t.STATES):
+        raise ValueError(
+            f"unknown state {state!r}; one of listed, all, {', '.join(t.STATES)}"
+        )
+    found = t.refresh(store=store, usage=usage)
+    rows = found["items"]
+    waiting = sum(r["state"] == t.TO_TRY for r in rows)
+    if ref is not None:
+        one = t.find(ref, {r["id"]: r for r in rows})
+        rows = [one]
+    elif state == "listed":
+        since = datetime.now(timezone.utc) - timedelta(days=tried_days)
+        since = since.isoformat(timespec="seconds").replace("+00:00", "Z")
+        rows = [
+            r
+            for r in rows
+            if r["state"] == t.TO_TRY
+            or (r["state"] == t.TRIED and (r["tried"] or {}).get("at", "") >= since)
+        ]
+    elif state != "all":
+        rows = [r for r in rows if r["state"] == state]
+    return {"items": rows, "to_try": waiting, "problems": found["problems"]}
+
+
+def to_try_add(
+    title: str,
+    *,
+    what: str,
+    how: str,
+    off: str,
+    features: str | Sequence[str] | None = None,
+    link: str | None = None,
+    source: str | None = None,
+    built: str | None = None,
+    replace_it: bool = False,
+    by: str | None = None,
+) -> dict[str, Any]:
+    """Put one feature that was built, and is live, on the to-try list. ``features`` are
+    the names (``app/feature``) whose use by the person marks it tried."""
+    given = {"features": features, "link": link, "source": source, "built": built}
+    return _to_try_module().add(title, what=what, how=how, off=off, **given,
+                                replace_it=replace_it, by=_acting_as(by))  # fmt: skip
+
+
+def to_try_tried(
+    ref: str, *, note: str | None = None, by: str | None = None
+) -> dict[str, Any]:
+    """The person says they tried item ``ref``; ``note`` is what they thought of it."""
+    return _to_try_module().tried(ref, note=note, by=_acting_as(by))
+
+
+def to_try_drop(
+    ref: str, *, note: str | None = None, by: str | None = None
+) -> dict[str, Any]:
+    """Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""
+    return _to_try_module().drop(ref, note=note, by=_acting_as(by))
+
+
+def to_try_back(ref: str, *, by: str | None = None) -> dict[str, Any]:
+    """Put a tried or dropped item back; only a use from now on marks it tried again."""
+    return _to_try_module().back(ref, by=_acting_as(by))
 
 
 # The manual-task verbs (ADR-015 §2). Deliberately NOT in `_dispatch_funcs`: `task_done`
@@ -3374,6 +3475,11 @@ _dispatch_funcs = [
     blocking_nudge,
     triage,
     triage_export,
+    to_try,
+    to_try_add,
+    to_try_tried,
+    to_try_drop,
+    to_try_back,
 ]
 
 

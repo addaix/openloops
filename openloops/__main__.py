@@ -3796,7 +3796,137 @@ def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     )
 
 
+def _to_try_lines(row: dict) -> list[str]:
+    state = ""
+    if row["state"] == "tried" and row["tried"]:
+        said = " (you said so)" if row["tried"]["how"] == "said" else ""
+        state = f", tried {_local_day(row['tried']['at'])}{said}"
+    elif row["state"] == "dropped":
+        state = ", dropped"
+    if uses := row["uses"]:
+        times = "once" if uses["n"] == 1 else f"{uses['n']} times"
+        state += f", used {times}, last {_local_day(uses['last'])}"
+    lines = [
+        f"{row['title']}  [{row['id']}]",
+        f"    built {_local_day(row['built'])}{state}",
+        f"    what: {row['what']}",
+        f"    try:  {row['how']}",
+    ]
+    if row["link"]:
+        lines.append(f"    open: {row['link']}")
+    lines.append(f"    off:  {row['off']}")
+    if row["source"]:
+        lines.append(f"    from: {row['source']}")
+    if row["note"]:
+        lines.append(f"    you said: {row['note']}")
+    return lines
+
+
+def to_try(
+    *ref: str, state: str = "listed", brief: bool = False, json_out: bool = False
+) -> str:
+    """What was built for you and not tried yet, newest first: nothing here is owed.
+
+    REF shows one item (its id, or a few words of its title). An item is marked tried by
+    itself when you use its feature, where that is recorded; `ol tried REF` says it by hand.
+    `--state`: listed (default: to try, and tried in the last two weeks), all, to-try,
+    tried or dropped. `--brief`: titles only. `--json-out` can be given to `ol to-try-import`.
+    """
+    one = " ".join(ref) or None
+    report = tools.to_try(one, state=state)
+    if json_out:
+        return json.dumps(report["items"], indent=1)
+    rows = report["items"]
+    waiting = [r for r in rows if r["state"] == "to-try"]
+    lines = []
+    for heading, some in (
+        (f"{len(waiting)} to try, newest first" if waiting else "", waiting),
+        ("Tried, or put away", [r for r in rows if r["state"] != "to-try"]),
+    ):
+        if not some:
+            continue
+        if one is None:
+            lines.append(f"{heading}:")
+        for row in some:
+            shown = _to_try_lines(row)
+            lines += [f"- {shown[0]}"] if brief else ["", *shown]
+        lines.append("")
+    if not rows:
+        lines.append("Nothing to try: all that was built is tried or put away.")
+    lines += [f"note: {p}" for p in report["problems"]]
+    return "\n".join(lines).strip("\n")
+
+
+def to_try_add(
+    title: str,
+    *,
+    what: str = None,
+    how: str = None,
+    off: str = None,
+    feature: str = None,
+    link: str = None,
+    source: str = None,
+    built: str = None,
+    replace: bool = False,
+    by: str = None,
+) -> str:
+    """Put a feature that is built and live on the to-try list: TITLE, a few plain words.
+
+    `--what` it is, in one plain sentence. `--how` to try it: the exact words to say, or
+    what to tap or type. `--off`: how to switch it off ("nothing to switch off" if so).
+    `--feature`: the names, app/feature, whose use by the person marks it tried (several in
+    one quoted string). `--link` one https address to open. `--source` the issue, pull
+    request or session it came from. `--built` a date (default: now). `--replace`: the
+    item of that title says something new.
+    """
+    row = tools.to_try_add(title, what=what, how=how, off=off, features=feature, link=link,
+                           source=source, built=built, replace_it=replace, by=by)  # fmt: skip
+    head = "to try" if row["made"] else "on the list already"
+    return "\n".join([f"{head}: {row['id']}", *_to_try_lines(row)[1:]])
+
+
+def tried(*ref: str, note: str = None, by: str = None) -> str:
+    """Say that you tried REF (`ol to-try`), with `--note` what you thought of it."""
+    row = tools.to_try_tried(" ".join(ref), note=note, by=by)
+    return f"tried: {row['title']}  (undo: ol to-try-back {row['id']})"
+
+
+def to_try_drop(*ref: str, note: str = None, by: str = None) -> str:
+    """Take REF off the to-try list untried: not wanted, or gone."""
+    row = tools.to_try_drop(" ".join(ref), note=note, by=by)
+    return f"dropped: {row['title']}  (undo: ol to-try-back {row['id']})"
+
+
+def to_try_back(*ref: str, by: str = None) -> str:
+    """Put REF back on the to-try list: the undo of `ol tried` and `ol to-try-drop`."""
+    row = tools.to_try_back(" ".join(ref), by=by)
+    return f"to try again: {row['title']}  [{row['id']}]"
+
+
+def to_try_import(path: str, *, by: str = None) -> str:
+    """Add the items of a JSON file (a list, as `ol to-try --json-out` prints) to the list.
+
+    One that is there already is left as it is, so the same file can be given twice.
+    """
+    from openloops.to_try import import_rows
+
+    rows = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError(f"{path} holds no list of items")
+    done = import_rows(rows, by=tools._acting_as(by))
+    lines = [f"{len(done['added'])} added, {len(done['there'])} there already"]
+    print("\n".join(lines + [f"  not added, {p}" for p in done["problems"]]))
+    if done["problems"]:
+        sys.exit(1)
+
+
 _commands = [
+    to_try,
+    to_try_add,
+    tried,
+    to_try_drop,
+    to_try_back,
+    to_try_import,
     runbook_candidates,
     runbook_floor,
     runbook_read,
