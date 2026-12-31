@@ -61,9 +61,9 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`who_made`](#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                                                                                                                                                                         |
 | [`to_try`](#openloops.tools.to_try)([ref, state, tried_days, store, usage])     | What was built for the person and not tried yet, newest first ([`openloops.to_try`](openloops.to_try.html.md#module-openloops.to_try)).                                                                                                                                     |
 | [`to_try_add`](#openloops.tools.to_try_add)(title, \*, what, how, off[, ...])       | Put one feature that was built, and is live, on the to-try list.                                                                                                                                                                                                                               |
-| [`to_try_tried`](#openloops.tools.to_try_tried)(ref, \*[, note, by, store])           | The person says they tried item `ref`; `note` is what they thought of it.                                                                                                                                                                                                                      |
-| [`to_try_drop`](#openloops.tools.to_try_drop)(ref, \*[, note, by, store])            | Take item `ref` off the to-try list, untried.                                                                                                                                                                                                                                                  |
-| [`to_try_back`](#openloops.tools.to_try_back)(ref, \*[, by, store])                  | Put a tried or dropped item back; only a use from now on marks it tried again.                                                                                                                                                                                                                 |
+| [`to_try_tried`](#openloops.tools.to_try_tried)(ref, \*[, note, by, by_id, store])    | The person says they tried item `ref`; `note` is what they thought of it.                                                                                                                                                                                                                      |
+| [`to_try_drop`](#openloops.tools.to_try_drop)(ref, \*[, note, by, by_id, store])     | Take item `ref` off the to-try list, untried.                                                                                                                                                                                                                                                  |
+| [`to_try_back`](#openloops.tools.to_try_back)(ref, \*[, by, by_id, store])           | Put a tried or dropped item back; only a use from now on marks it tried again.                                                                                                                                                                                                                 |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -566,23 +566,24 @@ the names (`app/feature`) whose use by the person marks it tried.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.to_try_back(ref, `*`, by=None, store=None)
+### openloops.tools.to_try_back(ref, `*`, by=None, by_id=False, store=None)
 
 Put a tried or dropped item back; only a use from now on marks it tried again.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.to_try_drop(ref, `*`, note=None, by=None, store=None)
+### openloops.tools.to_try_drop(ref, `*`, note=None, by=None, by_id=False, store=None)
 
 Take item `ref` off the to-try list, untried. [`to_try_back()`](#openloops.tools.to_try_back) undoes it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.tools.to_try_tried(ref, `*`, note=None, by=None, store=None)
+### openloops.tools.to_try_tried(ref, `*`, note=None, by=None, by_id=False, store=None)
 
 The person says they tried item `ref`; `note` is what they thought of it.
+`by_id`: *ref* is an id and nothing else, never words of a title.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

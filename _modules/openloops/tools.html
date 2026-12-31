@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=3034555e"></script>
+    <script src="../../_static/documentation_options.js?v=944cd147"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.338" />
+  <meta name="docsearch:version" content="0.1.339" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2128,11 +2128,15 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The person says they tried item ``ref``; ``note`` is what they thought of it."""</span>
+<span class="w">    </span><span class="sd">"""The person says they tried item ``ref``; ``note`` is what they thought of it.</span>
+<span class="sd">    ``by_id``: *ref* is an id and nothing else, never words of a title."""</span>
     <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span>
-        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">tried</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">tried</span><span class="p">(</span>
+            <span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span>
+        <span class="p">)</span>
     <span class="p">)</span></div>
 
 
@@ -2144,11 +2148,14 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""</span>
     <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span>
-        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span>
+            <span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span>
+        <span class="p">)</span>
     <span class="p">)</span></div>
 
 
@@ -2159,10 +2166,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Put a tried or dropped item back; only a use from now on marks it tried again."""</span>
-    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span><span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">back</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">))</span></div>
+    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span>
+        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">back</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+    <span class="p">)</span></div>
 
 
 

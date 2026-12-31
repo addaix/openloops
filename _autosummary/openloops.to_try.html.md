@@ -53,14 +53,14 @@ Without one, items are marked by hand. A source that fails is said and hides not
 
 | [`add`](#openloops.to_try.add)(title, \*, what, how, off[, features, ...])   | Put one built feature on the list and return its row, with `made`.                                                                                                   |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`back`](#openloops.to_try.back)(ref, \*[, by, store, now])                   | Put a tried or dropped item back on the list; only a use from now on clears it.                                                                                      |
+| [`back`](#openloops.to_try.back)(ref, \*[, by, by_id, store, now])            | Put a tried or dropped item back on the list; only a use from now on clears it.                                                                                      |
 | [`configured_usage`](#openloops.to_try.configured_usage)(\*[, path])                      | The sources of usage events the settings file names under `to_try.usage`, by name: a command that prints the events as a JSON list, or a file, each.                 |
-| [`drop`](#openloops.to_try.drop)(ref, \*[, note, by, store, now])             | Take an item off the list untried: not wanted, or gone.                                                                                                              |
+| [`drop`](#openloops.to_try.drop)(ref, \*[, note, by, by_id, store, now])      | Take an item off the list untried: not wanted, or gone.                                                                                                              |
 | [`find`](#openloops.to_try.find)(ref, items, \*[, among])                     | The one item *ref* names: its id, its title, or some words of its title.                                                                                             |
 | [`import_rows`](#openloops.to_try.import_rows)(rows, \*[, by, store, now])           | [`add()`](#openloops.to_try.add) for each row, such as those `ol to-try --json-out` printed elsewhere, with what the row knows of being tried. |
 | [`refresh`](#openloops.to_try.refresh)(\*[, store, usage, now])                  | Read the usage once, mark what was tried, and return `items` (every row, newest built first) and `problems`.                                                         |
 | [`to_try_store`](#openloops.to_try.to_try_store)([rootdir, create])                   | The default store: one JSON file per item under `<data dir>/to-try/`.                                                                                                |
-| [`tried`](#openloops.to_try.tried)(ref, \*[, note, by, store, now])            | The person says they tried it, and `note` what they thought of it.                                                                                                   |
+| [`tried`](#openloops.to_try.tried)(ref, \*[, note, by, by_id, store, now])     | The person says they tried it, and `note` what they thought of it.                                                                                                   |
 
 ### Classes
 
@@ -145,7 +145,7 @@ known of its use, unless it was `built` anew: then it is to try again.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### openloops.to_try.back(ref, `*`, by='owner', store=None, now=None)
+### openloops.to_try.back(ref, `*`, by='owner', by_id=False, store=None, now=None)
 
 Put a tried or dropped item back on the list; only a use from now on clears it.
 
@@ -161,7 +161,7 @@ names none: items are then marked tried by hand.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
 
-### openloops.to_try.drop(ref, `*`, note=None, by='owner', store=None, now=None)
+### openloops.to_try.drop(ref, `*`, note=None, by='owner', by_id=False, store=None, now=None)
 
 Take an item off the list untried: not wanted, or gone. [`back()`](#openloops.to_try.back) undoes it.
 
@@ -203,10 +203,11 @@ not exist yet is an empty `dict`, and a read makes no folder.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### openloops.to_try.tried(ref, `*`, note=None, by='owner', store=None, now=None)
+### openloops.to_try.tried(ref, `*`, note=None, by='owner', by_id=False, store=None, now=None)
 
 The person says they tried it, and `note` what they thought of it. `by` is who
-passes that on. An item marked already keeps its date and takes the note.
+passes that on. An item marked already keeps its date and takes the note. `by_id`
+takes *ref* as an id and nothing else: for a caller that must never guess the item.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

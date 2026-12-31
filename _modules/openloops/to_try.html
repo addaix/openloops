@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=3034555e"></script>
+    <script src="../../_static/documentation_options.js?v=944cd147"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.338" />
+  <meta name="docsearch:version" content="0.1.339" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1192,11 +1192,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_change</span><span class="p">(</span>
-    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ToTry</span><span class="p">],</span> <span class="n">ToTry</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">among</span><span class="o">=</span><span class="p">(</span><span class="n">TO_TRY</span><span class="p">,)</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ToTry</span><span class="p">],</span> <span class="n">ToTry</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">among</span><span class="o">=</span><span class="p">(</span><span class="n">TO_TRY</span><span class="p">,),</span> <span class="n">by_id</span><span class="o">=</span><span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">to_try_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
     <span class="k">with</span> <span class="n">_held</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
-        <span class="n">item</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">among</span><span class="o">=</span><span class="n">among</span><span class="p">)</span>
+        <span class="n">items</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">store</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">by_id</span> <span class="ow">and</span> <span class="n">ref</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no item to try has the id </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">among</span><span class="o">=</span><span class="n">among</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_row</span><span class="p">(</span><span class="n">_save</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">change</span><span class="p">(</span><span class="n">item</span><span class="p">)))</span>
 
 
@@ -1207,11 +1210,13 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The person says they tried it, and ``note`` what they thought of it. ``by`` is who</span>
-<span class="sd">    passes that on. An item marked already keeps its date and takes the note."""</span>
+<span class="sd">    passes that on. An item marked already keeps its date and takes the note. ``by_id``</span>
+<span class="sd">    takes *ref* as an id and nothing else: for a caller that must never guess the item."""</span>
     <span class="n">now</span> <span class="o">=</span> <span class="n">_now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
     <span class="n">said</span> <span class="o">=</span> <span class="n">_said</span><span class="p">(</span><span class="n">note</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">,</span> <span class="n">most</span><span class="o">=</span><span class="n">MAX_TEXT</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
@@ -1219,7 +1224,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">first</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">tried</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"how"</span><span class="p">:</span> <span class="s2">"said"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="n">by</span><span class="p">}</span>
         <span class="k">return</span> <span class="n">_logged</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"tried"</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">said</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">TRIED</span><span class="p">,</span> <span class="n">tried</span><span class="o">=</span><span class="n">first</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">_change</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">change</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_change</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">change</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">)</span></div>
 
 
 
@@ -1230,6 +1235,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -1240,6 +1246,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ref</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="n">_logged</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"dropped"</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">said</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">DROPPED</span><span class="p">),</span>
         <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+        <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -1250,6 +1257,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"owner"</span><span class="p">,</span>
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -1260,6 +1268,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="n">_logged</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"back"</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">count_from</span><span class="o">=</span><span class="n">_after</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="o">**</span><span class="n">_FRESH</span><span class="p">),</span>
         <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
         <span class="n">among</span><span class="o">=</span><span class="p">(</span><span class="n">TRIED</span><span class="p">,</span> <span class="n">DROPPED</span><span class="p">),</span>
+        <span class="n">by_id</span><span class="o">=</span><span class="n">by_id</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
