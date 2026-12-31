@@ -90,6 +90,15 @@ SEVERITIES = ("high", "medium", "low")
 SETTLED = ("agent", "own-steps", "close")
 #: The severity of an item a triage sent to the person, by the urgency it judged.
 _SEVERITY_OF = {"soon": "medium", "later": "low"}
+#: The severity of a task by its body's ``Impact`` word (:data:`openloops.task_body.IMPACTS`).
+_SEVERITY_OF_IMPACT = {
+    "irreversible": "high",
+    "costly": "high",
+    "reversible": "medium",
+}
+#: Said of a task whose ``Impact`` word alone makes it high, and of one a triage judged so.
+_COSTLY = "costly to leave"
+_IMPORTANT = "judged important"
 #: The file the board's Needs me view reads, beside ``tasks.json``.
 NEEDS_ME_FILE = "needs-me.json"
 #: A manual task with no check for this long says so ("not checked for 3 weeks").
@@ -222,8 +231,10 @@ def settle(
     *places* gives a row id its place (:mod:`openloops.triage_places`); a row without one,
     or that says something else than when it was judged, stays as it is. Of what the person
     is to see, one judged ``now`` has its own tier, below what is past due, and the judged
-    urgency sets the severity of the others, but never lowers a ``high`` one. Never
-    settled: a reminder, which the person set; anything past due; the person's own step
+    urgency sets the severity of the others, but never lowers a ``high`` one. A judged
+    importance counts too: ``high`` makes the row high within its tier, and another one
+    replaces what the task's own ``Impact`` word gave it, which was a guess made when it was
+    filed. Never settled: a reminder, which the person set; anything past due; the person's own step
     when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an
     urgent one, not among those kept.
 
@@ -262,8 +273,15 @@ def settle(
         if id(row) in settled_ids:
             left.append({**row, "settled": place["to"]})
             continue
+        importance = place.get("importance")
+        if importance in ("medium", "low") and row.get("unweighed"):
+            row = {**row, "severity": row["unweighed"],
+                   "why": str(row.get("why")).removesuffix(f"; {_COSTLY}")}  # fmt: skip
         if place.get("urgency") == "now":
             row = {**row, "tier": "now", "severity": "high"}
+        elif importance == "high" and row.get("severity") != "high":
+            why = "; ".join(filter(None, [row.get("why"), _IMPORTANT]))
+            row = {**row, "severity": "high", "why": why}
         elif place.get("to") == "owner" and row.get("severity") != "high":
             urgency = place.get("urgency")
             row = {**row, "severity": _SEVERITY_OF.get(urgency, row.get("severity"))}
@@ -417,13 +435,17 @@ def task_rows(
             continue
         labels = set(_strings(t.get("task_labels")))
         impact = str(t.get("impact") or "").lower()
-        severity = impact if impact in SEVERITIES else "medium"
+        severity = _SEVERITY_OF_IMPACT.get(impact, "medium")
+        by_word = severity == "high"
         if "irreversible" in labels or "needs/money" in labels:
-            severity = "high" if severity != "high" else severity
+            severity, by_word = "high", False
         since = _iso(t.get("created"))
         common = dict(title=t.get("title") or ref, url=t.get("url"), at=since,
                       severity=severity)  # fmt: skip
         common["says"] = _says({k: t.get(k) for k in _TASK_SAYS})
+        # What it is once a triage judged otherwise than the word (`settle`).
+        common["unweighed"] = "medium" if by_word else None
+        costly = f"; {_COSTLY}" if by_word else ""
         late = _late(t.get("due"), now)
         decision = t.get("decision") if isinstance(t.get("decision"), Mapping) else {}
         if t.get("need") in _DECIDE_NEEDS or "do/decide" in labels or t.get("decision"):
@@ -434,7 +456,7 @@ def task_rows(
                 else (t.get("ask") or "a decision only you can make")
             )
             rows.append(_overdue(_row("tasks", ref, kind="decision", tier="decide",
-                                      why=_clip(why), act="", **common), late))  # fmt: skip
+                                      why=_clip(why) + costly, act="", **common), late))  # fmt: skip
             continue
         if not t.get("manual_task"):
             continue
@@ -457,14 +479,15 @@ def task_rows(
                 "…" if len(frees) > 3 else ""
             )
             rows.append(_overdue(_row("tasks", ref, kind="task", tier="unblock",
-                             why=why + (f"; {check_note}" if check_note else ""),
+                             why=why + (f"; {check_note}" if check_note else "") + costly,
                              act=act, **common), late))  # fmt: skip
         else:
             age = _ago(_days(now, since))
             why = f"open since {age}" if age else "open"
             rows.append(_overdue(_row("tasks", ref, kind="task", tier="task",
-                             why=why + (f"; {check_note}" if check_note else ""),
-                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}), late))  # fmt: skip
+                             why=why + (f"; {check_note}" if check_note else "") + costly,
+                             act=act, **{**common, "severity": "low" if severity == "medium" else severity,
+                                         "unweighed": "low" if by_word else None}), late))  # fmt: skip
     return rows
 
 
@@ -920,6 +943,7 @@ def needs_me(
         left_out = [r for r in whole if r.get("settled")]
     for row in ranked:
         row.pop("says", None)
+        row.pop("unweighed", None)
     counts = {t: 0 for t in tiers}
     for row in ranked:
         tier = row.get("tier")

@@ -104,7 +104,7 @@ def test_loop_rows_overdue_stopped_coming_back_and_in():
 
 TASKS = [
     {"id": "a/b#1", "title": "Pick A or B", "need": "decision", "url": "https://github.com/a/b/issues/1",
-     "decision": {"recommendation": "A"}, "created": "2026-11-01", "impact": "high"},
+     "decision": {"recommendation": "A"}, "created": "2026-11-01", "impact": "costly"},
     {"id": "a/b#2", "title": "Set the key", "manual_task": True, "unblocks": ["a/c#4", "a/c#5"],
      "created": "2026-11-20", "command": "echo hi"},
     {"id": "a/b#3", "title": "Plug the cable", "manual_task": True, "created": "2026-11-25",
@@ -120,7 +120,7 @@ def test_task_rows_decide_unblock_task_and_what_is_left_out():
     rows = {r["ref"]: r for r in N.task_rows(TASKS, NOW)}
     assert set(rows) == {"a/b#1", "a/b#2", "a/b#3", "a/b#7"}
     assert (rows["a/b#1"]["tier"], rows["a/b#1"]["severity"], rows["a/b#1"]["why"]) == (
-        "decide", "high", "recommended: A",
+        "decide", "high", "recommended: A; costly to leave",
     )  # fmt: skip
     assert rows["a/b#2"]["tier"] == "unblock" and rows["a/b#2"]["why"].startswith(
         "frees 2: a/c#4, a/c#5"
@@ -551,6 +551,45 @@ def test_the_board_file_carries_the_last_weekly_review(tmp_path, monkeypatch):
 
 
 # -- what a triage settled (ADR-033) -------------------------------------------------
+
+
+def _by_impact(**impacts):
+    """Decisions with these Impact words, the first the oldest."""
+    tasks = [{"id": f"a/b#{i}", "title": title, "need": "decision", "impact": word,
+              "created": f"2026-11-{i:02}"}
+             for i, (title, word) in enumerate(impacts.items(), 1)]  # fmt: skip
+    return N.task_rows(tasks, NOW)
+
+
+def test_a_costly_task_stands_above_a_reversible_one_whatever_their_age():
+    data = _needs(_by_impact(colour="reversible", none="", odd="cheap", backup="costly", gone="irreversible"))
+    assert [r["title"] for r in data["rows"]] == ["backup", "gone", "colour", "none", "odd"]
+    said = {r["title"]: (r["severity"], "costly to leave" in r["why"]) for r in data["rows"]}
+    assert said["backup"] == ("high", True) and said["colour"] == said["odd"] == said["none"] == ("medium", False)
+    assert "unweighed" not in data["rows"][0]
+
+
+def test_a_judged_importance_raises_a_task_within_its_tier():
+    rows = _tasks("colour", "backup")
+    data = _needs(rows, colour={"to": "owner", "urgency": "soon", "importance": "low"},
+                  backup={"to": "owner", "urgency": "soon", "importance": "high"})  # fmt: skip
+    assert [(r["title"], r["tier"], r["severity"]) for r in data["rows"]] == [
+        ("backup", "decide", "high"), ("colour", "decide", "medium")]  # fmt: skip
+    assert data["rows"][0]["why"].endswith("judged important")
+
+
+@pytest.mark.parametrize("judged, severity", [
+    ({"importance": "low", "urgency": "later"}, "low"), ({"importance": "medium", "urgency": "soon"}, "medium"),
+    ({"importance": "high", "urgency": "later"}, "high"), ({"importance": "unsure"}, "high"), ({}, "high")])  # fmt: skip
+def test_a_judged_importance_replaces_the_word_of_the_body(judged, severity):
+    [row] = _needs(_by_impact(a="costly"), a={"to": "owner", **judged})["rows"]
+    assert (row["severity"], "costly to leave" in row["why"]) == (severity, severity == "high")
+
+
+def test_what_cannot_be_undone_or_costs_money_stays_high_when_judged_unimportant():
+    task = {"id": "a/b#1", "title": "a", "need": "decision", "impact": "costly", "task_labels": ["needs/money"]}
+    [row] = _needs(N.task_rows([task], NOW), a={"to": "owner", "importance": "low", "urgency": "later"})["rows"]
+    assert row["severity"] == "high"
 
 
 def _tasks(*ids, tier="decide", **more):

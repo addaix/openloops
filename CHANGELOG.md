@@ -9,6 +9,7 @@ corresponds to a git version tag (which is also the release published to PyPI).
 
 ### Added
 
+- `ol needs-me` ranks by what is lost if a thing is never done, not by urgency alone. A task whose body says `**Impact:** costly` or `irreversible` stands above the others of its kind, and says "costly to leave", until a triage judges its importance; one that a triage judged important stands there too, and says so (#600, ADR-026).
 - `ol to-try`: what was built for you and not tried yet, each with what it is, how to try it and how to switch it off. It is a list of its own, in none of those of what is owed, and it never reminds. An item is marked tried by itself once you use its feature, where a source of usage events is set (`to_try.usage` in the settings file); an agent's use does not count. `ol to-try-add` and `ol to-try-import` put items on it, `ol tried`, `ol to-try-drop` and `ol to-try-back` are for doing it by hand (ADR-034).
 - `--by-id` on `ol tried`, `ol to-try-drop` and `ol to-try-back`: REF is an id and nothing else, for a program that must never guess which item was meant.
 - `ol task-lint` warns (`expected-cost-missing`) when a task asks a person to rotate, revoke, purge or harden something and does not say what is at stake: the chance in a year, the worst loss and its cap, whether it would be noticed, and what acting now costs against later. It never refuses a filing; `**Expected cost:** none: <reason>` answers it in one line. The filing rules (`openloops-needs-human`) say when such a chore is worth asking for at all.

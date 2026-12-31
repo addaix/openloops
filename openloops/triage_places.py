@@ -109,6 +109,7 @@ def place_of(
         "to": sorted_["to"],
         "why": sorted_["why"],
         "urgency": (sorted_["held"].get("urgency") or {}).get("value"),
+        "importance": (sorted_["held"].get("importance") or {}).get("value"),
         "repeats": _name(repeats) if repeats else None,
         "told": [dict(line) for line in told],
     }
