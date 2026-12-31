@@ -254,8 +254,10 @@ credential held back and counted in `held`.
 *places* gives a row id its place ([`openloops.triage_places`](openloops.triage_places.html.md#module-openloops.triage_places)); a row without one,
 or that says something else than when it was judged, stays as it is. Of what the person
 is to see, one judged `now` has its own tier, below what is past due, and the judged
-urgency sets the severity of the others, but never lowers a `high` one. Never
-settled: a reminder, which the person set; anything past due; the person’s own step
+urgency sets the severity of the others, but never lowers a `high` one. A judged
+importance counts too: `high` makes the row high within its tier, and another one
+replaces what the task’s own `Impact` word gave it, which was a guess made when it was
+filed. Never settled: a reminder, which the person set; anything past due; the person’s own step
 when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an
 urgent one, not among those kept.
 

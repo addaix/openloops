@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=f6b951cc"></script>
+    <script src="../_static/documentation_options.js?v=52c1d5d5"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.340" />
+  <meta name="docsearch:version" content="0.1.341" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -822,8 +822,10 @@ credential held back and counted in <code class="docutils literal notranslate"><
 <p><em>places</em> gives a row id its place (<a class="reference internal" href="openloops.triage_places.html#module-openloops.triage_places" title="openloops.triage_places"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.triage_places</span></code></a>); a row without one,
 or that says something else than when it was judged, stays as it is. Of what the person
 is to see, one judged <code class="docutils literal notranslate"><span class="pre">now</span></code> has its own tier, below what is past due, and the judged
-urgency sets the severity of the others, but never lowers a <code class="docutils literal notranslate"><span class="pre">high</span></code> one. Never
-settled: a reminder, which the person set; anything past due; the person’s own step
+urgency sets the severity of the others, but never lowers a <code class="docutils literal notranslate"><span class="pre">high</span></code> one. A judged
+importance counts too: <code class="docutils literal notranslate"><span class="pre">high</span></code> makes the row high within its tier, and another one
+replaces what the task’s own <code class="docutils literal notranslate"><span class="pre">Impact</span></code> word gave it, which was a guess made when it was
+filed. Never settled: a reminder, which the person set; anything past due; the person’s own step
 when it is urgent; a duplicate when the item it repeats is not among <em>rows</em> or, for an
 urgent one, not among those kept.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">openloops.triage_places</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_of</span>
