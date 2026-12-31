@@ -99,6 +99,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.342] - 2026-12-31
+
+- ol needs-me ranks by what is lost, not by urgency alone ([#600](https://github.com/addaix/openloops/issues/600)) ([#601](https://github.com/addaix/openloops/pull/601))
+
 ## [0.1.341] - 2026-12-31
 
 - Phone board: what became of an answer handed to an agent ([#548](https://github.com/addaix/openloops/pull/548))
