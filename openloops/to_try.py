@@ -456,11 +456,14 @@ def find(ref: str, items: Mapping[str, ToTry], *, among: Sequence[str] = ()) -> 
 
 
 def _change(
-    ref: str, change: Callable[[ToTry], ToTry], *, store, among=(TO_TRY,)
+    ref: str, change: Callable[[ToTry], ToTry], *, store, among=(TO_TRY,), by_id=False
 ) -> dict[str, Any]:
     store = to_try_store() if store is None else store
     with _held(store):
-        item = find(ref, _load(store)[0], among=among)
+        items = _load(store)[0]
+        if by_id and ref not in items:
+            raise KeyError(f"no item to try has the id {ref!r}")
+        item = find(ref, items, among=among)
         return _row(_save(store, change(item)))
 
 
@@ -469,11 +472,13 @@ def tried(
     *,
     note: str | None = None,
     by: str = "owner",
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """The person says they tried it, and ``note`` what they thought of it. ``by`` is who
-    passes that on. An item marked already keeps its date and takes the note."""
+    passes that on. An item marked already keeps its date and takes the note. ``by_id``
+    takes *ref* as an id and nothing else: for a caller that must never guess the item."""
     now = _now(now)
     said = _said(note, "note", most=MAX_TEXT, required=False)
 
@@ -481,7 +486,7 @@ def tried(
         first = item.tried or {"at": iso(now), "how": "said", "by": by}
         return _logged(item, now, "tried", by, note=said, state=TRIED, tried=first)
 
-    return _change(ref, change, store=store)
+    return _change(ref, change, store=store, by_id=by_id)
 
 
 def drop(
@@ -489,6 +494,7 @@ def drop(
     *,
     note: str | None = None,
     by: str = "owner",
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -499,6 +505,7 @@ def drop(
         ref,
         lambda i: _logged(i, now, "dropped", by, note=said, state=DROPPED),
         store=store,
+        by_id=by_id,
     )
 
 
@@ -506,6 +513,7 @@ def back(
     ref: str,
     *,
     by: str = "owner",
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -516,6 +524,7 @@ def back(
         lambda i: _logged(i, now, "back", by, count_from=_after(now), **_FRESH),
         store=store,
         among=(TRIED, DROPPED),
+        by_id=by_id,
     )
 
 
