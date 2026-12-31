@@ -32,6 +32,7 @@
 - [openloops.egress](_autosummary/openloops.egress.html.md): The egress choke point: nothing leaves openloops carrying a home path or a secret.
 - [openloops.facets](_autosummary/openloops.facets.html.md): The board’s facet families: how a task is categorised, computed from what it is.
 - [openloops.gtd](_autosummary/openloops.gtd.html.md): Getting Things Done (David Allen) as an organising method: the default, and the only one.
+- [openloops.handover](_autosummary/openloops.handover.html.md): What became of a tap that was handed to a session: asked, taken, declined, done (#546).
 - [openloops.icebox](_autosummary/openloops.icebox.html.md): The icebox (ADR-027): an issue put off on purpose, kept open, out of every list until
 - [openloops.inline_code](_autosummary/openloops.inline_code.html.md): Inline interpreter code for the write guard (#281): which programs take code on their
 - [openloops.isolation](_autosummary/openloops.isolation.html.md): Python isolation for the checks openloops runs (#320).
@@ -91,7 +92,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-31 15:59 UTC from commit e26a85b on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-31 19:28 UTC from commit 7f4ed17 on branch main, for openloo...
 
 ## Optional
 

@@ -1,0 +1,34 @@
+openloops.handover
+==================
+
+.. automodule:: openloops.handover
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SAID
+      HANDED
+      ANSWER_WITHIN
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      already_asked
+      append
+      ask_again
+      brief
+      check_event_id
+      same_name
+      choose_worker
+      describe_event
+      entry
+      handover_receipts
+      handovers_dir
+      ledger_done
+      live_sessions
+      read
+      state_of
+   

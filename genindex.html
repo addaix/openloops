@@ -41,7 +41,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=944cd147"></script>
+    <script src="_static/documentation_options.js?v=f6b951cc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.339" />
+  <meta name="docsearch:version" content="0.1.340" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -740,15 +740,21 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.runners.html#openloops.runners.Runner.allowed_options">allowed_options (openloops.runners.Runner attribute)</a>
 </li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.already_asked">already_asked() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.session_page.html#openloops.session_page.ANCHOR_PREFIX">ANCHOR_PREFIX (in module openloops.session_page)</a>
 </li>
       <li><a href="_autosummary/openloops.plan_approval.html#openloops.plan_approval.ApprovalServer.answer">answer() (openloops.plan_approval.ApprovalServer method)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.ANSWER_WITHIN">ANSWER_WITHIN (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.asks.html#openloops.asks.ANSWERED">ANSWERED (in module openloops.asks)</a>
 </li>
       <li><a href="_autosummary/openloops.vetoes.html#openloops.vetoes.ANSWERS">ANSWERS (in module openloops.vetoes)</a>
 </li>
       <li><a href="_autosummary/openloops.triage.html#openloops.triage.answers">answers() (in module openloops.triage)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.append">append() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.loop_events.html#openloops.loop_events.apply">apply() (in module openloops.loop_events)</a>
 </li>
@@ -834,6 +840,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.obligations.html#openloops.obligations.Obligation.ask">(openloops.obligations.Obligation attribute)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.ask_again">ask_again() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.asks.html#openloops.asks.ask_kind">ask_kind() (in module openloops.asks)</a>
 </li>
       <li><a href="_autosummary/openloops.needs_me.html#openloops.needs_me.ask_rows">ask_rows() (in module openloops.needs_me)</a>
@@ -918,10 +926,10 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.obligations.html#openloops.obligations.Obligation.blocks">(openloops.obligations.Obligation attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.unblocks.html#openloops.unblocks.blocks_line_refs">blocks_line_refs() (in module openloops.unblocks)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.tools.html#openloops.tools.board_build">board_build() (in module openloops.tools)</a>
 </li>
       <li><a href="_autosummary/openloops.tools.html#openloops.tools.board_classify">board_classify() (in module openloops.tools)</a>
@@ -941,6 +949,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/openloops.board_store.html#openloops.board_store.BoardStoreError">BoardStoreError</a>
 </li>
       <li><a href="_autosummary/openloops.vacuous.html#openloops.vacuous.BOTH_ANSWER_WORDS">BOTH_ANSWER_WORDS (in module openloops.vacuous)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.brief">brief() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.browser_ask.html#openloops.browser_ask.browser_ask">browser_ask() (in module openloops.browser_ask)</a>
 </li>
@@ -1022,6 +1032,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.checks.html#openloops.checks.check_brief">check_brief() (in module openloops.checks)</a>
 </li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.check_event_id">check_event_id() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.sweep_close.html#openloops.sweep_close.check_id">check_id() (in module openloops.sweep_close)</a>
 </li>
       <li><a href="_autosummary/openloops.method.html#openloops.method.check_place">check_place() (in module openloops.method)</a>
@@ -1029,6 +1041,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/openloops.task_lint.html#openloops.task_lint.check_task">check_task() (in module openloops.task_lint)</a>
 </li>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.Task.checked_at">checked_at (openloops.tasks.Task attribute)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.choose_worker">choose_worker() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.security_chore.html#openloops.security_chore.chore_of">chore_of() (in module openloops.security_chore)</a>
 </li>
@@ -1076,10 +1090,10 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.plan_approval.html#openloops.plan_approval.ApprovalServer.close">(openloops.plan_approval.ApprovalServer method)</a>
 </li>
       </ul></li>
-      <li><a href="_autosummary/openloops.word_close.html#openloops.word_close.close_on_word">close_on_word() (in module openloops.word_close)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.word_close.html#openloops.word_close.close_on_word">close_on_word() (in module openloops.word_close)</a>
+</li>
       <li><a href="_autosummary/openloops.closer.html#openloops.closer.close_settings">close_settings() (in module openloops.closer)</a>
 </li>
       <li><a href="_autosummary/openloops.browser_text.html#openloops.browser_text.closes_fence">closes_fence() (in module openloops.browser_text)</a>
@@ -1244,6 +1258,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.method.html#openloops.method.describe">(in module openloops.method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.describe_event">describe_event() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.skills.html#openloops.skills.Asset.destination">destination() (openloops.skills.Asset method)</a>
 </li>
       <li><a href="_autosummary/openloops.browser_text.html#openloops.browser_text.DEVICE_WORDS">DEVICE_WORDS (in module openloops.browser_text)</a>
@@ -1284,10 +1300,10 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.session_page.html#openloops.session_page.DFLT_MAX_FIELD_CHARS">DFLT_MAX_FIELD_CHARS (in module openloops.session_page)</a>
 </li>
-      <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.DFLT_MAX_SESSIONS">DFLT_MAX_SESSIONS (in module openloops.dashboard)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.DFLT_MAX_SESSIONS">DFLT_MAX_SESSIONS (in module openloops.dashboard)</a>
+</li>
       <li><a href="_autosummary/openloops.sweep_close.html#openloops.sweep_close.DFLT_MIN_GAP">DFLT_MIN_GAP (in module openloops.sweep_close)</a>
 </li>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.DFLT_PUBLISHED_PER_SESSION">DFLT_PUBLISHED_PER_SESSION (in module openloops.dashboard)</a>
@@ -1424,9 +1440,11 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.method.html#openloops.method.Method.engage">(openloops.method.Method method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/openloops.closer.html#openloops.closer.GhDeliver.ensure_label">ensure_label() (openloops.closer.GhDeliver method)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="_autosummary/openloops.closer.html#openloops.closer.GhDeliver.ensure_label">ensure_label() (openloops.closer.GhDeliver method)</a>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.entry">entry() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.loops.html#openloops.loops.evaluate">evaluate() (in module openloops.loops)</a>
 </li>
@@ -1626,6 +1644,14 @@ window.runMermaid = runMermaid;</script>
 <h2 id="H">H</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.HANDED">HANDED (in module openloops.handover)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.handover_receipts">handover_receipts() (in module openloops.handover)</a>
+</li>
+      <li><a href="_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.Pending.handovers">handovers (openloops.receiver_tick.Pending attribute)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.handovers_dir">handovers_dir() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.command_risk.html#openloops.command_risk.HANDS">HANDS (in module openloops.command_risk)</a>
 </li>
       <li><a href="_autosummary/openloops.browser_text.html#openloops.browser_text.has_stop_rule">has_stop_rule() (in module openloops.browser_text)</a>
@@ -1648,12 +1674,12 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.html#openloops.held_prs">held_prs() (in module openloops)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.runbook.html#openloops.runbook.held_steps">held_steps() (in module openloops.runbook)</a>
 </li>
       <li><a href="_autosummary/openloops.command_syntax.html#openloops.command_syntax.help_text">help_text() (in module openloops.command_syntax)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.heuristic_classify">heuristic_classify() (in module openloops.tasks)</a>
 </li>
       <li><a href="_autosummary/openloops.pile.html#openloops.pile.heuristic_propose">heuristic_propose() (in module openloops.pile)</a>
@@ -1838,6 +1864,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.asks.html#openloops.asks.ledger_asks">ledger_asks() (in module openloops.asks)</a>
 </li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.ledger_done">ledger_done() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.asks.html#openloops.asks.Reading.ledgered">ledgered (openloops.asks.Reading attribute)</a>
 </li>
       <li><a href="_autosummary/openloops.replies.html#openloops.replies.Ledgers">Ledgers (class in openloops.replies)</a>
@@ -1856,16 +1884,18 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.claims.html#openloops.claims.Claim.live">live() (openloops.claims.Claim method)</a>
 </li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.live_sessions">live_sessions() (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.remind.html#openloops.remind.load_deliver">load_deliver() (in module openloops.remind)</a>
 </li>
       <li><a href="_autosummary/openloops.triage.html#openloops.triage.load_dims">load_dims() (in module openloops.triage)</a>
 </li>
       <li><a href="_autosummary/openloops.runbook_run.html#openloops.runbook_run.load_plan">load_plan() (in module openloops.runbook_run)</a>
 </li>
-      <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.load_records">load_records() (in module openloops.tasks)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.tasks.html#openloops.tasks.load_records">load_records() (in module openloops.tasks)</a>
+</li>
       <li><a href="_autosummary/openloops.triage.html#openloops.triage.load_rules">load_rules() (in module openloops.triage)</a>
 </li>
       <li><a href="_autosummary/openloops.board_refresh.html#openloops.board_refresh.load_state">load_state() (in module openloops.board_refresh)</a>
@@ -2045,6 +2075,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.facets.html#module-openloops.facets">openloops.facets</a>
 </li>
         <li><a href="_autosummary/openloops.gtd.html#module-openloops.gtd">openloops.gtd</a>
+</li>
+        <li><a href="_autosummary/openloops.handover.html#module-openloops.handover">openloops.handover</a>
 </li>
         <li><a href="_autosummary/openloops.icebox.html#module-openloops.icebox">openloops.icebox</a>
 </li>
@@ -2466,6 +2498,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    openloops.handover
+
+      <ul>
+        <li><a href="_autosummary/openloops.handover.html#module-openloops.handover">module</a>
+</li>
+      </ul></li>
+      <li>
     openloops.icebox
 
       <ul>
@@ -2584,6 +2623,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.pile_names.html#module-openloops.pile_names">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.pile_page
 
@@ -2591,8 +2632,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/openloops.pile_page.html#module-openloops.pile_page">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     openloops.plan_approval
 
@@ -3153,13 +3192,19 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/openloops.vacuous.html#openloops.vacuous.REACH_CHECKS">REACH_CHECKS (in module openloops.vacuous)</a>
 </li>
-      <li><a href="_autosummary/openloops.method.html#openloops.method.Question.read">read() (openloops.method.Question method)</a>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.read">read() (in module openloops.handover)</a>
+
+      <ul>
+        <li><a href="_autosummary/openloops.method.html#openloops.method.Question.read">(openloops.method.Question method)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/openloops.checks.html#openloops.checks.read_changed_at">read_changed_at() (in module openloops.checks)</a>
 </li>
       <li><a href="_autosummary/openloops.checks.html#openloops.checks.read_checks">read_checks() (in module openloops.checks)</a>
 </li>
       <li><a href="_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.read_env_file">read_env_file() (in module openloops.receiver_tick)</a>
+</li>
+      <li><a href="_autosummary/openloops.receiver_tick.html#openloops.receiver_tick.read_event">read_event() (in module openloops.receiver_tick)</a>
 </li>
       <li><a href="_autosummary/openloops.read_allowlist.html#openloops.read_allowlist.READ_FORMS">READ_FORMS (in module openloops.read_allowlist)</a>
 </li>
@@ -3451,7 +3496,11 @@ window.runMermaid = runMermaid;</script>
 <h2 id="S">S</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.SAID">SAID (in module openloops.handover)</a>
+</li>
       <li><a href="_autosummary/openloops.asks.html#openloops.asks.said_epoch">said_epoch() (in module openloops.asks)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.same_name">same_name() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.dashboard.html#openloops.dashboard.Sanitizer">Sanitizer (class in openloops.dashboard)</a>
 </li>
@@ -3610,6 +3659,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li><a href="_autosummary/openloops.board_refresh.html#openloops.board_refresh.STATE_FILE">STATE_FILE (in module openloops.board_refresh)</a>
+</li>
+      <li><a href="_autosummary/openloops.handover.html#openloops.handover.state_of">state_of() (in module openloops.handover)</a>
 </li>
       <li><a href="_autosummary/openloops.base.html#openloops.base.STATES">STATES (in module openloops.base)</a>
 

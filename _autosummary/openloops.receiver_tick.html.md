@@ -26,6 +26,10 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 ([`openloops.loop_events`](openloops.loop_events.html.md#module-openloops.loop_events)): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**Work handed to a session** ([`openloops.handover`](openloops.handover.html.md#module-openloops.handover)): the receipt of an answer follows
+what the session said (accepted, declined, done), or that it said nothing, and “ask again”
+on the card is applied here, by code.
+
 **The pile** (`openloops.board_refresh.refresh_pile()`) is written and published afresh
 on a tick that starts no session, when the board shows it, so a capture is there within
 minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
@@ -54,6 +58,7 @@ nothing. The sign-in is the one in `references/receiver-http.md`.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | [`pending_work`](#openloops.receiver_tick.pending_work)(outbox, receipts, \*[, now, ...])     | What needs the receiver, from the store's two collections (`id -> data`).       |
 | [`read_env_file`](#openloops.receiver_tick.read_env_file)(path)                                | `KEY=VALUE` / `export KEY=VALUE` lines of an env file, parsed, never executed.  |
+| [`read_event`](#openloops.receiver_tick.read_event)(event[, env_file])                      | One board event and its receipt, read from the store and nothing written there. |
 | [`plan_receipts`](#openloops.receiver_tick.plan_receipts)(outbox, receipts, plans)             | The receipts of run-plan requests that a saved plan now answers, as new values. |
 | [`main`](#openloops.receiver_tick.main)([argv])                                       | `python -m openloops.receiver_tick [--check-only] [--env-file F] [-- CMD ...]`. |
 
@@ -87,6 +92,10 @@ The reasons the receiver is needed; empty means nothing to do.
 
 `total` counts the items behind those reasons (the heartbeat’s `pending`);
 `heartbeat` says what [`check()`](#openloops.receiver_tick.check) did with the heartbeat.
+
+#### handovers *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What it did with the work handed to sessions ([`openloops.handover`](openloops.handover.html.md#module-openloops.handover)).
 
 #### keys *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({})*
 
@@ -139,7 +148,9 @@ never fails the check: the board turning amber is how that shows.
 What needs the receiver, from the store’s two collections (`id -> data`).
 
 `queued` and transiently `failed` receipts count only once their `at` (or,
-lacking one, `claimedAt`) is older than *retry_after*; one with neither counts.
+lacking one, `claimedAt`) is older than *retry_after*; one with neither counts, and
+so does one `queued` for a new session because the last one declined
+(`result.handover.again`): somebody is waiting for it now.
 
 ```pycon
 >>> pending_work({'e1': {}}, {})
@@ -194,3 +205,11 @@ one is left out. Pure: the caller reads and writes the store.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### openloops.receiver_tick.read_event(event, env_file=PosixPath('~/.config/openloops/board-receiver.env'))
+
+One board event and its receipt, read from the store and nothing written there.
+`LookupError` when there is no such event.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

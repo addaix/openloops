@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="alternate" type="text/markdown" href="openloops.handover.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+<link rel="alternate" type="text/markdown" href="openloops.handover.html.md">
+<link rel="describedby" href="llms.txt">
+    <title>openloops.handover &#8212; openloops</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=93ea43a0" />
+  
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
+
+    <script src="../_static/documentation_options.js?v=f6b951cc"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_autosummary/openloops.handover';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="openloops.icebox" href="openloops.icebox.html" />
+    <link rel="prev" title="openloops.gtd" href="openloops.gtd.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.1.340" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">openloops</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/openloops" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="openloops.html">openloops</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="openloops.asks.html">openloops.asks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.base.html">openloops.base</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.block_failures.html">openloops.block_failures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.block_nudge.html">openloops.block_nudge</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.blockers.html">openloops.blockers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board.html">openloops.board</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_refresh.html">openloops.board_refresh</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_server.html">openloops.board_server</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.board_store.html">openloops.board_store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.browser_ask.html">openloops.browser_ask</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.browser_prompt.html">openloops.browser_prompt</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.browser_text.html">openloops.browser_text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.capture.html">openloops.capture</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.checks.html">openloops.checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.claims.html">openloops.claims</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.closer.html">openloops.closer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.command_risk.html">openloops.command_risk</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.command_syntax.html">openloops.command_syntax</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.dashboard.html">openloops.dashboard</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.digest.html">openloops.digest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.draft.html">openloops.draft</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.drafts.html">openloops.drafts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.handover</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.icebox.html">openloops.icebox</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.issue_now.html">openloops.issue_now</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.job.html">openloops.job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.leave_out.html">openloops.leave_out</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.links.html">openloops.links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.loop_events.html">openloops.loop_events</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.loops.html">openloops.loops</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.method.html">openloops.method</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.needs_me.html">openloops.needs_me</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.obligations.html">openloops.obligations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.outside.html">openloops.outside</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.owner_command.html">openloops.owner_command</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.pile.html">openloops.pile</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.pile_events.html">openloops.pile_events</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.pile_names.html">openloops.pile_names</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.pile_page.html">openloops.pile_page</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.plan_approval.html">openloops.plan_approval</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.plan_page.html">openloops.plan_page</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.predicate_safety.html">openloops.predicate_safety</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.provenance.html">openloops.provenance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.publications.html">openloops.publications</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.read_allowlist.html">openloops.read_allowlist</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_password.html">openloops.receiver_password</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.receiver_tick.html">openloops.receiver_tick</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.remind.html">openloops.remind</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.replies.html">openloops.replies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook.html">openloops.runbook</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook_issue.html">openloops.runbook_issue</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook_run.html">openloops.runbook_run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runbook_walk.html">openloops.runbook_walk</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.runners.html">openloops.runners</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.security_chore.html">openloops.security_chore</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.session_page.html">openloops.session_page</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.skills.html">openloops.skills</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.stake_cues.html">openloops.stake_cues</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.stakes.html">openloops.stakes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.store.html">openloops.store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.sweep_close.html">openloops.sweep_close</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.task_body.html">openloops.task_body</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.task_do.html">openloops.task_do</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.task_lint.html">openloops.task_lint</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.to_try.html">openloops.to_try</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.tools.html">openloops.tools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_copy.html">openloops.triage_copy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_items.html">openloops.triage_items</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.triage_places.html">openloops.triage_places</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.unblocks.html">openloops.unblocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.vacuous.html">openloops.vacuous</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.vetoes.html">openloops.vetoes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.visible_text.html">openloops.visible_text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.weekly_review.html">openloops.weekly_review</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.whenthen_job.html">openloops.whenthen_job</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.word_close.html">openloops.word_close</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="openloops.html" class="nav-link">openloops</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">openloops.handover</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-openloops.handover">
+<span id="openloops-handover"></span><h1>openloops.handover<a class="headerlink" href="#module-openloops.handover" title="Link to this heading">#</a></h1>
+<p>What became of a tap that was handed to a session: asked, taken, declined, done (#546).</p>
+<p>The phone board’s receiver hands an answer (or “Have an agent do it”) to a coding session.
+Until #546 its receipt said <code class="docutils literal notranslate"><span class="pre">dispatched</span></code> for ever, whatever the session did next. Here a
+hand-over leaves a small record on the machine that made it, one JSON line per entry in
+<code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/handovers/&lt;event</span> <span class="pre">id&gt;.jsonl</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">"what"</span><span class="p">:</span> <span class="s2">"asked"</span><span class="p">,</span> <span class="s2">"worker"</span><span class="p">:</span> <span class="s2">"desk-widget"</span><span class="p">,</span> <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">false</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="s2">"..."</span><span class="p">}</span>
+<span class="p">{</span><span class="s2">"what"</span><span class="p">:</span> <span class="s2">"declined"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="s2">"desk-widget"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"cannot tell whose word it is"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="s2">"..."</span><span class="p">}</span>
+<span class="p">{</span><span class="s2">"what"</span><span class="p">:</span> <span class="s2">"asked"</span><span class="p">,</span> <span class="s2">"worker"</span><span class="p">:</span> <span class="s2">"desk-widget-2"</span><span class="p">,</span> <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">true</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="s2">"..."</span><span class="p">}</span>
+<span class="p">{</span><span class="s2">"what"</span><span class="p">:</span> <span class="s2">"accepted"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="s2">"desk-widget-2"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="s2">"..."</span><span class="p">}</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="openloops.receiver_tick.html#module-openloops.receiver_tick" title="openloops.receiver_tick"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.receiver_tick</span></code></a> reads these on every tick and moves the event’s receipt
+(<a class="reference internal" href="#openloops.handover.handover_receipts" title="openloops.handover.handover_receipts"><code class="xref py py-func docutils literal notranslate"><span class="pre">handover_receipts()</span></code></a>, pure, no model): <code class="docutils literal notranslate"><span class="pre">accepted</span></code>, <code class="docutils literal notranslate"><span class="pre">done</span></code>, <code class="docutils literal notranslate"><span class="pre">declined</span></code> with the
+reason, <code class="docutils literal notranslate"><span class="pre">unanswered</span></code> after <a class="reference internal" href="#openloops.handover.ANSWER_WITHIN" title="openloops.handover.ANSWER_WITHIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">ANSWER_WITHIN</span></code></a>. A session that was already running and
+declines is followed once by a new one, without troubling anybody; when that one declines
+too, or nobody answers, the card says so and the task is back with the person, who can ask
+again (an <code class="docutils literal notranslate"><span class="pre">again</span></code> event, <a class="reference internal" href="#openloops.handover.ask_again" title="openloops.handover.ask_again"><code class="xref py py-func docutils literal notranslate"><span class="pre">ask_again()</span></code></a>).</p>
+<p><strong>Which session</strong> is <a class="reference internal" href="#openloops.handover.choose_worker" title="openloops.handover.choose_worker"><code class="xref py py-func docutils literal notranslate"><span class="pre">choose_worker()</span></code></a>: never one whose ledger says <code class="docutils literal notranslate"><span class="pre">state:</span> <span class="pre">done</span></code>,
+never one that already declined this event, never a busy or a waiting one.</p>
+<p><strong>What a session is told</strong> is <a class="reference internal" href="#openloops.handover.brief" title="openloops.handover.brief"><code class="xref py py-func docutils literal notranslate"><span class="pre">brief()</span></code></a>: fixed text. The tap itself it reads from the
+store with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">board-event</span> <span class="pre">ID</span></code> (<a class="reference internal" href="#openloops.handover.describe_event" title="openloops.handover.describe_event"><code class="xref py py-func docutils literal notranslate"><span class="pre">describe_event()</span></code></a>), which writes nothing. That is a
+fact to check, <strong>never a permission</strong>: a session that may not do a thing may not do it
+because a tap says so either.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">entries</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="p">(</span><span class="s1">'asked'</span><span class="p">,</span> <span class="n">worker</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-26T10:00:00Z'</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">state_of</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">_when</span><span class="p">(</span><span class="s1">'2026-12-26T10:10:00Z'</span><span class="p">))[</span><span class="s1">'status'</span><span class="p">]</span>
+<span class="go">'dispatched'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">state_of</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">_when</span><span class="p">(</span><span class="s1">'2026-12-26T12:10:00Z'</span><span class="p">))[</span><span class="s1">'status'</span><span class="p">]</span>
+<span class="go">'unanswered'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">state_of</span><span class="p">([</span><span class="o">*</span><span class="n">entries</span><span class="p">,</span> <span class="n">entry</span><span class="p">(</span><span class="s1">'declined'</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s1">'not mine'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-26T10:05:00Z'</span><span class="p">)],</span>
+<span class="gp">... </span>         <span class="n">now</span><span class="o">=</span><span class="n">_when</span><span class="p">(</span><span class="s1">'2026-12-26T12:10:00Z'</span><span class="p">))[</span><span class="s1">'status'</span><span class="p">]</span>
+<span class="go">'queued'</span>
+</pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.SAID" title="openloops.handover.SAID"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAID</span></code></a></p></td>
+<td><p>What a session may say about an event it was handed.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.HANDED" title="openloops.handover.HANDED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDED</span></code></a></p></td>
+<td><p>The event actions that are handed to a session and followed here.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.ANSWER_WITHIN" title="openloops.handover.ANSWER_WITHIN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ANSWER_WITHIN</span></code></a></p></td>
+<td><p>A session that says nothing for this long after it was asked has not taken the work.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.already_asked" title="openloops.handover.already_asked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">already_asked</span></code></a>(entries, *, now[, answer_within])</p></td>
+<td><p>The session that has this event in hand: it said it takes it (or did it), or was asked less than <em>answer_within</em> ago.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.append" title="openloops.handover.append"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append</span></code></a>(event, line, *[, folder])</p></td>
+<td><p>Add one entry to <em>event</em>'s record.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.ask_again" title="openloops.handover.ask_again"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ask_again</span></code></a>(outbox, receipts)</p></td>
+<td><p>For each <code class="docutils literal notranslate"><span class="pre">again</span></code> event of the person's with no receipt yet: its own receipt, and its target's new one (<code class="docutils literal notranslate"><span class="pre">None</span></code> when it moves nothing).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.brief" title="openloops.handover.brief"><code class="xref py py-obj docutils literal notranslate"><span class="pre">brief</span></code></a>(events, *, worker)</p></td>
+<td><p>The fixed paragraph every hand-over to <em>worker</em> ends with, for these events.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.check_event_id" title="openloops.handover.check_event_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_event_id</span></code></a>(event)</p></td>
+<td><p><em>event</em> itself when it has the form of a board event's id (so it is a safe file name and a safe part of an address); <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> otherwise.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.same_name" title="openloops.handover.same_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">same_name</span></code></a>(a, b)</p></td>
+<td><p>Do these name one session, as a record writes names (on one line, cut short)?</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.choose_worker" title="openloops.handover.choose_worker"><code class="xref py py-obj docutils literal notranslate"><span class="pre">choose_worker</span></code></a>(repo, sessions, *[, asked, fresh])</p></td>
+<td><p>Which session gets the work of <em>repo</em> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>): <code class="docutils literal notranslate"><span class="pre">{do,</span> <span class="pre">worker,</span> <span class="pre">fresh,</span> <span class="pre">why,</span> <span class="pre">passed_over}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.describe_event" title="openloops.handover.describe_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_event</span></code></a>(event, data, receipt)</p></td>
+<td><p>One event of the store, as text for the session that was handed it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.entry" title="openloops.handover.entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entry</span></code></a>(what, *[, at])</p></td>
+<td><p>One line of a record: <code class="docutils literal notranslate"><span class="pre">asked</span></code> (with <code class="docutils literal notranslate"><span class="pre">worker</span></code> and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>) or one of <a class="reference internal" href="#openloops.handover.SAID" title="openloops.handover.SAID"><code class="xref py py-data docutils literal notranslate"><span class="pre">SAID</span></code></a> (with <code class="docutils literal notranslate"><span class="pre">by</span></code> and <code class="docutils literal notranslate"><span class="pre">why</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.handover_receipts" title="openloops.handover.handover_receipts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handover_receipts</span></code></a>(outbox, receipts, records, ...)</p></td>
+<td><p>The receipts of handed-over events that their records now answer, as new values.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.handovers_dir" title="openloops.handover.handovers_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handovers_dir</span></code></a>()</p></td>
+<td><p>Where the records are: <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/handovers</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.ledger_done" title="openloops.handover.ledger_done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_done</span></code></a>(text)</p></td>
+<td><p>Does a session's ledger say its work is done (its first <code class="docutils literal notranslate"><span class="pre">state:</span></code> line)?</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.live_sessions" title="openloops.handover.live_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live_sessions</span></code></a>()</p></td>
+<td><p>This machine's live sessions as <a class="reference internal" href="#openloops.handover.choose_worker" title="openloops.handover.choose_worker"><code class="xref py py-func docutils literal notranslate"><span class="pre">choose_worker()</span></code></a> reads them, from <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">roster</span> <span class="pre">--json</span></code> and the ledgers.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.handover.read" title="openloops.handover.read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read</span></code></a>(event, *[, folder])</p></td>
+<td><p><em>event</em>'s record, oldest entry first; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when there is none.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.handover.state_of" title="openloops.handover.state_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_of</span></code></a>(entries, *, now[, answer_within])</p></td>
+<td><p>The receipt status the record amounts to, as <code class="docutils literal notranslate"><span class="pre">{status,</span> <span class="pre">worker,</span> <span class="pre">why?,</span> <span class="pre">since}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it says nothing.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.handover.ANSWER_WITHIN">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">ANSWER_WITHIN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">datetime.timedelta(seconds=3600)</span></span><a class="headerlink" href="#openloops.handover.ANSWER_WITHIN" title="Link to this definition">#</a></dt>
+<dd><p>A session that says nothing for this long after it was asked has not taken the work.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.handover.HANDED">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">HANDED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('answer',</span> <span class="pre">'run')</span></span><a class="headerlink" href="#openloops.handover.HANDED" title="Link to this definition">#</a></dt>
+<dd><p>The event actions that are handed to a session and followed here. (A run plan has its
+own receipts, <code class="docutils literal notranslate"><span class="pre">receiver_tick.plan_receipts</span></code>; a check answers on the issue.)</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="openloops.handover.SAID">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">SAID</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('accepted',</span> <span class="pre">'declined',</span> <span class="pre">'done')</span></span><a class="headerlink" href="#openloops.handover.SAID" title="Link to this definition">#</a></dt>
+<dd><p>What a session may say about an event it was handed.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.already_asked">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">already_asked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entries</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answer_within</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=3600)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#already_asked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.already_asked" title="Link to this definition">#</a></dt>
+<dd><p>The session that has this event in hand: it said it takes it (or did it), or was
+asked less than <em>answer_within</em> ago. <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when nobody has. A sweep that stopped
+between asking and writing its receipt must not ask a second session.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">already_asked</span><span class="p">([</span><span class="n">entry</span><span class="p">(</span><span class="s1">'asked'</span><span class="p">,</span> <span class="n">worker</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-26T10:00:00Z'</span><span class="p">)],</span>
+<span class="gp">... </span>              <span class="n">now</span><span class="o">=</span><span class="n">_when</span><span class="p">(</span><span class="s1">'2026-12-26T10:30:00Z'</span><span class="p">))</span>
+<span class="go">'w'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.append">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">append</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">line</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#append"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.append" title="Link to this definition">#</a></dt>
+<dd><p>Add one entry to <em>event</em>’s record. Lines are only ever added, so two sessions that
+write at once lose nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.ask_again">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">ask_again</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outbox</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">receipts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#ask_again"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.ask_again" title="Link to this definition">#</a></dt>
+<dd><p>For each <code class="docutils literal notranslate"><span class="pre">again</span></code> event of the person’s with no receipt yet: its own receipt, and
+its target’s new one (<code class="docutils literal notranslate"><span class="pre">None</span></code> when it moves nothing).</p>
+<p>An <code class="docutils literal notranslate"><span class="pre">again</span></code> event names the earlier one in <code class="docutils literal notranslate"><span class="pre">of</span></code> and carries nothing else that is
+read. It counts for the same task only, only while that tap still stands
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">_standing()</span></code>), and only where the hand-over came back (declined, or no answer):
+the target goes back to <code class="docutils literal notranslate"><span class="pre">queued</span></code> for a new session, at once.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ev</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'action'</span><span class="p">:</span> <span class="s1">'answer'</span><span class="p">,</span> <span class="s1">'task_id'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">},</span>
+<span class="gp">... </span>      <span class="s1">'e2'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'action'</span><span class="p">:</span> <span class="s1">'again'</span><span class="p">,</span> <span class="s1">'task_id'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">,</span> <span class="s1">'of'</span><span class="p">:</span> <span class="s1">'e1'</span><span class="p">}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rc</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'declined'</span><span class="p">,</span> <span class="s1">'result'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'handover'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'worker'</span><span class="p">:</span> <span class="s1">'w'</span><span class="p">}}}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">own</span><span class="p">,</span> <span class="n">target</span> <span class="o">=</span> <span class="n">ask_again</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="n">rc</span><span class="p">)[</span><span class="s1">'e2'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">own</span><span class="p">[</span><span class="s1">'status'</span><span class="p">],</span> <span class="n">target</span><span class="p">[</span><span class="s1">'status'</span><span class="p">],</span> <span class="n">target</span><span class="p">[</span><span class="s1">'result'</span><span class="p">][</span><span class="s1">'handover'</span><span class="p">][</span><span class="s1">'again'</span><span class="p">]</span>
+<span class="go">('recorded', 'queued', True)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.brief">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">brief</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">events</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">worker</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#brief"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.brief" title="Link to this definition">#</a></dt>
+<dd><p>The fixed paragraph every hand-over to <em>worker</em> ends with, for these events.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="s1">'ol handover-say e1 declined --by w'</span> <span class="ow">in</span> <span class="n">brief</span><span class="p">([</span><span class="s1">'e1'</span><span class="p">],</span> <span class="n">worker</span><span class="o">=</span><span class="s1">'w'</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.check_event_id">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">check_event_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#check_event_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.check_event_id" title="Link to this definition">#</a></dt>
+<dd><p><em>event</em> itself when it has the form of a board event’s id (so it is a safe file
+name and a safe part of an address); <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> otherwise.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">check_event_id</span><span class="p">(</span><span class="s1">'mf3k2-ab12'</span><span class="p">)</span>
+<span class="go">'mf3k2-ab12'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check_event_id</span><span class="p">(</span><span class="s1">'../x'</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">  </span><span class="c">...</span>
+<span class="gr">ValueError</span>: <span class="n">not a board event's id: '../x'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.choose_worker">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">choose_worker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">asked</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#choose_worker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.choose_worker" title="Link to this definition">#</a></dt>
+<dd><p>Which session gets the work of <em>repo</em> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>): <code class="docutils literal notranslate"><span class="pre">{do,</span> <span class="pre">worker,</span> <span class="pre">fresh,</span> <span class="pre">why,</span>
+<span class="pre">passed_over}</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">do</span></code> is <code class="docutils literal notranslate"><span class="pre">send</span></code> (to a live, idle session of that repository), <code class="docutils literal notranslate"><span class="pre">spawn</span></code> (a new one,
+under the name given) or <code class="docutils literal notranslate"><span class="pre">wait</span></code> (the repository’s own <code class="docutils literal notranslate"><span class="pre">desk-</span></code> session is at work:
+one worker per repository). Never chosen: a session whose ledger says done (or that may
+be archived), one <em>asked</em> this before, one that is busy or waiting on the person.
+With <em>fresh</em> only a new session will do. Pure.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">:</span> <span class="s1">'idle'</span><span class="p">,</span> <span class="s1">'repo_url'</span><span class="p">:</span> <span class="s1">'https://github.com/o/r'</span><span class="p">,</span> <span class="s1">'done'</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+<span class="gp">... </span>        <span class="p">{</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">:</span> <span class="s1">'idle'</span><span class="p">,</span> <span class="s1">'repo_url'</span><span class="p">:</span> <span class="s1">'https://github.com/o/r'</span><span class="p">}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">choose_worker</span><span class="p">(</span><span class="s1">'o/r'</span><span class="p">,</span> <span class="n">rows</span><span class="p">)[</span><span class="s1">'worker'</span><span class="p">]</span>
+<span class="go">'b'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">choose_worker</span><span class="p">(</span><span class="s1">'o/r'</span><span class="p">,</span> <span class="n">rows</span><span class="p">[:</span><span class="mi">1</span><span class="p">])[</span><span class="s1">'do'</span><span class="p">],</span> <span class="n">choose_worker</span><span class="p">(</span><span class="s1">'o/r'</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">fresh</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s1">'worker'</span><span class="p">]</span>
+<span class="go">('spawn', 'desk-r')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.describe_event">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">describe_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">receipt</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#describe_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.describe_event" title="Link to this definition">#</a></dt>
+<dd><p>One event of the store, as text for the session that was handed it. Pure.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.entry">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">what</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#entry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.entry" title="Link to this definition">#</a></dt>
+<dd><p>One line of a record: <code class="docutils literal notranslate"><span class="pre">asked</span></code> (with <code class="docutils literal notranslate"><span class="pre">worker</span></code> and <code class="docutils literal notranslate"><span class="pre">fresh</span></code>) or one of
+<a class="reference internal" href="#openloops.handover.SAID" title="openloops.handover.SAID"><code class="xref py py-data docutils literal notranslate"><span class="pre">SAID</span></code></a> (with <code class="docutils literal notranslate"><span class="pre">by</span></code> and <code class="docutils literal notranslate"><span class="pre">why</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.handover_receipts">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">handover_receipts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outbox</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">receipts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#handover_receipts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.handover_receipts" title="Link to this definition">#</a></dt>
+<dd><p>The receipts of handed-over events that their records now answer, as new values.</p>
+<p>Only an event of <a class="reference internal" href="#openloops.handover.HANDED" title="openloops.handover.HANDED"><code class="xref py py-data docutils literal notranslate"><span class="pre">HANDED</span></code></a> that still stands (<code class="xref py py-func docutils literal notranslate"><span class="pre">_standing()</span></code>), whose receipt
+already says it was handed over, moves; an unchanged receipt is left out. When the
+receipt names another session than the record’s last ask, the record is not the one
+that counts (it is behind, or this is another machine’s hand-over) and is left alone.
+A tap taken back, or replaced by a later one, while it waited for a new session is
+<code class="docutils literal notranslate"><span class="pre">cancelled</span></code>, and waits again if it stands once more (the later tap undone). Pure: the caller
+reads and writes the store.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ev</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'action'</span><span class="p">:</span> <span class="s1">'answer'</span><span class="p">}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rc</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'dispatched'</span><span class="p">,</span> <span class="s1">'result'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'worker'</span><span class="p">:</span> <span class="s1">'w'</span><span class="p">}}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rec</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">[</span><span class="n">entry</span><span class="p">(</span><span class="s1">'asked'</span><span class="p">,</span> <span class="n">worker</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">fresh</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-26T10:00:00Z'</span><span class="p">),</span>
+<span class="gp">... </span>              <span class="n">entry</span><span class="p">(</span><span class="s1">'declined'</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s1">'w'</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="s1">'out of scope'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-12-26T10:02:00Z'</span><span class="p">)]}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">new</span> <span class="o">=</span> <span class="n">handover_receipts</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="n">rc</span><span class="p">,</span> <span class="n">rec</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">_when</span><span class="p">(</span><span class="s1">'2026-12-26T10:05:00Z'</span><span class="p">))[</span><span class="s1">'e1'</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">new</span><span class="p">[</span><span class="s1">'status'</span><span class="p">],</span> <span class="n">new</span><span class="p">[</span><span class="s1">'result'</span><span class="p">][</span><span class="s1">'handover'</span><span class="p">][</span><span class="s1">'why'</span><span class="p">]</span>
+<span class="go">('declined', 'out of scope')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.handovers_dir">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">handovers_dir</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#handovers_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.handovers_dir" title="Link to this definition">#</a></dt>
+<dd><p>Where the records are: <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/handovers</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.ledger_done">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">ledger_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#ledger_done"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.ledger_done" title="Link to this definition">#</a></dt>
+<dd><p>Does a session’s ledger say its work is done (its first <code class="docutils literal notranslate"><span class="pre">state:</span></code> line)?</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ledger_done</span><span class="p">(</span><span class="s1">'# x</span><span class="se">\n\n</span><span class="s1">state: done, all merged</span><span class="se">\n</span><span class="s1">'</span><span class="p">),</span> <span class="n">ledger_done</span><span class="p">(</span><span class="s1">'state: working</span><span class="se">\n</span><span class="s1">state: done'</span><span class="p">)</span>
+<span class="go">(True, False)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.live_sessions">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">live_sessions</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#live_sessions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.live_sessions" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s live sessions as <a class="reference internal" href="#openloops.handover.choose_worker" title="openloops.handover.choose_worker"><code class="xref py py-func docutils literal notranslate"><span class="pre">choose_worker()</span></code></a> reads them, from <code class="docutils literal notranslate"><span class="pre">crowsnest</span>
+<span class="pre">roster</span> <span class="pre">--json</span></code> and the ledgers. <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> when crowsnest cannot say.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.read">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.read" title="Link to this definition">#</a></dt>
+<dd><p><em>event</em>’s record, oldest entry first; <code class="docutils literal notranslate"><span class="pre">[]</span></code> when there is none. A line that cannot
+be read is left out.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.same_name">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">same_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#same_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.same_name" title="Link to this definition">#</a></dt>
+<dd><p>Do these name one session, as a record writes names (on one line, cut short)?</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">same_name</span><span class="p">(</span><span class="s1">'fix  it'</span><span class="p">,</span> <span class="s1">'fix it'</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.handover.state_of">
+<span class="sig-prename descclassname"><span class="pre">openloops.handover.</span></span><span class="sig-name descname"><span class="pre">state_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entries</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answer_within</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=3600)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/handover.html#state_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.handover.state_of" title="Link to this definition">#</a></dt>
+<dd><p>The receipt status the record amounts to, as <code class="docutils literal notranslate"><span class="pre">{status,</span> <span class="pre">worker,</span> <span class="pre">why?,</span> <span class="pre">since}</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">None</span></code> when it says nothing.</p>
+<p>The last word counts. <code class="docutils literal notranslate"><span class="pre">queued</span></code> (with <code class="docutils literal notranslate"><span class="pre">again</span></code>) is a decline by a session that was
+already running, the first time: a new one is asked next. Asked again after that, or a
+new session that declines, is <code class="docutils literal notranslate"><span class="pre">declined</span></code>: the person’s to look at.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="openloops.gtd.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">openloops.gtd</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="openloops.icebox.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">openloops.icebox</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.ANSWER_WITHIN"><code class="docutils literal notranslate"><span class="pre">ANSWER_WITHIN</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.HANDED"><code class="docutils literal notranslate"><span class="pre">HANDED</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.SAID"><code class="docutils literal notranslate"><span class="pre">SAID</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.already_asked"><code class="docutils literal notranslate"><span class="pre">already_asked()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.append"><code class="docutils literal notranslate"><span class="pre">append()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.ask_again"><code class="docutils literal notranslate"><span class="pre">ask_again()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.brief"><code class="docutils literal notranslate"><span class="pre">brief()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.check_event_id"><code class="docutils literal notranslate"><span class="pre">check_event_id()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.choose_worker"><code class="docutils literal notranslate"><span class="pre">choose_worker()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.describe_event"><code class="docutils literal notranslate"><span class="pre">describe_event()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.entry"><code class="docutils literal notranslate"><span class="pre">entry()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.handover_receipts"><code class="docutils literal notranslate"><span class="pre">handover_receipts()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.handovers_dir"><code class="docutils literal notranslate"><span class="pre">handovers_dir()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.ledger_done"><code class="docutils literal notranslate"><span class="pre">ledger_done()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.live_sessions"><code class="docutils literal notranslate"><span class="pre">live_sessions()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.read"><code class="docutils literal notranslate"><span class="pre">read()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.same_name"><code class="docutils literal notranslate"><span class="pre">same_name()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.handover.state_of"><code class="docutils literal notranslate"><span class="pre">state_of()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/_autosummary/openloops.handover.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=944cd147"></script>
+    <script src="../_static/documentation_options.js?v=f6b951cc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.339" />
+  <meta name="docsearch:version" content="0.1.340" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -346,6 +346,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.egress.html">openloops.egress</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.facets.html">openloops.facets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.gtd.html">openloops.gtd</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.handover.html">openloops.handover</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.icebox.html">openloops.icebox</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.inline_code.html">openloops.inline_code</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.isolation.html">openloops.isolation</a></li>
@@ -492,6 +493,9 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 <p><strong>Taps on reminders</strong> (Done and Snooze on <code class="docutils literal notranslate"><span class="pre">#needs?loop=ID</span></code>) are applied here, by code
 (<a class="reference internal" href="openloops.loop_events.html#module-openloops.loop_events" title="openloops.loop_events"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.loop_events</span></code></a>): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.</p>
+<p><strong>Work handed to a session</strong> (<a class="reference internal" href="openloops.handover.html#module-openloops.handover" title="openloops.handover"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.handover</span></code></a>): the receipt of an answer follows
+what the session said (accepted, declined, done), or that it said nothing, and “ask again”
+on the card is applied here, by code.</p>
 <p><strong>The pile</strong> (<code class="xref py py-func docutils literal notranslate"><span class="pre">openloops.board_refresh.refresh_pile()</span></code>) is written and published afresh
 on a tick that starts no session, when the board shows it, so a capture is there within
 minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
@@ -531,10 +535,13 @@ nothing. The sign-in is the one in <code class="docutils literal notranslate"><s
 <tr class="row-odd"><td><p><a class="reference internal" href="#openloops.receiver_tick.read_env_file" title="openloops.receiver_tick.read_env_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_env_file</span></code></a>(path)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">KEY=VALUE</span></code> / <code class="docutils literal notranslate"><span class="pre">export</span> <span class="pre">KEY=VALUE</span></code> lines of an env file, parsed, never executed.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#openloops.receiver_tick.plan_receipts" title="openloops.receiver_tick.plan_receipts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_receipts</span></code></a>(outbox, receipts, plans)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.receiver_tick.read_event" title="openloops.receiver_tick.read_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_event</span></code></a>(event[, env_file])</p></td>
+<td><p>One board event and its receipt, read from the store and nothing written there.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.receiver_tick.plan_receipts" title="openloops.receiver_tick.plan_receipts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_receipts</span></code></a>(outbox, receipts, plans)</p></td>
 <td><p>The receipts of run-plan requests that a saved plan now answers, as new values.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.receiver_tick.main" title="openloops.receiver_tick.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.receiver_tick.main" title="openloops.receiver_tick.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">openloops.receiver_tick</span> <span class="pre">[--check-only]</span> <span class="pre">[--env-file</span> <span class="pre">F]</span> <span class="pre">[--</span> <span class="pre">CMD</span> <span class="pre">...]</span></code>.</p></td>
 </tr>
 </tbody>
@@ -580,6 +587,12 @@ paid session every tick, all day.</p>
 <p>The reasons the receiver is needed; empty means nothing to do.</p>
 <p><code class="docutils literal notranslate"><span class="pre">total</span></code> counts the items behind those reasons (the heartbeat’s <code class="docutils literal notranslate"><span class="pre">pending</span></code>);
 <code class="docutils literal notranslate"><span class="pre">heartbeat</span></code> says what <a class="reference internal" href="#openloops.receiver_tick.check" title="openloops.receiver_tick.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> did with the heartbeat.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="openloops.receiver_tick.Pending.handovers">
+<span class="sig-name descname"><span class="pre">handovers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#openloops.receiver_tick.Pending.handovers" title="Link to this definition">#</a></dt>
+<dd><p>What it did with the work handed to sessions (<a class="reference internal" href="openloops.handover.html#module-openloops.handover" title="openloops.handover"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.handover</span></code></a>).</p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="openloops.receiver_tick.Pending.keys">
 <span class="sig-name descname"><span class="pre">keys</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({})</span></span><a class="headerlink" href="#openloops.receiver_tick.Pending.keys" title="Link to this definition">#</a></dt>
@@ -654,7 +667,9 @@ never fails the check: the board turning amber is how that shows.</p>
 <span class="sig-prename descclassname"><span class="pre">openloops.receiver_tick.</span></span><span class="sig-name descname"><span class="pre">pending_work</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outbox</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">receipts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retry_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">datetime.timedelta(seconds=3600)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/receiver_tick.html#pending_work"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.receiver_tick.pending_work" title="Link to this definition">#</a></dt>
 <dd><p>What needs the receiver, from the store’s two collections (<code class="docutils literal notranslate"><span class="pre">id</span> <span class="pre">-&gt;</span> <span class="pre">data</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">queued</span></code> and transiently <code class="docutils literal notranslate"><span class="pre">failed</span></code> receipts count only once their <code class="docutils literal notranslate"><span class="pre">at</span></code> (or,
-lacking one, <code class="docutils literal notranslate"><span class="pre">claimedAt</span></code>) is older than <em>retry_after</em>; one with neither counts.</p>
+lacking one, <code class="docutils literal notranslate"><span class="pre">claimedAt</span></code>) is older than <em>retry_after</em>; one with neither counts, and
+so does one <code class="docutils literal notranslate"><span class="pre">queued</span></code> for a new session because the last one declined
+(<code class="docutils literal notranslate"><span class="pre">result.handover.again</span></code>): somebody is waiting for it now.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">pending_work</span><span class="p">({</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{}},</span> <span class="p">{})</span>
 <span class="go">['1 event(s) without a receipt']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">pending_work</span><span class="p">({</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{}},</span> <span class="p">{</span><span class="s1">'e1'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'posted'</span><span class="p">}})</span>
@@ -717,6 +732,18 @@ one is left out. Pure: the caller reads and writes the store.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.receiver_tick.read_event">
+<span class="sig-prename descclassname"><span class="pre">openloops.receiver_tick.</span></span><span class="sig-name descname"><span class="pre">read_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('~/.config/openloops/board-receiver.env')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/receiver_tick.html#read_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.receiver_tick.read_event" title="Link to this definition">#</a></dt>
+<dd><p>One board event and its receipt, read from the store and nothing written there.
+<code class="docutils literal notranslate"><span class="pre">LookupError</span></code> when there is no such event.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -769,6 +796,7 @@ one is left out. Pure: the caller reads and writes the store.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.ConfigError"><code class="docutils literal notranslate"><span class="pre">ConfigError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.FAIL_OPEN_BACKOFF"><code class="docutils literal notranslate"><span class="pre">FAIL_OPEN_BACKOFF</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending"><code class="docutils literal notranslate"><span class="pre">Pending</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.handovers"><code class="docutils literal notranslate"><span class="pre">Pending.handovers</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.keys"><code class="docutils literal notranslate"><span class="pre">Pending.keys</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.loops"><code class="docutils literal notranslate"><span class="pre">Pending.loops</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.Pending.other_live"><code class="docutils literal notranslate"><span class="pre">Pending.other_live</span></code></a></li>
@@ -782,6 +810,7 @@ one is left out. Pure: the caller reads and writes the store.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.pending_work"><code class="docutils literal notranslate"><span class="pre">pending_work()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.plan_receipts"><code class="docutils literal notranslate"><span class="pre">plan_receipts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.read_env_file"><code class="docutils literal notranslate"><span class="pre">read_env_file()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.receiver_tick.read_event"><code class="docutils literal notranslate"><span class="pre">read_event()</span></code></a></li>
 </ul>
   </nav></div>
 
