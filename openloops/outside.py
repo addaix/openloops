@@ -66,7 +66,9 @@ __all__ = [
 ]
 
 #: A source of outside loops: no arguments, the rows.
-Source = Callable[[], Iterable[Mapping[str, Any]]]
+#: Called with nothing, or with what is asked (a record), which a command gets as JSON on its
+#: standard input and may use to say less; the reader still judges every row.
+Source = Callable[..., Iterable[Mapping[str, Any]]]
 
 #: What one source may hand over; the rest is said, not read.
 MAX_BYTES = 1 << 20
@@ -91,7 +93,7 @@ def _rows_in(text: str) -> list[Any]:
 def file_source(path: str | Path) -> Source:
     """The rows of a JSON file: a list, written by whatever keeps the register."""
 
-    def read() -> list[Any]:
+    def read(asked: Mapping[str, Any] | None = None) -> list[Any]:
         with Path(path).expanduser().open("rb") as f:
             text = f.read(MAX_BYTES + 1)
         if len(text) > MAX_BYTES:
@@ -104,8 +106,9 @@ def file_source(path: str | Path) -> Source:
 def command_source(command: Sequence[str], *, timeout: float = DFLT_TIMEOUT) -> Source:
     """The rows a command prints as a JSON list (:mod:`openloops.owner_command`)."""
 
-    def read() -> list[Any]:
-        heard = hear(command, timeout=timeout, max_bytes=MAX_BYTES)
+    def read(asked: Mapping[str, Any] | None = None) -> list[Any]:
+        text = json.dumps(asked) if asked else ""
+        heard = hear(command, text=text, timeout=timeout, max_bytes=MAX_BYTES)
         if heard.problem or heard.cut:
             raise ValueError(heard.problem or f"over {MAX_BYTES} bytes")
         return _rows_in(heard.text)

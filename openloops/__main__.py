@@ -378,6 +378,8 @@ def _local_day(at: str) -> str:
     from openloops.loops import to_utc
 
     try:
+        if len(at) == len("2026-12-31"):  # a day is that day everywhere
+            return at
         return to_utc(at).astimezone().date().isoformat()
     except (OverflowError, OSError, ValueError):  # year 1: no local day everywhere
         return at[:10]
@@ -3797,10 +3799,17 @@ def voice_log(*, days: int = 1, json_out: bool = False) -> str:
 
 
 def _to_try_lines(row: dict) -> list[str]:
+    from openloops.visible_text import visible
+
+    def said(by: str | None, *, so: str = "") -> str:
+        """Who said it: the owner here, or whoever passed their words on."""
+        return f"you said{so}" if by in (None, "owner") else f"said through {by}"
+
     state = ""
-    if row["state"] == "tried" and row["tried"]:
-        said = " (you said so)" if row["tried"]["how"] == "said" else ""
-        state = f", tried {_local_day(row['tried']['at'])}{said}"
+    if row["state"] == "tried" and (tried := row["tried"]):
+        state = f", tried {_local_day(tried['at'])}"
+        if tried["how"] == "said":
+            state += f" ({said(tried.get('by'), so=' so')})"
     elif row["state"] == "dropped":
         state = ", dropped"
     if uses := row["uses"]:
@@ -3818,8 +3827,8 @@ def _to_try_lines(row: dict) -> list[str]:
     if row["source"]:
         lines.append(f"    from: {row['source']}")
     if row["note"]:
-        lines.append(f"    you said: {row['note']}")
-    return lines
+        lines.append(f"    {said(row['note_by'])}: {row['note']}")
+    return [visible(line) for line in lines]
 
 
 def to_try(
@@ -3881,7 +3890,8 @@ def to_try_add(
     """
     row = tools.to_try_add(title, what=what, how=how, off=off, features=feature, link=link,
                            source=source, built=built, replace_it=replace, by=by)  # fmt: skip
-    head = "to try" if row["made"] else "on the list already"
+    waits = row["made"] or row["state"] == "to-try"
+    head = "to try" if waits else f"on the list already, {row['state']}"
     return "\n".join([f"{head}: {row['id']}", *_to_try_lines(row)[1:]])
 
 
@@ -3906,11 +3916,15 @@ def to_try_back(*ref: str, by: str = None) -> str:
 def to_try_import(path: str, *, by: str = None) -> str:
     """Add the items of a JSON file (a list, as `ol to-try --json-out` prints) to the list.
 
-    One that is there already is left as it is, so the same file can be given twice.
+    One that is there already is left as it is, so the same file can be given twice. A new
+    one keeps what the file knows of being tried.
     """
     from openloops.to_try import import_rows
 
-    rows = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    try:
+        rows = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"{path} cannot be read ({exc.strerror})") from None
     if not isinstance(rows, list):
         raise ValueError(f"{path} holds no list of items")
     done = import_rows(rows, by=tools._acting_as(by))
@@ -4049,6 +4063,12 @@ def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = [DEFAULT_COMMAND]
+    if (
+        argv[0] == "to-try-add"
+        and sum(a.split("=")[0] == "--feature" for a in argv) > 1
+    ):
+        print("ol: one --feature: several names in one quoted string", file=sys.stderr)
+        sys.exit(2)
     if argv[0] == "remind" and argv.count("--link") > 1:  # the last one would win
         print("ol: give every link after one --link: --link A B", file=sys.stderr)
         sys.exit(2)
