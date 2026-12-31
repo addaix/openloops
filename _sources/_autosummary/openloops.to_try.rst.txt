@@ -1,0 +1,33 @@
+openloops.to\_try
+=================
+
+.. automodule:: openloops.to_try
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      PERSON
+      Usage
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add
+      back
+      configured_usage
+      drop
+      find
+      import_rows
+      refresh
+      to_try_store
+      tried
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ToTry
+   

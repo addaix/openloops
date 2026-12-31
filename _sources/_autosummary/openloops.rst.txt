@@ -139,6 +139,7 @@
    task_do
    task_lint
    tasks
+   to_try
    tools
    transcripts
    triage

@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=d82ef69c"></script>
+    <script src="../../_static/documentation_options.js?v=3034555e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.337" />
+  <meta name="docsearch:version" content="0.1.338" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -817,6 +817,11 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"cancel"</span><span class="p">,</span>
     <span class="s2">"page"</span><span class="p">,</span>
     <span class="s2">"who_made"</span><span class="p">,</span>
+    <span class="s2">"to_try"</span><span class="p">,</span>
+    <span class="s2">"to_try_add"</span><span class="p">,</span>
+    <span class="s2">"to_try_tried"</span><span class="p">,</span>
+    <span class="s2">"to_try_drop"</span><span class="p">,</span>
+    <span class="s2">"to_try_back"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The keys every :func:`ls` row carries, whatever the digest happens to record.</span>
@@ -2009,6 +2014,155 @@ window.runMermaid = runMermaid;</script>
         <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<span class="c1"># --------------------------------------------------------------------------------------</span>
+<span class="c1"># Built, to try (ADR-034): a list of its own, read by none of the others above</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_to_try_module</span><span class="p">():</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_try</span> <span class="k">as</span> <span class="n">_to_try</span>
+
+    <span class="k">return</span> <span class="n">_to_try</span>
+
+
+<span class="c1">#: How long an item stays in sight once it was tried.</span>
+<span class="n">DFLT_TRIED_DAYS</span> <span class="o">=</span> <span class="mi">14</span>
+
+
+<div class="viewcode-block" id="to_try">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.to_try">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_try</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"listed"</span><span class="p">,</span>
+    <span class="n">tried_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_TRIED_DAYS</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">usage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What was built for the person and not tried yet, newest first (:mod:`openloops.to_try`).</span>
+
+<span class="sd">    Reads what was used first, and marks an item tried when the person used its feature.</span>
+<span class="sd">    ``ref`` keeps one item (its id, or words of its title). ``state``: ``listed`` (to try,</span>
+<span class="sd">    and what was tried in the last ``tried_days``), ``all``, or one state. Returns</span>
+<span class="sd">    ``items``, ``to_try`` (how many wait) and ``problems``. Nothing here is owed.</span>
+
+<span class="sd">    &gt;&gt;&gt; to_try(store={})["to_try"]</span>
+<span class="sd">    0</span>
+<span class="sd">    """</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">_to_try_module</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"listed"</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">,</span> <span class="o">*</span><span class="n">t</span><span class="o">.</span><span class="n">STATES</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"unknown state </span><span class="si">{</span><span class="n">state</span><span class="si">!r}</span><span class="s2">; one of listed, all, </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">STATES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">usage</span><span class="o">=</span><span class="n">usage</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">_to_try_clean</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"items"</span><span class="p">]]</span>
+    <span class="n">waiting</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">t</span><span class="o">.</span><span class="n">TO_TRY</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">t</span><span class="o">.</span><span class="n">ToTry</span><span class="o">.</span><span class="n">from_mapping</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">}</span>
+        <span class="n">one</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">by_id</span><span class="p">,</span> <span class="n">among</span><span class="o">=</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">TO_TRY</span><span class="p">,))</span><span class="o">.</span><span class="n">id</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">one</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"listed"</span><span class="p">:</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">tried_days</span><span class="p">)</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="n">since</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">r</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
+            <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">t</span><span class="o">.</span><span class="n">TO_TRY</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">t</span><span class="o">.</span><span class="n">TRIED</span> <span class="ow">and</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"tried"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">since</span><span class="p">)</span>
+        <span class="p">]</span>
+    <span class="k">elif</span> <span class="n">state</span> <span class="o">!=</span> <span class="s2">"all"</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">state</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"items"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
+        <span class="s2">"to_try"</span><span class="p">:</span> <span class="n">waiting</span><span class="p">,</span>
+        <span class="s2">"problems"</span><span class="p">:</span> <span class="p">[</span><span class="n">_to_try_clean</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]],</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_to_try_clean</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*row* as it may leave: home paths rewritten, a credential withheld."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.egress</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialFound</span><span class="p">,</span> <span class="n">scrub</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">_to_try_clean</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">row</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">scrub</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">CredentialFound</span> <span class="k">as</span> <span class="n">found</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"[withheld: credential-shaped text (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">pattern_name</span><span class="si">}</span><span class="s2">)]"</span>
+
+
+<div class="viewcode-block" id="to_try_add">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.to_try_add">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_try_add</span><span class="p">(</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">how</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">off</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">link</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">built</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">replace_it</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Put one feature that was built, and is live, on the to-try list. ``features`` are</span>
+<span class="sd">    the names (``app/feature``) whose use by the person marks it tried."""</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"features"</span><span class="p">:</span> <span class="n">features</span><span class="p">,</span> <span class="s2">"link"</span><span class="p">:</span> <span class="n">link</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"built"</span><span class="p">:</span> <span class="n">built</span><span class="p">}</span>
+    <span class="n">given</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"replace_it"</span><span class="p">:</span> <span class="n">replace_it</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">:</span> <span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="s2">"store"</span><span class="p">:</span> <span class="n">store</span><span class="p">}</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="n">what</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="n">how</span><span class="p">,</span> <span class="n">off</span><span class="o">=</span><span class="n">off</span><span class="p">,</span> <span class="o">**</span><span class="n">given</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span><span class="n">row</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="to_try_tried">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.to_try_tried">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_try_tried</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The person says they tried item ``ref``; ``note`` is what they thought of it."""</span>
+    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span>
+        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">tried</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="to_try_drop">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.to_try_drop">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_try_drop</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""</span>
+    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span>
+        <span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="to_try_back">
+<a class="viewcode-back" href="../../_autosummary/openloops.tools.html#openloops.to_try_back">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">to_try_back</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Put a tried or dropped item back; only a use from now on marks it tried again."""</span>
+    <span class="k">return</span> <span class="n">_to_try_clean</span><span class="p">(</span><span class="n">_to_try_module</span><span class="p">()</span><span class="o">.</span><span class="n">back</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">_acting_as</span><span class="p">(</span><span class="n">by</span><span class="p">),</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">))</span></div>
 
 
 
@@ -4200,6 +4354,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">blocking_nudge</span><span class="p">,</span>
     <span class="n">triage</span><span class="p">,</span>
     <span class="n">triage_export</span><span class="p">,</span>
+    <span class="n">to_try</span><span class="p">,</span>
+    <span class="n">to_try_add</span><span class="p">,</span>
+    <span class="n">to_try_tried</span><span class="p">,</span>
+    <span class="n">to_try_drop</span><span class="p">,</span>
+    <span class="n">to_try_back</span><span class="p">,</span>
 <span class="p">]</span>
 
 

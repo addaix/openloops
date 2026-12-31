@@ -259,6 +259,26 @@ Messages you still owe a send are listed too, when [correspond](https://github.c
 
 Replies are listed the same way, when [acquaint](https://github.com/addaix/acquaint) keeps your ledger of asks on this machine: what you owe an answer to (`owed`), what you asked with a date (`asked`), and what else you wait for (`awaited`). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person’s own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too ([ADR-032](docs/adr/032-replies-come-from-the-asks-ledger-on-a-symptom.md)).
 
+## Built, to try
+
+An agent that adds something useful without waiting for your yes leaves you a feature you may never hear of again. `ol to-try` lists those, newest first: what it is, the exact words or link to try it with, and how to switch it off.
+
+```bash
+ol to-try                       # what waits, and what you tried in the last two weeks
+ol tried share --note "handy"   # you tried it (some words of its title are enough)
+ol to-try-drop share            # not wanted; ol to-try-back undoes either
+```
+
+It is a list to browse, not a debt: it never reminds, and none of it shows in `ol needs-me`, `ol loops` or `ol review`. Agents put items on it with `ol to-try-add` (the `openloops-to-try` skill says when and how).
+
+An item can clear itself. Name what records which features you use in the settings file, as a command that prints JSON or as a JSON file:
+
+```json
+{"to_try": {"usage": [{"name": "here", "command": "my-usage --json"}]}}
+```
+
+Each row is `{"at", "app", "feature", "by"}`. The first use of an item’s feature with `"by": "person"` marks it tried; an agent’s use never does. A command gets what is asked, `{"since", "features"}`, as JSON on its standard input, so one with a long log can answer briefly (use a command for a log that grows: a file over 1 MB is not read) ([ADR-034](docs/adr/034-what-was-built-is-a-list-to-try.md)).
+
 ## A triage that remembers
 
 Sorting a long list is work, and it should be done once. `ol triage` shows what nobody has judged yet, or what changed since, for each dimension on its own: urgency, importance, whether there is a safe default, whether an agent can do it alone, whether it is stale or a duplicate, and whether it is about money, privacy, security, deletion or a message to someone.

@@ -44,7 +44,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d82ef69c"></script>
+    <script src="_static/documentation_options.js?v=3034555e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.337" />
+  <meta name="docsearch:version" content="0.1.338" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -589,6 +589,21 @@ in, and it is why the exit status is always on screen.</p>
 <p>Each row is <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;title&quot;,</span> <span class="pre">&quot;state&quot;:</span> <span class="pre">&quot;open&quot;</span> <span class="pre">or</span> <span class="pre">&quot;answered&quot;,</span> <span class="pre">&quot;waiting_on&quot;,</span> <span class="pre">&quot;since&quot;,</span> <span class="pre">&quot;due&quot;,</span> <span class="pre">&quot;url&quot;}</span></code>. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">blocked</span></code> then lists them with the person and the days, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">review</span></code> those to chase, and <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span></code> those that were answered or are past their date. They stay on this machine; <code class="docutils literal notranslate"><span class="pre">&quot;publish&quot;:</span> <span class="pre">true</span></code> in a source puts it on the phone board and in the delivered weekly page too. Without this setting, nothing is read (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/031-what-other-people-owe-comes-from-sources-outside.md"><span class="xref myst">ADR-031</span></a>).</p>
 <p>Messages you still owe a send are listed too, when <a class="reference external" href="https://github.com/addaix/correspond">correspond</a> keeps your drafts on this machine: <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span></code> shows an unsent draft only when its time to go out has passed or is within a day, when it went stale, when its send failed and may have gone out, or when it was made elsewhere and the rulebook would stop it. They are never put on the board, nor in the delivered weekly page.</p>
 <p>Replies are listed the same way, when <a class="reference external" href="https://github.com/addaix/acquaint">acquaint</a> keeps your ledger of asks on this machine: what you owe an answer to (<code class="docutils literal notranslate"><span class="pre">owed</span></code>), what you asked with a date (<code class="docutils literal notranslate"><span class="pre">asked</span></code>), and what else you wait for (<code class="docutils literal notranslate"><span class="pre">awaited</span></code>). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person’s own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/032-replies-come-from-the-asks-ledger-on-a-symptom.md"><span class="xref myst">ADR-032</span></a>).</p>
+</section>
+<section id="built-to-try">
+<h2>Built, to try<a class="headerlink" href="#built-to-try" title="Link to this heading">#</a></h2>
+<p>An agent that adds something useful without waiting for your yes leaves you a feature you may never hear of again. <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">to-try</span></code> lists those, newest first: what it is, the exact words or link to try it with, and how to switch it off.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ol<span class="w"> </span>to-try<span class="w">                       </span><span class="c1"># what waits, and what you tried in the last two weeks</span>
+ol<span class="w"> </span>tried<span class="w"> </span>share<span class="w"> </span>--note<span class="w"> </span><span class="s2">"handy"</span><span class="w">   </span><span class="c1"># you tried it (some words of its title are enough)</span>
+ol<span class="w"> </span>to-try-drop<span class="w"> </span>share<span class="w">            </span><span class="c1"># not wanted; ol to-try-back undoes either</span>
+</pre></div>
+</div>
+<p>It is a list to browse, not a debt: it never reminds, and none of it shows in <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">needs-me</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">loops</span></code> or <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">review</span></code>. Agents put items on it with <code class="docutils literal notranslate"><span class="pre">ol</span> <span class="pre">to-try-add</span></code> (the <code class="docutils literal notranslate"><span class="pre">openloops-to-try</span></code> skill says when and how).</p>
+<p>An item can clear itself. Name what records which features you use in the settings file, as a command that prints JSON or as a JSON file:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"to_try"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"usage"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"here"</span><span class="p">,</span><span class="w"> </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my-usage --json"</span><span class="p">}]}}</span>
+</pre></div>
+</div>
+<p>Each row is <code class="docutils literal notranslate"><span class="pre">{&quot;at&quot;,</span> <span class="pre">&quot;app&quot;,</span> <span class="pre">&quot;feature&quot;,</span> <span class="pre">&quot;by&quot;}</span></code>. The first use of an item’s feature with <code class="docutils literal notranslate"><span class="pre">&quot;by&quot;:</span> <span class="pre">&quot;person&quot;</span></code> marks it tried; an agent’s use never does. A command gets what is asked, <code class="docutils literal notranslate"><span class="pre">{&quot;since&quot;,</span> <span class="pre">&quot;features&quot;}</span></code>, as JSON on its standard input, so one with a long log can answer briefly (use a command for a log that grows: a file over 1 MB is not read) (<a class="reference external" href="https://github.com/addaix/openloops/blob/HEAD/docs/adr/034-what-was-built-is-a-list-to-try.md"><span class="xref myst">ADR-034</span></a>).</p>
 </section>
 <section id="a-triage-that-remembers">
 <h2>A triage that remembers<a class="headerlink" href="#a-triage-that-remembers" title="Link to this heading">#</a></h2>
@@ -1292,7 +1307,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 00:34 UTC from <a href="https://github.com/addaix/openloops/commit/d0d73b4084c351d427f730bca816efd8a90963f5">d0d73b4</a> (main) · openloops 0.1.337 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-31 15:44 UTC from <a href="https://github.com/addaix/openloops/commit/9eddf69875bb523eda429d58872651a8975b28fa">9eddf69</a> (main) · openloops 0.1.338 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -1342,6 +1357,7 @@ they are the two ways a tool like this becomes a liar.</p></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-people-owe-you">What people owe you</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-to-try">Built, to try</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-triage-that-remembers">A triage that remembers</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#means-nothing-was-checked-read-this-once"><code class="docutils literal notranslate"><span class="pre">?</span></code> means nothing was checked — read this once</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#before-you-run-it-this-executes-text-from-an-issue-body">Before you run it: this executes text from an issue body</a></li>

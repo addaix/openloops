@@ -52,14 +52,14 @@ with control characters spelled out, and never followed.
 
 ### Functions
 
-| [`command_source`](#openloops.outside.command_source)(command, \*[, timeout])   | The rows a command prints as a JSON list ([`openloops.owner_command`](openloops.owner_command.html.md#module-openloops.owner_command)).               |
-|-------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`configured`](#openloops.outside.configured)(\*[, path, published_only])   | The sources the settings file names under `loops.sources`, by name; `{}` when it names none.                                                                      |
-| [`file_source`](#openloops.outside.file_source)(path)                        | The rows of a JSON file: a list, written by whatever keeps the register.                                                                                          |
-| [`gather`](#openloops.outside.gather)([sources, now, published_only])   | Every source's rows as `loops`, the `sources` read, by name, and the `problems`: a setting or a source that failed, a row that could not be read.                 |
-| [`is_set`](#openloops.outside.is_set)(\*[, published_only])             | Whether the settings name a source, or say something of one that cannot be read.                                                                                  |
-| [`to_loop`](#openloops.outside.to_loop)(row, \*, name, now)              | One row of the source *name* as a loop, never stored: Waiting For while they owe an answer, a next action once they answered.                                     |
-| [`waiting_rows`](#openloops.outside.waiting_rows)(found, \*, now)             | What other people still owe, as flat rows, the longest wait first: `id`, `title`, `on`, `days` (`None` when it is not known since when), `due`, `overdue`, `url`. |
+| [`command_source`](#openloops.outside.command_source)(command, \*[, timeout])          | The rows a command prints as a JSON list ([`openloops.owner_command`](openloops.owner_command.html.md#module-openloops.owner_command)).               |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`configured`](#openloops.outside.configured)(\*[, path, published_only, setting]) | The sources the settings file names under `loops.sources`, by name; `{}` when it names none.                                                                      |
+| [`file_source`](#openloops.outside.file_source)(path)                               | The rows of a JSON file: a list, written by whatever keeps the register.                                                                                          |
+| [`gather`](#openloops.outside.gather)([sources, now, published_only])          | Every source's rows as `loops`, the `sources` read, by name, and the `problems`: a setting or a source that failed, a row that could not be read.                 |
+| [`is_set`](#openloops.outside.is_set)(\*[, published_only])                    | Whether the settings name a source, or say something of one that cannot be read.                                                                                  |
+| [`to_loop`](#openloops.outside.to_loop)(row, \*, name, now)                     | One row of the source *name* as a loop, never stored: Waiting For while they owe an answer, a next action once they answered.                                     |
+| [`waiting_rows`](#openloops.outside.waiting_rows)(found, \*, now)                    | What other people still owe, as flat rows, the longest wait first: `id`, `title`, `on`, `days` (`None` when it is not known since when), `due`, `overdue`, `url`. |
 
 ### openloops.outside.MAX_BYTES *= 1048576*
 
@@ -75,35 +75,38 @@ past it, the next one is not asked.
 ### openloops.outside.Source
 
 no arguments, the rows.
+Called with nothing, or with what is asked (a record), which a command gets as JSON on its
+standard input and may use to say less; the reader still judges every row.
 
 * **Type:**
   A source of outside loops
 
-alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[…], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
 ### openloops.outside.command_source(command, `*`, timeout=20.0)
 
 The rows a command prints as a JSON list ([`openloops.owner_command`](openloops.owner_command.html.md#module-openloops.owner_command)).
 
 * **Return type:**
-  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
-### openloops.outside.configured(`*`, path=None, published_only=False)
+### openloops.outside.configured(`*`, path=None, published_only=False, setting=('loops', 'sources'))
 
 The sources the settings file names under `loops.sources`, by name; `{}` when
 it names none. `published_only`: those that say `"publish": true`, the others not
 even judged. A setting that cannot be read is a `ValueError` that says why; with
-`published_only` it says nothing of a file that is no JSON but that.
+`published_only` it says nothing of a file that is no JSON but that. `setting`:
+another `(section, key)` of the file that names sources the same way.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]]
 
 ### openloops.outside.file_source(path)
 
 The rows of a JSON file: a list, written by whatever keeps the register.
 
 * **Return type:**
-  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]]
 
 ### openloops.outside.gather(sources=None, `*`, now=None, published_only=False)
 

@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=d82ef69c"></script>
+    <script src="../_static/documentation_options.js?v=3034555e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -54,11 +54,11 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="openloops.transcripts" href="openloops.transcripts.html" />
-    <link rel="prev" title="openloops.tasks" href="openloops.tasks.html" />
+    <link rel="prev" title="openloops.to_try" href="openloops.to_try.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.337" />
+  <meta name="docsearch:version" content="0.1.338" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -390,6 +390,7 @@
 <li class="toctree-l2"><a class="reference internal" href="openloops.task_do.html">openloops.task_do</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.task_lint.html">openloops.task_lint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.tasks.html">openloops.tasks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="openloops.to_try.html">openloops.to_try</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">openloops.tools</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.transcripts.html">openloops.transcripts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="openloops.triage.html">openloops.triage</a></li>
@@ -609,6 +610,21 @@ two surfaces is a sign that there are two implementations, and there is one here
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.who_made" title="openloops.tools.who_made"><code class="xref py py-obj docutils literal notranslate"><span class="pre">who_made</span></code></a>(target, *[, source, limit, ...])</p></td>
 <td><p>The sessions that made, pushed or mentioned a pull request or branch, likeliest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.to_try" title="openloops.tools.to_try"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_try</span></code></a>([ref, state, tried_days, store, usage])</p></td>
+<td><p>What was built for the person and not tried yet, newest first (<a class="reference internal" href="openloops.to_try.html#module-openloops.to_try" title="openloops.to_try"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.to_try</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.to_try_add" title="openloops.tools.to_try_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_try_add</span></code></a>(title, *, what, how, off[, ...])</p></td>
+<td><p>Put one feature that was built, and is live, on the to-try list.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.to_try_tried" title="openloops.tools.to_try_tried"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_try_tried</span></code></a>(ref, *[, note, by, store])</p></td>
+<td><p>The person says they tried item <code class="docutils literal notranslate"><span class="pre">ref</span></code>; <code class="docutils literal notranslate"><span class="pre">note</span></code> is what they thought of it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#openloops.tools.to_try_drop" title="openloops.tools.to_try_drop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_try_drop</span></code></a>(ref, *[, note, by, store])</p></td>
+<td><p>Take item <code class="docutils literal notranslate"><span class="pre">ref</span></code> off the to-try list, untried.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#openloops.tools.to_try_back" title="openloops.tools.to_try_back"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_try_back</span></code></a>(ref, *[, by, store])</p></td>
+<td><p>Put a tried or dropped item back; only a use from now on marks it tried again.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1181,6 +1197,70 @@ reminders tied to it that wait past tomorrow 09:00 come back then.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.to_try">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">to_try</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'listed'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tried_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">14</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#to_try"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.to_try" title="Link to this definition">#</a></dt>
+<dd><p>What was built for the person and not tried yet, newest first (<a class="reference internal" href="openloops.to_try.html#module-openloops.to_try" title="openloops.to_try"><code class="xref py py-mod docutils literal notranslate"><span class="pre">openloops.to_try</span></code></a>).</p>
+<p>Reads what was used first, and marks an item tried when the person used its feature.
+<code class="docutils literal notranslate"><span class="pre">ref</span></code> keeps one item (its id, or words of its title). <code class="docutils literal notranslate"><span class="pre">state</span></code>: <code class="docutils literal notranslate"><span class="pre">listed</span></code> (to try,
+and what was tried in the last <code class="docutils literal notranslate"><span class="pre">tried_days</span></code>), <code class="docutils literal notranslate"><span class="pre">all</span></code>, or one state. Returns
+<code class="docutils literal notranslate"><span class="pre">items</span></code>, <code class="docutils literal notranslate"><span class="pre">to_try</span></code> (how many wait) and <code class="docutils literal notranslate"><span class="pre">problems</span></code>. Nothing here is owed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">to_try</span><span class="p">(</span><span class="n">store</span><span class="o">=</span><span class="p">{})[</span><span class="s2">"to_try"</span><span class="p">]</span>
+<span class="go">0</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.to_try_add">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">to_try_add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">what</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">how</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">off</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">link</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">built</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replace_it</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#to_try_add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.to_try_add" title="Link to this definition">#</a></dt>
+<dd><p>Put one feature that was built, and is live, on the to-try list. <code class="docutils literal notranslate"><span class="pre">features</span></code> are
+the names (<code class="docutils literal notranslate"><span class="pre">app/feature</span></code>) whose use by the person marks it tried.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.to_try_back">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">to_try_back</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#to_try_back"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.to_try_back" title="Link to this definition">#</a></dt>
+<dd><p>Put a tried or dropped item back; only a use from now on marks it tried again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.to_try_drop">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">to_try_drop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#to_try_drop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.to_try_drop" title="Link to this definition">#</a></dt>
+<dd><p>Take item <code class="docutils literal notranslate"><span class="pre">ref</span></code> off the to-try list, untried. <a class="reference internal" href="#openloops.tools.to_try_back" title="openloops.tools.to_try_back"><code class="xref py py-func docutils literal notranslate"><span class="pre">to_try_back()</span></code></a> undoes it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="openloops.tools.to_try_tried">
+<span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">to_try_tried</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#to_try_tried"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.to_try_tried" title="Link to this definition">#</a></dt>
+<dd><p>The person says they tried item <code class="docutils literal notranslate"><span class="pre">ref</span></code>; <code class="docutils literal notranslate"><span class="pre">note</span></code> is what they thought of it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="openloops.tools.triage">
 <span class="sig-prename descclassname"><span class="pre">openloops.tools.</span></span><span class="sig-name descname"><span class="pre">triage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/openloops/tools.html#triage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#openloops.tools.triage" title="Link to this definition">#</a></dt>
 <dd><p>What a triage still has to judge, per dimension, and where the judged items go
@@ -1300,12 +1380,12 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="openloops.tasks.html"
+       href="openloops.to_try.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">openloops.tasks</p>
+        <p class="prev-next-title">openloops.to_try</p>
       </div>
     </a>
     <a class="right-next"
@@ -1370,6 +1450,11 @@ Reads no transcript: the index is what <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.thaw"><code class="docutils literal notranslate"><span class="pre">thaw()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.to_try"><code class="docutils literal notranslate"><span class="pre">to_try()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.to_try_add"><code class="docutils literal notranslate"><span class="pre">to_try_add()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.to_try_back"><code class="docutils literal notranslate"><span class="pre">to_try_back()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.to_try_drop"><code class="docutils literal notranslate"><span class="pre">to_try_drop()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.to_try_tried"><code class="docutils literal notranslate"><span class="pre">to_try_tried()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage"><code class="docutils literal notranslate"><span class="pre">triage()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage_batches"><code class="docutils literal notranslate"><span class="pre">triage_batches()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops.tools.triage_export"><code class="docutils literal notranslate"><span class="pre">triage_export()</span></code></a></li>

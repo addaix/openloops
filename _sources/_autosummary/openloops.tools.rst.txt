@@ -54,4 +54,9 @@ openloops.tools
       cancel
       page
       who_made
+      to_try
+      to_try_add
+      to_try_tried
+      to_try_drop
+      to_try_back
    

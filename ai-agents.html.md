@@ -68,6 +68,16 @@ gh skill install addaix/openloops openloops-runbook --agent claude-code
 
 Source: [`openloops/data/skills/openloops-runbook`](https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-runbook) (bundled with the pip package).
 
+### `openloops-to-try`
+
+The list of what was built for the owner and not tried yet: add a feature to it once it is live, and read it back when they ask. Use right after a feature is live that was built without waiting for the owner’s go-ahead (additive, easy to switch off), so that they meet it by trying it; and on ‘what have I got to try’, ‘what’s new for me’, ‘what did you build me’, ‘I tried that’, ‘yes, tried it’, ‘I don’t want that one’, ‘put that on my to-try list’. Not for a task the owner has to do, a decision or a test you need from them (openloops-needs-human), nor for a reminder (openloops-remind).
+
+```bash
+gh skill install addaix/openloops openloops-to-try --agent claude-code
+```
+
+Source: [`openloops/data/skills/openloops-to-try`](https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-to-try) (bundled with the pip package).
+
 The bundled skills are also on disk after `pip install openloops`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
 ## Subagents

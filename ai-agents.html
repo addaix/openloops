@@ -44,7 +44,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=d82ef69c"></script>
+    <script src="_static/documentation_options.js?v=3034555e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.337" />
+  <meta name="docsearch:version" content="0.1.338" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -430,6 +430,14 @@ machine-readable copies of this documentation.</p>
 </pre></div>
 </div>
 <p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-runbook</span></code></a> (bundled with the pip package).</p>
+</section>
+<section id="openloops-to-try">
+<h3><code class="docutils literal notranslate"><span class="pre">openloops-to-try</span></code><a class="headerlink" href="#openloops-to-try" title="Link to this heading">#</a></h3>
+<p>The list of what was built for the owner and not tried yet: add a feature to it once it is live, and read it back when they ask. Use right after a feature is live that was built without waiting for the owner’s go-ahead (additive, easy to switch off), so that they meet it by trying it; and on ‘what have I got to try’, ‘what’s new for me’, ‘what did you build me’, ‘I tried that’, ‘yes, tried it’, ‘I don’t want that one’, ‘put that on my to-try list’. Not for a task the owner has to do, a decision or a test you need from them (openloops-needs-human), nor for a reminder (openloops-remind).</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/openloops<span class="w"> </span>openloops-to-try<span class="w"> </span>--agent<span class="w"> </span>claude-code
+</pre></div>
+</div>
+<p>Source: <a class="reference external" href="https://github.com/addaix/openloops/tree/HEAD/openloops/data/skills/openloops-to-try"><code class="docutils literal notranslate"><span class="pre">openloops/data/skills/openloops-to-try</span></code></a> (bundled with the pip package).</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">openloops</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
@@ -511,6 +519,7 @@ machine-readable copies of this documentation.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-pile"><code class="docutils literal notranslate"><span class="pre">openloops-pile</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-remind"><code class="docutils literal notranslate"><span class="pre">openloops-remind</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-runbook"><code class="docutils literal notranslate"><span class="pre">openloops-runbook</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#openloops-to-try"><code class="docutils literal notranslate"><span class="pre">openloops-to-try</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#subagents">Subagents</a><ul class="nav section-nav flex-column">

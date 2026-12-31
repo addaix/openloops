@@ -76,6 +76,7 @@
 - [openloops.task_do](_autosummary/openloops.task_do.html.md): ol do &lt;task&gt; -- &lt;command&gt;: run a manual task’s command and report it (ADR-015 §2-3).
 - [openloops.task_lint](_autosummary/openloops.task_lint.html.md): The manual-task body validator (ADR-024): what is wrong with one body, and what repairs it.
 - [openloops.tasks](_autosummary/openloops.tasks.html.md): Everything you could act on, as one list of task records: gather, classify, merge.
+- [openloops.to_try](_autosummary/openloops.to_try.html.md): Built, to try: what was built for the person and not tried yet (ADR-034).
 - [openloops.tools](_autosummary/openloops.tools.html.md): The package’s single list of operations: plain functions, JSON-ready dicts.
 - [openloops.transcripts](_autosummary/openloops.transcripts.html.md): The default transcript_source: a direct reader of Claude Code’s on-disk state.
 - [openloops.triage](_autosummary/openloops.triage.html.md): A triage that remembers: what was judged about each open item, by whom, and when (ADR-033).
@@ -90,7 +91,7 @@
 - [openloops.whenthen_job](_autosummary/openloops.whenthen_job.html.md): Handing the periodic jobs to whenthen: register a job, take over from the launchd agent.
 - [openloops.word_close](_autosummary/openloops.word_close.html.md): Close one issue on the owner’s own word, relayed by an assistant (voice, a chat).
 - [For AI agents](ai-agents.html.md): openloops ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-29 00:34 UTC from commit d0d73b4 on branch main, for openloo...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-31 15:44 UTC from commit 9eddf69 on branch main, for openloo...
 
 ## Optional
 

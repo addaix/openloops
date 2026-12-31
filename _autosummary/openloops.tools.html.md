@@ -59,6 +59,11 @@ two surfaces is a sign that there are two implementations, and there is one here
 | [`cancel`](#openloops.tools.cancel)(ref, \*[, note, by, only_source])           | Withdraw a loop (GTD's trash: not done, no longer wanted), cancelling its scheduled push.                                                                                                                                                                                                      |
 | [`page`](#openloops.tools.page)(session, \*[, focus, out, ...])               | One session rendered as a single page (ADR-016): read here, written only to `out`.                                                                                                                                                                                                             |
 | [`who_made`](#openloops.tools.who_made)(target, \*[, source, limit, ...])         | The sessions that made, pushed or mentioned a pull request or branch, likeliest first.                                                                                                                                                                                                         |
+| [`to_try`](#openloops.tools.to_try)([ref, state, tried_days, store, usage])     | What was built for the person and not tried yet, newest first ([`openloops.to_try`](openloops.to_try.html.md#module-openloops.to_try)).                                                                                                                                     |
+| [`to_try_add`](#openloops.tools.to_try_add)(title, \*, what, how, off[, ...])       | Put one feature that was built, and is live, on the to-try list.                                                                                                                                                                                                                               |
+| [`to_try_tried`](#openloops.tools.to_try_tried)(ref, \*[, note, by, store])           | The person says they tried item `ref`; `note` is what they thought of it.                                                                                                                                                                                                                      |
+| [`to_try_drop`](#openloops.tools.to_try_drop)(ref, \*[, note, by, store])            | Take item `ref` off the to-try list, untried.                                                                                                                                                                                                                                                  |
+| [`to_try_back`](#openloops.tools.to_try_back)(ref, \*[, by, store])                  | Put a tried or dropped item back; only a use from now on marks it tried again.                                                                                                                                                                                                                 |
 
 ### openloops.tools.ROW_FIELDS *= ('session', 'source', 'state', 'title', 'ai_title', 'project', 'branches', 'started', 'ended', 'last_turn', 'turns', 'model', 'confidence', 'verified')*
 
@@ -532,6 +537,52 @@ the cache alone writes the fixture’s revisions into the caller’s real one.
 
 Take issue `ref` out of the icebox: the label goes, one comment says so, and the
 reminders tied to it that wait past tomorrow 09:00 come back then.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.to_try(ref=None, `*`, state='listed', tried_days=14, store=None, usage=None)
+
+What was built for the person and not tried yet, newest first ([`openloops.to_try`](openloops.to_try.html.md#module-openloops.to_try)).
+
+Reads what was used first, and marks an item tried when the person used its feature.
+`ref` keeps one item (its id, or words of its title). `state`: `listed` (to try,
+and what was tried in the last `tried_days`), `all`, or one state. Returns
+`items`, `to_try` (how many wait) and `problems`. Nothing here is owed.
+
+```pycon
+>>> to_try(store={})["to_try"]
+0
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.to_try_add(title, `*`, what, how, off, features=None, link=None, source=None, built=None, replace_it=False, by=None, store=None)
+
+Put one feature that was built, and is live, on the to-try list. `features` are
+the names (`app/feature`) whose use by the person marks it tried.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.to_try_back(ref, `*`, by=None, store=None)
+
+Put a tried or dropped item back; only a use from now on marks it tried again.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.to_try_drop(ref, `*`, note=None, by=None, store=None)
+
+Take item `ref` off the to-try list, untried. [`to_try_back()`](#openloops.tools.to_try_back) undoes it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### openloops.tools.to_try_tried(ref, `*`, note=None, by=None, store=None)
+
+The person says they tried item `ref`; `note` is what they thought of it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
