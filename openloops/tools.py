@@ -1330,11 +1330,15 @@ def to_try_tried(
     *,
     note: str | None = None,
     by: str | None = None,
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """The person says they tried item ``ref``; ``note`` is what they thought of it."""
+    """The person says they tried item ``ref``; ``note`` is what they thought of it.
+    ``by_id``: *ref* is an id and nothing else, never words of a title."""
     return _to_try_clean(
-        _to_try_module().tried(ref, note=note, by=_acting_as(by), store=store)
+        _to_try_module().tried(
+            ref, note=note, by=_acting_as(by), by_id=by_id, store=store
+        )
     )
 
 
@@ -1343,11 +1347,14 @@ def to_try_drop(
     *,
     note: str | None = None,
     by: str | None = None,
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""
     return _to_try_clean(
-        _to_try_module().drop(ref, note=note, by=_acting_as(by), store=store)
+        _to_try_module().drop(
+            ref, note=note, by=_acting_as(by), by_id=by_id, store=store
+        )
     )
 
 
@@ -1355,10 +1362,13 @@ def to_try_back(
     ref: str,
     *,
     by: str | None = None,
+    by_id: bool = False,
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Put a tried or dropped item back; only a use from now on marks it tried again."""
-    return _to_try_clean(_to_try_module().back(ref, by=_acting_as(by), store=store))
+    return _to_try_clean(
+        _to_try_module().back(ref, by=_acting_as(by), by_id=by_id, store=store)
+    )
 
 
 # The manual-task verbs (ADR-015 §2). Deliberately NOT in `_dispatch_funcs`: `task_done`

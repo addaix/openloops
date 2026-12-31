@@ -392,3 +392,28 @@ def test_reading_an_absent_list_makes_no_folder(isolated_dirs):
 
     assert tools.to_try()["items"] == []
     assert not (data_dir() / "to-try").exists()
+
+
+@pytest.mark.parametrize("change", [t.tried, t.drop, t.back])
+def test_a_caller_that_must_not_guess_names_an_id_only(change):
+    """`shared` says one waiting item when the other one is tried: not the one meant."""
+    items = {}
+    t.add("Shared playlists", **ITEM, store=items, now=NOW)
+    t.add("Shared scores", **ITEM, store=items, now=NOW)
+    t.tried("shared-playlists", store=items, now=NOW)
+    before = dict(items)
+    for words in ("shared", "scores", "Shared scores"):
+        with pytest.raises(KeyError, match="has the id"):
+            change(words, by_id=True, store=items, now=NOW)
+    assert items == before
+    assert (
+        change("shared-scores", by_id=True, store=items, now=NOW)["id"]
+        == "shared-scores"
+    )
+
+
+def test_the_command_line_can_ask_for_ids_only(store):
+    tools.to_try_add("Shared scores", **ITEM)
+    with pytest.raises(KeyError):
+        tools.to_try_tried("scores", by_id=True)
+    assert tools.to_try_tried("shared-scores", by_id=True)["state"] == "tried"

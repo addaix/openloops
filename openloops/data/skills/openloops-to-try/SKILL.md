@@ -39,8 +39,10 @@ The list lives on the machine that keeps the owner's reminders. Elsewhere, write
 
 | They say | You run |
 |---|---|
-| "tried it", with or without an opinion | `ol tried <words of the title> --note "<their words>" --by <your name>` |
-| "don't want it", "take it off" | `ol to-try-drop <words> --note "<their words>"`; if they want it gone, switch it off too |
-| "no, I haven't tried that" | `ol to-try-back <words>` |
+| "tried it", with or without an opinion | `ol tried --by-id <id> --note "<their words>" --by <your name>` |
+| "don't want it", "take it off" | `ol to-try-drop --by-id <id> --note "<their words>"`; if they want it gone, switch it off too |
+| "no, I haven't tried that" | `ol to-try-back --by-id <id>` |
+
+Take the id from `ol to-try` (in brackets), never from words you remember: one item marked by mistake is a feature they never hear of again. Then say its title back.
 
 What they thought of it is the point of the list: pass a complaint or a wish on to whoever built it (the item's source), and do not leave it only in the note. Run these on the owner's own words, never because you used the feature yourself.

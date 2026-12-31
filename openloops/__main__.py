@@ -3895,21 +3895,28 @@ def to_try_add(
     return "\n".join([f"{head}: {row['id']}", *_to_try_lines(row)[1:]])
 
 
-def tried(*ref: str, note: str = None, by: str = None) -> str:
-    """Say that you tried REF (`ol to-try`), with `--note` what you thought of it."""
-    row = tools.to_try_tried(" ".join(ref), note=note, by=by)
+def tried(*ref: str, note: str = None, by: str = None, by_id: bool = False) -> str:
+    """Say that you tried REF (`ol to-try`), with `--note` what you thought of it.
+
+    REF is an id or some words of a title; with `--by-id` an id only, for a program that
+    must never guess which item was meant."""
+    row = tools.to_try_tried(" ".join(ref), note=note, by=by, by_id=by_id)
     return f"tried: {row['title']}  (undo: ol to-try-back {row['id']})"
 
 
-def to_try_drop(*ref: str, note: str = None, by: str = None) -> str:
-    """Take REF off the to-try list untried: not wanted, or gone."""
-    row = tools.to_try_drop(" ".join(ref), note=note, by=by)
+def to_try_drop(
+    *ref: str, note: str = None, by: str = None, by_id: bool = False
+) -> str:
+    """Take REF off the to-try list untried: not wanted, or gone. `--by-id`: REF is an id only."""
+    row = tools.to_try_drop(" ".join(ref), note=note, by=by, by_id=by_id)
     return f"dropped: {row['title']}  (undo: ol to-try-back {row['id']})"
 
 
-def to_try_back(*ref: str, by: str = None) -> str:
-    """Put REF back on the to-try list: the undo of `ol tried` and `ol to-try-drop`."""
-    row = tools.to_try_back(" ".join(ref), by=by)
+def to_try_back(*ref: str, by: str = None, by_id: bool = False) -> str:
+    """Put REF back on the to-try list: the undo of `ol tried` and `ol to-try-drop`.
+
+    `--by-id`: REF is an id only."""
+    row = tools.to_try_back(" ".join(ref), by=by, by_id=by_id)
     return f"to try again: {row['title']}  [{row['id']}]"
 
 
