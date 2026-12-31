@@ -97,6 +97,10 @@ corresponds to a git version tag (which is also the release published to PyPI).
   surface exposes an operation that writes, and nothing in the package builds a
   mutating `gh` call. Nothing here closes, reopens, relabels or comments on an issue.
 
+## [0.1.340] - 2026-12-31
+
+- to-try: --by-id, so a program never marks an item it guessed ([#598](https://github.com/addaix/openloops/pull/598))
+
 ## [0.1.339] - 2026-12-31
 
 - ol to-try: what was built for you, a list that trying clears ([#597](https://github.com/addaix/openloops/pull/597))
