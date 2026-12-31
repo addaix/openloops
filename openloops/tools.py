@@ -1282,7 +1282,11 @@ def to_try(
         ]
     elif state != "all":
         rows = [r for r in rows if r["state"] == state]
-    return {"items": rows, "to_try": waiting, "problems": found["problems"]}
+    return {
+        "items": rows,
+        "to_try": waiting,
+        "problems": [_to_try_clean(p) for p in found["problems"]],
+    }
 
 
 def _to_try_clean(row: Any) -> Any:
@@ -1316,8 +1320,9 @@ def to_try_add(
     """Put one feature that was built, and is live, on the to-try list. ``features`` are
     the names (``app/feature``) whose use by the person marks it tried."""
     given = {"features": features, "link": link, "source": source, "built": built}
-    return _to_try_module().add(title, what=what, how=how, off=off, **given,
-                                replace_it=replace_it, by=_acting_as(by), store=store)  # fmt: skip
+    given |= {"replace_it": replace_it, "by": _acting_as(by), "store": store}
+    row = _to_try_module().add(title, what=what, how=how, off=off, **given)
+    return _to_try_clean(row)
 
 
 def to_try_tried(
@@ -1328,7 +1333,9 @@ def to_try_tried(
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """The person says they tried item ``ref``; ``note`` is what they thought of it."""
-    return _to_try_module().tried(ref, note=note, by=_acting_as(by), store=store)
+    return _to_try_clean(
+        _to_try_module().tried(ref, note=note, by=_acting_as(by), store=store)
+    )
 
 
 def to_try_drop(
@@ -1339,7 +1346,9 @@ def to_try_drop(
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""
-    return _to_try_module().drop(ref, note=note, by=_acting_as(by), store=store)
+    return _to_try_clean(
+        _to_try_module().drop(ref, note=note, by=_acting_as(by), store=store)
+    )
 
 
 def to_try_back(
@@ -1349,7 +1358,7 @@ def to_try_back(
     store: MutableMapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Put a tried or dropped item back; only a use from now on marks it tried again."""
-    return _to_try_module().back(ref, by=_acting_as(by), store=store)
+    return _to_try_clean(_to_try_module().back(ref, by=_acting_as(by), store=store))
 
 
 # The manual-task verbs (ADR-015 §2). Deliberately NOT in `_dispatch_funcs`: `task_done`

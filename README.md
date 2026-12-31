@@ -279,7 +279,7 @@ An item can clear itself. Name what records which features you use in the settin
 {"to_try": {"usage": [{"name": "here", "command": "my-usage --json"}]}}
 ```
 
-Each row is `{"at", "app", "feature", "by"}`. The first use of an item's feature with `"by": "person"` marks it tried; an agent's use never does. A command gets what is asked, `{"since", "features"}`, as JSON on its standard input, so one with a long log can answer briefly ([ADR-034](docs/adr/034-what-was-built-is-a-list-to-try.md)).
+Each row is `{"at", "app", "feature", "by"}`. The first use of an item's feature with `"by": "person"` marks it tried; an agent's use never does. A command gets what is asked, `{"since", "features"}`, as JSON on its standard input, so one with a long log can answer briefly (use a command for a log that grows: a file over 1 MB is not read) ([ADR-034](docs/adr/034-what-was-built-is-a-list-to-try.md)).
 
 ## A triage that remembers
 

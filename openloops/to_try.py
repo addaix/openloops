@@ -248,13 +248,17 @@ def _after(moment: datetime) -> str:
 
 def _built(value: datetime | str | None, now: datetime) -> dict[str, str]:
     """``built`` and ``count_from``. Of a bare day only its end is surely after the building,
-    and the day itself is kept, which is the same day everywhere."""
+    and that is when it has ended everywhere (UTC-12). The day itself is kept."""
     if not value:
         return {"built": iso(now), "count_from": _after(now)}
     if isinstance(value, str) and _DAY.fullmatch(value.strip()):
         day = value.strip()
-        end = to_utc(f"{day}T00:00:00Z") + timedelta(days=1)
+        end = to_utc(f"{day}T00:00:00Z") + timedelta(days=1, hours=12)
         return {"built": day, "count_from": _after(min(end, now))}
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if value.tzinfo is None:
+            raise ValueError("built is a day (2026-12-31) or a time with its offset")
     at = to_utc(value)
     return {"built": iso(at), "count_from": _after(at)}
 

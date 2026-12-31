@@ -26,10 +26,10 @@ ol to-try-add "Share a note by link" \
 - **`--how`**: the exact words to say, or what to tap or type, doable in under five minutes. If it needs setting up first, it is not ready for this list.
 - **`--off`**: how to switch it off, tried by you. "nothing to switch off" when it does nothing until used.
 - **`--feature`**: `app/feature`, the name its use is recorded under. Leave it out when nothing records it; the owner then says they tried it. Several names go in one quoted string.
-- **`--built`**: the day it went live, if that was not just now. Uses count from the end of that day.
+- **`--built`**: the day it went live, if that was not just now. A day (`2026-12-31`), whose uses do not count yet, or a time with its offset.
 - One item per thing the owner would try, never one per pull request. No bug fix, no refactoring, nothing only agents use.
 
-The list lives on the machine that keeps the owner's reminders. Elsewhere, write the items as a JSON list (the same fields, `features` for the names) and have it read there with `ol to-try-import FILE`; reading it twice adds nothing twice, and one that was tried stays tried.
+The list lives on the machine that keeps the owner's reminders. Elsewhere, write the items as a JSON list (the same fields, `features` for the names) and have it read there with `ol to-try-import FILE`; reading it twice adds nothing twice, and an item that is there already is left as it is.
 
 ## Read it back
 

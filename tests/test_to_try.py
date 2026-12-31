@@ -65,7 +65,7 @@ def test_nobody_elses_use_does(store, by):
         used(n=0),
         used(n=-3),
         used(n="9" * 4000),
-        used(at="2026-12-28T05:00:00Z"),  # the day it was built, perhaps before
+        used(at="2026-12-28T17:00:00-08:00"),  # the day it was built, perhaps before
         used(at="2999-01-01T00:00:00Z"),
         {"app": "notes", "feature": "share", "by": "person"},
         "notes/share",
@@ -97,10 +97,18 @@ def test_an_item_built_today_counts_from_now_on():
     assert row["state"] == "to-try" and row["built"] == "2026-12-31"
 
 
+@pytest.mark.parametrize(
+    "built", ["20261228", "2026-W53-1", "2026-12-28T00:00", "soon"]
+)
+def test_a_day_or_a_time_with_its_offset_is_when_it_was_built(built):
+    with pytest.raises(ValueError):
+        t.add("X", **ITEM, built=built, store={}, now=NOW)
+
+
 def test_a_source_is_told_what_is_asked(store):
     asked = []
     t.refresh(store=store, usage={"here": lambda a: asked.append(a) or []}, now=NOW)
-    assert asked == [{"since": "2026-12-29T00:00:00Z", "features": ["notes/share"]}]
+    assert asked == [{"since": "2026-12-29T12:00:00Z", "features": ["notes/share"]}]
 
 
 def test_sources_that_hang_do_not_add_up(store, monkeypatch):
@@ -341,11 +349,21 @@ def test_what_leaves_is_clean(isolated_dirs, capsys):
     home = str(Path.home())
     tools.to_try_add("Share a note", **{**ITEM, "how": f"open {home}/notes"})
     assert home not in json.dumps(tools.to_try())
+    assert home not in json.dumps(tools.to_try_tried("share"))
+    assert home not in json.dumps(tools.to_try_back("share"))
     path = data_dir() / "to-try" / "share-a-note.json"
     path.write_text(path.read_text().replace("Share a note", "Share \\u001b[2J"))
     main(["to-try"])
     out = capsys.readouterr().out
     assert "Share" in out and "\x1b" not in out
+
+
+def test_what_a_source_says_of_its_failure_is_clean_too(store):
+    def away(asked):
+        raise OSError(f"no such file: {Path.home()}/logs/none.json")
+
+    [said] = tools.to_try(store=store, usage={"here": away})["problems"]
+    assert str(Path.home()) not in said and "logs/none.json" in said
 
 
 def test_one_feature_option_only(isolated_dirs, capsys):
