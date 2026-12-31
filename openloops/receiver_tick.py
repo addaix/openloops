@@ -24,6 +24,10 @@ Repeated failures back off exponentially: one hour, then two, four, capped at si
 (:mod:`openloops.loop_events`): the loops are on this machine, nothing in the event needs
 judgement, and no session is started for one.
 
+**Work handed to a session** (:mod:`openloops.handover`): the receipt of an answer follows
+what the session said (accepted, declined, done), or that it said nothing, and "ask again"
+on the card is applied here, by code.
+
 **The pile** (:func:`openloops.board_refresh.refresh_pile`) is written and published afresh
 on a tick that starts no session, when the board shows it, so a capture is there within
 minutes, not at the next full refresh (#461). It never waits for a refresh at work, and a
@@ -68,6 +72,7 @@ __all__ = [
     "check",
     "pending_work",
     "read_env_file",
+    "read_event",
     "plan_receipts",
     "main",
 ]
@@ -116,6 +121,8 @@ class Pending(list[str]):
     plans: str = ""
     #: What it did with the taps on reminders (:mod:`openloops.loop_events`).
     loops: str = ""
+    #: What it did with the work handed to sessions (:mod:`openloops.handover`).
+    handovers: str = ""
 
 
 def read_env_file(path: str | Path) -> dict[str, str]:
@@ -168,7 +175,9 @@ def pending_work(
     """What needs the receiver, from the store's two collections (``id -> data``).
 
     ``queued`` and transiently ``failed`` receipts count only once their ``at`` (or,
-    lacking one, ``claimedAt``) is older than *retry_after*; one with neither counts.
+    lacking one, ``claimedAt``) is older than *retry_after*; one with neither counts, and
+    so does one ``queued`` for a new session because the last one declined
+    (``result.handover.again``): somebody is waiting for it now.
 
     >>> pending_work({'e1': {}}, {})
     ['1 event(s) without a receipt']
@@ -197,8 +206,11 @@ def pending_work(
             hit = claimed is None or now - claimed > STALE_CLAIM
             stale += hit
         elif status == "queued":
-            hit = due(rec)
+            again = bool((result.get("handover") or {}).get("again"))
+            hit = again or due(rec)
             queued += hit
+            if again:  # new work, though the same event: the back-off must tell
+                key = f"{key} {result['handover'].get('since')}"
         elif status == "failed" and result.get("transient"):
             hit = due(rec)
             transient += hit
@@ -356,6 +368,45 @@ def _sync_plans(
     said = f"plans: {wrote} request(s) updated" if updates else "plans: nothing new"
     bad = [str(p.get("plan")) for p in rows if p.get("state") == _UNREADABLE]
     return said + (f"; could not be read: {', '.join(bad)}" if bad else "")
+
+
+def _sync_handovers(
+    store: _Store,
+    outbox: Mapping[str, Mapping],
+    receipts: dict[str, Mapping[str, Any]],
+    *,
+    now: datetime,
+    folder: Path | None = None,
+) -> str:
+    """Write what became of the work handed to sessions; say what it did. *receipts* is
+    brought up to date too, so what goes to a new session is pending in this same tick."""
+    from openloops import handover as ho
+
+    folder = folder or ho.handovers_dir()
+    records = {p.stem: ho.read(p.stem, folder=folder) for p in folder.glob("*.jsonl")}
+    wrote = 0
+
+    def write(event: str, data: Mapping[str, Any]) -> bool:
+        nonlocal wrote
+        doc = store.get("receipts", event) or {}
+        if doc.get("data") != receipts.get(event):
+            return (
+                False  # somebody wrote it since the listing: the next tick looks again
+            )
+        new = {**data, "at": now.isoformat()}
+        if not store.put("receipts", event, new, version=doc.get("version")):
+            return False
+        receipts[event] = new
+        wrote += 1
+        return True
+
+    for event, data in ho.handover_receipts(outbox, receipts, records, now=now).items():
+        write(event, data)
+    for event, (own, target) in ho.ask_again(outbox, receipts).items():
+        # the target first: an "ask again" whose target did not move is asked again later
+        if target is None or write(str(outbox[event].get("of")), target):
+            write(event, own)
+    return f"hand-overs: {wrote} updated" if wrote else "hand-overs: nothing new"
 
 
 def _sync_loops(
@@ -600,7 +651,15 @@ def check(
 
     loop_events, outbox = split(outbox)  # answered here: a session never sees them
     said = {k: receipts.pop(k) for k in loop_events if k in receipts}
-    reasons = pending_work(outbox, receipts, now=now)
+    try:  # before the question below: a declined hand-over is work for a new session
+        handed = _sync_handovers(store, outbox, receipts, now=now)
+    except Exception as exc:  # the next tick tries again; the check still answers
+        handed = f"hand-overs: {type(exc).__name__}: {exc}"
+    asks = {k for k, e in outbox.items() if e.get("action") == "again"}
+    reasons = pending_work(
+        {k: e for k, e in outbox.items() if k not in asks}, receipts, now=now
+    )
+    reasons.handovers = handed
     try:  # model-free: a plan made for a board request shows on the board
         reasons.plans = _sync_plans(
             store, outbox, receipts, now=now, plans=plans or _local_plans
@@ -625,6 +684,29 @@ def check(
     except Exception as exc:  # the next tick tries again; the check still answers
         reasons.loops = f"reminders: {type(exc).__name__}: {exc}"
     return reasons
+
+
+def read_event(
+    event: str, env_file: str | Path = DFLT_ENV_FILE
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """One board event and its receipt, read from the store and nothing written there.
+    ``LookupError`` when there is no such event."""
+    from openloops.handover import check_event_id
+
+    check_event_id(event)
+    path = Path(env_file).expanduser()
+    if not path.is_file():
+        raise ConfigError(f"{env_file} does not exist: this machine cannot read the board")  # fmt: skip
+    env = read_env_file(path)
+    missing = [k for k in _REQUIRED if not env.get(k)]
+    if missing:
+        raise ConfigError(f"{env_file} lacks {', '.join(missing)}")
+    store = _Store(env, path.with_name("board-receiver.cookies"))
+    doc = store.get("outbox", urllib.parse.quote(event, safe=""))
+    if doc is None:
+        raise LookupError(f"the board's store has no event {event}")
+    receipt = store.get("receipts", urllib.parse.quote(event, safe="")) or {}
+    return dict(doc.get("data") or {}), dict(receipt.get("data") or {})
 
 
 def _refresh_pile(
@@ -819,11 +901,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("pending: " + ("; ".join(reasons) if reasons else "nothing"))
         print(reasons.heartbeat)
-        for line in (reasons.plans, reasons.loops):
+        for line in (reasons.plans, reasons.handovers, reasons.loops):
             if line:
                 print(line)
         return 0
-    for line in (reasons.plans, reasons.loops):
+    for line in (reasons.plans, reasons.handovers, reasons.loops):
         if line and not line.endswith("nothing new"):
             print(line)
     if failure:

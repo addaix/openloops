@@ -138,6 +138,8 @@ RECEIVER_TOOLS = " ".join(
                 "last-check",
                 "check-brief",
                 "pile-event-plan",
+                "handover-worker",
+                "handover-asked",
             )
         ),
         "Read",

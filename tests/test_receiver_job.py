@@ -699,6 +699,8 @@ def test_the_receiver_may_run_each_ol_command_its_procedure_names_and_no_other()
         "last-check",
         "check-brief",
         "pile-event-plan",
+        "handover-worker",
+        "handover-asked",
     )
     for cmd in runs:
         assert f"ol {cmd} " in procedure

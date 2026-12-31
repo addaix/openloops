@@ -41,6 +41,7 @@ session identifiers that motivated it are not, and never will be — see
 | [ADR-032](032-replies-come-from-the-asks-ledger-on-a-symptom.md) | Replies awaited, replies owed and questions asked come from the asks ledger, on a symptom only | accepted |
 | [ADR-033](033-a-triage-is-kept-per-item-and-dimension.md) | A triage is kept, per item and per dimension, so nothing is judged twice | accepted |
 | [ADR-034](034-what-was-built-is-a-list-to-try.md) | What was built for you is a list to try, and trying it clears it | accepted |
+| [ADR-035](035-a-hand-over-is-answered.md) | A hand-over is answered: taken, declined or done, and what nobody took comes back | accepted |
 
 ## Where these came from
 
