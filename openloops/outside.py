@@ -66,7 +66,9 @@ __all__ = [
 ]
 
 #: A source of outside loops: no arguments, the rows.
-Source = Callable[[], Iterable[Mapping[str, Any]]]
+#: Called with nothing, or with what is asked (a record), which a command gets as JSON on its
+#: standard input and may use to say less; the reader still judges every row.
+Source = Callable[..., Iterable[Mapping[str, Any]]]
 
 #: What one source may hand over; the rest is said, not read.
 MAX_BYTES = 1 << 20
@@ -91,7 +93,7 @@ def _rows_in(text: str) -> list[Any]:
 def file_source(path: str | Path) -> Source:
     """The rows of a JSON file: a list, written by whatever keeps the register."""
 
-    def read() -> list[Any]:
+    def read(asked: Mapping[str, Any] | None = None) -> list[Any]:
         with Path(path).expanduser().open("rb") as f:
             text = f.read(MAX_BYTES + 1)
         if len(text) > MAX_BYTES:
@@ -104,8 +106,9 @@ def file_source(path: str | Path) -> Source:
 def command_source(command: Sequence[str], *, timeout: float = DFLT_TIMEOUT) -> Source:
     """The rows a command prints as a JSON list (:mod:`openloops.owner_command`)."""
 
-    def read() -> list[Any]:
-        heard = hear(command, timeout=timeout, max_bytes=MAX_BYTES)
+    def read(asked: Mapping[str, Any] | None = None) -> list[Any]:
+        text = json.dumps(asked) if asked else ""
+        heard = hear(command, text=text, timeout=timeout, max_bytes=MAX_BYTES)
         if heard.problem or heard.cut:
             raise ValueError(heard.problem or f"over {MAX_BYTES} bytes")
         return _rows_in(heard.text)
@@ -114,26 +117,32 @@ def command_source(command: Sequence[str], *, timeout: float = DFLT_TIMEOUT) -> 
 
 
 def configured(
-    *, path: Path | None = None, published_only: bool = False
+    *,
+    path: Path | None = None,
+    published_only: bool = False,
+    setting: tuple[str, str] = ("loops", "sources"),
 ) -> dict[str, Source]:
     """The sources the settings file names under ``loops.sources``, by name; ``{}`` when
     it names none. ``published_only``: those that say ``"publish": true``, the others not
     even judged. A setting that cannot be read is a ``ValueError`` that says why; with
-    ``published_only`` it says nothing of a file that is no JSON but that."""
+    ``published_only`` it says nothing of a file that is no JSON but that. ``setting``:
+    another ``(section, key)`` of the file that names sources the same way."""
     from openloops.store import config_path
+
+    named = ".".join(setting)
 
     path = path or config_path()
     if not path.exists():
         return {}
     try:
-        section = json.loads(path.read_text(encoding="utf-8")).get("loops") or {}
-        entries = section.get("sources") or []
+        section = json.loads(path.read_text(encoding="utf-8")).get(setting[0]) or {}
+        entries = section.get(setting[1]) or []
         if published_only and isinstance(entries, list):
             entries = [e for e in entries if _is_published(e)]
     except (OSError, ValueError, AttributeError) as exc:
         if published_only:
             raise ValueError("the settings file cannot be read") from None
-        raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
+        raise ValueError(f"{path}: cannot read {named} ({exc})") from exc
     try:
         if not isinstance(entries, list):
             raise ValueError("it is a list")
@@ -144,7 +153,7 @@ def configured(
                 raise ValueError(f"two sources are named {name!r}")
             found[name] = read
     except ValueError as exc:
-        raise ValueError(f"{path}: cannot read loops.sources ({exc})") from exc
+        raise ValueError(f"{path}: cannot read {named} ({exc})") from exc
     return found
 
 
