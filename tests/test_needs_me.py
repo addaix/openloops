@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import shutil
 import stat
 import subprocess
@@ -24,6 +25,7 @@ import pytest
 
 from openloops import board, board_refresh, needs_me as N, weekly_review as W
 from openloops import loops as L
+from openloops.triage_places import print_of
 
 UTC = timezone.utc
 POSIX = os.name == "posix"
@@ -546,3 +548,240 @@ def test_the_board_file_carries_the_last_weekly_review(tmp_path, monkeypatch):
     monkeypatch.setattr(W, "last_review", lambda **kw: "2026-12-04")
     out = tools.needs_me_board(work_dir=str(tmp_path))
     assert json.loads(Path(out["path"]).read_text())["last_review"] == "2026-12-04"
+
+
+# -- what a triage settled (ADR-033) -------------------------------------------------
+
+
+def _tasks(*ids, tier="decide", **more):
+    return [{**_r(i, tier, source="tasks"), "id": f"tasks:{i}", **more} for i in ids]
+
+
+def _places(rows, **places):
+    """The place of each row, by its title: ``a={"to": "agent"}``."""
+    return {
+        r["id"]: {"item": r["ref"], "print": print_of(r), **places[r["title"]]}
+        for r in rows
+        if r["title"] in places
+    }
+
+
+def _needs(rows, **places):
+    return N.needs_me(sources={"s": lambda now: rows}, now=NOW, places=_places(rows, **places))
+
+
+def test_what_a_triage_settled_is_counted_not_listed():
+    rows = _tasks(*"abcdef")
+    data = _needs(rows, a={"to": "agent"}, b={"to": "own-steps"}, c={"to": "close"},
+                  d={"to": "owner"}, e={"to": "unsorted"})  # fmt: skip
+    assert [r["title"] for r in data["rows"]] == ["d", "e", "f"]  # f: not in the triage
+    assert data["settled"] == {"agent": 1, "own-steps": 1, "close": 1}
+    assert data["total"] == data["counts"]["decide"] == 3
+    text = N.render_text(data)
+    assert "1 to close" in text and "ol needs-me --all" in text
+
+
+def test_a_reminder_and_what_is_past_due_are_never_left_out():
+    rows = [{**_r("x", "fired", source="loops"), "id": "loops:x"},
+            *_tasks("y", tier="escalated")]  # fmt: skip
+    data = _needs(rows, x={"to": "close"}, y={"to": "agent"})
+    assert data["total"] == 2 and data["settled"] == {}
+
+
+def test_a_task_past_its_due_day_is_past_due():
+    task = {"id": "a/b#1", "title": "Pay", "manual_task": True}
+    row = lambda due, **k: N.task_rows([{**task, "due": due, **k}], NOW)[0]
+    today = NOW.date()
+    late = row(str(today - timedelta(days=1)))
+    assert (late["tier"], late["act"]) == ("escalated", "ol done a/b#1")
+    assert late["why"].startswith("was due 1 day ago; open")
+    for due in (str(today), "9999-12-31", "someday", 7, ["x"], {}, None):
+        assert row(due)["tier"] == "task", due  # not over yet, or not a date
+    choice = row("2026-12-01", manual_task=False, need="decision")
+    assert (choice["tier"], choice["kind"]) == ("escalated", "decision")
+
+
+def test_the_persons_own_urgent_step_is_shown():
+    data = _needs(_tasks("a", "b"), a={"to": "own-steps", "urgency": "now"},
+                  b={"to": "own-steps", "urgency": "later"})  # fmt: skip
+    assert [(r["title"], r["tier"]) for r in data["rows"]] == [("a", "now")]
+
+
+def test_the_judged_urgency_orders_what_is_left():
+    rows = _tasks("later", "soon") + _tasks("now", tier="capture") + _tasks("late", tier="escalated")
+    data = _needs(rows, **{u: {"to": "owner", "urgency": u} for u in ("later", "soon", "now")})
+    assert [r["title"] for r in data["rows"]] == ["late", "now", "soon", "later"]
+    assert set(data["labels"]) == set(N.TIERS)
+
+
+def test_a_judged_urgency_never_lowers_what_is_at_stake():
+    rows = _tasks("money", severity="high") + _tasks("half-judged", "font")
+    data = _needs(rows, money={"to": "owner", "urgency": "later"},
+                  **{"half-judged": {"to": "unsorted", "urgency": "later"}})  # fmt: skip
+    assert {r["title"]: r["severity"] for r in data["rows"]} == {
+        "money": "high", "half-judged": "medium", "font": "medium"}  # fmt: skip
+
+
+@pytest.mark.parametrize("change", [{"title": "Call the bank"}, {"says": "2e"}, {"tier": "asks"}])
+def test_a_row_that_says_something_else_now_is_listed(change):
+    rows = _tasks("a")
+    places = _places(rows, a={"to": "agent"})
+    data = N.needs_me(sources={"s": lambda now: [{**rows[0], **change}]}, now=NOW, places=places)
+    assert data["total"] == 1 and data["settled"] == {}
+
+
+def test_a_duplicate_is_left_out_only_beside_what_it_repeats():
+    rows = _tasks("kept", "twin")
+    places = _places(rows, kept={"to": "owner"}, twin={"to": "close", "repeats": "kept"})
+    titles = lambda rows: [r["title"] for r in N.settle(rows, places)[0]]
+    assert titles(rows) == ["kept"] and titles(rows[1:]) == ["twin"]
+
+
+def test_an_urgent_duplicate_is_left_out_only_beside_one_that_is_shown():
+    rows = _tasks("twin", "kept")  # whatever their order
+    twin = {"to": "close", "repeats": "kept", "urgency": "now"}
+    waits = _needs(rows, kept={"to": "own-steps", "urgency": "later"}, twin=twin)
+    assert [r["title"] for r in waits["rows"]] == ["twin"]
+    shown = _needs(rows, kept={"to": "owner"}, twin=twin)
+    assert [r["title"] for r in shown["rows"]] == ["kept"]
+
+
+def test_two_asks_about_one_issue_are_two_things():
+    ask = lambda t: {**_r(t, "asks", source="asks"), "id": f"asks:{t}", "issue": "a/b#1"}
+    rows = [ask("Rotate the key?"), ask("Which colour?")]
+    data = _needs(rows, **{"Rotate the key?": {"to": "agent"}})
+    assert (data["total"], data["settled"]) == (1, {"agent": 1})
+
+
+def test_nothing_is_neither_listed_nor_counted():
+    """Any mix of rows about two issues: what is listed and what is counted make the whole
+    list, and `--all` tells of every row."""
+    for seed in range(1500):
+        rnd = random.Random(seed)
+        rows, places = {}, {}
+        for n in range(rnd.randint(1, 6)):
+            source, issue = rnd.choice(["tasks", "asks", "pile"]), f"a/b#{rnd.randint(1, 2)}"
+            ref = issue if source == "tasks" else f"{source}{n}"
+            row = N._row(source, ref, title=f"t{n}", tier=rnd.choice(N.TIERS),
+                         issue=issue if source == "asks" else None)  # fmt: skip
+            rows[row["id"]] = row
+            places[row["id"]] = {
+                "item": ref, "print": print_of(row), "urgency": rnd.choice(["now", "later"]),
+                "to": rnd.choice(["owner", "agent", "close", "own-steps", "unsorted"])}  # fmt: skip
+        source = {"s": lambda now: list(rows.values())}
+        untouched = N.needs_me(sources=source, now=NOW)
+        some = N.needs_me(sources=source, now=NOW, places=places)
+        whole = N.needs_me(sources=source, now=NOW, places=places, everything=True)
+        told = lambda d: {t for r in d["rows"] for t in (
+            r["title"], *(m["title"] for m in r.get("merged", ())))}  # fmt: skip
+        assert told(whole) == told(untouched) == {r["title"] for r in rows.values()}
+        assert whole["total"] <= some["total"] + sum(some["settled"].values()), seed
+        kept = {r["title"] for r in rows.values() if r["title"] in told(some)}
+        assert all(r["title"] not in kept for r in whole["rows"] if r.get("settled")), seed
+
+
+def test_a_settled_ask_does_not_take_its_issue_along():
+    """Judged apart (ADR-033), so left out before two rows about one issue are merged."""
+    ask = {**_r("ask", "asks"), "id": "asks:q", "source": "asks", "issue": "a/b#1"}
+    task = {**_r("task", "task"), "id": "tasks:a/b#1", "source": "tasks", "ref": "a/b#1"}
+    data = _needs([ask, task], ask={"to": "close"})
+    assert [r["title"] for r in data["rows"]] == ["task"]
+    assert data["settled"] == {"close": 1}  # the ask is what was left out
+    both = _needs([ask, task], ask={"to": "close"}, task={"to": "agent"})
+    assert both["total"] == 0 and sum(both["settled"].values()) == 1
+
+
+def test_everything_lists_the_settled_ones_and_says_where_they_went():
+    rows = _tasks("a", "b", "c")
+    places = _places(rows, a={"to": "agent"}, b={"to": "owner", "urgency": "now"})
+    data = N.needs_me(sources={"s": lambda now: rows}, now=NOW, places=places, everything=True)
+    assert [(r["title"], r.get("settled")) for r in data["rows"]] == [
+        ("b", None), ("a", "agent"), ("c", None)]  # fmt: skip
+    text = N.render_text(data)
+    assert "[a]  (for agents)" in text and "Not shown" not in text
+
+
+def test_the_page_says_what_is_not_listed():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    i = page.index("/* What a triage left out of the list")
+    block = page[i : page.index("/* The loop a hidden reminder's tap opens")]
+    script = block + """
+console.log(JSON.stringify([nmSettled({}), nmSettled({settled: {agent: 2, "own-steps": 30, close: 0}}),
+  nmSettled({settled: "x", settled_note: "the last triage is from 1 Dec"})]));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [
+        "",
+        "Not listed here, already sorted: 30 your own steps that can wait, 2 for agents.",
+        "Note: the last triage is from 1 Dec.",
+    ]
+
+
+def test_the_weekly_review_asks_the_icebox(monkeypatch):
+    from openloops import tools
+
+    monkeypatch.setattr(N, "default_sources", lambda **kw: {})
+    due = {"ref": "a/b#1", "title": "Later", "until": "2026-12-01", "due": True}
+    monkeypatch.setattr(N, "_icebox_source", lambda: lambda now: N.icebox_rows([due]))
+    assert [r["ref"] for r in tools.weekly_review()["needs_me"]["rows"]] == ["a/b#1"]
+
+
+def test_the_weekly_page_says_what_is_not_listed_and_a_note_with_a_secret_stays_here():
+    from openloops.weekly_review import render_html
+
+    needs = N.needs_me(sources={"s": lambda now: []}, now=NOW)
+    needs |= {"settled": {"close": 3}, "settled_note": "old <b>"}
+    page = render_html({"at": needs["at"], "needs_me": needs, "review": {}})
+    assert "3 to close" in page and "old &lt;b&gt;" in page
+    leaked = needs | {"settled_note": "failed: ghp_" + "a1B2" * 9}
+    assert "ghp_" not in json.dumps(N.scrubbed(leaked))
+
+
+def test_what_the_row_does_not_show_is_in_its_digest_and_not_in_the_list():
+    ask = {"id": "q", "text": "Which rows?", "state": "unread", "answer": "The first",
+           "asked_by": "person"}  # fmt: skip
+    task = {"id": "a/b#1", "title": "Pay", "manual_task": True}
+    seen = lambda rows: print_of(rows[0])
+    assert seen(N.ask_rows([ask])) != seen(N.ask_rows([{**ask, "answer": "All: call the bank"}]))
+    assert seen(N.task_rows([task], NOW)) != seen(
+        N.task_rows([{**task, "task_labels": ["irreversible"]}], NOW))  # fmt: skip
+    assert seen(N.task_rows([task], NOW)) == seen(
+        N.task_rows([{**task, "checked_at": "2026-12-09"}], NOW + timedelta(days=9)))  # fmt: skip
+    capture = {"number": 5, "title": "Friday", "words": "buy brushes"}
+    assert seen(N.pile_rows([capture], NOW)) != seen(
+        N.pile_rows([{**capture, "words": "call the lawyer by noon"}], NOW))  # fmt: skip
+    assert print_of({"title": "half an emoji \ud83d"})
+    data = N.needs_me(sources={"s": lambda now: N.ask_rows([ask])}, now=NOW)
+    assert "says" not in data["rows"][0]
+
+
+def test_a_card_folds_what_a_triage_judged_of_it():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the behaviour check needs it")
+    page = _page()
+    block = page[page.index("/* What a triage judged of this item") : page.index("/* Everything else a card knows")]
+    script = "const el = (t, a, ...k) => k.flat().filter(Boolean).join('|');\n" + block + """
+const j = {to: "agent", why: "has a safe default", passes: [{by: "p1", at: "2026-12-01T09:00:00Z", says: [["stale", "no", "asked", "ask again"]]}]};
+console.log(JSON.stringify([judgedLines(undefined), judgedLines({to: "agent", why: ""}), judgedLines(j)]));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    none, empty, told = json.loads(out.stdout)
+    assert none is None and empty is None
+    assert told == "Triage: for an agent (has a safe default)|p1, 2026-12-01|stale: no| asked| (ask again)"
+
+
+def test_the_weekly_review_leaves_the_cards_what_a_triage_told_them(tmp_path):
+    N.write_board(tmp_path, {**N.needs_me(sources={}, now=NOW), "judged": {
+        "a/b#1": {"to": "agent"}, "a/b#2": {"why": "ghp_" + "a1B2" * 9}}})  # fmt: skip
+    first = json.loads((tmp_path / "needs-me.json").read_text())
+    assert (list(first["judged"]), first["held"]) == (["a/b#1"], 1)
+    packet = {"at": "x", "needs_me": N.needs_me(sources={}, now=NOW), "review": {}}
+    N.write_board(tmp_path, packet)
+    told = lambda: json.loads((tmp_path / "needs-me.json").read_text())["needs_me"]
+    assert list(told()["judged"]) == ["a/b#1"]
+    N.write_board(tmp_path, packet)
+    assert list(told()["judged"]) == ["a/b#1"]

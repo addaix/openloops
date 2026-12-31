@@ -116,6 +116,11 @@ class Exchange:
     came from; ``texts`` is every text of the turn, in order, ``reply`` being the last
     of them; ``followed_up_at`` is when a typed prompt next arrived in the session, ``''``
     if none did. All three default to empty.
+
+    ``text_uuids`` and ``text_times`` run beside ``texts``: the id of the record each text
+    came from and when it was said, so that a reader can point at, and date, something a
+    session said in the middle of a turn. A transcript copied into another (a fork, a
+    resume) holds the same ids.
     """
 
     session: str
@@ -131,6 +136,8 @@ class Exchange:
     reply_uuid: str = ""
     texts: tuple[str, ...] = ()
     followed_up_at: str = ""
+    text_uuids: tuple[str, ...] = ()
+    text_times: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         """JSON-ready form."""
@@ -138,6 +145,8 @@ class Exchange:
             **asdict(self),
             "questions": list(self.questions),
             "texts": list(self.texts),
+            "text_uuids": list(self.text_uuids),
+            "text_times": list(self.text_times),
         }
 
 
@@ -254,6 +263,8 @@ def exchanges(
                 ),
                 "questions": question_sentences(text) if origin == HUMAN else (),
                 "texts": (),
+                "text_uuids": (),
+                "text_times": (),
             }
         elif current is not None and record.get("type") == "assistant":
             said = _text_of(record)
@@ -262,6 +273,8 @@ def exchanges(
                 current["replied_at"] = _stamp(record)
                 current["reply_uuid"] = str(record.get("uuid") or "")
                 current["texts"] = (*current["texts"], said)
+                current["text_uuids"] = (*current["text_uuids"], current["reply_uuid"])
+                current["text_times"] = (*current["text_times"], current["replied_at"])
     close()
     return _with_follow_ups(out)
 

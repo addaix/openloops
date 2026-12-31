@@ -1418,6 +1418,15 @@ function card(t) {
 }
 /* Work that came back comes first: somebody said no, or nobody answered. */
 ranksFirst = t => !!derived(t.id).back;
+/* What a triage judged of this item, folded: where it sent it, then each pass with its date. */
+const JUDGED_TO = { owner: "for you", agent: "for an agent", "own-steps": "your own step, it can wait", close: "to close", unsorted: "not sorted yet" };
+function judgedLines(j) {
+  if (!j || !Array.isArray(j.passes) || !j.passes.length) return null;
+  const day = p => String(p.at).slice(0, 10);   // many a pass has its date in its name
+  return el("details", { class: "judged" }, el("summary", { class: "small" }, `Triage: ${JUDGED_TO[j.to] || j.to} (${j.why})`),
+    ...j.passes.map(p => el("div", { class: "small" }, el("p", {}, String(p.by).includes(day(p)) ? p.by : `${p.by}, ${day(p)}`),
+      el("ul", {}, (p.says || []).map(([dim, value, why, detail]) => el("li", {}, el("b", {}, `${dim}: ${value}`), why ? ` ${why}` : "", detail ? ` (${detail})` : ""))))));
+}
 /* Everything else a card knows, behind its heading. */
 function cardDetails(t, d, readOnlyOrg) {
   const rec = t.decision?.recommendation, opts = t.decision?.options || [];
@@ -1434,6 +1443,7 @@ function cardDetails(t, d, readOnlyOrg) {
     t.unblocks?.length ? el("p", { class: "small" }, "Unblocks: " + t.unblocks.join(" · ")) : null,
     t.newer_verify ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the Verify line was updated in a comment (yours). Current check:"), el("pre", { class: "prompt cmd" }, t.newer_verify)) : null,
     t.newer_command ? el("div", { class: "small stale" }, el("p", {}, "Body stale: the command was updated in a comment (yours). Current command:"), el("pre", { class: "prompt cmd" }, t.newer_command)) : null,
+    judgedLines(NEEDS?.judged?.[t.id]),
     t.manual_task ? el("p", { class: "small lastcheck" }, t.checked_at ? `Last checked ${ago(t.checked_at)}: ${CHECK_SAID[t.verdict] || t.verdict}` : "Never checked") : null,
     t.confidence || t.impact || (t.task_labels || []).length ? el("div", { class: "meta" },
       t.confidence || t.impact ? el("span", { class: "flag" + (bulkAcceptable(t) ? " ok" : ""), title: "How sure the recommendation is, and what it costs to undo" }, [t.confidence && "confidence " + t.confidence, t.impact].filter(Boolean).join(" · ")) : null,
@@ -2658,13 +2668,20 @@ addEventListener("hashchange", () => { committedUrl = location.hash; setNav(fals
 let NEEDS = null;           // {at, rows, total, counts, labels, sources, last_review} or null when the board has none
 const NM_OPEN = new Set();  // tiers shown in full
 const NM_FIRST = 5;         // rows a tier shows before "Show all"
-const NM_SHORT = { escalated: "Past due", decide: "Decide", fired: "Came back", unblock: "Frees work", asks: "Asked", task: "Other tasks", capture: "Captures" };  // the jump chips' labels
+const NM_SHORT = { escalated: "Past due", now: "Urgent", decide: "Decide", fired: "Came back", unblock: "Frees work", asks: "Asked", task: "Other tasks", capture: "Captures" };  // the jump chips' labels
 /* needs-me.json as the view reads it: the plain list or the weekly packet's `needs_me`, plain objects only. */
 function needsData(p) {
   const n = p && typeof p === "object" ? (p.needs_me && typeof p.needs_me === "object" ? { ...p.needs_me, last_review: p.last_review || p.at } : p) : null;
   if (!n || !Array.isArray(n.rows)) return null;
   const ok = r => r && typeof r === "object" && typeof r.title === "string";
   return { ...n, rows: n.rows.filter(ok), coming: Array.isArray(n.coming) ? n.coming.filter(ok) : [], counts: n.counts || {}, labels: n.labels || {}, sources: n.sources || {} };
+}
+/* What a triage left out of the list, in one line; "" when nothing. */
+const NM_SETTLED = { agent: "for agents", "own-steps": "your own steps that can wait", close: "to close" };
+function nmSettled(n) {
+  const said = Object.entries(n.settled && typeof n.settled === "object" ? n.settled : {}).filter(([, k]) => Number.isInteger(k) && k > 0)
+    .sort((a, b) => b[1] - a[1]).map(([to, k]) => `${k} ${NM_SETTLED[to] || to}`);
+  return [said.length ? `Not listed here, already sorted: ${said.join(", ")}.` : "", n.settled_note ? `Note: ${n.settled_note}.` : ""].filter(Boolean).join(" ");
 }
 /* The loop a hidden reminder's tap opens (#needs?loop=ID): its row, from the list or the reminders still to come. */
 function nmLoopFocus() {
@@ -2718,6 +2735,8 @@ function viewNeeds(m) {
   if (failed.length) kids.push(el("p", { class: "banner", role: "status" }, `Not read, so this list is short of them: ${failed.join("; ")}`));
   else if (NEEDS.listed === false) kids.push(el("p", { class: "banner", role: "status" }, "A source was not read, so this list may be short."));
   if (NEEDS.held) kids.push(el("p", { class: "small" }, `${NEEDS.held} left off this page: it looked like it held a credential (ol needs-me on the Mac shows it).`));
+  const settled = nmSettled(NEEDS);
+  if (settled) kids.push(el("p", { class: "small" }, settled));
   const focus = nmLoopFocus();
   if (focus) kids.push(focus);
   const present = tiers.filter(t => NEEDS.rows.some(r => r.tier === t));

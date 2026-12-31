@@ -25,6 +25,7 @@ running", this would be a session dashboard rather than a record of what session
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -260,6 +261,33 @@ class AtomicTextFiles(MutableMapping[str, str]):
     def __len__(self) -> int:
         """The number of files."""
         return sum(1 for _ in self)
+
+
+@contextlib.contextmanager
+def one_pass_at_a_time(store: MutableMapping[str, str], *, what: str = "sweep pass"):
+    """Hold a lock beside the default store while a pass reads and writes its records, so
+    a job and a manual run never interleave; another store is the caller's to guard. *what* names the pass in the error."""
+    root = getattr(store, "root", None)
+    try:
+        import fcntl
+    except ImportError:  # no flock (Windows): one pass at a time is the caller's
+        fcntl = None
+    if root is None or fcntl is None:
+        yield
+        return
+    lock_path = (
+        Path(root).parent / f"{Path(root).name}.lock"
+    )  # outside the store's keys
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise BlockingIOError(f"another {what} is running") from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def board_docs_store(rootdir: str | Path) -> MutableMapping[str, str]:

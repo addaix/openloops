@@ -1872,6 +1872,24 @@ def runbook_line(ref: str) -> str:
     return f"cd ~ && ol runbook-issue {ref}"
 
 
+#: Said before the line of :func:`runbook_lines`.
+ONE_BY_ONE = "the tasks left out, one after another, with a yes for each:"
+
+
+def runbook_lines(refs: Sequence[str]) -> str:
+    """The one line that runs several issues in turn, each on a yes of its own
+    (:mod:`openloops.runbook_walk`); ``""`` for fewer than two.
+
+    >>> runbook_lines(["acme/widget#7", "acme/widget#8"])
+    'cd ~ && ol runbook-issue acme/widget#7 acme/widget#8 --each'
+    >>> runbook_lines(["acme/widget#7"])
+    ''
+    """
+    if len(refs) < 2:
+        return ""
+    return f"cd ~ && ol runbook-issue {' '.join(refs)} --each"
+
+
 #: The ``**Run it:**`` section's words (the needs-human skill's filing block writes the
 #: same): what the runbook command does, before it; the plain fallback, after it.
 RUN_LINE_LEAD = (

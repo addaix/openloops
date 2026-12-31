@@ -33,9 +33,11 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from openloops.blockers import GhUnavailable, _gh, _repo_of_blocker, gh_blocked_by
+from openloops.obligations import _without_quoted_code
 from openloops.runbook import normal_ref, parse_ref
+from openloops.word_close import closed_unanswered
 
-__all__ = ["unblocks", "blocks_line_refs", "gh_blocking", "gh_issue"]
+__all__ = ["unblocks", "blocks_line_refs", "sitting_of", "gh_blocking", "gh_issue"]
 
 _PER_PAGE = 100
 
@@ -44,6 +46,10 @@ _ANY_REF = re.compile(
     r"(?:https://github\.com/)?(?P<repo>[\w.-]+/[\w.-]+)?(?:#|/issues/)(?P<n>\d+)"
 )
 _BLOCKS = re.compile(r"^\*\*Blocks:\*\*[ \t]*(?P<rest>.*)$", re.MULTILINE)
+_PART_OF = re.compile(
+    r"^\*\*(?:Now )?part of(?: one sitting)?:\*\*[ \t]*[`\[<]?(?P<rest>\S*)",
+    re.MULTILINE | re.IGNORECASE,
+)
 
 
 def blocks_line_refs(body: str, *, repo: str) -> list[str]:
@@ -55,8 +61,33 @@ def blocks_line_refs(body: str, *, repo: str) -> list[str]:
     []
     """
     found = _BLOCKS.search(body or "")
+    return _refs_in(found["rest"] if found else "", repo=repo)
+
+
+def sitting_of(body: str, *, repo: str) -> str:
+    """The issue that does this task with others in one sitting, as ``owner/repo#N``: the
+    ref that comes first on its ``**Part of:**`` line (``**Now part of one sitting:**``
+    too), or ``""``. A line in a code block or an HTML comment does not count.
+
+    >>> sitting_of("**Part of:** acme/x#3", repo="acme/w")
+    'acme/x#3'
+    >>> sitting_of("**Now part of one sitting:** #9 does it with the others.", repo="acme/w")
+    'acme/w#9'
+    >>> sitting_of("**Part of:** nothing (it was #9)", repo="acme/w")
+    ''
+    """
+    shown = "".join(
+        part.partition("-->")[2] if n else part
+        for n, part in enumerate(_without_quoted_code(body or "").split("<!--"))
+    )
+    found = _PART_OF.search(shown)
+    first = _ANY_REF.match(found["rest"]) if found else None
+    return f"{first['repo'] or repo}#{first['n']}" if first else ""
+
+
+def _refs_in(text: str, *, repo: str) -> list[str]:
     refs: list[str] = []
-    for hit in _ANY_REF.finditer(found["rest"] if found else ""):
+    for hit in _ANY_REF.finditer(text):
         ref = f"{hit['repo'] or repo}#{hit['n']}"
         if ref not in refs:
             refs.append(ref)
@@ -78,7 +109,7 @@ def gh_blocking(repo: str, number: int) -> list[dict[str, Any]]:
 
 def gh_issue(ref: str) -> dict[str, Any]:
     """The default ``issue_source``: ``{state, body, pull_request}`` of one issue or pull
-    request (state lower-case)."""
+    request (state lower-case), with what :func:`~openloops.word_close.closed_unanswered` reads."""
     owner, repo, number = parse_ref(ref)
     path = f"repos/{owner}/{repo}/issues/{number}"
     row = json.loads(_gh(["api", path], timeout=30) or "{}")
@@ -86,6 +117,8 @@ def gh_issue(ref: str) -> dict[str, Any]:
         "state": str(row.get("state", "")).lower(),
         "body": row.get("body") or "",
         "pull_request": bool(row.get("pull_request")),
+        "state_reason": row.get("state_reason") or "",
+        "labels": row.get("labels") or [],
     }
 
 
@@ -123,7 +156,9 @@ def unblocks(
          errors: [what could not be read]}
 
     ``free`` on a blocked row is ``True`` / ``False``, or ``None`` when its other
-    blockers could not be read (never guessed ready). Only open issues are listed.
+    blockers could not be read (never guessed ready). Only open issues are listed. A
+    decision closed by voice has no answer yet, so it still counts among the blockers, the
+    task itself included.
     ``closed_loops`` are loops already closed for the task (``ol done`` closes them first):
     they are listed with the open ones, so the plan says which loops pointed at it. A read
     that fails lands in ``errors`` and the rest is still answered.
@@ -138,9 +173,11 @@ def unblocks(
                 candidates.setdefault(blocked, "edge")
     except GhUnavailable as exc:
         errors.append(f"blocking edges: {exc}")
+    undecided = False
     if not candidates:  # no edges (or none readable): the body's line
         try:
-            body = issue_source(ref).get("body") or ""
+            task = issue_source(ref)
+            body, undecided = task.get("body") or "", closed_unanswered(task)
         except (GhUnavailable, ValueError, json.JSONDecodeError) as exc:
             body = ""
             errors.append(f"Blocks line: {exc}")
@@ -162,8 +199,11 @@ def unblocks(
             others = [
                 other
                 for edge in blocked_by_source(f"{b_owner}/{b_repo}", b_number)
-                if _open(edge) and (other := _ref_of(edge)) and other != ref
+                if (other := _ref_of(edge))
+                and ((_open(edge) and other != ref) or closed_unanswered(edge))
             ]
+            if undecided and ref not in others:
+                others.append(ref)
         except GhUnavailable as exc:
             errors.append(f"{blocked} blocked-by: {exc}")
             others = None

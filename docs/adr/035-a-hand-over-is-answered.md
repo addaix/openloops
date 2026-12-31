@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-26
 ---
 
-# ADR-033 — A hand-over is answered
+# ADR-035 — A hand-over is answered
 
 ## Context
 

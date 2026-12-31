@@ -152,7 +152,7 @@ is the documented answer):
 
 **Why:** <the reason, and where the recommendation came from: a URL or a repo-relative path>
 
-**Alternatives:** <the options you passed over, one line each>
+**Alternatives:** <the options you passed over, one line each; for one the owner could still want, the place that keeps it open, or why none does>
 
 **Reverse:** `git revert <sha>` (the commit on the default branch that carries it), or `none: nothing landed`. Nothing else: a veto worker runs this line only in one of those two forms.
 
@@ -160,7 +160,7 @@ is the documented answer):
 sends a worker that checks this issue's author and label and then reverts only the
 commit the **Reverse** line names (or say
 so yourself in a comment here; a comment counts only if the owner wrote it by hand, not an agent filing under their
-login and not one carrying a `ptb:` marker). A
+login and not one carrying a `ptb:` marker or `<!-- openloops-word-close -->`, the comment of a close by voice). A
 vetoed decision is reversed; one nobody vetoes stands, and the owner closes it with
 **Keep**.
 ```
@@ -205,6 +205,15 @@ Many open asks turn out to be done already, or to be something an agent could ha
 - **A repo setting you can reach with `gh api`** is not a manual task on a repo where you may land changes.
 - **One action, many issues.** Search every owner for an open ask that the same action discharges, and comment on it (step 3) instead of opening another.
 - **A decision always carries `**Recommendation:**`** (one option, and why) **and `**Default if no answer:**`**, under `**Blocks:**`.
+- **Several good options: look for the ones nobody named, then say what stays open.** Before recommending, ask what a user would want next and what the opposite default would be. When another option is sensible too and the human could want it later, end the `**Recommendation:**` paragraph with: `Kept open: <Y>, through <the one place that lets it in: a setting, an argument, a field, the original kept>, at <what that costs now>.` Same paragraph, no link, words that can be read aloud: the board and the spoken list read only that field, up to its first blank line. Name the place ("can be added later" names none), and build only the recommended one. When no clean place exists, or the choice cannot be undone, write `Not kept open: <Y>, because <reason>.` instead: a design is never bent to keep an option. Leave the line out of a yes or no, a trivial choice, one whose other options are simply worse, and one that a small edit would reverse.
+- **An option left out for later is recorded, not filed as a task**, and only one the human could really want. When it belongs to a design decision, it goes in that decision record, with the sign that it is time. With no such home, check first that the icebox may be used there (`ol icebox OWNER/REPO#N --dry-run` on any open issue of that repository); if so, file one issue for the options of that choice and put it away in the same step (`ol icebox OWNER/REPO#N --until 90d`): it leaves the open-loops list and the board, and the weekly review brings it back. If it refuses, file nothing there: use the fallback repository of step 2, or say it in your closing message. An ordinary issue is for work somebody intends to do.
+- **A security chore carries its expected cost.** Before you ask the human to rotate, revoke, purge or harden something, write the four lines of `**Expected cost:**` (step 4), as estimates: how likely in a year and from what (who can really read it now: check the setting or the log itself, not what another issue says of it), the worst loss (money, what breaks, what can be read or deleted) and what caps each, whether they would notice and how fast, and what acting now costs against acting only if it happens. When nobody who should not can reach it, no fault is known and no use is unrecognised, exposure is no reason to ask. Another reason still is (it expires, nothing uses it, somebody left), and so is a missing bound. Otherwise the first of these that fits; what you could not find out counts as the worse case:
+  - it was public or a stranger could read it (even if it was removed since), or a use nobody recognises was seen: ask now, whatever the numbers (a secret is revoked); the four lines never delay it;
+  - somebody who should not can reach it, or a known fault opened it, and others would pay or it cannot be undone: ask now. Revoking never waits; only a purge or a hardening that takes long may get a date, with the cheapest bound now;
+  - no cap, or nobody would notice: ask for the cheapest bound now (a spending limit, a narrower scope, an alert). When no alert can show a use, or no bound covers the worst loss, ask for the full chore now too; else at the first use nobody recognises;
+  - capped, noticeable, undoable, and only the human's own loss: "do nothing until it happens" is a full answer (when a known person could read it, only below the break-even chance). It is yours to recommend, theirs to decide. If they are in the session, say what you found, the four lines and that answer, and file nothing. If not, file it, with that as `**Recommendation:**` and `**Default if no answer:**`.
+
+  This is about what you ask of the human's time: it is never a reason to weaken, skip or delay a protection, or to keep quiet about an exposure. A repair you already have permission for, and that breaks nothing in use, you do; this gives no new permission.
 - **A real deadline goes on its own line, `**Due:** 2027-01-15`**, under `**Ask:**`: a date written YYYY-MM-DD first, then the reason if you like. It reaches the `due` of the row in `ol owed`, so a list can rank by it. No deadline, no line: never invent one.
 - **A command that needs root or the human's terminal** is one block that can run twice: check the state, skip what is done, then act. Never "open the file in an editor and add the line": use the tool's own seam (`$EDITOR`, a flag, stdin), read a secret with echo off and show only its length, and test the exact text first.
 
@@ -238,7 +247,7 @@ List the repo's open `manual-task` issues (`gh issue list --repo OWNER/REPO --la
 
 ### 4. What goes in the body
 
-Four fields are required, and a fifth is optional (`**Session:**`). Put them at the top, unfolded, in this order, and end the body with the marker line.
+Four fields are required; `**Part of:**` and `**Session:**` are optional, `**Expected cost:**` and `**Browser prompt:**` are for the tasks they describe. Put them at the top, unfolded, in this order, and end the body with the marker line.
 
 ```markdown
 **Ask:** <one line, imperative, the action the human takes>
@@ -248,6 +257,14 @@ Four fields are required, and a fifth is optional (`**Session:**`). Put them at 
 **Evidence:** <a plain URL, or a commit sha>
 
 **Blocks:** <one line: what stops until this is done. "Nothing" is a valid answer.>
+
+**Part of:** <owner/repo#N, only when that task does this one with others in one sitting: a batch then leaves this one out>
+
+**Expected cost:** <ONLY when the ask is to rotate, revoke, purge or harden something: the four lines below, as estimates. Asked for another reason (it expires, a provider requires it)? One line instead: `**Expected cost:** none: <reason>`. Never in a public issue: together the lines describe an open hole. One line each, no others.>
+- **Chance in a year:** <a number, and from what: who can read it now>
+- **Worst loss:** <how much, and what caps it, or "no cap">
+- **Noticed:** <how, and how fast, or "no">
+- **Now or later:** <minutes now, against minutes and loss if it happens first; the chance above which acting now pays>
 
 **Browser prompt:** <ONLY when a step is a click or form in a web console: the block `ol browser-prompt` writes (references/console-asks.md: the goal, the deepest https:// URL, the exact values, never a secret, and the stop rules). If there is no console step, omit this field. If a console step really needs no prompt, write `**Browser prompt:** none: <reason>`.>
 
@@ -262,7 +279,7 @@ The failure output, the reasoning, the alternatives you ruled out.
 <!-- needs-human -->
 ```
 
-**When the ask is a command, put it in a fenced `bash` block and give a real `**Verify:**`: the filing block (step 7) then puts the runbook line first in the body.** That section is the `**Run it:**` field, then the command alone in a fenced `text` block (one tap to copy on a phone; `text`, never `bash`, so the runbook does not run it as a step), then "Or paste the command below.": `cd ~ && ol runbook-issue OWNER/REPO#N` is one command that refuses the issue if it is closed or waits on an open one, has a second agent review the command's risk, shows the plan and asks the owner's yes, runs it at his terminal (logins and 2FA work), runs the Verify line, and closes the issue when it passes. The plain block stays below it as the fallback. The same `--fix` gives the issue its task labels from the body (`do/run`: one command, without you; `do/hands`: one command, at your terminal; `do/browse`; `do/decide`; `needs/secret`, `needs/money`, `irreversible`): the body is the record and the labels mirror it, matching the board's "You needed" facet, so do not hand-apply them. `ol runbook-issue` runs each `bash` block as one step, in order, with the Verify line as the check before and after: a block holds only what the owner should run, guarded where it touches a shared checkout (a clean tree and the expected branch before any `git checkout` or `pull`), and without a Verify line the run cannot close the issue.
+**When the ask is a command, put it in a fenced `bash` block and give a real `**Verify:**`: the filing block (step 7) then puts the runbook line first in the body.** That section is the `**Run it:**` field, then the command alone in a fenced `text` block (one tap to copy on a phone; `text`, never `bash`, so the runbook does not run it as a step), then "Or paste the command below.": `cd ~ && ol runbook-issue OWNER/REPO#N` is one command that refuses the issue if it is closed or waits on an open one, has a second agent review the command's risk, shows the plan and asks the owner's yes, runs it at his terminal (logins and 2FA work), runs the Verify line, and closes the issue when it passes. The plain block stays below it as the fallback. The same `--fix` gives the issue its task labels from the body (`do/run`: one command, without you; `do/hands`: one command, at your terminal; `do/browse`; `do/decide`; `needs/secret`, `needs/money`, `irreversible`): the body is the record and the labels mirror it, matching the board's "You needed" facet, so do not hand-apply them. `ol runbook-issue` runs each `bash` block as one step, in order, with the Verify line as the check before and after: a block holds only what the owner should run, guarded where it touches a shared checkout (a clean tree and the expected branch before any `git checkout` or `pull`), and without a Verify line the run cannot close the issue. Several commands in one block: join them with `&&`, or end a line the rest needs with `|| exit 1`, so that a failed one stops the rest. `ol task-lint` reports the plainest blocks that go on (`goes-on`), not all of them, and a batch leaves those tasks out.
 
 **The title is the ask too** — imperative, under about 70 characters. `Set PYPI_PASSWORD
 on the release repo so the publish job can authenticate`, not `CI secrets are not
@@ -333,6 +350,8 @@ A predicate is good when:
 - **it cannot pass by accident.** Prefer an exact match (`grep -qx NAME`) to a substring. A check that only shows something (`df -h /tmp`, `gh pr view 7 --json state`, `... | head`, `... | jq .x`, `... || true`) exits 0 whatever is true; `grep -q allowed` also matches `"allowed": false`; a device listing also shows simulators. `ol task-lint` reports these as `vacuous-verify`, and `ol done` and `ol owed` will not read them as done.
 
 Worked examples, one per ask shape (a secret set, a pull request merged, a version published, a DNS record, an access grant, a judgement call with `none possible`) are in [references/verify-examples.md](references/verify-examples.md). Run your predicate before you write it down.
+
+**The comment of a close by voice is never an answer.** It ends with `<!-- openloops-word-close -->`, and its issue carries the label `closed-by-voice` (ADR-020). An assistant wrote its words, whatever they say ("Yes, option B"), so they decide nothing: a question closed that way is still unanswered. When your work waits on it, ask again. Code tests it with `openloops.word_close.is_word_close`.
 
 **Do not close the issue on your own judgement.** If you later find the predicate passes,
 you may close it, quoting the command and its output in a closing comment. If you merely
@@ -453,6 +472,8 @@ ol task-lint "OWNER/REPO#${URL##*/}" --fix
 
 **A click in a web console?** Add the `**Browser prompt:**` field after `**Blocks:**` (step 4): the lint does not recognise every console step. `ol browser-prompt` writes it from the one template. The same rule holds outside a `manual-task`: a comment, an ordinary issue, a chat reply, a page ([references/console-asks.md](references/console-asks.md)).
 
+**Asking to rotate, revoke, purge or harden something?** Add the `**Expected cost:**` field and its four lines after `**Blocks:**` (step 4). `ol task-lint` warns when they are missing (`expected-cost-missing`); it does not refuse the filing for it.
+
 **Commenting on a duplicate instead (step 3)?** Same block, with the comment in `$D/body.md` and anything in `$D/title.txt` (it is not published). Drop both `ol task-lint` lines (a comment has no `**Verify:**`, and there is no new issue to `--fix`). When the ask itself changed, edit the issue's title and body first (step 3). End with
 
 ```bash
@@ -473,6 +494,8 @@ If `gh issue create` errors on the label, check whether an issue was created any
 retrying, so you do not file the same ask twice.
 
 ## Refreshing an issue that is already filed
+
+**Landing on an open issue you did not file? Ask `ol triage OWNER/REPO#N` first.** It prints what was already judged of it (still wanted or not, a safe default, a duplicate, whether an agent can finish it), by which pass and when, and says when a judgement no longer counts because the issue changed. Do not work those out again.
 
 **Re-verifying, correcting or preparing an open `manual-task` issue (yours, another session's, or a sweep's): edit the body, never only a comment.** `ol runbook-issue`, `ol owed` and the phone board read the body. A command corrected only in a comment leaves the body's old command as the one that runs, and `ol runbook-issue` refuses such an issue until the body is fixed. So rewrite the body, and the title when the ask changed, with step 3's command (both scrubbed, the body linted): the runbook section first (the `**Run it:**` field and `cd ~ && ol runbook-issue OWNER/REPO#N` alone in a fenced `text` block; `ol task-lint OWNER/REPO#N --fix` writes it, and moves an older inline one into its block), the current command in its `bash` block, the current `**Verify:**`, and the same scrub as step 7. Then post a short comment saying what changed and why. An issue filed before the runbook line existed gets it the same way the first time you touch it; `ol owed` flags one that lost it (`run_line_missing`), and `ol run-line-fix OWNER/REPO#N --body-out FILE` gives the body back with the line at the top, for `gh issue edit N -R OWNER/REPO --body-file FILE` (#299). Keep the marker line last in both.
 

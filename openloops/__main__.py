@@ -15,10 +15,12 @@ the useful thing.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from openloops import job as _job
 from openloops import skills as _skills
@@ -376,6 +378,8 @@ def _local_day(at: str) -> str:
     from openloops.loops import to_utc
 
     try:
+        if len(at) == len("2026-12-31"):  # a day is that day everywhere
+            return at
         return to_utc(at).astimezone().date().isoformat()
     except (OverflowError, OSError, ValueError):  # year 1: no local day everywhere
         return at[:10]
@@ -2030,6 +2034,26 @@ def do(
     return None
 
 
+def restore(
+    ref: str,
+    *,
+    note: str = None,
+    by: str = None,
+    only_source: str = None,
+    json_out: bool = False,
+) -> str:
+    """Open closed loop REF again (an id or a unique prefix): the undo of `ol done` and `ol cancel`.
+
+    Pushes nothing now: a reminder still ahead is scheduled again, one whose time has
+    passed is only listed (`ol snooze REF WHEN` gives it a new time). `--only-source NAME`
+    as for `ol done`. A manual task (owner/repo#N) is reopened on GitHub, not here.
+    """
+    row = tools.restore(ref, note=note, by=by, only_source=only_source)
+    if json_out:
+        return json.dumps(row, indent=1)
+    return f"open again: {row['id']} {row['title']}\n  {row['echo']}"
+
+
 def snooze(
     ref: str,
     when: str,
@@ -2195,7 +2219,8 @@ def review(*, json_out: bool = False) -> str:
 
 def needs_me(
     *,
-    limit: int = 20,
+    limit: int = 10,
+    all: bool = False,
     board: str = None,
     write_board: bool = False,
     json_out: bool = False,
@@ -2203,7 +2228,9 @@ def needs_me(
     """What needs you, across reminders, tasks, decisions, sessions' asks and the pile,
     ranked: escalations first. `--board WORK` reads that board work folder (default: the
     usual one); `--write-board` writes its `needs-me.json` for the board's Needs me view
-    (the refresh publishes it). `--limit 0` lists every row."""
+    (the refresh publishes it). `--limit 0` lists every row.
+    What a triage of the last hours settled is only counted; `--all` lists every row,
+    those too, each with where it was sent."""
     if write_board:
         out = tools.needs_me_board(work_dir=board)
         return (
@@ -2212,11 +2239,14 @@ def needs_me(
             else (
                 f"wrote {out['path']}: {out['total']} need you"
                 + ("" if out["listed"] else " (a source failed: see ol needs-me)")
+                + (f" ({out['note']})" if out["note"] else "")
+                + (f" (triage record: {out['copy']})" if out["copy"] else "")
             )
         )
     from openloops.needs_me import render_text
 
-    data = tools.needs_me(work_dir=board, limit=limit or None)
+    limit = 0 if all else limit
+    data = tools.needs_me(work_dir=board, limit=limit or None, everything=all)
     return (
         json.dumps(data, indent=1)
         if json_out
@@ -2237,7 +2267,7 @@ def weekly_review(
     if not deliver:
         from openloops.needs_me import render_text
 
-        return render_text(out)
+        return render_text(out, limit=20)
     lines = [f"weekly review: {out['total']} need you; page {out['page']}"]
     if out.get("board"):
         lines.append(f"board: {out['board']}")
@@ -2784,6 +2814,12 @@ def runbook_floor(command: str) -> str:
     return json.dumps(tools.runbook_floor(command), indent=1)
 
 
+def runbook_read(*refs: str) -> str:
+    """The issues REFS as they stand, to write a run plan from (JSON): their text, and the
+    `taken` that goes in the plan as it is. A run stops when one was changed since."""
+    return json.dumps(tools.runbook_read(refs), indent=1, ensure_ascii=False)
+
+
 def runbook_candidates(*, owners: str = None, limit: int = DFLT_LIMIT) -> str:
     """Open manual tasks whose body carries a shell command block (JSON). Runs nothing."""
     return json.dumps(
@@ -2839,6 +2875,13 @@ def runbook_save(plan_file: str, *, allow_unknown_flags: bool = False) -> str:
     """
     row = tools.runbook_save(plan_file, allow_unknown_flags=allow_unknown_flags)
     warn = "".join(f"\n  warning: {line}" for line in row.get("syntax", ()))
+    if unsaid := row.get("unsaid"):
+        warn += (
+            f"\n  warning: this plan does not say which text of {', '.join(unsaid)} it was "
+            "made from: a run asks the owner first, and does not start unattended. To "
+            f"settle it: ol runbook-read {' '.join(unsaid)}, check the steps against that "
+            "text, put the `taken` it prints in the plan, and save it again"
+        )
     return f"saved {row['plan']} at hash {row['hash'][:12]}{warn}"
 
 
@@ -2868,13 +2911,19 @@ def runbook_approve(
     row = tools.runbook_approve(
         plan, via=via, discussed=_split(discussed), hash_prefix=hash
     )
-    return f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    said = f"approved {row['plan']} at hash {row['hash'][:12]} ({row['via']})"
+    whys = tools.runbook_changed(plan)
+    return "\n".join([said + (", but:" if whys else ""), *(f"  {w}" for w in whys)])
 
 
 def _run_report_text(report):
     if report.get("refused"):
         return f"refused: {report['refused']}"
     lines = [f"plan {report['plan']} ({report['hash'][:12]}), {report['mode']}"]
+    if report.get("asks"):
+        lines.append(
+            f"  a run asks first, and stops with nobody to ask: {report['asks']}"
+        )
     for row in report["steps"]:
         why = f": {row['why']}" if row.get("why") else ""
         lines.append(
@@ -2916,7 +2965,8 @@ def runbook_run(
         only_checks=only_checks,
         dry_run=dry_run,
         say=_say if attended else None,
-        ask=_ask if attended else None,
+        # --tty with no terminal to answer from: a failed step stops the run
+        ask=_ask if attended else (lambda question: "no") if tty else None,
     )
     return json.dumps(report, indent=1) if json_out else _run_report_text(report)
 
@@ -2927,10 +2977,18 @@ def _say(text):
 
 
 def _ask(prompt):
-    """The owner's answer; a closed input or a Ctrl-C here means stop."""
+    """The owner's answer; a closed input or keys that are no text mean stop, and a Ctrl-C
+    is raised: it stops the run too, and then the line that ``ol`` stands in.
+    What was typed before the question (an Enter while a step ran) is dropped."""
+    from openloops.runbook_run import flush_stdin
+
+    flush_stdin()
     try:
         return input(prompt)
-    except (EOFError, KeyboardInterrupt):
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        raise
+    except (EOFError, ValueError):
         print(file=sys.stderr)
         return "q"
 
@@ -2939,6 +2997,10 @@ def _step_lines(step):
     """One step as the owner reads it before he says yes: command, reviewer, reasons."""
     hands = ", at your terminal" if step["interactive"] else ""
     lines = [f"  {step['id']}  [{step['level']}{hands}]"]
+    if step.get("ran_before"):
+        lines.append(f"      {step['ran_before']}")
+    if step.get("goes_on"):
+        lines.append(f"      {step['goes_on']}")
     lines.append(f"      {cue_text(read_step(step))}")
     lines += [f"      $ {part}" for part in visible(step["command"]).split("\n")]
     review = step.get("review") or {}
@@ -2962,10 +3024,13 @@ def _unreviewed(row):
 
 
 def _issue_plan_text(row):
+    count = f"{row['count']}: " if row.get("count") else ""
     lines = [
-        f"{row['issue']}: {visible(row['title'])}",
+        f"{count}{row['issue']}: {visible(row['title'])}",
         f"  plan {row['plan']} at hash {row['hash'][:12]}{_unreviewed(row)}",
     ]
+    if row.get("note"):
+        lines.append(f"  {row['note']}")
     for step in row["steps"]:
         lines += _step_lines(step)
     check = visible(row["steps"][-1]["check"])
@@ -2982,6 +3047,8 @@ def _batch_plan_text(row):
         f"batch {row['plan']} at hash {row['hash'][:12]}: "
         f"{len(row['issues'])} issue(s){_unreviewed(row)}"
     ]
+    if row.get("note"):
+        lines.append(row["note"])
     by_id = {s["id"]: s for s in row["steps"]}
     for item in row["issues"]:
         state = (
@@ -2990,6 +3057,8 @@ def _batch_plan_text(row):
             else ("" if item["closes"] else f"  ({item['keep_open']})")
         )
         lines.append(f"{item['issue']}: {visible(item['title'])}{state}")
+        if item.get("left_before"):
+            lines.append(f"  ({visible(item['left_before'])})")
         for sid in item["steps"]:
             lines += _step_lines(by_id[sid])
         lines.append(
@@ -3004,12 +3073,14 @@ def _batch_plan_text(row):
             lines += _step_lines(step)
     for item in row["skipped"]:
         lines.append(f"skipped {item['issue']}: {item['why']}")
+    if row.get("alone_line"):
+        from openloops.obligations import ONE_BY_ONE
+
+        lines += [ONE_BY_ONE, f"  {row['alone_line']}"]
     if row["truncated"]:
         lines.append(
             "the list of manual tasks was cut short: run it again for the rest"
         )
-    if row["discuss"]:
-        lines.append(_discuss_line(row))
     return "\n".join(lines)
 
 
@@ -3018,32 +3089,111 @@ def _at_terminal():
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def _terminal_yes(row, *, what):
+def _terminal_yes(row, *, what, only_leave_out=False):
     """The owner's yes, typed here, to the plan and hash the question names:
-    ``(approved, "terminal")``."""
+    ``(approved, "terminal")``. What was typed before the question is no answer to it.
+    *only_leave_out*: tasks were to be left out and could not be, so a yes is none."""
+    from openloops.runbook_run import flush_stdin
+
+    from openloops.leave_out import parse_leave_out
+    from openloops.plan_page import Answer
+
+    flush_stdin()
+    some = len(row.get("issues") or ()) > 1
     try:
         answer = input(
-            f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
-            "Type yes to approve it: "
+            "Nothing runs yet. Type leave out 12 34 (issue numbers) to see the rest; "
+            "anything else ends here: "
+            if only_leave_out
+            else f"Run {what} now, here? Plan {row['plan']} at hash {row['hash'][:12]}. "
+            "Type yes to approve it"
+            + (
+                ", or leave out 12 34 (issue numbers) to see the rest: "
+                if some
+                else ": "
+            )
         )
     except EOFError:
         answer = ""
-    return answer.strip().lower() in ("y", "yes"), "terminal"
+    if "issues" in row and (asked := parse_leave_out(answer)):
+        return Answer(False, "terminal", leave=asked[0], reason=asked[1])
+    yes = answer.strip().lower() in ("y", "yes")
+    return Answer(yes and not only_leave_out, "terminal")
+
+
+def _one_line(text):
+    return " ".join(visible(text).split())
+
+
+def _leave_out(row, answer):
+    """The batch *row* without the tasks *answer* names, planned as a plan of its own, and
+    what to say of it; then whether what stays is what was asked: not when a task that had
+    begun went too. ``None``, and why, when nothing can be left out."""
+    from openloops import leave_out as lo
+    from openloops.obligations import runbook_line
+
+    try:
+        tasks = lo.named_tasks(answer.leave, row)
+        out = tools.runbook_leave_out(
+            row["plan"], tasks, shown_hash=row["hash"], reason=answer.reason
+        )
+    except (ValueError, LookupError, OSError) as error:
+        return None, f"nothing was left out: {error}", False
+    rest = lo.smaller_row(row, plan=out["plan"], digest=out["hash"], ids=out["ids"])
+    lines = [f"left out, still open: {_one_line(', '.join(tasks))}"]
+    if out["ran"]:
+        lines.append(
+            f"left out too, already begun in this batch: {_one_line(', '.join(out['ran']))}"
+        )
+        begun = [t["task"] for t in lo.tasks_of(row) if t["task"] in out["ran"]]
+        issues = {i["issue"] for i in row["issues"]}
+        lines += [
+            f"  to go on with it: {runbook_line(t)}" for t in begun if t in issues
+        ]
+    lines.append(f"what stays is plan {rest['plan']} at hash {rest['hash'][:12]}:")
+    lines += [
+        f"  {_one_line(t['task'])}"
+        + (f": {_one_line(t['title'])}" if t["title"] else "")
+        for t in lo.tasks_of(rest)
+    ]
+    return rest, "\n".join(lines), not out["ran"]
 
 
 def _approve_and_run(row, *, what, via, confirm=None):
+    """:func:`_ask_and_run`, what it prints alone."""
+    return _ask_and_run(row, what=what, via=via, confirm=confirm)[0]
+
+
+def _ask_and_run(row, *, what, via, confirm=None):
     """Ask the owner's yes to a planned *row*, run it at his terminal, report it.
 
     *confirm* (``confirm(row, what=...) -> (approved, surface)``) is where the yes comes
     from: the terminal by default, or #254's page. The approval records the surface
     (``page: ol runbook-issue ...``) and binds to the plan's full hash: a plan changed since
-    it was shown is refused."""
+    it was shown is refused. Returns what to print, and how it ended in a few words."""
+    from openloops.runbook_walk import how_it_ended
+
     if not _at_terminal():
-        return f"to run it at your terminal:\n  {row['run_line']}"
-    approved, surface = (confirm or _terminal_yes)(row, what=what)
+        return f"to run it at your terminal:\n  {row['run_line']}", "not run"
+    answer = (confirm or _terminal_yes)(row, what=what)
+    while getattr(answer, "leave", ()):
+        rest, said, as_asked = _leave_out(row, answer)
+        print(said)
+        if rest is None:  # a yes now would be to the whole batch, the task included
+            answer = _terminal_yes(row, what=what, only_leave_out=True)
+            continue
+        if as_asked and answer[0]:  # the page's yes was to the rest
+            via = f"{via}, {len(answer.leave)} task(s) left out"
+            row = rest
+            break
+        row = rest
+        answer = _terminal_yes(row, what=what)
+    approved, surface = answer
     if not approved:
-        again = f"\nor, with a new page:\n  {row['page_line']}" if confirm else ""
-        return f"not run. Later:\n  {row['run_line']}{again}"
+        ended = "declined (no answer)" if surface == "timeout" else "declined"
+        page = row.get("page_line") if confirm else ""
+        again = f"\nor, with a new page:\n  {page}" if page else ""
+        return f"not run. Later:\n  {row['run_line']}{again}", ended
     report = tools.runbook_run(
         row["plan"],
         tty=True,
@@ -3053,7 +3203,12 @@ def _approve_and_run(row, *, what, via, confirm=None):
         say=_say,
         ask=_ask,
     )
-    return _run_report_text(report)
+    if report.get("interrupted"):
+        print(_run_report_text(report))
+        raise KeyboardInterrupt  # ends `ol runbook-issue A; ol runbook-issue B` too
+    return _run_report_text(report), how_it_ended(
+        report, keep_open=row.get("keep_open") or ""
+    )
 
 
 def _shell_word(ref):
@@ -3123,6 +3278,7 @@ def runbook_issue(
     org: str = None,
     no_review: bool = False,
     also: list[str] = None,
+    each: bool = False,
     page: bool = False,
     page_timeout: int = None,
     json_out: bool = False,
@@ -3134,7 +3290,15 @@ def runbook_issue(
 
     Several REFs (or --from-owed [--org OWNER]: every open manual task that carries a
     command) are one batch: one plan, one review, one yes, steps needing your hands last,
-    each ended on its own check, refused ones listed and left out.
+    each ended on its own check. Left out, and listed with the reason: a refused one, and
+    one with a step that needs a yes of its own (the rules or the reviewer mark it
+    `discuss`, or it cannot be undone). Run that one alone, by its REF. To leave out others
+    and run the rest, tick them on the page or type `leave out 12 34 because WHY` (issue
+    numbers) at the question: they stay open, and the next batch says when and why.
+
+    --each takes the REFs one after another instead: each its own plan, question and check,
+    after one review call for all. A no goes on to the next, Ctrl-C stops, and the end is
+    one line per task.
 
     Reads the issue (open, a manual-task, filed by you, waiting on nothing), makes a plan
     of its shell blocks with its **Verify:** line as the check, has the independent
@@ -3151,6 +3315,14 @@ def runbook_issue(
     or on Windows it writes the page as a private file that can run nothing and prints its
     path (with --json-out: the row's "page"), and the yes is typed here.
     """
+    if each:
+        if from_owed or org or also or json_out:
+            raise ValueError(
+                "--each takes REFs alone: no --from-owed, --org, --also or --json-out"
+            )
+        return _each_issue(
+            refs, no_review=no_review, page=page, page_timeout=page_timeout
+        )
     batch = from_owed or len(refs) != 1 or bool(also)
     if batch:
         row = tools.runbook_issues(
@@ -3164,41 +3336,103 @@ def runbook_issue(
 
             row = {**row, "page": str(write_plan_page(row))}
         return json.dumps(row, indent=1)
-    print(_batch_plan_text(row) if batch else _issue_plan_text(row))
+    if not batch:
+        return _one_issue(
+            row, no_review=no_review, page=page, page_timeout=page_timeout
+        )[0]
+    print(_batch_plan_text(row))
     confirm = None
     if page:
-        from openloops.plan_approval import DFLT_TIMEOUT_S
-
         again = _page_again_line(
-            refs if batch else [row["issue"]],
+            refs,
             from_owed=from_owed,
             org=org,
             no_review=no_review,
             also=also,
             page_timeout=page_timeout,
         )
-        row = {**row, "page_line": again}
-        confirm = _live_page_confirm(
-            row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
-        )
-        if confirm is None:
-            print(_plan_page_line(row))
-    if batch:
-        return _approve_and_run(
-            row,
-            what="the batch",
-            via=f"ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
-            confirm=confirm,
-        )
-    if row["already_done"]:
-        print("its check already passes: closing it, nothing runs")
-        return _run_report_text(tools.runbook_run(row["plan"], only_checks=True))
+        row, confirm = _with_page(row, again=again, page_timeout=page_timeout)
     return _approve_and_run(
         row,
-        what="it",
-        via=f"ol runbook-issue {row['issue']}",
+        what="the batch",
+        via=f"ol runbook-issue ({len(row['issues'])} issues, batch {row['plan']})",
         confirm=confirm,
     )
+
+
+def _with_page(row, *, again, page_timeout):
+    """*row* with the command for a new page, and the page's yes; ``None`` where only the
+    static page is shown and the yes is typed here."""
+    from openloops.plan_approval import DFLT_TIMEOUT_S
+
+    row = {**row, "page_line": again}
+    confirm = _live_page_confirm(
+        row, timeout=DFLT_TIMEOUT_S if page_timeout is None else page_timeout
+    )
+    if confirm is None:
+        print(_plan_page_line(row))
+    return row, confirm
+
+
+def _one_issue(row, *, no_review, page, page_timeout, what="it"):
+    """Show the plan of one issue, ask, run it: what to print, and how it ended."""
+    from openloops.runbook_walk import how_it_ended
+
+    print(_issue_plan_text(row))
+    confirm = None
+    if page:
+        again = _page_again_line(
+            [row["issue"]], no_review=no_review, page_timeout=page_timeout
+        )
+        row, confirm = _with_page(row, again=again, page_timeout=page_timeout)
+    if row["already_done"]:
+        print("its check already passes: closing it, nothing runs")
+        report = tools.runbook_run(row["plan"], only_checks=True)
+        if report.get("interrupted"):
+            print(_run_report_text(report))
+            raise KeyboardInterrupt
+        return _run_report_text(report), how_it_ended(report)
+    return _ask_and_run(
+        row, what=what, via=f"ol runbook-issue {row['issue']}", confirm=confirm
+    )
+
+
+def _each_issue(refs, *, no_review, page, page_timeout):
+    """``ol runbook-issue A B --each``: the tasks in turn (:mod:`openloops.runbook_walk`)."""
+    from openloops.command_syntax import forget_help
+    from openloops.runbook import normal_ref
+    from openloops.runbook_walk import walk
+
+    refs = list(dict.fromkeys(map(normal_ref, refs)))
+    if not refs:
+        raise ValueError("no issues to run: give owner/repo#N, one or several")
+    if not _at_terminal():
+        raise ValueError("--each asks a yes for each task: run it at your terminal")
+    kw = {} if no_review else {"reviewer": tools.reviewer_for_each(refs)}
+
+    asked = set()
+
+    def plan(ref, count):
+        forget_help()  # the task before may have installed the program of this one
+        row = tools.runbook_issue(ref, review=not no_review, **kw)
+        if row["issue"] in asked:  # a renamed repository: one task, two names
+            raise ValueError(f"the same issue as {row['issue']}, asked before")
+        asked.add(row["issue"])
+        return {**row, "count": count}
+
+    def run(row, count):
+        text, ended = _one_issue(
+            row,
+            no_review=no_review,
+            page=page,
+            page_timeout=page_timeout,
+            what=f"{row['issue']} ({count})",
+        )
+        print(text)
+        return ended
+
+    walk(refs, plan=plan, run=run, say=print)
+    return ""
 
 
 def close_issue(
@@ -3331,6 +3565,119 @@ def iceboxed(*, due: bool = False, json_out: bool = False) -> str:
     ]
     lines += [f"(not read: {e})" for e in out["errors"]]
     return "\n".join(lines) or "(nothing in the icebox)"
+
+
+def _comma(text: str) -> list[str]:
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def triage(*refs: str, dims: str = "", limit: int = 20, json_out: bool = False) -> str:
+    """What a triage still has to judge, per dimension: never judged, changed since, judged
+    by an older rule, or its date has come. And where the judged items go. REFs: only
+    those items (owner/repo#N, or a row's id in Needs me), each with what was judged, why,
+    by which pass, when and by which rule. --dims urgency,stale: only
+    those. Writes nothing (ADR-033)."""
+    from openloops.triage import said as as_words
+
+    out = tools.triage(refs, dims=_comma(dims))
+    if json_out:
+        return json.dumps(out, indent=1, ensure_ascii=False)
+    lines = [f"{out['items']} items"]
+    for dim, reasons in out["left"].items():
+        said = ", ".join(f"{n} {r}" for r, n in sorted(reasons.items()))
+        lines.append(f"  {dim:<14} {'left: ' + said if said else 'nothing left'}")
+    lines.append(
+        "go to: " + (", ".join(f"{k} {n}" for k, n in sorted(out["to"].items())) or "-")
+    )
+    left = [r for r in out["rows"] if r["due"]]
+    rows = out["rows"] if refs else left
+    for row in rows[: max(limit, 0)]:
+        reasons = {d["reason"] for d in row["due"]}
+        if len(row["due"]) == len(out["left"]) and len(reasons) == 1:
+            due = f"everything ({reasons.pop()})"
+        else:
+            due = ", ".join(f"{d['dim']} ({d['reason']})" for d in row["due"])
+        lines.append(f"{row['id']}  {row['title'][:80]}")
+        lines.append(
+            f"    {row['to']}: {row['why']}" + (f"; left: {due}" if due else "")
+        )
+        for t in row.get("told") or ():
+            why = f": {t['why']}" if t["why"] else ""
+            old = f"; no longer counts: {t['left']}" if t["left"] else ""
+            lines.append(
+                visible(
+                    f"      {t['dim']} = {as_words(t['value'])}{why}"
+                    f"  ({t['by']}, {t['at'][:10]}, rule {t['rule']}{old})"
+                )
+            )
+            if t["detail"]:
+                lines.append(visible(f"        {t['detail']}"))
+    if len(rows) > max(limit, 0):
+        lines.append(f"... {len(rows) - max(limit, 0)} more (--limit, --json-out)")
+    lines += [f"({p})" for p in out["problems"]]
+    return "\n".join(lines)
+
+
+def triage_batches(
+    folder: str, *, dims: str = "", refs: str = "", size: int = 25
+) -> str:
+    """Write what is left to judge to FOLDER (new or empty), one file per reader with its
+    instructions, only the dimensions due on each item. Then `ol triage-import ANSWERS
+    --batch FILE --by PASS`. The files hold the items' text, private ones included: never
+    in a git checkout, and put them in the bin once imported."""
+    out = tools.triage_batches(folder, dims=_comma(dims), refs=_comma(refs), size=size)
+    lines = [f"{out['items']} items in {len(out['files'])} batches", *out["files"]]
+    return "\n".join(lines + [f"({p})" for p in out["problems"]])
+
+
+def triage_import(
+    path: str, *, batch: str = "", by: str = "", model: str = "", dry_run: bool = False
+) -> str:
+    """Add judgements to the record from the file PATH (- for stdin): JSON lines, or a
+    JSON array. --batch FILE --by PASS [--model NAME]: a reader's answers to that batch.
+    Nothing kept is ever replaced, so importing twice, or another machine's export, is
+    safe. Exit 1 when a line was refused (the others are kept), or when it is empty."""
+    try:
+        text = (
+            sys.stdin.read()
+            if path == "-"
+            else Path(path).expanduser().read_text("utf-8")
+        )
+        if not text.strip():  # another machine's export that got lost on its way
+            raise ValueError(f"{'the input' if path == '-' else path} is empty")
+        out = tools.triage_import(
+            text, batch=batch, by=by, model=model, dry_run=dry_run
+        )
+    except OSError as exc:
+        raise ValueError(f"{exc.filename}: {exc.strerror}") from None
+    except UnicodeDecodeError:
+        raise ValueError(f"{path} is not text") from None
+    lines = [
+        f"{'would add' if dry_run else 'added'} {out['added']}, already there "
+        f"{out['already']}, changed since they were read {out['changed']}, refused "
+        f"{len(out['refused'])}"
+    ]
+    lines += [
+        f"  line {r['line']} {r['id']} {r['dim']}: {r['reason']}"
+        for r in out["refused"]
+    ]
+    lines += [f"({p})" for p in out["problems"]]
+    if out["refused"]:
+        print("\n".join(lines))
+        sys.exit(1)
+    return "\n".join(lines)
+
+
+def triage_export() -> str:
+    """Every judgement kept, as JSON lines, for `ol triage-import -` on another machine.
+    Exit 1 when a file of the record could not be read (the others are printed)."""
+    out = tools.triage_export()
+    text = "\n".join(json.dumps(r, ensure_ascii=False) for r in out["rows"])
+    if out["problems"]:
+        print(text)
+        print("\n".join(out["problems"]), file=sys.stderr)
+        sys.exit(1)
+    return text
 
 
 def _icebox_out(row: dict, json_out: bool) -> str:
@@ -3540,20 +3887,175 @@ def voice_log(*, days: int = 1, json_out: bool = False) -> str:
     from openloops.word_close import word_closes as _rows
 
     owners, _, _ = who()
-    rows = _rows(owners=owners, days=days)
+    try:
+        rows = _rows(owners=owners, days=days)
+    except LookupError as exc:  # GitHub's limit, no login: never read as "none"
+        raise SystemExit(f"ol voice-log: {exc}") from None
     if json_out:
         return json.dumps(rows, indent=1)
     if not rows:
         return f"(none closed by voice in the last {days} day(s))"
     return "\n".join(
-        f"{r['closedAt'][:16]}  {r['ref']}  {r['title']}  (undo: {r['undo']})"
+        f"{r['closedAt'][:16]}  {r['ref']}  {r['title']}  "
+        + ("(asked for an answer, got none)  " if r["unanswered"] else "")
+        + f"(undo: {r['undo']})"
         for r in rows
     )
 
 
+def _to_try_lines(row: dict) -> list[str]:
+    from openloops.visible_text import visible
+
+    def said(by: str | None, *, so: str = "") -> str:
+        """Who said it: the owner here, or whoever passed their words on."""
+        return f"you said{so}" if by in (None, "owner") else f"said through {by}"
+
+    state = ""
+    if row["state"] == "tried" and (tried := row["tried"]):
+        state = f", tried {_local_day(tried['at'])}"
+        if tried["how"] == "said":
+            state += f" ({said(tried.get('by'), so=' so')})"
+    elif row["state"] == "dropped":
+        state = ", dropped"
+    if uses := row["uses"]:
+        times = "once" if uses["n"] == 1 else f"{uses['n']} times"
+        state += f", used {times}, last {_local_day(uses['last'])}"
+    lines = [
+        f"{row['title']}  [{row['id']}]",
+        f"    built {_local_day(row['built'])}{state}",
+        f"    what: {row['what']}",
+        f"    try:  {row['how']}",
+    ]
+    if row["link"]:
+        lines.append(f"    open: {row['link']}")
+    lines.append(f"    off:  {row['off']}")
+    if row["source"]:
+        lines.append(f"    from: {row['source']}")
+    if row["note"]:
+        lines.append(f"    {said(row['note_by'])}: {row['note']}")
+    return [visible(line) for line in lines]
+
+
+def to_try(
+    *ref: str, state: str = "listed", brief: bool = False, json_out: bool = False
+) -> str:
+    """What was built for you and not tried yet, newest first: nothing here is owed.
+
+    REF shows one item (its id, or a few words of its title). An item is marked tried by
+    itself when you use its feature, where that is recorded; `ol tried REF` says it by hand.
+    `--state`: listed (default: to try, and tried in the last two weeks), all, to-try,
+    tried or dropped. `--brief`: titles only. `--json-out` can be given to `ol to-try-import`.
+    """
+    one = " ".join(ref) or None
+    report = tools.to_try(one, state=state)
+    if json_out:
+        return json.dumps(report["items"], indent=1)
+    rows = report["items"]
+    waiting = [r for r in rows if r["state"] == "to-try"]
+    lines = []
+    for heading, some in (
+        (f"{len(waiting)} to try, newest first" if waiting else "", waiting),
+        ("Tried, or put away", [r for r in rows if r["state"] != "to-try"]),
+    ):
+        if not some:
+            continue
+        if one is None:
+            lines.append(f"{heading}:")
+        for row in some:
+            shown = _to_try_lines(row)
+            lines += [f"- {shown[0]}"] if brief else ["", *shown]
+        lines.append("")
+    if not rows:
+        lines.append("Nothing to try: all that was built is tried or put away.")
+    lines += [f"note: {p}" for p in report["problems"]]
+    return "\n".join(lines).strip("\n")
+
+
+def to_try_add(
+    title: str,
+    *,
+    what: str = None,
+    how: str = None,
+    off: str = None,
+    feature: str = None,
+    link: str = None,
+    source: str = None,
+    built: str = None,
+    replace: bool = False,
+    by: str = None,
+) -> str:
+    """Put a feature that is built and live on the to-try list: TITLE, a few plain words.
+
+    `--what` it is, in one plain sentence. `--how` to try it: the exact words to say, or
+    what to tap or type. `--off`: how to switch it off ("nothing to switch off" if so).
+    `--feature`: the names, app/feature, whose use by the person marks it tried (several in
+    one quoted string). `--link` one https address to open. `--source` the issue, pull
+    request or session it came from. `--built` a date (default: now). `--replace`: the
+    item of that title says something new.
+    """
+    row = tools.to_try_add(title, what=what, how=how, off=off, features=feature, link=link,
+                           source=source, built=built, replace_it=replace, by=by)  # fmt: skip
+    waits = row["made"] or row["state"] == "to-try"
+    head = "to try" if waits else f"on the list already, {row['state']}"
+    return "\n".join([f"{head}: {row['id']}", *_to_try_lines(row)[1:]])
+
+
+def tried(*ref: str, note: str = None, by: str = None, by_id: bool = False) -> str:
+    """Say that you tried REF (`ol to-try`), with `--note` what you thought of it.
+
+    REF is an id or some words of a title; with `--by-id` an id only, for a program that
+    must never guess which item was meant."""
+    row = tools.to_try_tried(" ".join(ref), note=note, by=by, by_id=by_id)
+    return f"tried: {row['title']}  (undo: ol to-try-back {row['id']})"
+
+
+def to_try_drop(
+    *ref: str, note: str = None, by: str = None, by_id: bool = False
+) -> str:
+    """Take REF off the to-try list untried: not wanted, or gone. `--by-id`: REF is an id only."""
+    row = tools.to_try_drop(" ".join(ref), note=note, by=by, by_id=by_id)
+    return f"dropped: {row['title']}  (undo: ol to-try-back {row['id']})"
+
+
+def to_try_back(*ref: str, by: str = None, by_id: bool = False) -> str:
+    """Put REF back on the to-try list: the undo of `ol tried` and `ol to-try-drop`.
+
+    `--by-id`: REF is an id only."""
+    row = tools.to_try_back(" ".join(ref), by=by, by_id=by_id)
+    return f"to try again: {row['title']}  [{row['id']}]"
+
+
+def to_try_import(path: str, *, by: str = None) -> str:
+    """Add the items of a JSON file (a list, as `ol to-try --json-out` prints) to the list.
+
+    One that is there already is left as it is, so the same file can be given twice. A new
+    one keeps what the file knows of being tried.
+    """
+    from openloops.to_try import import_rows
+
+    try:
+        rows = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"{path} cannot be read ({exc.strerror})") from None
+    if not isinstance(rows, list):
+        raise ValueError(f"{path} holds no list of items")
+    done = import_rows(rows, by=tools._acting_as(by))
+    lines = [f"{len(done['added'])} added, {len(done['there'])} there already"]
+    print("\n".join(lines + [f"  not added, {p}" for p in done["problems"]]))
+    if done["problems"]:
+        sys.exit(1)
+
+
 _commands = [
+    to_try,
+    to_try_add,
+    tried,
+    to_try_drop,
+    to_try_back,
+    to_try_import,
     runbook_candidates,
     runbook_floor,
+    runbook_read,
     runbook_plans,
     runbook_looks,
     runbook_check,
@@ -3578,6 +4080,7 @@ _commands = [
     loop_link,
     done,
     do,
+    restore,
     snooze,
     unblocks,
     sweep_close,
@@ -3624,6 +4127,10 @@ _commands = [
     icebox,
     thaw,
     iceboxed,
+    triage,
+    triage_batches,
+    triage_import,
+    triage_export,
     decide_record,
     last_check,
     board_event,
@@ -3672,6 +4179,12 @@ def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = [DEFAULT_COMMAND]
+    if (
+        argv[0] == "to-try-add"
+        and sum(a.split("=")[0] == "--feature" for a in argv) > 1
+    ):
+        print("ol: one --feature: several names in one quoted string", file=sys.stderr)
+        sys.exit(2)
     if argv[0] == "remind" and argv.count("--link") > 1:  # the last one would win
         print("ol: give every link after one --link: --link A B", file=sys.stderr)
         sys.exit(2)
@@ -3700,8 +4213,23 @@ def main(argv: list[str] | None = None) -> None:
         message = exc.args[0] if exc.args else str(exc)
         print(f"ol: {message}", file=sys.stderr)
         sys.exit(2)
+    except KeyboardInterrupt:
+        _end_by_ctrl_c()
     if code:
         raise SystemExit(code)
+
+
+def _end_by_ctrl_c() -> None:
+    """End as a program that Ctrl-C ended, and not with a status of its own: only then does
+    the shell drop the rest of the line (``ol runbook-issue A; ol runbook-issue B``)."""
+    print(file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    if sys.platform != "win32":
+        import signal
+
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    sys.exit(130)
 
 
 if __name__ == "__main__":

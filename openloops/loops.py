@@ -53,6 +53,7 @@ __all__ = [
     "new_loop",
     "evaluate",
     "complete",
+    "reopen",
     "snooze",
     "cancel",
     "mark",
@@ -77,13 +78,16 @@ STATES = (
     "canceled",
     "rejected",
 )
-#: Nothing leaves these.
+#: Closed: only :func:`reopen` leaves these.
 TERMINAL = frozenset({"completed", "failed", "canceled", "rejected"})
 #: How far ahead a reminder is handed to the delivery channel's own scheduler. ntfy
 #: holds a scheduled message for at most three days; an hour's margin absorbs a clock
 #: that runs ahead of the server's.
 MAX_HORIZON = timedelta(hours=71)
 DFLT_HORIZON = MAX_HORIZON
+#: How long after a loop was closed a copy its log tells of is still taken back from the
+#: channel (one it is still ``armed`` for: until the channel has taken it back).
+COPY_KEPT = timedelta(days=30)
 #: Below this lead a scheduled delivery is refused by ntfy (10 s), so it is sent now.
 MIN_SCHEDULE_LEAD = timedelta(seconds=15)
 
@@ -366,6 +370,42 @@ def cancel(
     return mark(loop, now, "canceled", by=by, state="canceled", note=note)
 
 
+def reopen(
+    loop: Loop, now: datetime, *, by: str = "owner", note: str | None = None
+) -> Loop:
+    """A closed loop, open again, on the list it was on. Refused on a loop that is open.
+
+    A reminder still ahead comes back as it was. A time that has passed (or is too close
+    to schedule) is dropped, so that reopening never sets off a push there and then: the
+    loop is listed, and :func:`snooze` gives it a new time. What was dropped, and what
+    closed it, stay in the log. ``armed`` is left alone: a closed loop that still has it
+    is one whose cancel failed, and :func:`evaluate` needs it to cancel that copy.
+
+    >>> now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
+    >>> done = complete(new_loop("x", now=now, id="l"), now)
+    >>> back = reopen(done, now)
+    >>> back.state, back.log[-1]["event"], back.log[-1]["was"]
+    ('submitted', 'reopened', 'completed')
+    """
+    if loop.open:
+        raise ValueError(f"{loop.id} is already open")
+    detail = {"was": loop.state}
+    remind_at = loop.remind_at
+    if remind_at and to_utc(remind_at) <= to_utc(now) + MIN_SCHEDULE_LEAD:
+        detail["dropped"] = remind_at
+        remind_at = None
+    return mark(
+        loop,
+        now,
+        "reopened",
+        by=by,
+        detail=detail,
+        state="submitted",
+        remind_at=remind_at,
+        note=note,
+    )
+
+
 def snooze(
     loop: Loop,
     until: datetime | str,
@@ -414,7 +454,7 @@ def repeat_gap_days(repeat: Mapping[str, Any], *, since_start: timedelta) -> int
 
 #: Log events that are someone filing the loop (not the tick): a re-arm count starts
 #: again after one of them, and a fired loop they touched is no longer "unanswered".
-OWNER_EVENTS = frozenset({"created", "snoozed", "organised", "until-done"})
+OWNER_EVENTS = frozenset({"created", "snoozed", "organised", "until-done", "reopened"})
 
 
 @dataclass(frozen=True)
@@ -507,6 +547,58 @@ def fired_at(loop: Loop) -> datetime | None:
     return None
 
 
+def _was_closed(entry: Mapping[str, Any]) -> bool:
+    return entry.get("event") in TERMINAL
+
+
+def _was_moved(entry: Mapping[str, Any]) -> bool:
+    """Whether someone gave the loop another time, or none (``when`` is the new one): not
+    one filed elsewhere, or set to repeat, with its time as it was."""
+    return entry.get("event") in ("snoozed", "reopened") or "when" in entry
+
+
+def _copy_left(loop: Loop, now: datetime) -> bool:
+    """Whether a loop that was closed, or that is open and was moved to another time, may
+    still have the copy from before that in the channel, by its log: one was scheduled or
+    pushed there and not taken back since. ``armed`` alone cannot say: it is the *next*
+    delivery, and a loop that was just pushed or brought back has none yet. ``False`` for an
+    open loop whose copy came after it was last moved: that one is the reminder it waits on.
+
+    A send the channel failed may have arrived all the same (it timed out): that copy is
+    asked for once, and a copy known to be there until the channel has taken it back.
+    ``False`` for a loop closed, or moved, longer than :data:`COPY_KEPT` ago.
+
+    >>> now = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    >>> pushed = mark(new_loop("x", now=now, id="l"), now, "woke", state="input-required")
+    >>> closed = complete(pushed, now)
+    >>> _copy_left(closed, now), _copy_left(mark(closed, now, "disarmed"), now)
+    (True, False)
+    >>> _copy_left(pushed, now), _copy_left(snooze(pushed, now + timedelta(days=9), now), now)
+    (False, True)
+    """
+    ended = _was_moved if loop.open else _was_closed
+    last = max((i for i, entry in enumerate(loop.log) if ended(entry)), default=None)
+    if last is None or not (at := loop.log[last].get("at")):
+        return False
+    if now - to_utc(at) > COPY_KEPT:
+        return False
+    if loop.open and any(e.get("event") in ("armed", "woke") for e in loop.log[last:]):
+        return False
+    asked = False
+    for entry in reversed(loop.log):
+        event, note = entry.get("event"), str(entry.get("note") or "")
+        if event == "disarmed":
+            return False
+        if event in ("armed", "woke"):
+            return True
+        if event == "delivery-failed":  # its note starts with the action that failed
+            if note.startswith("disarm:"):
+                asked = True
+            elif note.startswith(("arm:", "deliver:")) and not asked:
+                return True
+    return False
+
+
 def rearms(loop: Loop) -> int:
     """How many times the tick brought it back since someone last filed it."""
     return sum(1 for e in _since_owner(loop) if e.get("event") == "rearmed")
@@ -593,8 +685,9 @@ def evaluate(
       slept past the horizon). Sent now, saying how late.
     - ``woke``: due and armed, so the channel has delivered it; the loop now needs its
       owner (``input-required``).
-    - ``disarm``: closed but still armed, or moved (snoozed) outside the horizon while
-      armed at its old time: cancel the channel's copy.
+    - ``disarm``: closed while the channel may hold a copy (scheduled, or pushed and not
+      taken back), or moved outside the horizon, or left without a time, while the
+      channel may hold the copy for its old time: cancel the channel's copy.
     - ``rearm``: fired and still open, so it comes back at ``at`` (the next morning),
       under the ``rearm`` policy (:class:`Rearm`: a cap per loop, a budget per morning;
       ``None`` turns it off). A loop the policy will not bring back waits in the review.
@@ -617,19 +710,20 @@ def evaluate(
             armed_at is not None and when is not None and to_utc(armed_at) == when
         )
         if not loop.open:
-            if loop.armed:
+            if loop.armed or _copy_left(loop, now):
                 actions.append({"action": "disarm", "id": loop.id})
             continue
-        if loop.armed and not armed_here:
-            # Moved while armed: re-armed below if still inside the horizon, else cancelled.
-            if (
-                loop.proposed_by
-                or when is None
-                or loop.state != "submitted"
-                or when - now > horizon
-            ):
-                actions.append({"action": "disarm", "id": loop.id})
-                continue
+        # Moved while the channel holds the old copy: scheduled again below, in its place,
+        # if still inside the horizon, else cancelled.
+        away = when is None or when - now > horizon
+        if loop.armed:
+            unwanted = away or loop.proposed_by or loop.state != "submitted"
+            moved = not armed_here and unwanted
+        else:
+            moved = away and _copy_left(loop, now)
+        if moved:
+            actions.append({"action": "disarm", "id": loop.id})
+            continue
         if loop.proposed_by or when is None or loop.state != "submitted":
             continue
         if when <= now:
@@ -642,6 +736,8 @@ def evaluate(
                 )
         elif when - now <= horizon and not armed_here:
             actions.append({"action": "arm", "id": loop.id, "at": loop.remind_at})
+    # What is due goes out before copies are taken back: a channel may limit its calls.
+    actions.sort(key=lambda action: action["action"] == "disarm")
     if rearm is not None:
         actions.extend(_rearm_actions(loops, now, rearm))
     return actions

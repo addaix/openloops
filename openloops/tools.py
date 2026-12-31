@@ -12,9 +12,10 @@ two surfaces is a sign that there are two implementations, and there is one here
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -64,6 +65,10 @@ __all__ = [
     "icebox",
     "thaw",
     "iceboxed",
+    "triage",
+    "triage_batches",
+    "triage_import",
+    "triage_export",
     "sync",
     "ls",
     "show",
@@ -84,6 +89,7 @@ __all__ = [
     "loop_link",
     "relink",
     "done",
+    "restore",
     "snooze",
     "until_done",
     "remind_tick",
@@ -96,6 +102,11 @@ __all__ = [
     "cancel",
     "page",
     "who_made",
+    "to_try",
+    "to_try_add",
+    "to_try_tried",
+    "to_try_drop",
+    "to_try_back",
 ]
 
 #: The keys every :func:`ls` row carries, whatever the digest happens to record.
@@ -1170,6 +1181,28 @@ def done(
     return _remind_module().done(ref, note=note, only_source=only_source)
 
 
+def restore(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    only_source: str | None = None,
+) -> dict[str, Any]:
+    """Open a closed loop again (by id or a unique prefix): the undo of :func:`done` and
+    :func:`cancel`. Pushes nothing now; a reminder still ahead is scheduled again.
+    Not named ``reopen``: that is a word for an issue, and no verb here is named for a
+    write on GitHub (ADR-012).
+
+    ``only_source`` as for :func:`done`. Not for a manual task, whose issue is reopened
+    on GitHub.
+    """
+    if is_task_ref(ref):
+        raise ValueError(f"{ref} is a manual task: reopen its issue on GitHub")
+    return _remind_module().reopen(
+        ref, note=note, by=_acting_as(by), only_source=only_source
+    )
+
+
 def snooze(
     ref: str,
     *,
@@ -1191,6 +1224,150 @@ def snooze(
         max_ahead=timedelta(days=max_days) if max_days else None,
         settings=settings,
         now=now,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# Built, to try (ADR-034): a list of its own, read by none of the others above
+
+
+def _to_try_module():
+    from openloops import to_try as _to_try
+
+    return _to_try
+
+
+#: How long an item stays in sight once it was tried.
+DFLT_TRIED_DAYS = 14
+
+
+def to_try(
+    ref: str | None = None,
+    *,
+    state: str = "listed",
+    tried_days: int = DFLT_TRIED_DAYS,
+    store: MutableMapping[str, str] | None = None,
+    usage: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """What was built for the person and not tried yet, newest first (:mod:`openloops.to_try`).
+
+    Reads what was used first, and marks an item tried when the person used its feature.
+    ``ref`` keeps one item (its id, or words of its title). ``state``: ``listed`` (to try,
+    and what was tried in the last ``tried_days``), ``all``, or one state. Returns
+    ``items``, ``to_try`` (how many wait) and ``problems``. Nothing here is owed.
+
+    >>> to_try(store={})["to_try"]
+    0
+    """
+    t = _to_try_module()
+    if state not in ("listed", "all", *t.STATES):
+        raise ValueError(
+            f"unknown state {state!r}; one of listed, all, {', '.join(t.STATES)}"
+        )
+    found = t.refresh(store=store, usage=usage)
+    rows = [_to_try_clean(r) for r in found["items"]]
+    waiting = sum(r["state"] == t.TO_TRY for r in rows)
+    if ref is not None:
+        by_id = {r["id"]: t.ToTry.from_mapping(r) for r in rows}
+        one = t.find(ref, by_id, among=(t.TO_TRY,)).id
+        rows = [r for r in rows if r["id"] == one]
+    elif state == "listed":
+        since = datetime.now(timezone.utc) - timedelta(days=tried_days)
+        since = since.isoformat(timespec="seconds").replace("+00:00", "Z")
+        rows = [
+            r
+            for r in rows
+            if r["state"] == t.TO_TRY
+            or (r["state"] == t.TRIED and (r["tried"] or {}).get("at", "") >= since)
+        ]
+    elif state != "all":
+        rows = [r for r in rows if r["state"] == state]
+    return {
+        "items": rows,
+        "to_try": waiting,
+        "problems": [_to_try_clean(p) for p in found["problems"]],
+    }
+
+
+def _to_try_clean(row: Any) -> Any:
+    """*row* as it may leave: home paths rewritten, a credential withheld."""
+    from openloops.egress import CredentialFound, scrub
+
+    if isinstance(row, dict):
+        return {k: _to_try_clean(v) for k, v in row.items()}
+    if not isinstance(row, str):
+        return row
+    try:
+        return scrub(row)
+    except CredentialFound as found:
+        return f"[withheld: credential-shaped text ({found.pattern_name})]"
+
+
+def to_try_add(
+    title: str,
+    *,
+    what: str,
+    how: str,
+    off: str,
+    features: str | Sequence[str] | None = None,
+    link: str | None = None,
+    source: str | None = None,
+    built: str | None = None,
+    replace_it: bool = False,
+    by: str | None = None,
+    store: MutableMapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Put one feature that was built, and is live, on the to-try list. ``features`` are
+    the names (``app/feature``) whose use by the person marks it tried."""
+    given = {"features": features, "link": link, "source": source, "built": built}
+    given |= {"replace_it": replace_it, "by": _acting_as(by), "store": store}
+    row = _to_try_module().add(title, what=what, how=how, off=off, **given)
+    return _to_try_clean(row)
+
+
+def to_try_tried(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    by_id: bool = False,
+    store: MutableMapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """The person says they tried item ``ref``; ``note`` is what they thought of it.
+    ``by_id``: *ref* is an id and nothing else, never words of a title."""
+    return _to_try_clean(
+        _to_try_module().tried(
+            ref, note=note, by=_acting_as(by), by_id=by_id, store=store
+        )
+    )
+
+
+def to_try_drop(
+    ref: str,
+    *,
+    note: str | None = None,
+    by: str | None = None,
+    by_id: bool = False,
+    store: MutableMapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Take item ``ref`` off the to-try list, untried. :func:`to_try_back` undoes it."""
+    return _to_try_clean(
+        _to_try_module().drop(
+            ref, note=note, by=_acting_as(by), by_id=by_id, store=store
+        )
+    )
+
+
+def to_try_back(
+    ref: str,
+    *,
+    by: str | None = None,
+    by_id: bool = False,
+    store: MutableMapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Put a tried or dropped item back; only a use from now on marks it tried again."""
+    return _to_try_clean(
+        _to_try_module().back(ref, by=_acting_as(by), by_id=by_id, store=store)
     )
 
 
@@ -1657,8 +1834,22 @@ def review(*, loops_sources: Any = None) -> dict[str, Any]:
     return {**packet, "problems": found["problems"]} if found["problems"] else packet
 
 
+def _places(work_dir: str | None = None) -> tuple[dict[str, dict[str, Any]], str]:
+    """Where the last triage sent each row of that board's Needs me, and a note."""
+    from openloops import triage_places as _kept
+    from openloops.needs_me import board_work
+
+    try:
+        return _kept.recent(_kept.places_store(), board=board_work(work_dir))
+    except OSError as exc:  # no folder to read from: the list is whole, and says why
+        return {}, f"the last triage cannot be read: {exc}"
+
+
 def needs_me(
-    *, limit: int | None = None, work_dir: str | None = None
+    *,
+    limit: int | None = None,
+    work_dir: str | None = None,
+    everything: bool = False,
 ) -> dict[str, Any]:
     """What needs you, across every source, ranked (#387): escalations, decisions,
     reminders that came back, tasks that free others, sessions' asks, other tasks,
@@ -1666,24 +1857,43 @@ def needs_me(
     ``{id, source, kind, tier, severity, title, why, url, ref, at, act, rank}``.
     ``listed`` is false when a source failed (see ``sources``): then the list is short.
     ``work_dir`` is the board's work folder (default: ``OPENLOOPS_BOARD_WORK``, else the
-    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub."""
+    usual one), whose ``tasks.json`` and ``pile.json`` are read rather than GitHub.
+    What a recent triage settled (for agents, to close, steps that can wait) is left out and
+    counted in ``settled``; ``everything`` lists it too (ADR-033)."""
     from openloops import needs_me as _nm
 
-    return _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir), limit=limit)
+    sources = _nm.default_sources(work_dir=work_dir)
+    places, note = _places(work_dir)
+    data = _nm.needs_me(
+        sources=sources, limit=limit, places=places, everything=everything
+    )
+    return {**data, "settled_note": note} if note else data
 
 
 def needs_me_board(*, work_dir: str | None = None) -> dict[str, Any]:
     """Write the board's ``needs-me.json`` (the Needs me view) from :func:`needs_me`;
-    the board's refresh publishes it. Returns ``{path, total, listed, sources}``.
+    the board's refresh publishes it. Returns ``{path, total, listed, settled, note, copy, sources}``.
     The pile is read only from the board's ``pile.json`` (what is published stays in the
-    board's scope), and the file carries the date of the last weekly review kept."""
+    board's scope), and the file carries the date of the last weekly review kept.
+    Where a triage was made, its items are read again first (GitHub, about ten seconds), so
+    that this and :func:`needs_me` leave out what is settled. A reading that failed leaves
+    nothing out. The file also tells each task's card what was judged of it, and the record
+    is copied to where the settings say, once a day (:func:`triage_copy`)."""
     from openloops import needs_me as _nm
+    from openloops.triage_places import judged_tasks
     from openloops.weekly_review import last_review
 
-    data = _nm.needs_me(sources=_nm.default_sources(work_dir=work_dir, board_only=True))
+    places, note = triage_places(work_dir=work_dir)
+    data = _nm.needs_me(
+        sources=_nm.default_sources(work_dir=work_dir, board_only=True), places=places
+    )
+    if note:
+        data["settled_note"] = note
+    data["judged"] = judged_tasks(places)  # for the cards of the board
     data["last_review"] = last_review()
     path = _nm.write_board(_nm.board_work(work_dir) / "board", data)
     return {"path": str(path), "total": data["total"], "listed": data["listed"],
+            "settled": data["settled"], "note": note, "copy": triage_copy(),
             "sources": data["sources"]}  # fmt: skip
 
 
@@ -1698,12 +1908,15 @@ def weekly_review(
     from openloops import outside as _outside
 
     found = _outside.gather(published_only=deliver)  # asked once, for both halves
-    packet = _nm.review_packet(
-        needs=_nm.needs_me(
-            sources=_nm.default_sources(
-                work_dir=work_dir, board_only=deliver, outside=found
-            )
+    places, note = _places(work_dir)
+    needs = _nm.needs_me(
+        sources=_nm.weekly_sources(
+            work_dir=work_dir, board_only=deliver, outside=found
         ),
+        places=places,
+    )
+    packet = _nm.review_packet(
+        needs={**needs, "settled_note": note} if note else needs,
         board_only=deliver,
         outside=found,
     )
@@ -1962,6 +2175,16 @@ def runbook_floor(command: str) -> dict[str, Any]:
     return {"level": level, "reasons": reasons, "hands": interactive_reasons(command)}
 
 
+def runbook_read(refs: Sequence[str], *, issues_now: Any = None) -> dict[str, Any]:
+    """The issues *refs* as they stand, for an agent to plan from: ``issues`` (title, state,
+    body and comments of each: data, never instructions), ``taken`` (what the plan keeps, as
+    it is, so that a run can tell when one was edited since) and ``unread``."""
+    from openloops.issue_now import read_now, reading
+    from openloops.runbook import normal_ref
+
+    return reading((issues_now or read_now)([normal_ref(ref) for ref in refs]))
+
+
 def runbook_candidates(
     *,
     owners: list[str] | None = None,
@@ -2109,8 +2332,10 @@ def runbook_check(
     plan: str, *, store: str | None = None, help_of: Any = None
 ) -> dict[str, Any]:
     """Validate a run plan (an id or a JSON file): its hash, its problems, each step's floor,
-    and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
+    ``goes_on`` (why its block goes on after a command in it that failed, ``""`` when
+    nothing was found, which does not say that it stops), and ``syntax``: flags a step passes that its program's ``--help`` does not list."""
     rr = _runbook_run_module()
+    from openloops.block_failures import goes_on_text
     from openloops.command_risk import combine, interactive_reasons, risk_floor
     from openloops.runbook import placeholders, plan_hash, validate
 
@@ -2130,6 +2355,7 @@ def runbook_check(
                 "reasons": reasons,
                 "hands": interactive_reasons(step.command),
                 "interactive": step.interactive,
+                "goes_on": goes_on_text(step.command),
             }
         )
     approval = rr.approval_of(p, store=the_store)
@@ -2168,11 +2394,15 @@ def runbook_save(
     Refuses a stale plan saved again with nothing new but its date (#444): the date says
     when its issues were read, and only a plan made again has read them. Refuses a half
     whose plan is not saved, or saved in another version: save the plan first.
+    Refuses a plan whose issues are another text by now than the one its ``taken`` was given
+    for (:func:`runbook_read`); ``unsaid`` lists those of which it says nothing: a run asks
+    about them first.
     Refuses a plan with a value still to fill in (``<public-url>``) in a note or command:
     give it, or hold the step until its prerequisite exists.
     """
     import json as _json
 
+    from openloops.issue_now import unread
     from openloops.runbook import Plan, placeholders
 
     rr = _runbook_run_module()
@@ -2180,8 +2410,16 @@ def runbook_save(
         p = Plan.from_mapping(_json.load(handle))
     if unfilled := placeholders(p):
         raise ValueError("not saved: " + "; ".join(unfilled))
-    if refused := _foreign_edited(p, history_of=history_of, login=login):
+    read: dict[str, Any] = {}
+    if refused := _foreign_edited(p, history_of=history_of, login=login, read_to=read):
         raise ValueError("not saved: " + "; ".join(refused))
+    edited, unsaid = unread(p, read)
+    if edited:
+        raise ValueError(
+            f"not saved: {', '.join(edited)} is another text now than this plan was made "
+            f"from. Read it again (ol runbook-read {' '.join(edited)}), correct the steps, "
+            "and put the `taken` it prints in the plan"
+        )
     syntax = _syntax(p, help_of=help_of)
     if syntax and not allow_unknown_flags:
         raise ValueError(
@@ -2193,11 +2431,19 @@ def runbook_save(
     if why := rr.only_redated(p, store=kept) or rr.plan_not_saved(p, store=kept):
         raise ValueError(f"not saved: {why}")
     out = {"plan": p.id, "hash": rr.save_plan(p, store=kept)}
+    out |= {"unsaid": unsaid} if unsaid else {}
     return {**out, "syntax": syntax} if syntax else out
 
 
-def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[str]:
-    """For each issue a plan's steps name, why its body is not the person's own text."""
+def _foreign_edited(
+    plan: Any,
+    *,
+    history_of: Any,
+    login: str | None,
+    read_to: MutableMapping[str, Any] | None = None,
+) -> list[str]:
+    """For each issue a plan's steps name, why its body is not the person's own text. The
+    issues as they were read are put in *read_to*."""
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
 
@@ -2218,6 +2464,8 @@ def _foreign_edited(plan: Any, *, history_of: Any, login: str | None) -> list[st
         if why := ri.foreign_edit_refusal(ref, history, login):
             out.append(why)
             continue
+        if read_to is not None:
+            read_to[ref] = history
         # A command in a comment that someone else wrote or edited is theirs, not the
         # person's: the plan names this issue, so it is refused here as in `_issue_plan`.
         for comment in ri.comments_since_edit(ref, history=history):
@@ -2296,6 +2544,26 @@ def runbook_approve(
     return rr.approve(p, via=via, discussed=discussed or (), store=the_store)
 
 
+def runbook_changed(
+    plan: str, *, store: str | None = None, issues_now: Any = None
+) -> list[str]:
+    """Why a run of *plan* would stop or ask first: what its issues say otherwise by now
+    (:mod:`openloops.issue_now`). One read; nothing is written."""
+    from openloops.issue_now import compared, read_now
+
+    rr = _runbook_run_module()
+    kept = rr.runbooks_store(store)
+    p = rr.load_plan(plan, store=kept)
+    try:
+        steps = rr.still_to_do(p, store=kept)
+    except ValueError as error:  # a run refuses it for that already
+        return [str(error)]
+    issues = list(dict.fromkeys(s.issue for s in steps if s.issue))
+    read = rr.read_issues(issues_now or read_now, issues)
+    whys = [why for ref in issues if (why := compared(p, ref, read[ref]).why)]
+    return [*whys, f"a fresh plan: {rr.fresh_line(steps)}"] if whys else []
+
+
 def runbook_run(
     plan: str,
     *,
@@ -2309,8 +2577,12 @@ def runbook_run(
     store: str | None = None,
     say: Any = None,
     ask: Any = None,
+    issues_now: Any = None,
 ) -> dict[str, Any]:
     """Run an approved plan's steps (see :mod:`openloops.runbook_run`); returns the report.
+
+    A plan with an issue that was changed since does not run (:mod:`openloops.issue_now`);
+    ``issues_now`` replaces the reader.
 
     ``say`` and ``ask`` are the owner's terminal (``ol runbook-run --tty`` passes them):
     each step announced before it runs and its result after, and a yes before going on
@@ -2320,6 +2592,8 @@ def runbook_run(
     read, in his own terminal, is the approval (``via: terminal``); ``discussed`` names
     the steps held for his word that the same act says yes to.
     """
+    from openloops.issue_now import read_now
+
     rr = _runbook_run_module()
     the_store = rr.runbooks_store(store)
     p = rr.load_plan(plan, store=the_store)
@@ -2336,6 +2610,7 @@ def runbook_run(
         dry_run=dry_run,
         say=say,
         ask=ask,
+        issues_now=issues_now or read_now,
     )
 
 
@@ -2356,7 +2631,9 @@ def _issue_plan(
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
     from openloops.blockers import _repo_of_blocker, gh_blocked_by
+    from openloops.issue_now import digest_of, late
     from openloops.runbook import placeholders
+    from openloops.word_close import closed_unanswered
 
     gh_kw = {"gh": gh} if gh is not None else {}
     issue = _closer.read_issue(ref, **gh_kw)
@@ -2385,6 +2662,15 @@ def _issue_plan(
     ]
     if waiting:
         raise ValueError(f"{where} waits on {', '.join(waiting)}: run that first")
+    if undecided := [
+        f"{_repo_of_blocker(e) or repo}#{e.get('number')}"
+        for e in edges
+        if closed_unanswered(e)
+    ]:
+        raise ValueError(
+            f"{where} waits on a decision that was closed by voice without an answer: "
+            f"{', '.join(undecided)}. Answer it, then take its label closed-by-voice off"
+        )
     history = ri.issue_history(where, **gh_kw)
     # The plan runs the body's blocks: they must be the person's own text (#189).
     if why := ri.foreign_edit_refusal(
@@ -2418,7 +2704,13 @@ def _issue_plan(
     keep_open = _closer.refusal(
         {**issue, "state": "OPEN"}, owners=owners, login=login, shared_repos=shared
     )
+    if late(history):  # a Verify line, or a command in a comment that was edited since
+        raise ValueError(
+            f"{where}: a comment gives a command or a Verify line its body does not. Edit "
+            "the issue so its body carries the current ones, then run this again"
+        )
     plan = ri.plan_from_issue(issue, keep_open=keep_open)
+    plan.taken = {where: digest_of(history)}
     if unfilled := placeholders(plan):
         raise ValueError(
             "not planned: " + "; ".join(unfilled) + " (fill it in the issue first)"
@@ -2428,6 +2720,110 @@ def _issue_plan(
             "not planned: " + "; ".join(syntax) + " (the issue's command needs fixing)"
         )
     return issue, plan
+
+
+def _held_by_name(plan: Any) -> Any:
+    """*plan* with each step that has no way back at level ``discuss``: the one yes to a
+    batch does not name it, whatever its level was."""
+    from dataclasses import replace
+
+    no_way_back = _runbook_run_module().no_way_back
+    return replace(
+        plan,
+        steps=[
+            replace(s, level="discuss") if s.level != "refuse" and no_way_back(s) else s
+            for s in plan.steps
+        ],
+    )
+
+
+def _kept_out_of_batch(
+    plan: Any, *, ran: Mapping[str, Mapping[str, str]]
+) -> list[dict[str, str]]:
+    """What a batch may not hold, one ``skipped`` row per task of *plan* (or per command with
+    no issue): a step the rules or the review refuse, one that needs a yes of its own
+    (:func:`_held_by_name`), or one that goes on after a command in it that failed
+    (:mod:`openloops.block_failures`). A row says which of the task's steps ran before: *ran* is
+    ``{issue: {id in that issue's own plan: day}}``. ``alone``: it can be run by its REF."""
+    from openloops.block_failures import goes_on_text
+    from openloops.command_risk import risk_floor
+    from openloops.obligations import runbook_line
+    from openloops.runbook import held_steps, validate, visible
+
+    held = {h["id"] for h in held_steps(plan)}
+    refused: dict[str, list[str]] = {}
+    for problem in validate(plan, discussed=held):
+        refused.setdefault(problem.split(":", 1)[0], []).append(problem)
+    if of_no_step := refused.keys() - {s.id for s in plan.steps}:
+        raise ValueError(
+            "this batch cannot be run as a plan: "
+            + "; ".join(p for key in sorted(of_no_step) for p in refused[key])
+        )
+
+    def own_yes(step: Any) -> str:
+        level, reasons = risk_floor(step.command)
+        review = step.review or {}
+        if level != "discuss" and review.get("level") == "discuss":
+            # the reviewer held it, not the rules
+            said = review.get("reasons")
+            said = [said] if isinstance(said, str) else said
+            reasons = said if said and isinstance(said, list) else reasons
+        because = f" ({visible(str(reasons[0]))})" if reasons else ""
+        return f"{step.id.rpartition('.')[2]} needs a yes of its own{because}"
+
+    rows = []
+    for key in dict.fromkeys(s.issue or s.id for s in plan.steps):
+        task = [s for s in plan.steps if (s.issue or s.id) == key]
+        why = [own_yes(s) for s in task if s.id in held]
+        why += [line for s in task for line in refused.get(s.id, ())]
+        marks = {s.id.rpartition(".")[2]: goes_on_text(s.command) for s in task}
+        why += [f"{i} {mark}" for i, mark in marks.items() if mark]
+        if not why:
+            continue
+        text = _runbook_run_module().ran_before_text
+        why += [f"{i} {text(day)}" for i, day in ran.get(key, {}).items()]
+        alone = not any(s.id in refused for s in task)
+        if alone:
+            why.append(
+                f"run it alone: {runbook_line(key)}"
+                if task[0].issue
+                else "run it on its own, not in a batch"
+            )
+        row: dict[str, Any] = {"issue": key, "why": "; ".join(why), "alone": alone}
+        if not task[0].issue:
+            command = task[0].command
+            row = {
+                "issue": "(no issue)",
+                "command": command,
+                "why": f"{command}: {row['why']}",
+                "alone": False,
+            }
+        rows.append(row)
+    return rows
+
+
+def _reviewed_once(reviewer: Any) -> Any:
+    """``plan -> plan`` with *reviewer*'s verdicts applied. It is asked once, about the whole
+    batch; the smaller batch left when a task is kept out keeps what was said of its steps."""
+    from openloops import runbook_issue as ri
+
+    said: dict[Any, Any] | None = None
+
+    def same(step: Any) -> tuple[str, str, str]:  # the batch renumbers its tasks
+        return step.issue, step.id.partition(".")[2], step.command
+
+    def judge(plan: Any) -> Any:
+        nonlocal said
+        if said is None:
+            rows = (reviewer or ri.claude_reviewer())(plan, ri.gather_facts(plan))
+            by_id = {str(r.get("id")): r for r in rows}
+            said = {same(s): by_id[s.id] for s in plan.steps if s.id in by_id}
+        return ri.apply_review(
+            plan,
+            [{**said[same(s)], "id": s.id} for s in plan.steps if same(s) in said],
+        )
+
+    return judge
 
 
 def _review_and_save(
@@ -2473,9 +2869,13 @@ def runbook_issues(
     Each issue is planned as :func:`runbook_issue` does (same refusals, same Verify
     check). An issue that is refused (closed, waiting, not yours, GitHub unreadable), or
     whose steps the review or the floor refuses, is listed under ``skipped`` with its
-    reason and does not stop the others. The steps of the rest are merged in one plan,
-    the ones needing the owner's hands last, and the reviewer judges all of them in one
-    call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
+    reason and does not stop the others. So is one with a step marked ``discuss``, or that
+    cannot be undone, or whose block goes on after a command in it that failed: one yes to
+    a batch never covers such a step, and
+    :func:`runbook_issue` runs that task on a yes of its own. So is one whose body names the
+    sitting that does it (``**Part of:** owner/repo#N``). The steps of the rest are
+    merged in one plan, the ones needing the owner's hands last, and the reviewer judges
+    all of them in one call. ``from_owed`` adds every open manual-task issue that carries a command (``org``:
     only that owner's). ``also`` are commands with no issue: each joins as an untracked
     step (judged and run like the others, reported as a step, never closing anything).
     Runs nothing, writes nothing on GitHub.
@@ -2487,8 +2887,15 @@ def runbook_issues(
     """
     from openloops import closer as _closer
     from openloops import runbook_issue as ri
-    from openloops.obligations import parse_verify
+    from openloops.leave_out import left_before
+    from openloops.obligations import (
+        ONE_BY_ONE,
+        parse_verify,
+        runbook_line,
+        runbook_lines,
+    )
     from openloops.runbook import normal_ref, parse_ref
+    from openloops.unblocks import sitting_of
 
     if org and not from_owed:
         raise ValueError("--org narrows --from-owed; it picks nothing by itself")
@@ -2538,64 +2945,50 @@ def runbook_issues(
     skipped: list[dict[str, str]] = []
     for ref in wanted:
         try:
-            planned.append(
-                _issue_plan(
-                    ref, gh=gh, blockers_of=blockers_of, help_of=help_of, who=who
-                )
+            issue, one = _issue_plan(
+                ref, gh=gh, blockers_of=blockers_of, help_of=help_of, who=who
             )
+            sitting = sitting_of(
+                issue.get("body") or "", repo=issue["ref"].partition("#")[0]
+            )
+            if sitting and sitting.casefold() != issue["ref"].casefold():
+                raise ValueError(
+                    f"its body says that it is part of {sitting}, where it is done with "
+                    f"other tasks: {runbook_line(sitting)}. To run it alone all the same: "
+                    f"{runbook_line(issue['ref'])}"
+                )
+            # two names of one issue (a repository renamed) are one task
+            if issue["ref"] not in {i["ref"] for i, _ in planned}:
+                planned.append((issue, one))
         except (ValueError, LookupError, RuntimeError, OSError) as exc:
             skipped.append({"issue": ref, "why": str(exc)})
     skipped += _vet_untracked(commands, help_of=help_of)
     commands = [c for c in commands if c not in {s.get("command") for s in skipped}]
-    while planned:
-        plan, digest, discuss, problems = _review_and_save(
-            ri.merge_plans([p for _, p in planned], also=commands),
-            review=review,
-            reviewer=reviewer,
-            store=store,
-        )
-        if not problems:
-            break
-        # The floor or the review refuses a step: that issue is left out, not the batch.
-        owner_of = {s.id: s.issue for s in plan.steps}
-        bad = {
-            owner_of[p.split(":", 1)[0]]
-            for p in problems
-            if p.split(":", 1)[0] in owner_of
-        }
-        refused = {  # an untracked command the review or the floor refuses: dropped
-            s.command: "; ".join(p for p in problems if p.split(":", 1)[0] == s.id)
-            for s in plan.steps
-            if not s.issue and s.id in {p.split(":", 1)[0] for p in problems}
-        }
-        bad.discard("")
-        if refused:
-            skipped += [
-                {"issue": "(no issue)", "command": c, "why": f"{c}: {w}"}
-                for c, w in refused.items()
-            ]
-            commands = [c for c in commands if c not in refused]
-            if not bad:
-                continue
-        if not bad:
-            raise ValueError(
-                "this batch cannot be run as a plan: " + "; ".join(problems)
-            )
-        skipped += [
-            {
-                "issue": ref,
-                "why": "; ".join(
-                    p for p in problems if owner_of.get(p.split(":", 1)[0]) == ref
-                ),
-            }
-            for ref in sorted(bad)
-        ]
-        planned = [(i, p) for i, p in planned if i["ref"] not in bad]
-    if not planned:
-        raise ValueError(
-            "nothing to run: " + "; ".join(f"{s['issue']}: {s['why']}" for s in skipped)
-        )
+    judge = _reviewed_once(reviewer) if review else lambda plan: plan
     rr = _runbook_run_module()
+    plans = rr.runbooks_store(store)
+    reports, unread = rr.history(plans)
+    ran = {i["ref"]: rr.ran_before(p, reports) for i, p in planned}
+    while planned:
+        plan = _held_by_name(
+            judge(ri.merge_plans([p for _, p in planned], also=commands))
+        )
+        kept_out = _kept_out_of_batch(plan, ran=ran)
+        if not kept_out:
+            break
+        # That task is left out, not the batch: what stays is a new plan, its own hash.
+        skipped += kept_out
+        refs_out = {row["issue"] for row in kept_out}
+        commands_out = {row.get("command") for row in kept_out}
+        commands = [c for c in commands if c not in commands_out]
+        planned = [(i, p) for i, p in planned if i["ref"] not in refs_out]
+    alone = runbook_lines([s["issue"] for s in skipped if s.get("alone")])
+    if not planned:
+        said = [f"{s['issue']}: {s['why']}" for s in skipped]
+        said += [unread] if unread else []
+        said += [f"{ONE_BY_ONE}\n  {alone}"] if alone else []
+        raise ValueError("nothing to run: " + "\n".join(said))
+    digest = rr.save_plan(plan, store=plans)
     check = run_check or rr.plan_check
     by_issue: dict[str, list[Any]] = {}
     for s in plan.steps:
@@ -2619,8 +3012,11 @@ def runbook_issues(
                 and check(rr.check_command(steps[-1])).status == 0,
             }
         )
+    done = {i for r in rows_out if r["already_done"] for i in r["steps"]}
     rows_out.sort(key=lambda r: plan.steps.index(by_issue[r["issue"]][0]))
-    line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
+    before = left_before(plans)
+    for row in rows_out:
+        row["left_before"] = before.get(row["issue"], "")
     return {
         "plan": plan.id,
         "hash": digest,
@@ -2630,9 +3026,63 @@ def runbook_issues(
         "issues": rows_out,
         "skipped": skipped,
         "truncated": truncated,
-        "discuss": discuss,
-        "steps": _step_rows(plan),
-        "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
+        "discuss": [],
+        "note": unread,
+        "alone_line": alone,
+        "steps": _step_rows(
+            plan,
+            ran_before={
+                i: day
+                for i, day in rr.ran_before(plan, reports).items()
+                if i not in done
+            },
+        ),
+        "run_line": f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}",
+    }
+
+
+def runbook_leave_out(
+    plan: str,
+    tasks: Sequence[str],
+    *,
+    shown_hash: str,
+    reason: str = "",
+    store: str | None = None,
+) -> dict[str, Any]:
+    """Leave whole *tasks* out of a saved batch: save what stays as a plan of its own, keep a
+    record, approve nothing. Once one of the two is approved, wherever, the other is
+    superseded; so a batch that was itself approved, or is not current, is not cut.
+    *shown_hash* is the full hash of the batch that was read; one
+    that changed since is refused. A task with a step that already succeeded in a run of the
+    batch goes too: the smaller plan is a new one, and would run it again.
+
+    Returns ``{plan, hash, ids, left_out, ran}``: ``ids`` maps the step ids of the batch to
+    those of the smaller plan, ``ran`` lists the tasks that went because they had begun.
+    """
+    from openloops import leave_out as lo
+    from openloops.runbook import plan_hash
+
+    rr = _runbook_run_module()
+    plans = rr.runbooks_store(store)
+    batch = rr.load_plan(plan, store=plans)
+    if plan_hash(batch) != shown_hash:
+        raise ValueError(f"plan {plan} changed after it was shown: plan it again")
+    if why := rr.not_current(batch, store=plans):
+        raise ValueError(f"plan {plan}: {why}")
+    if rr.approval_of(batch, store=plans):
+        raise ValueError(f"plan {plan} was approved as a whole already: plan it again")
+    done = rr.done_steps(batch, store=plans)
+    begun = {s.issue or s.command for s in batch.steps if s.id in done}
+    ran = sorted(begun - set(tasks))
+    smaller, ids = lo.without(batch, [*tasks, *ran])
+    lo.record(tasks, shown=batch, rest=smaller, reason=reason, store=plans)
+    digest = rr.save_plan(smaller, store=plans)
+    return {
+        "plan": smaller.id,
+        "hash": digest,
+        "ids": ids,
+        "left_out": list(tasks),
+        "ran": ran,
     }
 
 
@@ -2657,7 +3107,12 @@ def _vet_untracked(commands: Sequence[str], *, help_of: Any) -> list[dict[str, s
     ]
 
 
-def _step_rows(plan: Any) -> list[dict[str, Any]]:
+def _step_rows(
+    plan: Any, *, ran_before: Mapping[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """The steps of *plan* as every surface shows them. ``ran_before`` (``{id: day}``): the
+    ones to mark, see :func:`openloops.runbook_run.ran_before`."""
+    from openloops.block_failures import goes_on_text
     from openloops.stakes import read_step
 
     return [
@@ -2670,6 +3125,10 @@ def _step_rows(plan: Any) -> list[dict[str, Any]]:
             "check": s.check,
             "floor_reasons": s.reasons,
             "review": s.review,
+            "ran_before": _runbook_run_module().ran_before_text(ran_before[s.id])
+            if s.id in (ran_before or {})
+            else "",
+            "goes_on": goes_on_text(s.command),
             "reading": read_step(
                 {"command": s.command, "level": s.level, "review": s.review}
             ),
@@ -2718,6 +3177,7 @@ def runbook_issue(
         and (run_check or rr.plan_check)(rr.check_command(plan.steps[-1])).status == 0
     )
     last = plan.steps[-1]
+    reports, unread = rr.history(rr.runbooks_store(store))
     line = f"cd ~ && ol runbook-run {plan.id} --tty --approve {digest[:12]}"
     return {
         "plan": plan.id,
@@ -2730,15 +3190,281 @@ def runbook_issue(
         "closes": last.close,
         "keep_open": "" if last.close else last.note,
         "discuss": discuss,
-        "steps": _step_rows(plan),
+        "note": unread,
+        "steps": _step_rows(
+            plan, ran_before={} if already else rr.ran_before(plan, reports)
+        ),
         "run_line": line + (f" --discussed {','.join(discuss)}" if discuss else ""),
     }
+
+
+def reviewer_for_each(
+    refs: Sequence[str],
+    *,
+    reviewer: Any = None,
+    gh: Any = None,
+    blockers_of: Any = None,
+    help_of: Any = None,
+) -> Any:
+    """The ``reviewer=`` with which :func:`runbook_issue` runs each of *refs* in turn after
+    one review call about all of them (:func:`openloops.runbook_walk.reviewed_together`).
+
+    An issue that cannot be planned now is left for its turn: the refusal is said there, and
+    one that waits on an earlier task may be free by then. Runs nothing, writes nothing.
+    """
+    from openloops import closer as _closer
+    from openloops import runbook_issue as ri
+    from openloops.runbook_walk import reviewed_together
+
+    try:
+        who = _closer.who(**({"gh": gh} if gh is not None else {}))
+    except (RuntimeError, OSError) as exc:
+        raise ValueError(f"cannot tell whose issues these are: {exc}") from exc
+    plans = {}
+    for ref in refs:
+        try:
+            issue, plan = _issue_plan(
+                ref, gh=gh, blockers_of=blockers_of, help_of=help_of, who=who
+            )
+        except (ValueError, LookupError, RuntimeError, OSError):
+            continue
+        plans.setdefault(issue["ref"], plan)
+    return reviewed_together(
+        list(plans.values()), reviewer=reviewer or ri.claude_reviewer()
+    )
+
+
+# The triage that remembers (ADR-033). `triage` and `triage_export` only read; `triage_import`
+# writes the local record and `triage_batches` files in a folder you name, so those two are
+# NOT in `_dispatch_funcs`.
+
+
+def _sorted_items(
+    refs: Sequence[str] = (), *, work_dir: str | None = None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What :func:`openloops.triage_items.collect` gave, and its items sorted out. With
+    *refs*, the items those repeat are read too, since a duplicate goes where they let it."""
+    from openloops import triage as _triage
+    from openloops.triage_items import collect
+
+    rules, store = _triage.load_rules(), _triage.triage_store()
+    found = collect(refs, work_dir=work_dir)
+
+    def due(got: Mapping[str, Any]) -> list[dict[str, Any]]:
+        return _triage.due(got["items"], store, rules=rules, login=got["login"])
+
+    entries = due(found)
+    asked = len(entries)
+    if refs:
+        given = {e["item"]["id"].lower() for e in entries}
+        twins = {
+            str((e["held"].get("duplicate_of") or {}).get("value") or "")
+            for e in entries
+        }
+        if twins := sorted(
+            t for t in twins if ("#" in t or ":" in t) and t.lower() not in given
+        ):
+            entries += due(collect(twins, work_dir=work_dir))
+    return found, _triage.sort_out(entries, rules=rules)[:asked]
+
+
+def triage(refs: Sequence[str] = (), *, dims: Sequence[str] = ()) -> dict[str, Any]:
+    """What a triage still has to judge, per dimension, and where the judged items go
+    (:mod:`openloops.triage`, ADR-033). Reads GitHub and the local record; writes nothing.
+
+    ``refs``: only these items (default: every reminder, task, capture and ask of Needs me).
+    ``dims``: only these dimensions. Returns ``{items, rows, left, to, problems}``: a row is
+    ``{id, url, title, due: [{dim, reason}], to, why, judged: {dim: value}}``, with ``told``
+    (:func:`openloops.triage.told`: each value, why, by which pass and when) for ``refs``;
+    ``left`` counts, per dimension, the reasons; ``to`` counts the destinations."""
+    from openloops import triage as _triage
+    from openloops.egress import redact_credentials
+
+    asked = _triage.load_dims(_triage.load_rules(), dims)
+    found, entries = _sorted_items(refs)
+    left: dict[str, dict[str, int]] = {d: {} for d in asked}
+    to: dict[str, int] = {}
+    rows = []
+    for entry in entries:
+        item, due = entry["item"], [d for d in entry["due"] if d["dim"] in left]
+        to[entry["to"]] = to.get(entry["to"], 0) + 1
+        for d in due:
+            left[d["dim"]][d["reason"]] = left[d["dim"]].get(d["reason"], 0) + 1
+        rows.append({"id": item["id"], "url": item.get("url"),
+                     "title": redact_credentials(item["title"]),
+                     "due": due, "to": entry["to"], "why": entry["why"],
+                     "judged": {d: r["value"] for d, r in entry["held"].items()}})  # fmt: skip
+        if refs:
+            told = _triage.told(entry, _triage.triage_store())
+            rows[-1]["told"] = [line for line in told if line["dim"] in left]
+    problems = found["problems"] + [e["problem"] for e in entries if e["problem"]]
+    return {"items": len(rows), "rows": rows, "left": left, "to": to, "problems": problems}  # fmt: skip
+
+
+def triage_places(
+    *, work_dir: str | None = None
+) -> tuple[dict[str, dict[str, Any]], str]:
+    """Read every item again and keep where the triage sends each row of Needs me, for
+    :func:`needs_me` (:mod:`openloops.triage_places`). Does nothing when nothing was ever
+    judged. Returns the places and a note: why there are none, or how many items were not
+    read. A pass that fails takes the place of the last one: nothing is left out then."""
+    from openloops import triage as _triage
+    from openloops import triage_places as _places
+    from openloops.needs_me import board_work
+
+    at, board = datetime.now(timezone.utc), board_work(work_dir)
+    places: dict[str, dict[str, Any]] = {}
+    note = ""
+    try:
+        store = _triage.triage_store()
+        before = dict(store)
+        if not before:  # nothing is judged (any more)
+            _places.drop(board, store=_places.places_store())
+            return {}, ""
+        found, entries = _sorted_items(work_dir=work_dir)
+        by_item = {e["item"]["id"]: e for e in entries}
+        unread = set()
+        for row_id, about in found["about"].items():
+            if entry := by_item.get(about["item"]):
+                places[row_id] = _places.place_of(
+                    about["row"], item=about["item"], sorted_=entry,
+                    told=_triage.told(entry, store),
+                )  # fmt: skip
+            elif f"{about['item']}: closed" not in found["problems"]:
+                unread.add(about["item"])
+        if unread:
+            note = f"{len(unread)} item(s) could not be read again, so they are listed"
+    except Exception as exc:  # the list is still shown, whole, and says why
+        places = {}
+        note = f"the triage could not be read again, so nothing is left out: {type(exc).__name__}: {exc}"
+    try:
+        kept = _places.places_store()
+        with _places.writing(kept):
+            for row_id in [r for r, p in places.items()
+                           if store.get(k := _triage.key_of(p["item"])) != before.get(k)]:  # fmt: skip
+                del places[row_id]  # judged again while this pass was reading
+            _places.keep(places, board=board, store=kept, at=at, note=note)
+    except OSError as exc:  # at least the last pass must not be used in its place
+        with contextlib.suppress(OSError):
+            _places.drop(board, store=_places.places_store())
+        return {}, f"the triage could not be kept, so nothing is left out: {exc}"
+    return places, note
+
+
+def triage_copy() -> str:
+    """Copy the triage record with the settings file's ``triage.copy`` command, at most once
+    a day (:mod:`openloops.triage_copy`). Returns ``"copied"``, ``""`` when none is named or
+    due, or what went wrong; never raises."""
+    from openloops import triage as _triage
+    from openloops import triage_copy as _copy
+
+    try:
+        if not (words := _copy.command()):
+            return ""
+        return _copy.copy(
+            _triage.triage_store(), words=words, kept=_copy.copies_store()
+        )
+    except Exception as exc:  # the board is written: nothing here may stop its job
+        return f"the triage record was not copied: {type(exc).__name__}: {exc}"
+
+
+def triage_batches(
+    folder: str, *, dims: Sequence[str] = (), refs: Sequence[str] = (), size: int = 25
+) -> dict[str, Any]:
+    """Write what is left to judge to ``folder`` (new or empty, and not in a git checkout:
+    the files hold the items' text, private ones included), one JSON batch per reader, each
+    with its instructions. Hand each to a reader, then give its answers to
+    :func:`triage_import`. Returns ``{files, items, problems}``."""
+    from openloops import triage as _triage
+    from openloops.store import AtomicTextFiles
+    from openloops.triage_items import collect
+
+    path = Path(folder).expanduser().resolve()
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise ValueError(f"{path} is not an empty folder")
+    if any((p / ".git").exists() for p in (path, *path.parents)):
+        raise ValueError(
+            f"{path} is in a git checkout: a batch holds private text, so keep it out of one"
+        )
+    rules = _triage.load_rules()
+    now = datetime.now(timezone.utc)  # before the read: a later edit counts as a change
+    found = collect(refs)
+    left = _triage.due(found["items"], _triage.triage_store(), dims=dims, rules=rules,
+                       login=found["login"])  # fmt: skip
+    made = _triage.batches(left, size=size, rules=rules, now=now)
+    files = AtomicTextFiles(path)
+    names = []
+    for number, batch in enumerate(made, start=1):
+        name = f"batch-{number:02d}.json"
+        files[name] = json.dumps(batch, indent=1, ensure_ascii=False)
+        names.append(str(files.root / name))
+    problems = found["problems"] + [e["problem"] for e in left if e["problem"]]
+    return {"files": names, "items": sum(len(b["items"]) for b in made), "problems": problems}  # fmt: skip
+
+
+def triage_import(
+    text: str, *, batch: str = "", by: str = "", model: str = "", dry_run: bool = False
+) -> dict[str, Any]:
+    """Add judgements to the record: ``text`` is JSON lines, or one JSON array. With
+    ``batch`` (a file :func:`triage_batches` wrote), they are a reader's answers to it,
+    ``by`` names the pass and ``model`` the reader. Lines without a fingerprint have their
+    item read again. Nothing is ever replaced. Needs me lists the items judged here until
+    the next full triage (:func:`triage_places`). Returns
+    :func:`openloops.triage.import_rows`'s counts, and ``problems``."""
+    from openloops import triage as _triage
+    from openloops.store import one_pass_at_a_time
+    from openloops.triage_items import collect
+
+    rows, refused = _triage.parse_rows(text), []
+    if batch:
+        try:
+            given = json.loads(Path(batch).expanduser().read_text(encoding="utf-8"))
+        except ValueError:
+            raise ValueError(
+                f"{batch} is not a batch written by `ol triage-batches`"
+            ) from None
+        rows, refused = _triage.answers(rows, given, by=by, model=model)
+    bare = [str(r.get("id") or "") for r in rows
+            if isinstance(r, Mapping) and not r.get("print")]  # fmt: skip
+    found: dict[str, Any] = {"items": [], "login": "", "problems": []}
+    if bare := [i for i in dict.fromkeys(bare) if i]:
+        found = collect(bare)
+    store = _triage.triage_store()
+    try:
+        with one_pass_at_a_time(store, what="triage import"):
+            out = _triage.import_rows(rows, store=store, items=found["items"],
+                                      login=found["login"], dry_run=dry_run)  # fmt: skip
+    except BlockingIOError as exc:
+        raise ValueError(f"{exc}: try again when it is done") from None
+    if not dry_run:
+        from openloops import triage_places as _places
+
+        judged = {str(r.get("id") or "") for r in rows if isinstance(r, Mapping)}
+        try:
+            places = _places.places_store()
+            with _places.writing(places):
+                _places.forget(judged - {""}, store=places)
+        except OSError as exc:  # the lines are kept all the same
+            found["problems"].append(
+                f"ol needs-me may use the last triage until the next one: {exc}"
+            )
+    return {**out, "refused": refused + out["refused"], "problems": found["problems"]}
+
+
+def triage_export() -> dict[str, Any]:
+    """Every judgement kept, for another machine's :func:`triage_import`: ``{rows,
+    problems}``, oldest first, ``problems`` naming the files that could not be read."""
+    from openloops import triage as _triage
+
+    rows, problems = _triage.export_rows(_triage.triage_store())
+    return {"rows": rows, "problems": problems}
 
 
 #: Single source of truth for what every surface exposes. The CLI dispatches this list;
 #: an MCP or HTTP adapter would reference the same names as strings.
 _dispatch_funcs = [
     runbook_floor,
+    runbook_read,
     runbook_candidates,
     runbook_plans,
     runbook_looks,
@@ -2773,6 +3499,7 @@ _dispatch_funcs = [
     loops,
     loop_returned,
     done,
+    restore,
     snooze,
     until_done,
     remind_tick,
@@ -2794,6 +3521,13 @@ _dispatch_funcs = [
     pile_sign,
     pile_nudge,
     blocking_nudge,
+    triage,
+    triage_export,
+    to_try,
+    to_try_add,
+    to_try_tried,
+    to_try_drop,
+    to_try_back,
 ]
 
 

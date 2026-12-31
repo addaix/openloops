@@ -195,6 +195,9 @@ def render_html(packet: Mapping[str, Any], *, limit: int = DFLT_LIMIT) -> str:
         parts.append(
             f"<p class=more>… and {rest} more on the board's Needs me view.</p>"
         )
+    for said in (_nm.settled_text(needs), needs.get("settled_note")):
+        if said:
+            parts.append(f"<p class=more>{_e(said)}.</p>")
     review = packet.get("review") or {}
     shown = [s for s in review.get("sections") or [] if s.get("rows")]
     if shown:

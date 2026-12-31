@@ -17,7 +17,7 @@ import pytest
 
 from openloops import plan_page as pp
 from test_runbook import FakeGh, _issue
-from test_runbook_issue import BODY, QUIET, _batch, _plan
+from test_runbook_issue import BODY, HANDS, QUIET, _batch, _plan
 
 
 def _single(tmp_path, body=BODY, reviewer=None):
@@ -83,13 +83,13 @@ def test_an_unreviewed_plan_says_so(tmp_path):
 
 
 def test_a_batch_page_groups_steps_by_issue_and_lists_what_was_skipped(tmp_path):
-    gh = FakeGh({"me/r#1": _issue(BODY), "me/r#2": _issue(QUIET)})
+    gh = FakeGh({"me/r#1": _issue(HANDS), "me/r#2": _issue(QUIET)})
     row = _batch(gh, tmp_path, ["me/r#1", "me/r#2", "me/r#9"])
     html = pp.plan_page(row)
     assert "me/r#1" in html and "me/r#2" in html
     assert "me/r#9" in html and "skipped" in html.lower()
     assert row["hash"][:12] in html
-    assert html.index("me/r#1") < html.index("npm publish")
+    assert html.index("me/r#1") < html.index("npm login")
 
 
 def test_the_page_is_written_where_only_its_owner_reads_it(tmp_path):
@@ -301,7 +301,7 @@ def test_an_already_done_plan_says_nothing_runs(tmp_path):
 
 
 def test_a_batch_step_the_row_lacks_is_an_error_not_a_hidden_step(tmp_path):
-    gh = FakeGh({"me/r#1": _issue(BODY)})
+    gh = FakeGh({"me/r#1": _issue(HANDS)})
     row = _batch(gh, tmp_path, ["me/r#1", "me/r#2"])
     row["issues"][0]["steps"].append("s99")
     with pytest.raises(KeyError):

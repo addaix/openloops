@@ -224,9 +224,26 @@ def test_the_reply_carries_its_record_id_and_every_text_of_the_turn_in_order():
     assert (only.reply, only.reply_uuid) == (only.texts[-1], "a3")
 
 
+def test_each_text_of_a_turn_has_its_own_id_and_time():
+    recs = [
+        user("Why?", at=stamp(1, 1), uuid="u1"),
+        assistant("Looking.", at=stamp(1, 2), uuid="a1"),
+        assistant("", at=stamp(1, 3), uuid="a2", blocks=[tool_use("Bash", "t1")]),
+        assistant("The cache.", at=stamp(1, 4), uuid="a3"),
+    ]
+    (only,) = exchanges(recs)
+    assert only.texts == ("Looking.", "The cache.")
+    assert only.text_uuids == ("a1", "a3")
+    assert only.text_times == (stamp(1, 2), stamp(1, 4))
+    row = only.as_dict()
+    assert row["text_uuids"] == ["a1", "a3"]
+    assert row["text_times"] == [stamp(1, 2), stamp(1, 4)]
+
+
 def test_a_turn_without_words_has_no_texts_and_no_reply_id():
     (only,) = exchanges([user("Hello there.", at=stamp(1, 1), uuid="u1")])
     assert (only.reply, only.reply_uuid, only.texts) == ("", "", ())
+    assert (only.text_uuids, only.text_times) == ((), ())
 
 
 def test_followed_up_at_is_when_a_typed_prompt_next_arrived():

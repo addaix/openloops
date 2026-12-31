@@ -41,6 +41,9 @@ class Heard:
     text: str = ""
     problem: str = ""
     cut: bool = False  #: more was said than was kept
+    took_all: bool = (
+        True  #: all of its input was taken from us (a pipe holds some 64 KB)
+    )
 
 
 def words_of(value: Any, *, name: str) -> list[str]:
@@ -80,6 +83,8 @@ def hear(
         # a command that reads nothing, or stops reading, is no failure of ours
         with contextlib.suppress(OSError, ValueError), process.stdin as pipe:
             pipe.write(text.encode("utf-8", "replace"))
+            pipe.flush()
+            taken.append(True)
 
     def listen() -> None:
         with contextlib.suppress(OSError, ValueError), process.stdout as pipe:
@@ -103,11 +108,13 @@ def hear(
     except (OSError, ValueError) as exc:  # ValueError: a word no command line can hold
         return failed(getattr(exc, "strerror", None) or str(exc))
     heard: list[bytes] = []
+    taken: list[bool] = []
     code = None
     try:
         # Threads, and none waited for without a limit: a child of the command can keep
         # the pipe open after the command itself has ended.
-        threading.Thread(target=tell, daemon=True).start()
+        teller = threading.Thread(target=tell, daemon=True)
+        teller.start()
         listener = threading.Thread(target=listen, daemon=True)
         listener.start()
         listener.join(timeout)
@@ -121,7 +128,9 @@ def hear(
         return failed(f"no answer in {timeout:g} s")
     if code not in codes:
         return failed(f"exit {code} (run it by hand to see why)")
+    teller.join(1)  # it ended: what it did not take by now, it never will
     return Heard(
+        took_all=bool(taken),
         text=heard[0][:max_bytes].decode("utf-8", "replace"),
         cut=len(heard[0]) > max_bytes,
     )

@@ -30,7 +30,7 @@ openloops`. Two of the three commands also need the GitHub CLI (`gh`) logged in.
 
 ## First: one ranked list
 
-`ol needs-me` answers "what needs me?" in one list, most pressing first: past-due or silent reminders, then decisions, then reminders that came back, then tasks that free other work, then what sessions asked, then other tasks, then captures to sort. Each row says why it is there now. If it prints a `!` line, that source was not read and the list is short of it: say so. `ol weekly-review` is the same list plus the review of the reminders; `--deliver` is for the weekly job, not for a question. Use the commands below when the owner asks about one kind.
+`ol needs-me` answers "what needs me?" in one list, most pressing first: past-due or silent reminders, then what a triage judged urgent, then decisions, then reminders that came back, then tasks that free other work, then what sessions asked, then other tasks, then captures to sort. Each row says why it is there now. It shows ten; `--limit 0` shows the rest. Where the list was triaged, what is for agents, to close or can wait is only counted (`--all` lists it too): say the counts, and do not read them out one by one. If it prints a `!` line, that source was not read and the list is short of it: say so. `ol weekly-review` is the same list plus the review of the reminders; `--deliver` is for the weekly job, not for a question. Use the commands below when the owner asks about one kind.
 
 ## The three commands, and which question each one answers
 
@@ -238,7 +238,9 @@ it", the issue goes in the **icebox** (ADR-027), never closed as not planned:
 days). It stays open with the `icebox` label and a dated comment, drops out of `ol owed`,
 the board and Needs me, and its reminders wait with it (from code: `tools.icebox`). The weekly review lists those
 whose date has come (`ol iceboxed --due`): thaw each (`ol thaw OWNER/REPO#N`) or close it.
-Like a close, this is a write: do it on the owner's word, not on your own reading. Any
+Like a close, this is a write: do it on the owner's word, not on your own reading. One
+exception: an issue you file yourself, in the same step, for an option left out for later
+(`openloops-needs-human`, "An option left out for later"). Any
 tool of yours that lists issues should search with `-label:icebox`.
 
 ## Setting up the fleet — a partial owner list is a partial count
@@ -279,6 +281,14 @@ Two more lines on the same header deserve a glance:
   observed as done. Worth mentioning once, not every time.
 - `TRUNCATED` — the result set hit its cap, so **the count is a floor**. Re-run with a
   larger `--limit` before quoting a number. It now means one owner has more than 1000 matching issues (GitHub's search ceiling), not the old 50.
+
+## Sorting a long list, once
+
+When the owner asks to triage, sort or cut down the backlog, never start again from nothing: `ol triage` says what no pass has judged yet, or what changed since, and where the judged items go. `ol triage OWNER/REPO#N` tells what was judged of one item, why, by which pass and when.
+
+1. `ol triage-batches FOLDER` (a new folder outside any repository) writes only what is left, one file per reader, each with its instructions. Hand each file to a reader subagent, which writes its answers in that same folder. They hold private text: once imported, the folder goes in the bin.
+2. `ol triage-import ANSWERS --batch FILE --by "PASS NAME" --model MODEL` keeps the answers. Refused lines are named with the reason: give those back to the reader.
+3. `ol triage` again: what goes to `owner` is the owner's list. Never write a judgement `by` "owner" unless they said it.
 
 ## When to hand this to a subagent
 

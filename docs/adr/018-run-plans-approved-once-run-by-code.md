@@ -58,7 +58,7 @@ A board approval is deferred. The board store is writable by whoever holds the b
 
 ### 7. What a comment says
 
-On a private repository the closer's comment names the command and the check. On any other (or when visibility cannot be read) it names only the step ids, the plan and its hash prefix, and the check's exit status: command text can carry hosts, paths and tokens the egress scrub does not know. The comment's marker carries the outcome, so a later passing run on a once-failed task posts its own closing comment.
+On a private repository nobody else has access to (an organisation's members count), the closer's comment names the command and the check. On any other (or when the visibility or who has access cannot be read) it names only the step ids, the plan and its hash prefix, and the check's exit status: command text can carry hosts, paths and tokens the egress scrub does not know. The comment's marker carries the outcome, so a later passing run on a once-failed task posts its own closing comment.
 
 ### 8. Words
 
@@ -148,7 +148,7 @@ A publish plan's checks read `./package.json` while `run_task` ran them in the c
 
 ## Amendment (2026-12-06): comment code formatting, checks-only plans
 
-On a private repository the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; public repositories still get no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
+On a private repository nobody else has access to, the closer's comment shows the real command and check, now as Markdown code (inline, or a fenced block over several lines; any other repository gets no command text). A plan whose every command is `true` needs no approval, so `ol runbook-plans` reads it `ran` once a checks-mode run covered every step, instead of `waiting` for the owner forever (#107).
 
 ## Amendment (2026-12-06): untracked steps, a clean environment
 
@@ -176,3 +176,67 @@ A split plan and its two halves are three saved plans, and each could be approve
 - On the board, a request reads "Out of date: ask for it again" (receipt status `stale`) when what is left of its work has only stale plans, also when another part ran, and its tasks can be asked for again.
 
 Known limits. Halves saved before `split_from` was kept are known by their date and step ids, and only together; a plan made again beside them does not mark them left behind (they turn stale after seven days). A half that never had `split_from` and whose step ids were changed too is taken for a plan of its own. A plan that ran in part and is then split runs those steps again in its half when their checks do not pass: reports are kept by plan id.
+
+## Amendment (2026-12-26): only a clear yes goes on after a failed step
+
+**After a failed step** at the terminal, an Enter alone, `y`, `yes` or `go` goes on; any other answer, the end of the input and Ctrl-C stop the run (`runbook_run.goes_on`). When a step this run can still start cannot be undone, or needed a yes by name (`runbook_run.no_way_back`), stopping is the default and only a typed `go` goes on. The question says what each answer does, and is not asked when nothing is left that could run. What was typed before the question answers nothing. With `--tty` and no terminal to answer from, a failed step stops the run.
+
+Confirmation: `tests/test_after_a_failed_step_552.py`.
+
+## Amendment (2026-12-26): one yes covers no `discuss` step of a batch
+
+**A batch** (`ol runbook-issue` with several issues, `--from-owed` or `--also`) holds no step marked `discuss`, by the floor or by the review, and none that cannot be undone (the same `no_way_back` as above). Its whole task is left out, since a check says little of half a task, and is listed under `skipped` with the reason and the line that runs it alone. What stays is a plan of its own: its id, its steps and its hash are those of a batch the task was never in. The review is asked once, and what it said of the steps that stay is kept.
+
+Unchanged: one issue planned alone runs its `discuss` steps on the one yes to that task, and a plan an agent wrote names each such step in `--discussed`. A batch saved before this rule is not changed by it.
+
+Known limit. A smaller or a larger batch is a new plan with a memory of its own: a command that succeeded in one batch, of an issue that is still open, runs again in the next one, on the yes to that plan. The list of tasks need not differ: when the review judges one task differently, the same command line also gives a new plan, and steps that already succeeded stand in it again. The line that runs a left-out task alone runs all its steps, one that cannot be undone included. Until #560, the plan marks each such step "ran before, on <day>" (`runbook_run.ran_before`: the same command, of the same issue, succeeded in another run), at the terminal and on the page, for one issue and for the tasks left out too. The mark skips nothing. When a saved report cannot be read, the plan says that it is not known.
+
+When several tasks are left out, one line runs them one after another (`obligations.runbook_lines`): `ol runbook-issue A#1 B#2 --each` (`runbook_walk`, #561). Each task is planned when its turn comes, as when it is run alone, with its own plan, hash, question and check. The reviewer is asked once, about all of them; what it said of a task is used while its steps and the facts gathered about them (the text of a script it starts, the help of a program, the state of its folder) are as they were judged, and a task that changed since is reviewed by itself. It is told that a task before may not have run. A no, a failure or a refusal goes on to the next task; Ctrl-C stops the walk, which ends with one line per task. Commands given with `--also` belong to no issue and stay outside. Ctrl-C ends `ol` as a signal does, so bash and zsh also drop the rest of a line such as `ol runbook-issue A; ol runbook-issue B`; some older shells (the bash 3.2 of macOS) go on to its next question, where nothing runs without a yes.
+
+Confirmation: `tests/test_batch_stops_552.py`, `tests/test_each_in_turn_561.py`.
+
+## Amendment (2026-12-26): lines that nothing chains are marked
+
+A step is one shell block, and bash goes on to the next line after a line that failed: in `cd ts`, then `npm publish`, a failed `cd` publishes from the wrong folder. The run sees only the status of the last command.
+
+`block_failures.goes_on_after_failure` marks the plainest such blocks: a `cd` with a command after it, on its own line or before a `;`, and a line of commands the next one rests on (`git pull`, `npm ci`, `make`: a short list, with no test and no check in it), with how to write it instead (`&&`, or `|| exit 1` at the line's end). The mark stands at the step before the yes: at the terminal, on the page, in the plan's rows and in `ol runbook-check`. A batch leaves such a task out, by the rule above and in the same list, and `ol task-lint` reports it under a Run it line (`goes-on`, a warning) to whoever writes the task. One task planned alone runs as it stands, on its own yes.
+
+**Nothing is added to a block.** A `set -e` or an `|| exit` put in by code would make many blocks stop, and would change others: a retry (`a && break` in a loop), a test that is false (`[ -f x ] && b`), a cleanup in a `trap`. Only the author knows which failure is an answer, so what runs is always the text that was shown.
+
+**The mark is a help and does not see everything.** Any other command gets no mark, since only its author knows whether its failure matters: `docker rm x` may well find nothing. Nor does a block that is more than plain command lines (a `set`, an `||` other than `|| exit 1`, a `trap`, an `if`, a loop, a group, a here-document, a `$(...)`, a `&`). No mark does not say that a block stops at a failure, or is safe: it runs as every block did before this rule, and is still to be read before the yes. A plan saved by an agent (`ol runbook-save`) is not held back by the mark: `ol runbook-check` gives it per step.
+
+Not chosen: a reader of the whole shell grammar that marks what it cannot follow. It saw far more, and also marked everyday blocks that do stop, which teaches a reader to pass over the mark (#563).
+
+Confirmation: `tests/test_block_goes_on_551.py`.
+
+## Amendment (2026-12-26): a batch is approved without some of its tasks
+
+A batch had two answers, all of it or none. Now whole tasks can be left out and the rest approved ([#550](https://github.com/addaix/openloops/issues/550)), on the page (a box at each task) or at the question (`leave out 12 34 because WHY`).
+
+**What runs is still exactly what was approved.** `leave_out.without()` cuts the tasks out of the very plan that was shown, and what stays is a plan of its own with its own hash, its steps in the order that was shown. The approval binds to that hash. There is no approval with exceptions beside it. A batch and all that was ever cut from it are one family, since they hold the same tasks, and one yes ends the choice between them: once one is approved, on whichever surface, the others that were made before that are superseded, like a plan that was split. They are not listed as waiting, and neither approved nor run, their halves included; a batch planned afresh is current again. The families are read off the names of the records, which are written before the smaller plan is saved, and the rest off the approvals themselves. On the page the button says how many are left out and how many are approved; in the terminal what stays is shown and asked again.
+
+**An answer that says two things decides nothing.** "Approve all" with a box ticked or a reason written, or "leave out" with none or all ticked, is refused and asked again. No key answers: Return in a field or on a box does nothing, and the boxes work only with the page's script (without it, the terminal's `leave out` does the same). If the smaller plan cannot be made (a number that names no task, a batch that changed since it was shown), a yes is not asked for again, since it would be to the whole batch: only another `leave out` goes on.
+
+**A task the batch already began goes too.** A plan never repeats its own steps, but a smaller plan is a new one and would, so a task with a step that already succeeded is left out with the others, and named; what stays is then asked at the terminal, also after a yes on the page, since that yes was to more. When the batch's own report cannot be read, nothing is left out.
+
+**Left out is not declined.** The task stays open and nothing is written on its issue. The day, the plan and the reason are kept in the runbooks store, and once the rest was approved the next batch shows them at the task (not at a command that belongs to no issue).
+
+**A prompt to copy.** Each task has one for any agent session: its link, commands, check and what the reviewer said, quoted as data, through the egress scrubbing. A task whose text looks like it holds a credential is named only.
+
+## Amendment (2026-12-26): a plan stops when an issue of it was changed
+
+A plan is a snapshot: it runs the commands that were approved. When a command is corrected in its issue afterwards, the saved plan still holds the old one ([#569](https://github.com/addaix/openloops/issues/569)). So a plan keeps a digest of what it was made from, per issue (`Plan.taken`; outside the hash, since it changes nothing of what is approved), and a run compares it with the issue (`issue_now.compared`).
+
+**The whole plan stops.** A command or the check changed in any task still to run: nothing more runs, and the plan names the issue and gives the line that makes a fresh one. The old plan is not repaired and its other tasks do not go on alone, so there is one plan to read, and it is whole. An edit to a task that is done does not count.
+
+**What counts as changed.** The shell blocks and the Verify line of the body, and a shell block or a Verify line that a comment gives since the body's last edit. A correction told in other words, in a comment without either, is not seen. `ol runbook-issue` refuses to plan an issue with such a comment, so the line for a fresh plan never leads back to the old text.
+
+**When.** All issues with a step still to run are read in one call before the first step, and the issue of a step once more just before it. So an edit made while the question waited, while the batch ran, or before a stopped batch is taken up again is seen. Two are not: an edit made while the task's own check or command runs, and one made after its command ran and before its issue is closed on the plan's check.
+
+**What is not known is asked, never taken for unchanged.** The issue cannot be read, or the plan cannot tell which text it was made from. The owner is asked once for all of them, only a typed yes goes on, and with nobody to ask the plan stops; the same plan can be run again when the issue can be read.
+
+**A plan of `ol runbook-issue`** copies its issues, so a difference is a change, also in a plan from before the digests.
+
+**A plan an agent wrote** may word a command its own way, or take it from anywhere in the text. So the agent reads its issues with `ol runbook-read`, which gives their text and the digest of that very text, all of the body; the digests go in the plan, and `ol runbook-save` refuses the plan when the body was edited since. After that, any edit of the body is asked about, also when the step is word for word a block of it, since the words around a block can name its folder or its day; so is a comment with a shell block or a Verify line. A shell block or the Verify line of the body, changed, stops the plan. A plan without these digests says so at the save, and a run asks first. Not chosen: to tell from the plan's date, or from earlier plans, which text was read. A date is written by hand, and a plan is copied.
+
+`--only-checks` runs no command and compares nothing; `--only` compares its own tasks. Confirmation: `tests/test_edited_since_planned_569.py`.

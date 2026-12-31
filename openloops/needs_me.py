@@ -17,7 +17,7 @@ when it has needed you, ISO), and ``act`` (the one command or tap that answers i
 ``""``).
 
 The order is the tiers first, then severity, then the oldest: escalations (a deadline
-passed, a reminder that stopped pushing) above decisions, above reminders that came back,
+passed, a reminder that stopped pushing) above what a triage judged urgent, above decisions, above reminders that came back,
 above manual tasks that free other work, above what sessions asked (an ask never outranks
 an escalation, or the asks fill the top), above the other open manual tasks, above
 captures not yet sorted.
@@ -37,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -59,8 +60,11 @@ __all__ = [
     "pile_rows",
     "ask_rows",
     "default_sources",
+    "weekly_sources",
     "SourceMissing",
     "scrubbed",
+    "settle",
+    "settled_text",
     "board_work",
     "needs_me",
     "write_board",
@@ -69,10 +73,11 @@ __all__ = [
 ]
 
 #: The tiers, most urgent first. A row's tier is set by its source.
-TIERS = ("escalated", "decide", "fired", "unblock", "asks", "task", "capture")
+TIERS = ("escalated", "now", "decide", "fired", "unblock", "asks", "task", "capture")
 #: What each tier is called on a page.
 TIER_LABELS = {
     "escalated": "Past due or stopped reminding",
+    "now": "Judged urgent",
     "decide": "Decisions",
     "fired": "Reminders that came back",
     "unblock": "Tasks that free other work",
@@ -81,6 +86,10 @@ TIER_LABELS = {
     "capture": "Captures to sort",
 }
 SEVERITIES = ("high", "medium", "low")
+#: Where a triage sends what the person need not see now (:func:`openloops.triage.reach`).
+SETTLED = ("agent", "own-steps", "close")
+#: The severity of an item a triage sent to the person, by the urgency it judged.
+_SEVERITY_OF = {"soon": "medium", "later": "low"}
 #: The file the board's Needs me view reads, beside ``tasks.json``.
 NEEDS_ME_FILE = "needs-me.json"
 #: A manual task with no check for this long says so ("not checked for 3 weeks").
@@ -204,6 +213,79 @@ def rank(
     return [{**row, "rank": i} for i, row in enumerate(kept.values(), start=1)]
 
 
+def settle(
+    rows: Iterable[Mapping[str, Any]], places: Mapping[str, Mapping[str, Any]]
+) -> tuple[list[Row], list[Row]]:
+    """*rows* as ``(kept, settled)``: a settled one says where a triage sent it, in its own
+    ``settled``. Pure.
+
+    *places* gives a row id its place (:mod:`openloops.triage_places`); a row without one,
+    or that says something else than when it was judged, stays as it is. Of what the person
+    is to see, one judged ``now`` has its own tier, below what is past due, and the judged
+    urgency sets the severity of the others, but never lowers a ``high`` one. Never
+    settled: a reminder, which the person set; anything past due; the person's own step
+    when it is urgent; a duplicate when the item it repeats is not among *rows* or, for an
+    urgent one, not among those kept.
+
+    >>> from openloops.triage_places import print_of
+    >>> rows = [{'id': i, 'source': 'tasks', 'tier': 'task'} for i in 'abc']
+    >>> place = lambda i, **k: {'item': i, 'print': print_of(rows[0]), **k}
+    >>> kept, settled = settle(rows, {'a': place('a', to='agent'),
+    ...                               'b': place('b', to='owner', urgency='now')})
+    >>> [(r['id'], r['tier']) for r in kept], [(r['id'], r['settled']) for r in settled]
+    ([('b', 'now'), ('c', 'task')], [('a', 'agent')])
+    """
+    from openloops.triage_places import print_of
+
+    def place_of(row: Mapping[str, Any]) -> Mapping[str, Any]:
+        place = places.get(str(row.get("id"))) or {}
+        own = row.get("source") == "loops" or row.get("tier") == "escalated"
+        return {} if own or place.get("print") != print_of(row) else place
+
+    rows = [dict(r) for r in rows]
+    here = {p["item"] for r in rows if (p := places.get(str(r.get("id"))))}
+    settled_ids, shown = set(), set()
+    for row in sorted(rows, key=lambda r: bool(place_of(r).get("repeats"))):
+        place = place_of(row)  # what repeats another item is looked at after that item
+        to, now = place.get("to"), place.get("urgency") == "now"
+        if repeats := place.get("repeats"):
+            settled = repeats in (shown if now else here)
+        else:
+            settled = to in SETTLED and not (to == "own-steps" and now)
+        if settled:
+            settled_ids.add(id(row))
+        elif known := places.get(str(row.get("id"))):
+            shown.add(known["item"])
+    kept, left = [], []
+    for row in rows:
+        place = place_of(row)
+        if id(row) in settled_ids:
+            left.append({**row, "settled": place["to"]})
+            continue
+        if place.get("urgency") == "now":
+            row = {**row, "tier": "now", "severity": "high"}
+        elif place.get("to") == "owner" and row.get("severity") != "high":
+            urgency = place.get("urgency")
+            row = {**row, "severity": _SEVERITY_OF.get(urgency, row.get("severity"))}
+        kept.append(row)
+    return kept, left
+
+
+def _untagged(
+    whole: Iterable[Mapping[str, Any]], kept: Iterable[Mapping[str, Any]]
+) -> list[Row]:
+    """*whole* (kept and settled rows, ranked), where a settled row that took in one of
+    *kept* says ``settled`` no more: a part of it is for the person."""
+    whole = [dict(r) for r in whole]
+    apart = {r.get("id") for r in whole}
+    taken = {_issue_key(r.get("issue") or r.get("ref"))
+             for r in kept if r.get("id") not in apart}  # fmt: skip
+    for row in whole:
+        if row.get("also") and _issue_key(row.get("issue") or row.get("ref")) in taken:
+            row.pop("settled", None)
+    return whole
+
+
 # -- sources (pure over their records) -----------------------------------------------
 
 
@@ -320,7 +402,8 @@ def task_rows(
     """The board's task records (``tasks.json``, :class:`openloops.tasks.Task`) as rows.
 
     Left out: what the board leaves out (``not-for-user``, ``likely-done``, ``stale``) and
-    what waits on another open issue (``blocked_by``). A decision is ``decide``; a manual
+    what waits on another open issue (``blocked_by``). One past its ``due`` is
+    ``escalated``. A decision is ``decide``; a manual
     task that frees other issues is ``unblock``; any other manual task is ``task``, and
     says when it was last checked. Pure.
     """
@@ -340,6 +423,8 @@ def task_rows(
         since = _iso(t.get("created"))
         common = dict(title=t.get("title") or ref, url=t.get("url"), at=since,
                       severity=severity)  # fmt: skip
+        common["says"] = _says({k: t.get(k) for k in _TASK_SAYS})
+        late = _late(t.get("due"), now)
         decision = t.get("decision") if isinstance(t.get("decision"), Mapping) else {}
         if t.get("need") in _DECIDE_NEEDS or "do/decide" in labels or t.get("decision"):
             rec = decision.get("recommendation")
@@ -348,8 +433,8 @@ def task_rows(
                 if rec
                 else (t.get("ask") or "a decision only you can make")
             )
-            rows.append(_row("tasks", ref, kind="decision", tier="decide",
-                             why=_clip(why), act="", **common))  # fmt: skip
+            rows.append(_overdue(_row("tasks", ref, kind="decision", tier="decide",
+                                      why=_clip(why), act="", **common), late))  # fmt: skip
             continue
         if not t.get("manual_task"):
             continue
@@ -371,16 +456,65 @@ def task_rows(
             why = f"frees {len(frees)}: {', '.join(frees[:3])}" + (
                 "…" if len(frees) > 3 else ""
             )
-            rows.append(_row("tasks", ref, kind="task", tier="unblock",
+            rows.append(_overdue(_row("tasks", ref, kind="task", tier="unblock",
                              why=why + (f"; {check_note}" if check_note else ""),
-                             act=act, **common))  # fmt: skip
+                             act=act, **common), late))  # fmt: skip
         else:
             age = _ago(_days(now, since))
             why = f"open since {age}" if age else "open"
-            rows.append(_row("tasks", ref, kind="task", tier="task",
+            rows.append(_overdue(_row("tasks", ref, kind="task", tier="task",
                              why=why + (f"; {check_note}" if check_note else ""),
-                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}))  # fmt: skip
+                             act=act, **{**common, "severity": "low" if severity == "medium" else severity}), late))  # fmt: skip
     return rows
+
+
+#: What the board's record of a task says that its row does not show.
+_TASK_SAYS = (
+    "ask",
+    "impact",
+    "task_labels",
+    "need",
+    "decision",
+    "due",
+    "command",
+    "run",
+)
+
+
+def _says(record: Mapping[str, Any]) -> str:
+    """A digest of *record*, for :func:`openloops.triage_places.print_of`: words the row
+    does not show, a longer text or an answer. Taken out of what :func:`needs_me` returns."""
+    text = json.dumps(record, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def _late(due: Any, now: datetime) -> int | None:
+    """How many days past *due* it is, ``None`` when it is not, or *due* is no date. A bare
+    day is past once it is over.
+
+    >>> now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    >>> _late('2026-12-09', now), _late('2026-12-10T09:00:00Z', now)
+    (1, 0)
+    >>> [_late(d, now) for d in ('2026-12-10', '9999-12-31', 'soon', 7, None)]
+    [None, None, None, None, None]
+    """
+    if not isinstance(due, str):
+        return None
+    try:
+        at = _loops.to_utc(_iso(due) or now)
+    except (ValueError, OverflowError):
+        return None
+    days = (now.date() - at.date()).days
+    past = days > 0 if len(due.strip()) == 10 else at < now
+    return days if past else None
+
+
+def _overdue(row: Row, late: int | None) -> Row:
+    """*row*, escalated when it is *late* days past its due date."""
+    if late is None:
+        return row
+    return {**row, "tier": "escalated", "severity": "high",
+            "why": f"was due {_ago(late)}; {row['why']}"}  # fmt: skip
 
 
 def _strings(value: Any) -> list[str]:
@@ -395,6 +529,10 @@ def _strings(value: Any) -> list[str]:
 def _clip(text: str, limit: int = 160) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+#: What a capture says that its row may show cut short, or not at all.
+_CAPTURE_SAYS = ("title", "words", "said")
 
 
 def pile_rows(
@@ -423,8 +561,13 @@ def pile_rows(
                          severity="medium" if stale else "low",
                          title=item.get("title") or item.get("words") or f"pile #{number}",
                          why=f"captured {_ago(days)}, not sorted" if days is not None else "captured, not sorted",
+                         says=_says({k: item.get(k) for k in _CAPTURE_SAYS}),
                          url=url, at=since, act="ol pile"))  # fmt: skip
     return rows
+
+
+#: What an ask says that its row does not show, or shows cut short.
+_ASK_SAYS = ("text", "answer", "state", "kind", "asked_by")
 
 
 def ask_rows(asks: Iterable[Mapping[str, Any]]) -> list[Row]:
@@ -467,7 +610,7 @@ def ask_rows(asks: Iterable[Mapping[str, Any]]) -> list[Row]:
                          title=_clip(a.get("text") or "", 200), why=why,
                          url=links.get("turn") or links.get("session"),
                          at=_iso(a.get("said_at") or a.get("first_seen")),
-                         asked_by=a.get("asked_by") or "session"))  # fmt: skip
+                         says=_says({k: a.get(k) for k in _ASK_SAYS}), asked_by=a.get("asked_by") or "session"))  # fmt: skip
     return rows
 
 
@@ -706,6 +849,12 @@ def default_sources(
     }
 
 
+def weekly_sources(**kwargs: Any) -> dict[str, Source]:
+    """:func:`default_sources`, and the icebox's due revisits, which only the weekly pass
+    brings back (ADR-027)."""
+    return {**default_sources(**kwargs), "icebox": _icebox_source()}
+
+
 # -- the list -------------------------------------------------------------------------
 
 
@@ -715,10 +864,17 @@ def needs_me(
     now: datetime | None = None,
     limit: int | None = None,
     tiers: tuple[str, ...] = TIERS,
+    places: Mapping[str, Mapping[str, Any]] | None = None,
+    everything: bool = False,
 ) -> dict[str, Any]:
     """Every source's rows, ranked, with what each source did.
 
-    Returns ``{at, rows, total, shown, counts, sources, listed, coming}``: ``rows`` the
+    ``places`` (where the last triage sent each row) leaves out what is settled, counted in
+    ``settled`` by destination (:func:`settle`). It is done before rows about one issue are
+    merged: a settled ask must not take its issue along. With ``everything`` they are listed
+    too, each with where it was sent in its ``settled``.
+
+    Returns ``{at, rows, total, shown, counts, settled, sources, listed, coming}``: ``rows`` the
     ranked rows (the first ``limit`` when given), ``counts`` per tier over all of them,
     ``coming`` the reminders still to come that a source gave besides (not counted),
     ``sources`` per source ``{ok, rows, error}``, and ``listed`` false when a source
@@ -755,7 +911,15 @@ def needs_me(
             continue
         report[name] = {"ok": not partial, "rows": len(got), "error": partial or None}
         all_rows.extend(got)
-    ranked = rank(all_rows, tiers=tiers)
+    all_rows, settled = settle(all_rows, places or {})
+    whole = rank([*all_rows, *settled], tiers=tiers)
+    if everything:
+        ranked, left_out = _untagged(whole, all_rows), []
+    else:  # counted as `everything` would list them
+        ranked = rank(all_rows, tiers=tiers)
+        left_out = [r for r in whole if r.get("settled")]
+    for row in ranked:
+        row.pop("says", None)
     counts = {t: 0 for t in tiers}
     for row in ranked:
         tier = row.get("tier")
@@ -767,6 +931,7 @@ def needs_me(
         "total": len(ranked),
         "shown": len(shown),
         "counts": counts,
+        "settled": dict(Counter(r["settled"] for r in left_out)),
         "labels": {t: TIER_LABELS.get(t, t) for t in tiers},
         "sources": report,
         "listed": all(r["ok"] or r.get("missing") for r in report.values()),
@@ -790,12 +955,26 @@ def write_board(
     folder = Path(board_dir).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / NEEDS_ME_FILE
-    text = json.dumps(_scrubbed_record(data, scrub), indent=1, ensure_ascii=False)
+    record = _scrubbed_record(data, scrub)
+    needs = record.get("needs_me", record)
+    if "judged" not in data and (judged := _judged_there(path)):
+        needs["judged"] = judged  # the weekly review does not read the triage again
+    text = json.dumps(record, indent=1, ensure_ascii=False)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(text + "\n", encoding="utf-8")
     tmp.chmod(0o644)
     os.replace(tmp, path)
     return path
+
+
+def _judged_there(path: Path) -> dict[str, Any]:
+    """What the board's file already tells its cards of a triage, scrubbed when it was
+    written."""
+    try:
+        there = _read_json(path)
+        return dict(there.get("needs_me", there).get("judged") or {})
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
 
 
 def scrubbed(data: Mapping[str, Any]) -> dict:
@@ -829,11 +1008,20 @@ def _scrubbed_record(data: Mapping[str, Any], scrub: Callable[[str], str]) -> di
             return kept
 
         rows, coming = each("rows"), each("coming")
-        rest = {k: v for k, v in env.items() if k not in ("rows", "coming")}
+        rest = {k: v for k, v in env.items() if k not in ("rows", "coming", "judged")}
         try:
             rest = _scrubbed(rest, scrub)
         except Exception:
-            rest = {k: v for k, v in rest.items() if k != "sources"}
+            rest = {
+                k: v for k, v in rest.items() if k not in ("sources", "settled_note")
+            }
+        judged = {}
+        for ref, said in (env.get("judged") or {}).items():
+            try:
+                judged[ref] = _scrubbed(said, scrub)
+            except Exception:  # held back and counted, like a row
+                held += 1
+        rest |= {"judged": judged} if judged else {}
         return {**rest, "rows": rows, "coming": coming, "held": held}
 
     if "needs_me" in data:
@@ -901,9 +1089,8 @@ def review_packet(
         from openloops.outside import gather
 
         outside = gather(now=now, published_only=board_only)
-    if needs is None:  # the weekly pass also brings back the icebox's due revisits
-        sources = default_sources(board_only=board_only, outside=outside)
-        sources["icebox"] = _icebox_source()
+    if needs is None:
+        sources = weekly_sources(board_only=board_only, outside=outside)
         needs = needs_me(sources=sources, now=now, limit=limit)
     if review is None:
         from openloops import remind as _remind
@@ -915,7 +1102,26 @@ def review_packet(
             "review": dict(review)}  # fmt: skip
 
 
-def render_text(data: Mapping[str, Any], *, limit: int = 20) -> str:
+#: What each destination of a triage is called.
+SETTLED_LABELS = {"agent": "for agents", "own-steps": "your own steps that can wait",
+                  "close": "to close"}  # fmt: skip
+
+
+def settled_text(needs: Mapping[str, Any]) -> str:
+    """One line on what a triage left out of the list, ``""`` when nothing.
+
+    >>> settled_text({'settled': {'agent': 2, 'own-steps': 30}})
+    'Not shown, sorted by a triage: 30 your own steps that can wait, 2 for agents'
+    """
+    settled = needs.get("settled") or {}
+    said = [
+        f"{n} {SETTLED_LABELS.get(to, to)}"
+        for to, n in sorted(settled.items(), key=lambda kv: -kv[1])
+    ]
+    return f"Not shown, sorted by a triage: {', '.join(said)}" if said else ""
+
+
+def render_text(data: Mapping[str, Any], *, limit: int = 10) -> str:
     """Plain text of a :func:`needs_me` result or a :func:`review_packet`, for a terminal."""
     needs = data.get("needs_me", data)
     lines = [f"Needs you: {needs.get('total', 0)} ({needs.get('at')})"]
@@ -929,13 +1135,19 @@ def render_text(data: Mapping[str, Any], *, limit: int = 20) -> str:
             lines.append(
                 f"\n{TIER_LABELS.get(tier, tier)} ({needs['counts'].get(tier, 0)})"
             )
-        lines.append(f"  {row['rank']:>3}. {row['title']}  [{row['ref']}]")
+        sent = SETTLED_LABELS.get(row.get("settled"))
+        lines.append(f"  {row['rank']:>3}. {row['title']}  [{row['ref']}]"
+                     + (f"  ({sent})" if sent else ""))  # fmt: skip
         lines.append(
             f"       {row['why']}" + (f"  {row['url']}" if row.get("url") else "")
         )
     more = needs.get("total", 0) - min(limit, len(needs.get("rows") or []))
     if more > 0:
-        lines.append(f"\n… and {more} more")
+        lines.append(f"\n… and {more} more (ol needs-me --limit 0)")
+    if said := settled_text(needs):
+        lines.append(f"{said} (ol needs-me --all)")
+    if needs.get("settled_note"):
+        lines.append(f"({needs['settled_note']})")
     review = data.get("review")
     if review:
         lines.append("\nWeekly review of your reminders")

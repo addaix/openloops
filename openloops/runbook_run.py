@@ -17,7 +17,8 @@ the owner once, by its hash. This module is the executor, and it holds no judgem
   succeeded stays done; the same line resumes);
 - at a terminal, ``say=`` is told what each step is before it runs (its id, issue and
   note: what to have ready) and how it ended after, and ``ask=`` is asked before going
-  on past a step that failed, so no step's end runs silently into the next one's prompt;
+  on past a step that failed, so no step's end runs silently into the next one's prompt:
+  only a clear yes goes on (:func:`goes_on`), anything else stops the run;
 - after an issue's last step it hands the outcome to :mod:`openloops.closer`, which
   closes the issue only on a passing check (ADR-015).
 
@@ -30,12 +31,12 @@ command is run; ``ol do`` (ADR-015 §2) is meant to call it too.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -52,6 +53,7 @@ except ImportError:  # pragma: no cover - Windows
     termios = None  # type: ignore[assignment]
 
 from openloops import closer as _closer
+from openloops.command_risk import combine
 from openloops.obligations import (
     DFLT_CHECK_TIMEOUT,
     PredicateOutcome,
@@ -61,12 +63,17 @@ from openloops.runbook import (
     HALF_SUFFIXES,
     Plan,
     Step,
+    normal_ref,
     plan_hash,
     split,
     steps_by_issue,
     validate,
 )
+from openloops.issue_now import CHANGED, UNKNOWN, Found, compared, digest_of
+from openloops.leave_out import approved_since
+from openloops.obligations import runbook_line
 from openloops.predicate_safety import write_effect
+from openloops.stakes import read_step
 from openloops.vacuous import cannot_fail
 from openloops.store import AtomicTextFiles, data_dir
 
@@ -80,6 +87,13 @@ __all__ = [
     "run_step",
     "run_task",
     "run_plan",
+    "goes_on",
+    "done_steps",
+    "history",
+    "ran_before",
+    "ran_before_text",
+    "no_way_back",
+    "flush_stdin",
     "shell_runner",
     "approve_line",
 ]
@@ -107,6 +121,9 @@ _INTERRUPTED = "[ol runbook: stopped by you (Ctrl-C)]"
 _TERMINAL_FD = 0
 
 Runner = Callable[..., tuple[int | None, str]]
+
+#: Reads issues as they stand: ``{ref: {body, ...}, or None when it could not be read}``.
+IssuesNow = Callable[[list[str]], Mapping[str, Any]]
 
 
 def runbooks_store(root: str | Path | None = None) -> MutableMapping[str, str]:
@@ -258,7 +275,8 @@ def not_current(
     """Why *plan* is no longer the plan to approve or run ('' when it is).
 
     ``superseded``: it was split into halves saved on their own, or it is a half of a plan
-    that was changed or made again since. ``stale``: it is over ``stale_days`` old (its
+    that was changed or made again since, or another batch of its family (one cut from the
+    other, :mod:`openloops.leave_out`) was approved after it was made. ``stale``: it is over ``stale_days`` old (its
     issues may have changed since), its date cannot be read or is in the future (an
     approval binds to what the issues said when the plan was made, #403), or only one of
     its halves is saved (both it and that half would run the same steps, and the other
@@ -282,6 +300,15 @@ def not_current(
         )
     if halves:
         return f"superseded: split into {', '.join(halves)}; approve those"
+    try:
+        other = approved_since(plan, store=store)
+    except ValueError as error:
+        return f"stale: {error}, and a part of this plan may have run; {remake}"
+    if other:
+        return (
+            f"superseded: {other}, with some of the same tasks, was approved after this "
+            f"plan was made; for what is left, {remake}"
+        )
     if parent := _made_again(plan, store):
         return (
             f"superseded: {parent} was made again since this half was split from it; "
@@ -315,10 +342,10 @@ def save_plan(plan: Plan, *, store: MutableMapping[str, str]) -> str:
 
 
 def _undated(plan: Plan) -> dict[str, Any]:
-    """All of *plan* but its date and its page (where it is shown says nothing of when its
-    issues were read). A half split from a plan made again differs by its ``split_from``:
+    """All of *plan* but its date, its page (where it is shown says nothing of when its
+    issues were read) and what it noted of its issues, which older plans lack. A half split from a plan made again differs by its ``split_from``:
     that plan was held to this rule itself when it was saved."""
-    return {**plan.to_dict(), "created": "", "page": ""}
+    return {**plan.to_dict(), "created": "", "page": "", "taken": {}}
 
 
 def only_redated(
@@ -435,6 +462,92 @@ def _is_a_report(row: Any) -> bool:
     )
 
 
+def _read_report(name: str, store: Mapping[str, str]) -> dict[str, Any] | None:
+    """The stored run report *name*; ``None`` when it is gone since. ``ValueError`` when it
+    cannot be read."""
+    try:
+        row = json.loads(store[name])
+        if not _is_a_report(row):
+            raise ValueError("it is not a report")
+    except KeyError:
+        return None
+    except (ValueError, OSError, RecursionError) as exc:
+        raise ValueError(
+            f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
+            "what already ran: look at it, then move it away"
+        ) from exc
+    return row
+
+
+def history(store: Mapping[str, str]) -> tuple[list[dict[str, Any]], str]:
+    """Every run report in *store*, and what to say when some cannot be read (``""`` when all
+    can): then whether a step ran before is not known."""
+    reports: list[dict[str, Any]] = []
+    unread: list[str] = []
+    for name in sorted(k for k in store if k.startswith("reports/")):
+        try:
+            row = _read_report(name, store)
+            if row and any(
+                r.get("result") == "ok" and not isinstance(r.get("command"), str)
+                for r in row["steps"]
+            ):
+                raise ValueError("a step in it has no command")
+        except ValueError:
+            unread.append(name)
+        else:
+            reports += [row] if row else []
+    if not unread:
+        return reports, ""
+    named = ", ".join(unread[:3]) + (", ..." if len(unread) > 3 else "")
+    return reports, (
+        f"{len(unread)} saved run report(s) cannot be read ({named}): whether a step ran "
+        "before is not known for sure"
+    )
+
+
+def ran_before(plan: Plan, reports: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """``{step id: day}``: the steps of *plan* whose command already succeeded for the same
+    issue in another run, and the last day it did. To be shown: it skips nothing. Not the
+    steps this very plan did, which its next run skips."""
+
+    def key(issue: str, command: str) -> tuple[str, str]:
+        try:
+            return normal_ref(issue).lower(), command.strip()
+        except ValueError:
+            return issue, command.strip()
+
+    digest = plan_hash(plan)
+    days: dict[tuple[str, str], str] = {}
+    own: set[str] = set()
+    for report in reports:
+        mine = (report.get("plan"), report["hash"]) == (plan.id, digest)
+        for row in report["steps"]:
+            if mine and row.get("result") in ("ok", "done-earlier"):
+                own.add(row.get("step") or "")
+            if row.get("result") == "ok" and row.get("issue"):
+                k = key(row["issue"], row["command"])
+                days[k] = max(days.get(k, ""), _day(report.get("started")))
+    marks = {s.id: days.get(key(s.issue, s.command)) for s in plan.steps if s.issue}
+    return {i: day for i, day in marks.items() if day is not None and i not in own}
+
+
+def _day(started: str | None) -> str:
+    """The day of *started* here, not in UTC; ``""`` when it says none."""
+    try:
+        return datetime.fromisoformat(started or "").astimezone().date().isoformat()
+    except (ValueError, OverflowError, OSError):
+        return ""
+
+
+def ran_before_text(day: str) -> str:
+    """The mark of a step that ran before.
+
+    >>> ran_before_text("2026-12-01"), ran_before_text("")
+    ('ran before, on 2026-12-01', 'ran before, on a day its report does not say')
+    """
+    return f"ran before, on {day or 'a day its report does not say'}"
+
+
 def _reports(
     store: MutableMapping[str, str], plan: Plan, *, digest: str
 ) -> list[dict[str, Any]]:
@@ -443,20 +556,25 @@ def _reports(
     key = re.compile(rf"^reports/{re.escape(plan.id)}-\d{{8}}T\d{{6}}")
     rows = []
     for name in sorted(k for k in store if key.match(k)):
-        try:
-            row = json.loads(store[name])
-            if not _is_a_report(row):
-                raise ValueError("it is not a report")
-        except KeyError:  # gone since
-            continue
-        except (ValueError, OSError, RecursionError) as exc:
-            raise ValueError(
-                f"{name} in the runbooks folder cannot be read ({exc}), and it may say "
-                "what already ran: look at it, then move it away"
-            ) from exc
-        if row["hash"] == digest:
+        row = _read_report(name, store)
+        if row and row["hash"] == digest:
             rows.append(row)
     return rows
+
+
+def _succeeded(reports: Iterable[Mapping[str, Any]]) -> set[str]:
+    return {
+        r["step"]
+        for report in reports
+        for r in report.get("steps", ())
+        if r.get("result") in ("ok", "done-earlier")
+    }
+
+
+def done_steps(plan: Plan, *, store: MutableMapping[str, str]) -> set[str]:
+    """The ids of the steps that succeeded in a run of this very plan, at this hash: its next
+    run skips them. ``ValueError`` when a report of it cannot be read."""
+    return _succeeded(_reports(store, plan, digest=plan_hash(plan)))
 
 
 #: What a report ends as when GitHub did not take it, or not all of it (the comment can be
@@ -522,7 +640,8 @@ def plans(
     ``state`` is ``waiting`` (no live approval for its current hash: it needs the owner),
     ``approved`` (approved, no run since, or GitHub did not take a report of the last one:
     run it again, no step runs twice), ``ran`` (a report exists since the approval),
-    ``superseded`` (split into halves saved on their own, or a half of a plan made again)
+    ``superseded`` (split into halves saved on their own, a half of a plan made again, or
+    approved with more or fewer of its tasks)
     or ``stale`` (over ``stale_days`` old, its date unreadable, or only one of its halves
     saved: make it again), the last two whether or not it was approved, since
     :func:`run_plan` refuses both. ``ran`` and ``superseded``
@@ -590,6 +709,7 @@ def _plan_row(
             if r.get("mode") in ("unattended", "terminal")
             and not r.get("only")
             and not r.get("refused")
+            and not r.get("unfinished")
             and r.get("started", "") >= approval["at"]
         ]
         ran = full_runs and not _github_failed(reports)
@@ -698,6 +818,14 @@ def _sane_terminal() -> list | None:
     sane[3] |= termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN
     _set_terminal(sane)
     return sane
+
+
+def flush_stdin() -> None:
+    """Drop what was typed but not yet read: it answers no question asked after it, and a
+    half-typed ``yes`` does not reach a step."""
+    with contextlib.suppress(Exception):
+        if termios is not None and sys.stdin.isatty():
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
 
 
 def _set_terminal(attrs: list | None) -> None:
@@ -1002,12 +1130,22 @@ def run_plan(
     say: Callable[[str], None] | None = None,
     ask: Callable[[str], str] | None = None,
     attended_timeout: float | None = DFLT_ATTENDED_TIMEOUT,
+    issues_now: IssuesNow | None = None,
 ) -> dict[str, Any]:
     """Run *plan*'s approved steps, in order; return the run report (also stored).
 
+    ``issues_now`` reads issues as they stand (:func:`openloops.issue_now.read_now`; the
+    ``ol`` commands pass it, ``None`` compares nothing): all those with a step still to run
+    in one call before the first step, and the issue of a step again just before it. When a
+    command or a Verify line was changed since the plan was made, the whole plan stops:
+    before the first step it is ``refused``, later the rest is ``held``, with the line for a
+    fresh plan. When that cannot be told, ``ask`` is asked, and only a clear yes goes on:
+    with nobody to ask, the plan stops too.
+
     ``say`` (the owner's terminal) is told what each step is before it runs and how it
-    ended after; ``ask`` is asked, after a step fails, whether to go on: ``q`` holds the
-    rest (rerun the same line later: what succeeded does not run twice).
+    ended after; ``ask`` is asked, after a step fails, whether to go on
+    (:func:`goes_on`): any other answer holds the rest (rerun the same line later: what
+    succeeded does not run twice).
 
     ``only`` limits the run to some step ids (a pilot): the others are ``held``, and an
     issue with a held step is not reported (it closes when its last step has run).
@@ -1075,27 +1213,45 @@ def run_plan(
     if not (only_checks or dry_run):
         old_reports = _reports(store, plan, digest=digest)
         said = _last_said(old_reports)
-        for old in old_reports:
-            earlier |= {
-                r["step"]
-                for r in old.get("steps", ())
-                if r.get("result") in ("ok", "done-earlier")
-            }
+        earlier = _succeeded(old_reports)
     outcome: dict[str, str] = {}
     stopped_at = ""
     total = len(plan.steps)
+    allowed: set[tuple[str, str]] = set()  # what his yes to an unknown text was to
+    if issues_now and not only_checks:
+        to_do = [
+            s
+            for s in still_to_do(plan, store=store)
+            if selected is None or s.id in selected
+        ]
+        found = _changed(
+            plan, to_do, issues_now, ask=ask, allowed=allowed, tell_only=dry_run
+        )
+        if found.state == STOPPED:
+            report["interrupted"] = True
+        if found.state == UNKNOWN and dry_run:
+            report["asks"] = found.why
+        elif found.state:
+            report["refused"] = f"plan {plan.id} does not run: {found.why}"
+            return report
     if say and tty and not (only_checks or dry_run):
         say(
             f"plan {plan.id} ({digest[:12]}): {total} steps. A step that needs your "
             "hands has no time limit. Ctrl-C stops the run; the same line resumes it."
         )
+    edited, told = (
+        "",
+        False,
+    )  # why the plan stopped half way: an issue is another by now
     for position, step in enumerate(plan.steps, 1):
         row: dict[str, Any] = {
             "step": step.id,
             "issue": step.issue,
             "command": step.command,
         }
-        if stopped_at:
+        if edited:
+            row.update(result="held", why=edited)
+        elif stopped_at:
             row.update(result="held", why=f"you stopped the run at {stopped_at}")
         elif step.id in earlier:
             row.update(result="done-earlier", why="succeeded in an earlier run")
@@ -1104,11 +1260,7 @@ def run_plan(
         # Order guards commands; a check-only pass runs none, so a step whose work is
         # already done closes even when the step before it is held or not yet done.
         elif not only_checks and (
-            blocked := [
-                d
-                for d in step.after
-                if outcome.get(d) not in ("ok", "already-done", "done-earlier")
-            ]
+            blocked := [d for d in step.after if outcome.get(d) not in _SUCCEEDED]
         ):
             row.update(result="skipped", why=f"waits on {', '.join(blocked)}")
         elif dry_run and not only_checks:
@@ -1116,9 +1268,21 @@ def run_plan(
         else:
             if say:
                 say(_step_header(step, position=position, total=total, tty=tty))
+            if issues_now and not only_checks:
+                left = [s for s in to_do if outcome.get(s.id) not in _SUCCEEDED]
+                found = _changed(
+                    plan, left, issues_now, ask=ask, allowed=allowed, only=step
+                )
+                edited = found.why
+                if found.state == STOPPED:
+                    report["interrupted"] = True
+                if found.state in (STOPPED, UNKNOWN):
+                    report["unfinished"] = True  # the same line can take it up again
             try:
                 row.update(
-                    run_task(
+                    {"result": "held", "why": edited}
+                    if edited
+                    else run_task(
                         step,
                         runner=runner,
                         run_check=run_check,
@@ -1133,23 +1297,29 @@ def run_plan(
                 row["interrupted"] = True
             if row.pop("interrupted", False):
                 stopped_at = step.id
+                report["interrupted"] = True
         outcome[step.id] = row["result"]
         report["steps"].append(row)
-        if say and row["result"] != "held":
+        if say and (row["result"] != "held" or edited and not told):
+            told = bool(edited)  # why the plan stopped is said once
             # a step at the keyboard may end mid-prompt (Ctrl-C, an empty read): the
             # result goes on a line of its own, never after the prompt
             ended_mid_line = (
                 tty and step.interactive and row["result"] in ("ok", "failed")
             )
             say(("\n" if ended_mid_line else "") + _result_line(row))
-        if ask and row["result"] == "failed" and position < total and not stopped_at:
-            following = plan.steps[position].id
-            answer = ask(
-                f"   {step.id} failed. Enter: go on to {following} · q: stop here "
-                "(rerun the same line later; what succeeded will not run again) > "
+        if ask and row["result"] == "failed" and not stopped_at:
+            ahead = _can_still_run(
+                plan.steps[position:], outcome, earlier=earlier, selected=selected
             )
-            if (answer or "").strip().lower().startswith("q"):
-                stopped_at = step.id
+            final = [s.id for s in ahead if no_way_back(s)]
+            if ahead:
+                try:
+                    answer = _answer(ask, _question(step.id, ahead[0].id, final=final))
+                except KeyboardInterrupt:
+                    answer, report["interrupted"] = None, True
+                if not goes_on(answer, typed_go=bool(final)):
+                    stopped_at = step.id
 
     if not dry_run:
         report["issues"] = _report_issues(
@@ -1169,6 +1339,183 @@ def run_plan(
             report, indent=1, ensure_ascii=False
         )
     return report
+
+
+#: What :func:`_changed` says when Ctrl-C ended its question or its reading.
+STOPPED = "stopped"
+
+
+def read_issues(issues_now: IssuesNow, issues: list[str]) -> dict[str, Any]:
+    """What *issues_now* gives for *issues*, ``None`` for one it could not read, or not make
+    sense of, whatever the reason: then it is not known whether the issue was changed."""
+
+    def sound(row: Any) -> bool:
+        try:
+            return bool(digest_of(row))
+        except Exception:
+            return False
+
+    try:
+        read = issues_now(issues) if issues else {}
+        rows = {ref: read.get(ref) for ref in issues}
+    except Exception:
+        return dict.fromkeys(issues)
+    return {ref: row if sound(row) else None for ref, row in rows.items()}
+
+
+def still_to_do(plan: Plan, *, store: MutableMapping[str, str]) -> list[Step]:
+    """The steps of *plan* that did not succeed in an earlier run of it."""
+    done = done_steps(plan, store=store)
+    return [s for s in plan.steps if s.id not in done]
+
+
+def fresh_line(steps: Iterable[Step]) -> str:
+    """The line that plans *steps* again from their issues as they stand."""
+    steps = list(steps)
+    refs = list(dict.fromkeys(s.issue for s in steps if s.issue))
+    more = sum(not s.issue for s in steps)
+    return runbook_line(" ".join(refs)) + (
+        f" (and its {more} command(s) that belong to no issue, with --also)"
+        if more
+        else ""
+    )
+
+
+def _changed(
+    plan: Plan,
+    to_do: list[Step],
+    issues_now: IssuesNow,
+    *,
+    ask: Callable[[str], str] | None,
+    allowed: set[tuple[str, str]],
+    only: Step | None = None,
+    tell_only: bool = False,
+) -> Found:
+    """Whether *plan* must not go on: an issue of the steps *to_do* (of the step *only*) is
+    no longer what the plan was made from (:data:`CHANGED`), or that is not known and *ask*
+    gave no clear yes to it (:data:`UNKNOWN`), or a Ctrl-C came (:data:`STOPPED`). The yes is
+    kept in *allowed*, for that text of that issue; a dry run (``tell_only``) asks nothing."""
+    refs = list(dict.fromkeys(s.issue for s in ([only] if only else to_do) if s.issue))
+    fresh = f"make a fresh plan: {fresh_line(to_do)}"
+    try:
+        while True:
+            read = read_issues(issues_now, refs)
+            found = {ref: compared(plan, ref, read[ref]) for ref in refs}
+            if changed := [f.why for f in found.values() if f.state == CHANGED]:
+                return Found(CHANGED, f"{'; '.join(changed)}. To go on, {fresh}")
+            open_ = {
+                (ref, digest_of(now, whole=True) if (now := read[ref]) else ""): f.why
+                for ref, f in found.items()
+                if f.state == UNKNOWN
+            }
+            whys = [why for key, why in open_.items() if key not in allowed]
+            if not whys:
+                return Found("", "")
+            later = any(not digest for _, digest in open_)
+            ways = (
+                f"{'run it again when they can be read, or ' if later else ''}{fresh}"
+            )
+            told = Found(UNKNOWN, f"{'; '.join(whys)}. To go on, {ways}")
+            if tell_only or ask is None:
+                return told
+            said = _answer(
+                ask,
+                "".join(f"   {why}.\n" for why in whys)
+                + f"   To be safe, {ways}\n   Type yes to run this plan as it stands · "
+                "anything else, Enter too, stops it > ",
+            )
+            if (said or "").strip().lower() not in ("y", "yes"):
+                return told
+            allowed |= set(
+                open_
+            )  # and read again: the question may have waited for long
+    except KeyboardInterrupt:
+        return Found(STOPPED, "you stopped it (Ctrl-C)")
+
+
+#: The results of a step that the steps after it may build on.
+_SUCCEEDED = frozenset({"ok", "already-done", "done-earlier"})
+
+
+def _can_still_run(
+    steps: Iterable[Step],
+    outcome: Mapping[str, str],
+    *,
+    earlier: set[str],
+    selected: set[str] | None,
+) -> list[Step]:
+    """Those of *steps* (what is left of the plan) that this run can still start: not done
+    in an earlier run, not held back, and waiting on no step that did not succeed."""
+    stuck = {sid for sid, result in outcome.items() if result not in _SUCCEEDED}
+    found = []
+    for step in steps:
+        if step.id in earlier:
+            continue
+        if stuck & set(step.after) or (
+            selected is not None and step.id not in selected
+        ):
+            stuck.add(step.id)
+        else:
+            found.append(step)
+    return found
+
+
+def no_way_back(step: Step) -> bool:
+    """Whether *step* cannot be undone, or needs the owner's yes by name: the one answer
+    for the question after a failed step, and for what a batch may not hold.
+
+    >>> [no_way_back(Step("s", "o/r#1", c)) for c in ("npm publish", "touch x")]
+    [True, False]
+    """
+    level = combine(step.level, (step.review or {}).get("level", "run"))
+    read = read_step({"command": step.command, "level": level, "review": step.review})
+    return read["undo"] == "none" or read["level"] in ("discuss", "refuse")
+
+
+def _answer(ask: Callable[[str], str], question: str) -> str | None:
+    """What *ask* gives, or ``None`` when it could not ask: that stops the run, and the
+    report of what ran is kept. A Ctrl-C is the caller's to note."""
+    try:
+        return ask(question)
+    except Exception:
+        return None
+
+
+def goes_on(answer: str | None, *, typed_go: bool = False) -> bool:
+    """Whether *answer*, given after a step failed, lets the run go on: an Enter alone or
+    a clear yes, and only the word ``go`` where ``typed_go`` (a step still to come cannot be
+    undone). Anything else, no answer included, stops the run.
+
+    >>> [goes_on(a) for a in ("", "yes", "go", "no", "n", "q", "what?", None)]
+    [True, True, True, False, False, False, False, False]
+    >>> [goes_on(a, typed_go=True) for a in ("go", "", "yes")]
+    [True, False, False]
+    """
+    if answer is None:
+        return False
+    said = answer.strip().lower()
+    return said == "go" if typed_go else said in ("", "y", "yes", "go")
+
+
+def _question(failed: str, following: str, *, final: Iterable[str]) -> str:
+    """What is asked after step *failed*: what each answer does (:func:`goes_on`).
+
+    >>> print(_question("s1", "s2", final=["s4"]))
+       s1 failed, and s4 cannot be undone or needed your yes by name.
+       Type go: go on to s2 · anything else, Enter too: stop here (rerun the same line later; what succeeded will not run again) >
+    """
+    if final := list(final):
+        ids = ", ".join(final[:5]) + (", ..." if len(final) > 5 else "")
+        asked = (
+            f"   {failed} failed, and {ids} cannot be undone or needed your yes by name."
+            f"\n   Type go: go on to {following} · anything else, Enter too: stop here "
+        )
+    else:
+        asked = (
+            f"   {failed} failed. Enter: go on to {following} (or type yes) · "
+            "anything else: stop here "
+        )
+    return asked + "(rerun the same line later; what succeeded will not run again) > "
 
 
 def _last_line(output: str | None) -> str:

@@ -419,6 +419,11 @@ def _ask(program: str, words: tuple[str, ...], timeout: float, era: int) -> str:
     return text if answered and "--" in text else ""
 
 
+def forget_help() -> None:
+    """Ask every program again: a command that ran since may have replaced one."""
+    _ask.cache_clear()
+
+
 def help_text(
     argv: Sequence[str],
     cwd: str | None = None,

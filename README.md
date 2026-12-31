@@ -261,6 +261,43 @@ Messages you still owe a send are listed too, when [correspond](https://github.c
 
 Replies are listed the same way, when [acquaint](https://github.com/addaix/acquaint) keeps your ledger of asks on this machine: what you owe an answer to (`owed`), what you asked with a date (`asked`), and what else you wait for (`awaited`). An ask that is merely open is silent. It shows when a date that binds whoever has the next move has passed or is within a day, or when nothing was said for longer than usual: 3 business days, or once five replies are on record that person's own pace, within limits. What an agent only proposed is said to be a proposal, and is never at the top. These stay on this machine too ([ADR-032](docs/adr/032-replies-come-from-the-asks-ledger-on-a-symptom.md)).
 
+## Built, to try
+
+An agent that adds something useful without waiting for your yes leaves you a feature you may never hear of again. `ol to-try` lists those, newest first: what it is, the exact words or link to try it with, and how to switch it off.
+
+```bash
+ol to-try                       # what waits, and what you tried in the last two weeks
+ol tried share --note "handy"   # you tried it (some words of its title are enough)
+ol to-try-drop share            # not wanted; ol to-try-back undoes either
+```
+
+It is a list to browse, not a debt: it never reminds, and none of it shows in `ol needs-me`, `ol loops` or `ol review`. Agents put items on it with `ol to-try-add` (the `openloops-to-try` skill says when and how).
+
+An item can clear itself. Name what records which features you use in the settings file, as a command that prints JSON or as a JSON file:
+
+```json
+{"to_try": {"usage": [{"name": "here", "command": "my-usage --json"}]}}
+```
+
+Each row is `{"at", "app", "feature", "by"}`. The first use of an item's feature with `"by": "person"` marks it tried; an agent's use never does. A command gets what is asked, `{"since", "features"}`, as JSON on its standard input, so one with a long log can answer briefly (use a command for a log that grows: a file over 1 MB is not read) ([ADR-034](docs/adr/034-what-was-built-is-a-list-to-try.md)).
+
+## A triage that remembers
+
+Sorting a long list is work, and it should be done once. `ol triage` shows what nobody has judged yet, or what changed since, for each dimension on its own: urgency, importance, whether there is a safe default, whether an agent can do it alone, whether it is stale or a duplicate, and whether it is about money, privacy, security, deletion or a message to someone.
+
+```bash
+ol triage                                     # what is left, and where the judged items go
+ol triage-batches ~/triage-today              # only what is left, as files to hand to readers (private text)
+ol triage-import answers.json --batch ~/triage-today/batch-01.json --by "today's pass"
+ol triage-export | ssh other ol triage-import -   # the same record on another machine
+```
+
+`ol needs-me --write-board`, run on a timer, then reads the items again and keeps where each one goes. From that moment `ol needs-me` lists what is left for you and only counts the rest, ten rows at a time (`--limit 0` for all of them, `--all` to see what the triage left out too). When that reading failed, or is older than six hours, nothing is left out and the list says why.
+
+`ol triage owner/repo#N` tells what was judged of one item: each value with its reason, the pass that gave it, its date and the version of the rule. The board shows it on the card too. To keep a copy on another machine, name a command in `~/.config/openloops/config.json`: `{"triage": {"copy": ["ssh", "other", "ol", "triage-import", "-"]}}`. The hourly pass gives it the record at most once a day, when it changed; the command should end with an error when it could not keep the lines.
+
+openloops judges nothing itself: a session hands the files to readers, or you write the lines. Nothing kept is ever replaced, and an item whose text changed is due again. The batches and the export hold the text and the reasons of private items: keep them out of any repository, keep the answers in the folder of the batches, and put that folder in the bin once they are imported.
+
 ## `?` means nothing was checked — read this once
 
 `ol owed` and `ol blocked` each report **three** states, never two, and the third is
@@ -679,6 +716,7 @@ ol organise <id> waiting --waiting-on Ann --chase 3d # move a loop, by the metho
 ol capture "Book the dentist" --by my-agent          # an agent's capture: a proposal on In, never pushed
 ol organise <id> next --accept                       # accept a proposal (your yes)
 ol cancel <id>                                       # trash: withdrawn, not done
+ol restore <id>                                      # undo a done or a cancel; pushes nothing now
 ol review                                            # the weekly review as exceptions: in, overdue, to chase, stalled projects, someday
 ol engage --context @phone --minutes 20 --energy low # what to do now: context, time, energy, then priority
 ```

@@ -115,7 +115,9 @@ class Plan:
     (``{issue, why, recommendation, command}``); ``skipped`` holds what needs nothing
     (``{issue, why}``: already done, closed, no command). ``page`` is where the owner reads
     it (a link). ``split_from`` is, in a half :func:`split` made, the version of the plan
-    it was made from (:func:`version_of`). Only ``steps`` is hashed: the approval binds to what runs.
+    it was made from (:func:`version_of`). ``taken`` is what the plan read
+    in each issue (``{issue: digest}``, :mod:`openloops.issue_now`), so that a run can tell
+    when one was changed since. Only ``steps`` is hashed: the approval binds to what runs.
     """
 
     id: str
@@ -127,6 +129,7 @@ class Plan:
     title: str = ""
     page: str = ""
     split_from: str = ""
+    taken: dict[str, str] = field(default_factory=dict)
     schema: int = SCHEMA
 
     @classmethod
@@ -142,6 +145,13 @@ class Plan:
         values["steps"] = [Step.from_mapping(s) for s in values.get("steps") or ()]
         if not isinstance(values.get("split_from", ""), str):
             values["split_from"] = ""
+        taken = values.get("taken")
+        values["taken"] = {}
+        for ref, digest in taken.items() if isinstance(taken, Mapping) else ():
+            try:
+                values["taken"][normal_ref(ref)] = str(digest)
+            except (ValueError, TypeError, AttributeError):
+                continue  # no issue of a step: such a plan cannot tell, and says so
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:
@@ -462,12 +472,47 @@ def _outside_single_quotes(text: str) -> str:
     return "".join(out)
 
 
+#: What starts a word that can only stand for somebody's value (``HER_USERNAME``).
+_SOMEBODYS = ("HER_", "HIS_", "THEIR_")
+#: A run of X this long stands for a value (``AuthKey_XXXXXXXXXX``)...
+_X_RUN = "X" * 8
+#: ...but in a command with one of these it may be a template, or what is looked for.
+_TAKES_X = frozenset("mktemp grep egrep fgrep rg sed awk perl".split())
+
+
+def _words_to_fill_in(command: str) -> set[str]:
+    """The words of *command* that can only stand for a value nobody gave. A bare noun
+    (``ACCOUNT_ID``) is not among them: it is as often the name of a variable or a secret.
+
+    >>> sorted(_words_to_fill_in("cp ~/AuthKey_XXXXXXXXXX.p8 k; gh api users/HER_USERNAME"))
+    ['AuthKey_XXXXXXXXXX', 'HER_USERNAME']
+    >>> _words_to_fill_in("d=$(mktemp /tmp/a.XXXXXXXXXX); HER_NAME=x; echo $HER_NAME HER_NAME")
+    set()
+    """
+    command = re.sub(r"(?m)(^|\s)#.*$", r"\1", command)  # a comment runs nothing
+    words = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[\w-]+", command)]
+    names = {
+        w
+        for w, start, end in words
+        if command[max(start - 1, 0) : start] in ("$", "{")
+        or command[end : end + 1] == "="
+    }
+    takes_x = any(w in _TAKES_X for w, *_ in words)
+    return {
+        w
+        for w, *_ in words
+        if (w.startswith(_SOMEBODYS) and w.isupper() and w not in names)
+        or (_X_RUN in w and not takes_x)
+    }
+
+
 def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
     """The values still to fill in that *text* holds (``<public-url>``, ``YOUR_TOKEN``),
     sorted, each once. In a ``command``, single-quoted text is literal and not searched.
     A heredoc's marker (``<<EOF``) and a spaced redirect (``<in >out``) are not
     placeholders; a heredoc's body is searched (a config it writes can hold one), and
     so is anything the shell would read as one: an unspaced ``<in.txt>`` is flagged.
+    In a ``command``, a long run of X and a word like ``HER_USERNAME`` are too.
 
     >>> placeholder_hits("gh secret set X --body <the token> && cat <<EOF > f")
     ['<the token>']
@@ -501,6 +546,7 @@ def placeholder_hits(text: str, *, command: bool = True) -> list[str]:
             m.group(0).replace(_APOSTROPHE_KEPT, "'")
             for m in _PLACEHOLDER.finditer(searched)
         }
+        | (_words_to_fill_in(searched) if command else set())
     )
 
 
@@ -631,6 +677,9 @@ def split(plan: Plan) -> tuple[Plan, Plan]:
             if plan.title
             else "",
             split_from=version_of(plan),
+            taken={
+                s.issue: plan.taken[s.issue] for s in steps if s.issue in plan.taken
+            },
             **extra,
         )
 
